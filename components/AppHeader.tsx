@@ -27,10 +27,11 @@ interface AppHeaderProps {
 
 function LogoMark({ className }: { className?: string }) {
   return (
-    <svg width="16" height="18" viewBox="0 0 16 18" fill="none" className={className}>
-      <rect x="0" y="0"    width="16"  height="3.2" rx="1.6" fill="currentColor" />
-      <rect x="0" y="6.0"  width="11"  height="3.2" rx="1.6" fill="currentColor" />
-      <rect x="0" y="12.0" width="6.5" height="3.2" rx="1.6" fill="currentColor" />
+    // The app icon's full-stop mark: two bars burning down to the green dot.
+    <svg width="17" height="17" viewBox="0 0 496 496" fill="none" className={className}>
+      <rect x="0" y="0" width="496" height="124" rx="62" fill="currentColor" />
+      <rect x="0" y="186" width="320" height="124" rx="62" fill="currentColor" />
+      <circle cx="62" cy="434" r="62" className="fill-[#008236] dark:fill-[#2FD46E]" />
     </svg>
   );
 }

@@ -1,10 +1,1 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Background -->
-  <rect width="1024" height="1024" rx="224" fill="#0a0a0a"/>
-  <!-- Schedule block mark: three descending bars, centered -->
-  <!-- Mark group: widest bar 357px, total height 380px -->
-  <!-- Centered: x=334, y=322 -->
-  <rect x="334" y="322" width="357" height="78" rx="39" fill="#ffffff"/>
-  <rect x="334" y="473" width="246" height="78" rx="39" fill="#ffffff"/>
-  <rect x="334" y="624" width="145" height="78" rx="39" fill="#ffffff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none"><rect width="1024" height="1024" rx="224" fill="#0A0A0A"/><rect x="253.95" y="253.95" width="552.96" height="138.24" rx="69.12" fill="#FFFFFF"/><rect x="253.95" y="461.31" width="356.75" height="138.24" rx="69.12" fill="#FFFFFF"/><circle cx="323.07" cy="737.79" r="69.12" fill="#2FD46E"/></svg>

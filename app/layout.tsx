@@ -11,6 +11,12 @@ export const metadata: Metadata = {
   title: "PlanR",
   description: "Goal-oriented planning with integrated progress tracking",
   manifest: "/manifest.json",
+  icons: {
+    // app/favicon.ico is linked by Next itself; the SVG serves browsers that
+    // prefer it.
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -80,6 +86,18 @@ try{
           bg-neutral-50 showing as a band under the white header. Left/right stay
           (nothing else handles the landscape notch). */}
       <body className="min-h-full flex flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-white font-sans" style={{ paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+        {/* First-paint splash: static HTML so it shows before any JS runs, in
+            the theme the head script already set. lib/splash.ts removes it once
+            the schedule is ready. Inner HTML so React never owns (or later
+            trips over) the node it removes. Styles: app/globals.css. */}
+        <div
+          className="contents"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html:
+              '<div id="planr-splash" aria-hidden="true"><div class="planr-splash-mark"><span class="planr-splash-bar"></span><span class="planr-splash-bar"></span><span class="planr-splash-dot"></span></div></div>',
+          }}
+        />
         <LandscapeBlocker />
         <ErrorReporter />
         <ServiceWorkerRegistration />

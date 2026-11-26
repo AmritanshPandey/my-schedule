@@ -1,5 +1,6 @@
 "use client";
 
+import { dismissSplash } from "@/lib/splash";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
 import { markActivated } from "@/lib/activation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -844,6 +845,10 @@ export default function ScheduleApp() {
   }
   const { user, isGuest, authLoading } = useAuth();
   const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
+  // Hand over from the first-paint splash the moment the schedule is ready.
+  useEffect(() => {
+    if (ready) dismissSplash();
+  }, [ready]);
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
