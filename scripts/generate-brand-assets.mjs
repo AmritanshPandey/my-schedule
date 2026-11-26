@@ -9,7 +9,7 @@
 // (app/layout.tsx) draw the same geometry, so keep all three in step.
 
 import sharp from "sharp";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -132,6 +132,30 @@ async function main() {
   const fav = iconSvg({ background: INK, radius: 230, scale: 0.62 });
   await writeFile(join(pub, "favicon.svg"), fav + "\n");
   await ico(fav, [16, 32, 48], join(ROOT, "app/favicon.ico"));
+
+  // ── iOS PWA startup images ─────────────────────────────────────────────────
+  // What an installed PWA shows before the page paints: the first frame of
+  // the HTML splash (#planr-splash) — the 72pt mark centred on the page colour
+  // — so the hand-off to it is invisible. One per iPhone screen, per theme;
+  // the list is shared with app/layout.tsx, which links them.
+  const screens = JSON.parse(await readFile(join(ROOT, "lib/startupScreens.json"), "utf8"));
+  for (const { w, h, dpr } of screens) {
+    for (const [theme, bg, bar, dot] of [
+      ["light", "#FAFAFA", INK, GREEN_LIGHT],
+      ["dark", "#0A0A0A", "#FFFFFF", GREEN_DARK],
+    ]) {
+      const W = w * dpr;
+      const H = h * dpr;
+      const m = 72 * dpr;
+      const mark = await sharp(Buffer.from(markSvg({ size: 72, bar, dot })), { density: 72 * dpr }).resize(m, m).png().toBuffer();
+      const file = join(pub, "splash", `startup-${W}x${H}-${theme}.png`);
+      await mkdir(dirname(file), { recursive: true });
+      await sharp({ create: { width: W, height: H, channels: 3, background: bg } })
+        .composite([{ input: mark, left: Math.round((W - m) / 2), top: Math.round((H - m) / 2) }])
+        .png({ compressionLevel: 9, palette: true })
+        .toFile(file);
+    }
+  }
 
   console.log("Brand assets written.");
 }
