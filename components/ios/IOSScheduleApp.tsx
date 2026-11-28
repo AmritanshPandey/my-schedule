@@ -1,6 +1,7 @@
 "use client";
 
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
+import { useCombineDuplicates } from "@/lib/useCombineDuplicates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -76,6 +77,7 @@ import {
   sortTasksByTime,
   getSlots,
   removeTaskSlot,
+  deleteTimeOptions,
   uid,
   updateTaskDays,
   updateTaskPerDay,
@@ -174,6 +176,8 @@ type ConfirmState = {
   confirmLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
+  /** Narrower choices, least destructive first, shown above Cancel/Confirm. */
+  options?: Array<{ label: string; onSelect: () => void }>;
 };
 
 type TaskDeleteRequest = {
@@ -344,6 +348,24 @@ function ConfirmOverlay({ state, onClose }: { state: ConfirmState; onClose: () =
             <p className="mt-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</p>
           </div>
         </div>
+        {state.options?.length ? (
+          <div className="mb-2 space-y-2">
+            {state.options.map((option) => (
+              <Button
+                key={option.label}
+                variant="destructiveSecondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  option.onSelect();
+                  onClose();
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
@@ -506,6 +528,11 @@ export default function IOSScheduleApp() {
   }, []);
   // A milestone whose targets are all met completes itself, with Undo.
   useMilestoneAutoComplete(schedule, setSchedule, ready, setToast);
+  // One block, one task: duplicates of the same block are combined, with Undo.
+  const notifyCombined = useCallback((message: string, onUndo: () => void) => {
+    setToast({ message, actionLabel: "Undo", onAction: () => { onUndo(); setToast(null); } });
+  }, [setToast]);
+  useCombineDuplicates(schedule, setSchedule, ready, notifyCombined);
   const [initialNoteId, setInitialNoteId] = useState<string | null>(null);
   const scheduleRef = useRef(schedule);
   scheduleRef.current = schedule;
@@ -2189,6 +2216,19 @@ export default function IOSScheduleApp() {
             confirmLabel: taskDeleteDetails.activeDays.length > 1 ? "Delete all" : "Delete",
             destructive: true,
             onConfirm: () => performTaskDelete(taskDeleteDetails.activeDays.length > 1 ? "all" : "day"),
+            options: [
+              ...deleteTimeOptions(taskDeleteDetails.task).map((option) => ({
+                label: option.label,
+                onSelect: () => {
+                  setSchedule(removeTaskSlot(taskDeleteDetails.task.id, taskDeleteDetails.sourceDay, option.slotIndex));
+                  setTaskDeleteRequest(null);
+                  setToast({ message: "Removed that time", actionLabel: "Undo", onAction: () => { undo(); setToast(null); } });
+                },
+              })),
+              ...(taskDeleteDetails.activeDays.length > 1
+                ? [{ label: `Delete ${DAY_FULL_LABELS[taskDeleteDetails.sourceDay]}s only`, onSelect: () => performTaskDelete("day") }]
+                : []),
+            ],
           }}
           onClose={() => setTaskDeleteRequest(null)}
         />

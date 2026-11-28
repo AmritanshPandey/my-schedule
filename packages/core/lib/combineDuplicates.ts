@@ -178,3 +178,10 @@ export function combineDuplicateTasks(schedule: Schedule): { schedule: Schedule;
 
   return { schedule: remapTaskIds({ ...schedule, activities }, remap), combined };
 }
+
+/** The one-time note after combining: "Combined 3 Gym tasks into one". */
+export function planCombineToast(groups: readonly CombinedGroup[]): string | null {
+  if (groups.length === 0) return null;
+  if (groups.length === 1) return `Combined ${groups[0].count} ${groups[0].title} tasks into one`;
+  return `Combined duplicates in ${groups.length} blocks`;
+}

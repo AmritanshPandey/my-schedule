@@ -13,6 +13,7 @@ import { parseTimeToMinutes, toScheduleDayMinutes } from "./timeUtils";
 import type { ScheduleEntry } from "./scheduleEntry";
 import { allStepsDone, clearStepMarks, isOneOffTask, isStepsTask, laterMark, stepDone, stepDoneOn, withMark, withoutMark } from "./subtaskMode";
 import { unifyStepMarks } from "./stepMarks";
+import { formatTimingChip } from "./taskTiming";
 
 export { uid } from "./id";
 export type { TaskSlot } from "./scheduleTypes";
@@ -1027,4 +1028,18 @@ export function sortTasksByTime(tasks: Task[]): Task[] {
     if (le !== re) return le - re;
     return left.title.localeCompare(right.title);
   });
+}
+
+/**
+ * For a day with several times, one "delete just this time" choice per time,
+ * labelled as the delete sheet shows it ("Only the 6:00–7:00 PM time").
+ * A single-time day has none: deleting that day already removes its time.
+ */
+export function deleteTimeOptions(task: Pick<Task, "startTime" | "endTime" | "slots">): Array<{ slotIndex: number; label: string }> {
+  const slots = getSlots(task);
+  if (slots.length < 2) return [];
+  return slots.map((slot, slotIndex) => ({
+    slotIndex,
+    label: `Only the ${formatTimingChip({ title: "", matched: "", ...slot })} time`,
+  }));
 }

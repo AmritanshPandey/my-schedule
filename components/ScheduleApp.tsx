@@ -1,6 +1,7 @@
 "use client";
 
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
+import { useCombineDuplicates } from "@/lib/useCombineDuplicates";
 import { markActivated } from "@/lib/activation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
@@ -169,6 +170,7 @@ import {
   createSubtask,
   getSlots,
   removeTaskSlot,
+  deleteTimeOptions,
   retimeSlot,
   moveTaskSlot,
   duplicateTaskSlot,
@@ -1003,6 +1005,12 @@ export default function ScheduleApp() {
 
   // Completing a Finance task logs its amount to the chosen tracker.
   useFinanceLogging(schedule, setSchedule, ready);
+  const notifyCombined = useCallback((message: string, onUndo: () => void) => {
+    setToastMessage({ message, actionLabel: "Undo", onAction: () => { onUndo(); setToastMessage(null); haptic("light"); } });
+  // setToastMessage is a stable local function over a state setter.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useCombineDuplicates(schedule, setSchedule, ready, notifyCombined);
 
   function setToastMessage(next: string | ToastState | null) {
     setToastState(typeof next === "string" ? { message: next } : next);
@@ -3107,6 +3115,19 @@ export default function ScheduleApp() {
     return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
   }
 
+  /** Remove one time from the source day, keeping the task and its other times. */
+  function performTimeDelete(slotIndex: number) {
+    if (!taskDeleteDetails) return;
+    setSchedule(removeTaskSlot(taskDeleteDetails.task.id, taskDeleteDetails.sourceDay, slotIndex));
+    setTaskDeleteRequest(null);
+    haptic("medium");
+    setToastMessage({
+      message: "Removed that time",
+      actionLabel: "Undo",
+      onAction: () => { undo(); setToastMessage(null); haptic("light"); },
+    });
+  }
+
   function performTaskDelete(scope: TaskDeleteScope) {
     if (!taskDeleteDetails) return;
 
@@ -5121,7 +5142,7 @@ export default function ScheduleApp() {
         description={taskDeleteCopy?.description}
         confirmLabel={taskDeleteCopy?.confirmLabel}
         actions={taskDeleteDetails ? (
-          taskDeleteDetails.activeDays.length > 1 || canDeleteThisDate ? (
+          taskDeleteDetails.activeDays.length > 1 || canDeleteThisDate || deleteTimeOptions(taskDeleteDetails.task).length > 0 ? (
             <div className="space-y-2.5">
               {/* Least destructive first. "This date only" is a skip: the task
                   and its history stay, only this occurrence goes. Offered just
@@ -5137,6 +5158,18 @@ export default function ScheduleApp() {
                   Remove {formatDayNoteLabel(taskDeleteRequest.dateISO)} only
                 </Button>
               )}
+              {/* A day with several times can lose just one of them. */}
+              {deleteTimeOptions(taskDeleteDetails.task).map((option) => (
+                <Button
+                  key={option.slotIndex}
+                  type="button"
+                  variant="destructiveSecondary"
+                  fullWidth
+                  onClick={() => performTimeDelete(option.slotIndex)}
+                >
+                  {option.label}
+                </Button>
+              ))}
               <Button
                 type="button"
                 variant="destructiveSecondary"
