@@ -157,12 +157,12 @@ test("switching a checklist to steps keeps today's ticks as finished", () => {
   assert.deepEqual(doneSubtaskIds(todays(saved)), ["s2"]);
 });
 
-test("a duplicate is new work, with nothing finished", () => {
+test("copying a day adds it to the same Steps task, whose finished steps stay finished", () => {
   const s = toggleSubtaskOn(todayDay, "t", "s1")(onToday(steps()));
   const copied = duplicateDay(todayDay, [otherDay])(s);
   const copy = copied.activities[otherDay][0];
-  assert.notEqual(copy.id, "t");
-  assert.deepEqual(doneSubtaskIds(copy), []);
+  assert.equal(copy.id, "t", "the same task, now on one more day");
+  assert.deepEqual(doneSubtaskIds(copy), ["s1"], "a step is done once, whichever day it was done on");
 });
 
 // ── What completes a Steps block ─────────────────────────────────────────────

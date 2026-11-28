@@ -3314,22 +3314,21 @@ test("punctuateTimeDigits stops at four digits", () => {
 // The original must survive untouched, and the copy must not inherit anything
 // that describes an occurrence of the original.
 
-test("duplicateTaskSlot leaves the original in place and adds a copy", () => {
+test("duplicateTaskSlot leaves the original time in place and adds the new time to the same task", () => {
   const sched = emptySchedule();
   sched.activities.monday = [{
     id: "d1", title: "Gym", startTime: "9:00 AM", endTime: "10:00 AM", planId: "p",
   }];
 
   const next = duplicateTaskSlot("d1", "monday", 0, "monday", "2026-08-17", "2:00 PM", "3:00 PM")(sched);
-  assert.equal(next.activities.monday.length, 2);
-  const [original, copy] = next.activities.monday;
-  assert.equal(original.startTime, "9:00 AM", "a duplicate must not move the original");
-  assert.equal(copy.startTime, "2:00 PM");
-  assert.equal(copy.title, "Gym");
-  assert.notEqual(copy.id, "d1", "the copy needs its own id");
+  assert.equal(next.activities.monday.length, 1, "one task, not two");
+  const [task] = next.activities.monday;
+  assert.equal(task.id, "d1");
+  assert.equal(task.startTime, "9:00 AM", "a duplicate must not move the original");
+  assert.deepEqual(task.slots.map((s) => s.startTime), ["9:00 AM", "2:00 PM"]);
 });
 
-test("a duplicate starts fresh — no completion, history or per-date edits", () => {
+test("a day added by duplicating starts fresh — no completion, history or per-date edits", () => {
   const sched = emptySchedule();
   sched.activities.monday = [{
     id: "d1", title: "Gym", startTime: "9:00 AM", endTime: "10:00 AM", planId: "p",
@@ -3338,8 +3337,9 @@ test("a duplicate starts fresh — no completion, history or per-date edits", ()
     exceptions: { "2026-08-17": { skipped: true } },
   }];
 
-  const copy = duplicateTaskSlot("d1", "monday", 0, "monday", "2026-08-17", "2:00 PM", "3:00 PM")(sched)
-    .activities.monday[1];
+  const copy = duplicateTaskSlot("d1", "monday", 0, "wednesday", "2026-08-19", "2:00 PM", "3:00 PM")(sched)
+    .activities.wednesday[0];
+  assert.equal(copy.id, "d1", "the same task, on one more day");
   assert.equal(copy.completed, undefined);
   assert.equal(copy.completedAt, undefined);
   assert.equal(copy.completionHistory, undefined);
@@ -3358,7 +3358,7 @@ test("duplicating across days copies rather than relocating", () => {
   assert.equal(next.activities.wednesday[0].startTime, "7:00 AM");
 });
 
-test("duplicating one slot of a multi-slot task yields a single-slot copy", () => {
+test("duplicating one slot of a multi-slot task adds a third time to it", () => {
   const sched = emptySchedule();
   sched.activities.monday = [{
     id: "d1", title: "Gym", startTime: "9:00 AM", endTime: "10:00 AM", planId: "p",
@@ -3366,9 +3366,8 @@ test("duplicating one slot of a multi-slot task yields a single-slot copy", () =
   }];
 
   const next = duplicateTaskSlot("d1", "monday", 1, "monday", "2026-08-17", "8:00 PM", "9:00 PM")(sched);
-  assert.equal(next.activities.monday[0].slots.length, 2, "the original keeps both blocks");
-  assert.equal("slots" in next.activities.monday[1], false, "a single-block copy carries no slots array");
-  assert.equal(next.activities.monday[1].startTime, "8:00 PM");
+  assert.equal(next.activities.monday.length, 1);
+  assert.deepEqual(next.activities.monday[0].slots.map((s) => s.startTime), ["9:00 AM", "5:00 PM", "8:00 PM"]);
 });
 
 test("a once-recurrence copy is repinned to the drop date", () => {
