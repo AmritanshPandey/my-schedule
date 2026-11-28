@@ -40,6 +40,11 @@ function combinable(task: Task): boolean {
   return !r || (r.type === "weekly" && r.interval <= 1);
 }
 
+/** What makes tasks "the same block". Also the key a declined combine is remembered by. */
+export function combineGroupKey(task: Task): string {
+  return groupKey(task);
+}
+
 function groupKey(task: Task): string {
   return [normalizeTitle(task.title), task.planId, task.taskType ?? "task", task.categoryId ?? "", task.activeFrom ?? "", task.activeUntil ?? ""].join("|");
 }
@@ -69,7 +74,10 @@ function dayCompatible(records: Task[]): boolean {
   const sorted = (spans as [number, number][]).sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < sorted.length; i++) if (sorted[i][0] < sorted[i - 1][1]) return false;
   const lists = new Set(records.filter((r) => r.subtasks?.length).map(listOf));
-  return lists.size <= 1;
+  if (lists.size > 1) return false;
+  // A skipped date is the whole task's: differing skips can't share a record.
+  const skips = new Set(records.map((r) => JSON.stringify(r.exceptions ?? {})));
+  return skips.size <= 1;
 }
 
 /** Several records of one day, folded into one multi-time record. */
@@ -134,8 +142,9 @@ export function combineDuplicateTasks(schedule: Schedule): { schedule: Schedule;
   const descriptionOf = new Map<string, string | undefined>();
   const titleOf = new Map<string, string>();
 
-  for (const members of groups.values()) {
-    if (members.size < 2) continue;
+  const declined = new Set(schedule.preferences?.combineDeclined ?? []);
+  for (const [key, members] of groups) {
+    if (members.size < 2 || declined.has(key)) continue;
     const ids = [...members.keys()];
     const fits = DAYS.every((day) => dayCompatible((schedule.activities[day] ?? []).filter((t) => members.has(t.id))));
     if (!fits) continue;
@@ -184,4 +193,57 @@ export function planCombineToast(groups: readonly CombinedGroup[]): string | nul
   if (groups.length === 0) return null;
   if (groups.length === 1) return `Combined ${groups[0].count} ${groups[0].title} tasks into one`;
   return `Combined duplicates in ${groups.length} blocks`;
+}
+
+/**
+ * Undo one combine, and nothing else.
+ *
+ * `before` and `after` are the schedules either side of the combine;
+ * `current` is the schedule now, which may hold changes that arrived since
+ * (a cloud sync, an edit). Only what the combine touched goes back: the
+ * combined tasks' records, the links it re-pointed, the set logs and
+ * progression it moved. The blocks are remembered as declined
+ * (`preferences.combineDeclined`, synced), so no device combines them again.
+ */
+export function undoCombine(current: Schedule, before: Schedule, after: Schedule): Schedule {
+  const idsIn = (s: Schedule) => new Set(DAYS.flatMap((d) => (s.activities[d] ?? []).map((t) => t.id)));
+  const afterIds = idsIn(after);
+  const losers = DAYS.flatMap((d) => (before.activities[d] ?? []).filter((t) => !afterIds.has(t.id)));
+  if (losers.length === 0) return current;
+  const keys = new Set(losers.map(groupKey));
+  const affected = new Set(DAYS.flatMap((d) => (before.activities[d] ?? []).filter((t) => keys.has(groupKey(t))).map((t) => t.id)));
+
+  const activities = { ...current.activities };
+  for (const day of DAYS) {
+    const restored = (before.activities[day] ?? []).filter((t) => affected.has(t.id));
+    const kept = (current.activities[day] ?? []).filter((t) => !affected.has(t.id));
+    if (restored.length || kept.length !== (current.activities[day] ?? []).length) activities[day] = [...kept, ...restored];
+  }
+
+  // Entities the combine changed go back to how they were; anything else stays as it is now.
+  const changedIn = <T extends { id: string }>(b: T[] | undefined, a: T[] | undefined) => {
+    const was = new Map((b ?? []).map((x) => [x.id, x]));
+    return new Map((a ?? []).filter((x) => JSON.stringify(was.get(x.id)) !== JSON.stringify(x)).map((x) => [x.id, was.get(x.id)]));
+  };
+  const restoreLinks = <T extends { id: string }>(cur: T[] | undefined, b: T[] | undefined, a: T[] | undefined) => {
+    const changed = changedIn(b, a);
+    return (cur ?? []).map((x) => (changed.has(x.id) && changed.get(x.id) ? changed.get(x.id)! : x));
+  };
+  // Set logs were re-keyed: drop the moved copies, put the originals back.
+  const movedLogs = new Set((after.setLogs ?? []).filter((l) => !(before.setLogs ?? []).some((b) => b.id === l.id)).map((l) => l.id));
+  const lostLogs = (before.setLogs ?? []).filter((l) => !(after.setLogs ?? []).some((a) => a.id === l.id));
+  const setLogs = current.setLogs || lostLogs.length
+    ? [...(current.setLogs ?? []).filter((l) => !movedLogs.has(l.id)), ...lostLogs]
+    : current.setLogs;
+
+  const prefs = current.preferences ?? {};
+  return {
+    ...current,
+    activities,
+    milestones: restoreLinks(current.milestones, before.milestones, after.milestones),
+    notes: restoreLinks(current.notes, before.notes, after.notes),
+    progressionSteps: restoreLinks(current.progressionSteps, before.progressionSteps, after.progressionSteps),
+    ...(setLogs ? { setLogs } : {}),
+    preferences: { ...prefs, combineDeclined: [...new Set([...(prefs.combineDeclined ?? []), ...keys])] },
+  };
 }

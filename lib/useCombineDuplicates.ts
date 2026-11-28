@@ -2,12 +2,11 @@
 
 import { useEffect } from "react";
 import type { Schedule } from "@/lib/useScheduleDB";
-import { combineDuplicateTasks, planCombineToast } from "@/lib/combineDuplicates";
+import { combineDuplicateTasks, planCombineToast, undoCombine } from "@/lib/combineDuplicates";
 
 // One note per page session: after the first combine, later ones (from sync)
-// run quietly. After an Undo, nothing combines again until the next launch.
+// run quietly. An undone block is remembered (synced) and never combined again.
 let announced = false;
-let undone = false;
 
 /**
  * Keeps each block one task (lib/combineDuplicates.ts): duplicate weekly tasks
@@ -24,20 +23,22 @@ export function useCombineDuplicates(
   notify: (message: string, undo: () => void) => void,
 ): void {
   useEffect(() => {
-    if (!ready || undone) return;
+    if (!ready) return;
     const { combined } = combineDuplicateTasks(schedule);
     if (combined.length === 0) return;
     let before: Schedule | null = null;
+    let after: Schedule | null = null;
     setSchedule((prev) => {
       before = prev;
-      return combineDuplicateTasks(prev).schedule;
+      after = combineDuplicateTasks(prev).schedule;
+      return after;
     });
     const message = planCombineToast(combined);
     if (message && !announced) {
       announced = true;
       notify(message, () => {
-        undone = true;
-        if (before) setSchedule(() => before!);
+        // Only the combine is reversed; anything synced in since stays.
+        if (before && after) setSchedule((current) => undoCombine(current, before!, after!));
       });
     }
   }, [schedule, setSchedule, ready, notify]);

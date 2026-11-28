@@ -25,6 +25,7 @@ import { getSlots } from "./taskMutations";
 import { missKey } from "./missedRecovery";
 import { slotRiskKey } from "./attentionDismissal";
 import { unionHistory } from "./mergeSchedule";
+import { setLogId } from "./setLogs";
 
 /**
  * Recurrence as identity.
@@ -128,7 +129,8 @@ export function remapTaskIds(schedule: Schedule, remap: ReadonlyMap<string, stri
       const history = t.completionHistory?.map((e) =>
         remap.has(e.taskId) ? { ...e, taskId: to(e.taskId) } : e,
       );
-      return history ? { ...t, completionHistory: history } : t;
+      const continues = t.continuesTaskId && remap.has(t.continuesTaskId) ? { continuesTaskId: to(t.continuesTaskId) } : null;
+      return history || continues ? { ...t, ...(history ? { completionHistory: history } : null), ...continues } : t;
     });
   }
 
@@ -169,6 +171,25 @@ export function remapTaskIds(schedule: Schedule, remap: ReadonlyMap<string, stri
     notes: (schedule.notes ?? []).map((n) =>
       n.linkedTaskIds?.length ? { ...n, linkedTaskIds: uniq(n.linkedTaskIds.map(to)) } : n,
     ),
+    // Logged sets are keyed by task id; on a collision the newer session wins.
+    ...(schedule.setLogs
+      ? {
+          setLogs: (() => {
+            const byId = new Map<string, NonNullable<Schedule["setLogs"]>[number]>();
+            for (const log of schedule.setLogs) {
+              const moved = remap.has(log.taskId)
+                ? { ...log, taskId: to(log.taskId), id: setLogId(to(log.taskId), log.subtaskId, log.dateISO) }
+                : log;
+              const have = byId.get(moved.id);
+              if (!have || moved.completedAt > have.completedAt) byId.set(moved.id, moved);
+            }
+            return [...byId.values()];
+          })(),
+        }
+      : {}),
+    ...(schedule.progressionSteps
+      ? { progressionSteps: schedule.progressionSteps.map((s) => (remap.has(s.taskId) ? { ...s, taskId: to(s.taskId) } : s)) }
+      : {}),
     ...(prefs
       ? { preferences: { ...prefs, acknowledgedMisses, acknowledgedAttention } }
       : {}),

@@ -750,6 +750,8 @@ export interface SchedulePreferences {
   sleepHours?: number;
   /** The plan the user last added a task to — the new-task form's fallback guess (lib/taskGuess.ts). */
   lastTaskPlanId?: string;
+  /** Blocks whose automatic combine was undone, by `combineGroupKey` — never combined again (lib/combineDuplicates.ts). */
+  combineDeclined?: string[];
 }
 
 /**

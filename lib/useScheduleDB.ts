@@ -265,6 +265,13 @@ export function useScheduleDB() {
   const [schedule, setScheduleState] = useState<Schedule>(emptyEmpty());
   const [ready, setReady] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
+  /**
+   * The boot cloud pull has been absorbed (or there is no account to pull).
+   * Housekeeping that rewrites many records (lib/useCombineDuplicates.ts)
+   * waits for this, so it never acts on stale local data and overwrites
+   * newer work from another device.
+   */
+  const [synced, setSynced] = useState(false);
   const dbRef = useRef<IDBDatabase | null>(null);
   // Undo (Cmd+Z) support. scheduleRef always mirrors the latest `schedule` —
   // including updates that bypass `setSchedule` (cloud-merge, auto-miss,
@@ -303,6 +310,7 @@ export function useScheduleDB() {
     const activeUid = storageUid;
     if (writeTimer.current) clearTimeout(writeTimer.current);
     setReady(false);
+    setSynced(false);
     setIsFirstLaunch(false);
     // Do NOT reset loadedKeyRef here: while the new identity loads it must keep
     // pointing at the *previous* key so the write effect refuses to persist the
@@ -354,10 +362,12 @@ export function useScheduleDB() {
         }
         setReady(true);
         bootLog("LOCAL_DB_READY");
+        if (!activeUid) setSynced(true);
 
         if (activeUid) {
           const cloudResult = await mergeCloudIfNewer(activeUid, getLocalLastUpdated(activeUid));
           if (cancelled) return;
+          setSynced(true);
           const merged = cloudResult === "merged";
           // Deliberately no push here. Boot used to flush the local snapshot
           // whenever its clock looked ahead, and queue it even after a FAILED
@@ -715,5 +725,5 @@ export function useScheduleDB() {
     }
   }
 
-  return { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
 }

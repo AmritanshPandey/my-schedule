@@ -108,6 +108,12 @@ export function removeTaskSlot(
       .map((index) => (index > slotIndex ? index - 1 : index));
     const remainingSlots = slots.filter((_, index) => index !== slotIndex);
     const completed = nextCompletedIndices.length === remainingSlots.length;
+    const shift = (index: number) => (index > slotIndex ? index - 1 : index);
+    // Later times move down one; the deleted time's own records go with it.
+    const missedSlotIndices = task.missedSlotIndices?.filter((i) => i !== slotIndex).map(shift);
+    const completionHistory = task.completionHistory
+      ?.filter((e) => e.slotIndex !== slotIndex)
+      .map((e) => (e.slotIndex !== undefined && e.slotIndex > slotIndex ? { ...e, slotIndex: e.slotIndex - 1 } : e));
 
     return {
       ...prev,
@@ -119,6 +125,8 @@ export function removeTaskSlot(
             : {
                 ...withSlots({ ...item, slots: remainingSlots }),
                 completedSlotIndices: nextCompletedIndices,
+                ...(missedSlotIndices ? { missedSlotIndices } : {}),
+                ...(completionHistory ? { completionHistory } : {}),
                 completed,
                 completedAt: completed ? item.completedAt : undefined,
               }

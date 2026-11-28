@@ -123,3 +123,23 @@ test("a one-off copied to another date is still a separate task", () => {
   assert.notEqual(next.activities.wednesday[0].id, "once");
   assert.deepEqual(next.activities.wednesday[0].recurrence, { type: "once", dateISO: "2026-11-25" });
 });
+
+const { removeTaskSlot } = await import("@/packages/core/lib/taskMutations.ts");
+
+test("deleting one time keeps every other time's records on the right time", () => {
+  const s = empty();
+  s.activities.monday = [gym({
+    slots: [slot("06:00 AM", "07:00 AM"), slot("12:00 PM", "01:00 PM"), slot("06:00 PM", "07:00 PM")],
+    missedSlotIndices: [2],
+    completedSlotIndices: [0],
+    completionHistory: [
+      { id: "e0", taskId: "gym", completedAt: "2026-11-23T06:30:00", completionType: "slot", slotIndex: 0 },
+      { id: "e1", taskId: "gym", completedAt: "2026-11-23T12:30:00", completionType: "slot", slotIndex: 1 },
+      { id: "e2", taskId: "gym", completedAt: "2026-11-23T19:30:00", completionType: "missed", slotIndex: 2 },
+    ],
+  })];
+  const t = removeTaskSlot("gym", "monday", 1)(s).activities.monday[0];
+  assert.deepEqual(t.missedSlotIndices, [1]);
+  assert.deepEqual(t.completedSlotIndices, [0]);
+  assert.deepEqual(t.completionHistory.map((e) => [e.id, e.slotIndex]), [["e0", 0], ["e2", 1]]);
+});

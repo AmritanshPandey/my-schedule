@@ -392,7 +392,7 @@ export default function IOSScheduleApp() {
   bootLog(isIOSSafeMode() ? "IOS_SAFE_MODE_ENABLED" : "PHONE_SHELL_ENABLED");
   void isStandalonePWA();
 
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, undo } = useScheduleDB();
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
@@ -533,7 +533,7 @@ export default function IOSScheduleApp() {
   const notifyCombined = useCallback((message: string, onUndo: () => void) => {
     setToast({ message, actionLabel: "Undo", onAction: () => { onUndo(); setToast(null); } });
   }, [setToast]);
-  useCombineDuplicates(schedule, setSchedule, ready, notifyCombined);
+  useCombineDuplicates(schedule, setSchedule, ready && synced, notifyCombined);
   const [initialNoteId, setInitialNoteId] = useState<string | null>(null);
   const scheduleRef = useRef(schedule);
   scheduleRef.current = schedule;

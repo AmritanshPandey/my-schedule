@@ -844,7 +844,7 @@ export default function ScheduleApp() {
     void isStandalonePWA();
   }
   const { user, isGuest, authLoading } = useAuth();
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
@@ -1011,7 +1011,7 @@ export default function ScheduleApp() {
   // setToastMessage is a stable local function over a state setter.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useCombineDuplicates(schedule, setSchedule, ready, notifyCombined);
+  useCombineDuplicates(schedule, setSchedule, ready && synced, notifyCombined);
 
   function setToastMessage(next: string | ToastState | null) {
     setToastState(typeof next === "string" ? { message: next } : next);
