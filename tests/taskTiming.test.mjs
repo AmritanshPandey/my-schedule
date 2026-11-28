@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+function resolveWithTsFallback(url, context, nextResolve) {
+  try {
+    return nextResolve(url, context);
+  } catch {
+    try {
+      return nextResolve(`${url}.ts`, context);
+    } catch {
+      return nextResolve(`${url}.tsx`, context);
+    }
+  }
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const url = new URL(`../${specifier.slice(2)}`, import.meta.url).href;
+      return resolveWithTsFallback(url, context, nextResolve);
+    }
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL) {
+        const url = new URL(specifier, context.parentURL).href;
+        try {
+          return nextResolve(`${url}.ts`, context);
+        } catch {
+          return nextResolve(`${url}.tsx`, context);
+        }
+      }
+      throw error;
+    }
+  },
+});
+
+const { parseTaskTiming, formatTimingChip } = await import("@/packages/core/lib/taskTiming.ts");
+
+const ctx = { dayStartTime: "06:00 AM" };
+const time = (p) => p && [p.startTime, p.endTime];
+const MWF = ["monday", "wednesday", "friday"];
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+const ALL = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+test("a trailing time range sets the time and leaves the title", () => {
+  const p = parseTaskTiming("Gym 6-7am", ctx);
+  assert.equal(p.title, "Gym");
+  assert.deepEqual(time(p), ["06:00 AM", "07:00 AM"]);
+  assert.equal(p.matched, "6-7am");
+});
+
+test("ranges in every common form", () => {
+  assert.deepEqual(time(parseTaskTiming("Gym 6-7", ctx)), ["06:00 AM", "07:00 AM"]);
+  assert.deepEqual(time(parseTaskTiming("Read 9-5", ctx)), ["09:00 AM", "05:00 PM"]);
+  assert.deepEqual(time(parseTaskTiming("Swim 18:00-19:00", ctx)), ["06:00 PM", "07:00 PM"]);
+  assert.deepEqual(time(parseTaskTiming("Run 6pm-7:30pm", ctx)), ["06:00 PM", "07:30 PM"]);
+  assert.deepEqual(time(parseTaskTiming("Focus 9:30-10:15", ctx)), ["09:30 AM", "10:15 AM"]);
+});
+
+test("a bare range is read inside the user's waking day", () => {
+  assert.deepEqual(time(parseTaskTiming("Gym 6-7", { dayStartTime: "08:00 AM" })), ["06:00 PM", "07:00 PM"]);
+  // No preference: the day runs 6am–11pm.
+  assert.deepEqual(time(parseTaskTiming("Gym 6-7")), ["06:00 AM", "07:00 AM"]);
+});
+
+test("a time past midnight ends after it starts", () => {
+  assert.deepEqual(time(parseTaskTiming("Late 22-1", ctx)), ["10:00 PM", "01:00 AM"]);
+  assert.deepEqual(time(parseTaskTiming("Party 11pm-1am", ctx)), ["11:00 PM", "01:00 AM"]);
+});
+
+test("a start and a length", () => {
+  assert.deepEqual(time(parseTaskTiming("Gym 6am 45m", ctx)), ["06:00 AM", "06:45 AM"]);
+  assert.deepEqual(time(parseTaskTiming("Yoga 7pm for 1h", ctx)), ["07:00 PM", "08:00 PM"]);
+  assert.deepEqual(time(parseTaskTiming("Walk 7pm 90min", ctx)), ["07:00 PM", "08:30 PM"]);
+  assert.equal(parseTaskTiming("Yoga 7pm for 1h", ctx).title, "Yoga");
+});
+
+test("trailing day words set the days", () => {
+  assert.deepEqual(parseTaskTiming("Gym MWF", ctx).days, MWF);
+  assert.deepEqual(parseTaskTiming("Gym TTh", ctx).days, ["tuesday", "thursday"]);
+  assert.deepEqual(parseTaskTiming("Gym Mon Wed", ctx).days, ["monday", "wednesday"]);
+  assert.deepEqual(parseTaskTiming("Gym mon/wed", ctx).days, ["monday", "wednesday"]);
+  assert.deepEqual(parseTaskTiming("Standup weekdays", ctx).days, WEEKDAYS);
+  assert.deepEqual(parseTaskTiming("Reading weekends", ctx).days, ["saturday", "sunday"]);
+  assert.deepEqual(parseTaskTiming("Journal daily", ctx).days, ALL);
+  assert.deepEqual(parseTaskTiming("Stretch every day", ctx).days, ALL);
+  assert.equal(parseTaskTiming("Gym MWF", ctx).startTime, undefined);
+});
+
+test("time and days together, in either order", () => {
+  for (const s of ["Gym 6-7 MWF", "Gym MWF 6-7"]) {
+    const p = parseTaskTiming(s, ctx);
+    assert.equal(p.title, "Gym", s);
+    assert.deepEqual(time(p), ["06:00 AM", "07:00 AM"], s);
+    assert.deepEqual(p.days, MWF, s);
+  }
+});
+
+test("words in the middle of a title are never read", () => {
+  for (const s of ["Daily standup", "Weekend reading", "Read chapters 6-7 tonight", "Run 5k", "Gym M", "Gym F", "", "Daily"])
+    assert.equal(parseTaskTiming(s, ctx), null, s);
+});
+
+test("titles ending in numbers that aren't times stay untouched", () => {
+  for (const s of ["Week 1-2", "Sets 3-5", "Chapter 12", "Pages 10-20"]) assert.equal(parseTaskTiming(s, ctx), null, s);
+});
+
+test("the chip says what was understood", () => {
+  assert.equal(formatTimingChip(parseTaskTiming("Gym 6-7 MWF", ctx)), "6:00–7:00 AM · Mo We Fr");
+  assert.equal(formatTimingChip(parseTaskTiming("Gym MWF", ctx)), "Mo We Fr");
+  assert.equal(formatTimingChip(parseTaskTiming("Gym 6-7", ctx)), "6:00–7:00 AM");
+  assert.equal(formatTimingChip(parseTaskTiming("Late 22-1", ctx)), "10:00 PM–1:00 AM");
+  assert.equal(formatTimingChip(parseTaskTiming("Journal daily", ctx)), "Every day");
+});

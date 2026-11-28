@@ -1,0 +1,233 @@
+/**
+ * Times and days typed at the end of a task title: "Gym 6-7 MWF".
+ *
+ * Only one trailing run of time and day words is read, never words in the
+ * middle, so "Daily standup" and "Read chapters 6-7 tonight" stay titles. The
+ * caller shows what was understood (`formatTimingChip`) and removes the
+ * matched text from the title only when saving.
+ *
+ * Pure and React-free, so it is unit-testable directly.
+ */
+import type { DayKey } from "./scheduleConstants";
+import { DAYS } from "./scheduleConstants";
+import { inputToDisplayTime } from "./timeUtils";
+import { resolveWakingWindow } from "./timeline/sleepWindow";
+
+export interface ParsedTiming {
+  /** Title with the matched trailing text removed. Use this only when saving. */
+  title: string;
+  /** Display times ("06:00 AM"), in the format Task.startTime/endTime store. */
+  startTime?: string;
+  endTime?: string;
+  days?: DayKey[];
+  /** The exact substring matched, for showing and for restoring. */
+  matched: string;
+}
+
+export interface TimingContext {
+  dayStartTime?: string;
+  sleepHours?: number;
+}
+
+const DAY_MIN = 24 * 60;
+/** With no preference, a day runs 6am–11pm (spec). */
+const DEFAULT_WINDOW = { startMinutes: 6 * 60, endMinutes: 23 * 60 };
+/** A bare range read longer than this is a misreading, not a block. */
+const MAX_BLOCK_MINUTES = 12 * 60;
+
+/**
+ * Words after which a number range counts something ("Week 1-2", "Sets 3-5"),
+ * so the range is not a time.
+ */
+const COUNT_WORDS = new Set([
+  "week", "weeks", "wk", "set", "sets", "rep", "reps", "chapter", "chapters", "ch", "page", "pages", "pp", "p",
+  "lesson", "lessons", "unit", "units", "part", "parts", "level", "levels", "round", "rounds", "lap", "laps",
+  "mile", "miles", "km", "step", "steps", "episode", "episodes", "ep", "day", "days", "session", "sessions",
+  "module", "modules", "verse", "verses", "section", "sections", "problem", "problems", "q", "questions",
+]);
+
+const DAY_NAMES: Record<string, DayKey> = {
+  mon: "monday", monday: "monday",
+  tue: "tuesday", tues: "tuesday", tuesday: "tuesday",
+  wed: "wednesday", weds: "wednesday", wednesday: "wednesday",
+  thu: "thursday", thur: "thursday", thurs: "thursday", thursday: "thursday",
+  fri: "friday", friday: "friday",
+  sat: "saturday", saturday: "saturday",
+  sun: "sunday", sunday: "sunday",
+};
+const WEEKDAYS: DayKey[] = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+
+/** "MWF", "TTh", "MTuWThF": two or more day codes run together. */
+function compactDays(token: string): DayKey[] | null {
+  const codes: Array<[RegExp, DayKey]> = [
+    [/^th/i, "thursday"], [/^tu/i, "tuesday"], [/^sa/i, "saturday"], [/^su/i, "sunday"],
+    [/^m/i, "monday"], [/^t/i, "tuesday"], [/^w/i, "wednesday"], [/^f/i, "friday"],
+  ];
+  const out: DayKey[] = [];
+  let rest = token;
+  while (rest) {
+    const hit = codes.find(([re]) => re.test(rest));
+    if (!hit) return null;
+    out.push(hit[1]);
+    rest = rest.replace(hit[0], "");
+  }
+  return out.length >= 2 ? out : null;
+}
+
+function dayToken(token: string): DayKey[] | null {
+  const lower = token.toLowerCase();
+  if (lower === "weekdays") return WEEKDAYS;
+  if (lower === "weekends") return ["saturday", "sunday"];
+  if (lower === "daily") return [...DAYS];
+  const parts = lower.split(/[,/]/).filter(Boolean);
+  if (parts.length > 0 && parts.every((p) => p in DAY_NAMES)) return parts.map((p) => DAY_NAMES[p]);
+  return compactDays(token);
+}
+
+interface ClockParts { h: number; m: number; suffix?: "am" | "pm"; twentyFour: boolean }
+
+function clock(raw: string): ClockParts | null {
+  const m = raw.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?$/i);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  const suffix = m[3]?.toLowerCase() as "am" | "pm" | undefined;
+  if (min > 59 || h > 23 || (suffix && (h === 0 || h > 12))) return null;
+  return { h, m: min, suffix, twentyFour: !suffix && (h > 12 || h === 0 || /^0\d/.test(m[1])) };
+}
+
+/** Every 0–1439 minute reading of a clock, most likely first. */
+function readings(c: ClockParts, fallbackSuffix?: "am" | "pm"): number[] {
+  if (c.twentyFour) return [c.h * 60 + c.m];
+  const as = (suffix: "am" | "pm") => ((c.h % 12) + (suffix === "pm" ? 12 : 0)) * 60 + c.m;
+  if (c.suffix) return [as(c.suffix)];
+  if (fallbackSuffix) return [as(fallbackSuffix), as(fallbackSuffix === "am" ? "pm" : "am")];
+  return [as("am"), as("pm")];
+}
+
+function windowOf(ctx: TimingContext | undefined) {
+  if (!ctx?.dayStartTime) return DEFAULT_WINDOW;
+  const w = resolveWakingWindow(ctx.dayStartTime, ctx.sleepHours);
+  return { startMinutes: w.startMinutes, endMinutes: w.endMinutes };
+}
+
+/** Is a start (0–1439) inside the waking window, which may run past midnight? */
+function inWindow(start: number, win: { startMinutes: number; endMinutes: number }): boolean {
+  const s = start < win.startMinutes ? start + DAY_MIN : start;
+  return s >= win.startMinutes && s <= win.endMinutes;
+}
+
+const toInput = (min: number) => {
+  const m = ((min % DAY_MIN) + DAY_MIN) % DAY_MIN;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+function rangeToken(token: string, ctx: TimingContext | undefined): { start: number; end: number } | null {
+  const m = token.match(/^(\d{1,2}(?::\d{2})?(?:am|pm)?)[-–](\d{1,2}(?::\d{2})?(?:am|pm)?)$/i);
+  if (!m) return null;
+  const a = clock(m[1]);
+  const b = clock(m[2]);
+  if (!a || !b) return null;
+  const win = windowOf(ctx);
+  for (const start of readings(a, b.suffix)) {
+    if (!a.suffix && !a.twentyFour && !inWindow(start, win)) continue;
+    let best: number | null = null;
+    for (const endRaw of readings(b)) {
+      const end = endRaw <= start ? endRaw + DAY_MIN : endRaw;
+      if (end - start > MAX_BLOCK_MINUTES) continue;
+      if (best === null || end < best) best = end;
+    }
+    if (best !== null) return { start, end: best };
+  }
+  return null;
+}
+
+function lengthToken(token: string): number | null {
+  const m = token.toLowerCase().match(/^(?:(\d+)h(?:r|rs|our|ours)?)?(?:(\d+)(?:m|min|mins|minutes)?)?$/);
+  if (!m || (!m[1] && !m[2])) return null;
+  // A bare number ("45") is not a length; it needs its unit.
+  if (!m[1] && !/[a-z]$/.test(token.toLowerCase())) return null;
+  const mins = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
+  return mins > 0 && mins <= MAX_BLOCK_MINUTES ? mins : null;
+}
+
+function startToken(token: string): number | null {
+  const c = clock(token);
+  // A lone start needs to say which half of the day: "6am", "18:00".
+  if (!c || (!c.suffix && !c.twentyFour && !token.includes(":"))) return null;
+  return readings(c)[0];
+}
+
+export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTiming | null {
+  const tokens = title.trim().split(/\s+/).filter(Boolean);
+  let i = tokens.length;
+  let days: DayKey[] | undefined;
+  let range: { start: number; end: number } | undefined;
+
+  while (i > 1) {
+    const tok = tokens[i - 1];
+    const prev = tokens[i - 2];
+    const prevLower = prev?.toLowerCase();
+
+    if (!range) {
+      const r = rangeToken(tok, ctx);
+      if (r) {
+        if (COUNT_WORDS.has(prevLower ?? "")) break;
+        range = r;
+        i -= 1;
+        continue;
+      }
+      const len = lengthToken(tok);
+      if (len !== null && i > 2) {
+        const forWord = prevLower === "for";
+        const startAt = forWord ? tokens[i - 3] : prev;
+        const start = startAt && i - (forWord ? 3 : 2) >= 1 ? startToken(startAt) : null;
+        if (start !== null) {
+          range = { start, end: start + len };
+          i -= forWord ? 3 : 2;
+          continue;
+        }
+      }
+    }
+
+    if (tok.toLowerCase() === "day" && prevLower === "every" && i > 2) {
+      days = [...DAYS];
+      i -= 2;
+      continue;
+    }
+    const d = dayToken(tok);
+    if (d) {
+      days = [...new Set([...(days ?? []), ...d])];
+      i -= 1;
+      continue;
+    }
+    break;
+  }
+
+  if (i === tokens.length || i < 1) return null;
+  const kept = tokens.slice(0, i).join(" ").replace(/[\s,\-–]+$/, "");
+  if (!kept) return null;
+  return {
+    title: kept,
+    ...(range ? { startTime: inputToDisplayTime(toInput(range.start)), endTime: inputToDisplayTime(toInput(range.end)) } : {}),
+    ...(days ? { days: DAYS.filter((d) => days!.includes(d)) } : {}),
+    matched: tokens.slice(i).join(" "),
+  };
+}
+
+const SHORT: Record<DayKey, string> = {
+  monday: "Mo", tuesday: "Tu", wednesday: "We", thursday: "Th", friday: "Fr", saturday: "Sa", sunday: "Su",
+};
+
+/** "6:00–7:00 AM · Mo We Fr" */
+export function formatTimingChip(p: ParsedTiming): string {
+  const parts: string[] = [];
+  if (p.startTime && p.endTime) {
+    const unpad = (t: string) => t.replace(/^0(\d)/, "$1");
+    const [s, sSuf] = unpad(p.startTime).split(" ");
+    const [e, eSuf] = unpad(p.endTime).split(" ");
+    parts.push(sSuf === eSuf ? `${s}–${e} ${eSuf}` : `${s} ${sSuf}–${e} ${eSuf}`);
+  }
+  if (p.days?.length) parts.push(p.days.length === 7 ? "Every day" : p.days.map((d) => SHORT[d]).join(" "));
+  return parts.join(" · ");
+}
