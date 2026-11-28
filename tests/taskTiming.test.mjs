@@ -114,3 +114,13 @@ test("the chip says what was understood", () => {
   assert.equal(formatTimingChip(parseTaskTiming("Late 22-1", ctx)), "10:00 PM–1:00 AM");
   assert.equal(formatTimingChip(parseTaskTiming("Journal daily", ctx)), "Every day");
 });
+
+test("more counting words and acronyms stay in the title", () => {
+  for (const s of ["Read Psalm 5-7", "Read ch. 3-4", "Study for SAT", "Read The Sun", "Prep for the SAT"]) assert.equal(parseTaskTiming(s, ctx), null, s);
+});
+
+test("a trailing 'at', 'from' or '@' goes with the time", () => {
+  assert.equal(parseTaskTiming("Meet at 7-8pm", ctx).title, "Meet");
+  assert.equal(parseTaskTiming("Gym from 6-7", ctx).title, "Gym");
+  assert.equal(parseTaskTiming("Call @ 6pm 30m", ctx).title, "Call");
+});

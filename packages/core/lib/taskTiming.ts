@@ -44,6 +44,7 @@ const COUNT_WORDS = new Set([
   "lesson", "lessons", "unit", "units", "part", "parts", "level", "levels", "round", "rounds", "lap", "laps",
   "mile", "miles", "km", "step", "steps", "episode", "episodes", "ep", "day", "days", "session", "sessions",
   "module", "modules", "verse", "verses", "section", "sections", "problem", "problems", "q", "questions",
+  "psalm", "psalms", "act", "scene", "book", "books", "song", "songs", "track", "tracks", "unit", "lecture", "lectures",
 ]);
 
 const DAY_NAMES: Record<string, DayKey> = {
@@ -72,6 +73,11 @@ function compactDays(token: string): DayKey[] | null {
     rest = rest.replace(hit[0], "");
   }
   return out.length >= 2 ? out : null;
+}
+
+/** A single day name ("Sat", "Sunday"), as opposed to a run like "MWF". */
+function d1(token: string): boolean {
+  return token.toLowerCase() in DAY_NAMES;
 }
 
 function dayToken(token: string): DayKey[] | null {
@@ -172,7 +178,7 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
     if (!range) {
       const r = rangeToken(tok, ctx);
       if (r) {
-        if (COUNT_WORDS.has(prevLower ?? "")) break;
+        if (COUNT_WORDS.has((prevLower ?? "").replace(/\.$/, ""))) break;
         range = r;
         i -= 1;
         continue;
@@ -195,6 +201,9 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
       i -= 2;
       continue;
     }
+    // "SAT", "SUN" in capitals are acronyms; "the Sun", "for Wednesday's…" are words.
+    const lone = d1(tok);
+    if (lone && (/^[A-Z]{3}$/.test(tok) || ["the", "for", "a", "an"].includes(prevLower ?? ""))) break;
     const d = dayToken(tok);
     if (d) {
       days = [...new Set([...(days ?? []), ...d])];
@@ -205,6 +214,8 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
   }
 
   if (i === tokens.length || i < 1) return null;
+  // "Meet at 7-8": the connecting word belongs with the time, not the title.
+  while (i > 1 && ["at", "from", "@", "on"].includes(tokens[i - 1].toLowerCase())) i -= 1;
   const kept = tokens.slice(0, i).join(" ").replace(/[\s,\-–]+$/, "");
   if (!kept) return null;
   return {

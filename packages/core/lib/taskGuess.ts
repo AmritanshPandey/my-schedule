@@ -25,6 +25,9 @@ export interface TaskGuess {
   categoryId?: string;
   days?: DayKey[];
   slots?: TaskSlot[];
+  /** A matched block's own times per day; `uniform` when every day has the same. */
+  perDaySlots?: Partial<Record<DayKey, TaskSlot[]>>;
+  uniform?: boolean;
   subtasks?: ScheduleEntry[];
   source: "match" | "similar" | "last-plan" | "default";
 }
@@ -80,6 +83,8 @@ export function guessTaskDefaults(schedule: Schedule, title: string, todayISO: s
       categoryId: task.categoryId,
       days: match.days,
       slots: match.perDaySlots[match.days[0]],
+      perDaySlots: match.perDaySlots,
+      uniform: new Set(match.days.map((d) => JSON.stringify(match.perDaySlots[d]))).size <= 1,
       subtasks: task.subtasks,
       source: "match",
     };

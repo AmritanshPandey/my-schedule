@@ -128,3 +128,14 @@ test("the last plan added to survives loading; junk doesn't", () => {
   assert.equal(migrate({ ...base, preferences: { lastTaskPlanId: "p1" } }).preferences.lastTaskPlanId, "p1");
   assert.equal(migrate({ ...base, preferences: { lastTaskPlanId: 5 } }).preferences.lastTaskPlanId, undefined);
 });
+
+test("a block with different times on different days lends each day its own time", () => {
+  const s = sched([["monday", t()], ["wednesday", t({ startTime: "07:00 AM", endTime: "08:00 AM" })]]);
+  const g = guessTaskDefaults(s, "Gym", TODAY);
+  assert.deepEqual(g.perDaySlots, {
+    monday: [{ startTime: "06:00 AM", endTime: "07:00 AM" }],
+    wednesday: [{ startTime: "07:00 AM", endTime: "08:00 AM" }],
+  });
+  assert.equal(g.uniform, false);
+  assert.equal(guessTaskDefaults(sched([["monday", t()], ["friday", t()]]), "Gym", TODAY).uniform, true);
+});

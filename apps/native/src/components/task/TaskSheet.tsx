@@ -256,7 +256,7 @@ export function TaskSheet({
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
   /** What guessed fields held before the first guess, so a title that stops matching puts them back. */
-  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[] } | null>(null);
+  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] } | null>(null);
   const [settledTitle, setSettledTitle] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [addSlots, setAddSlots] = useState<EditableSlot[]>([{ startTime: '', endTime: '' }]);
@@ -786,14 +786,19 @@ export function TaskSheet({
         if (before.fields.has('plan') && !touched.has('plan')) setPlanId(before.planId);
         if (before.fields.has('category') && !touched.has('category')) setCategoryId(before.categoryId);
         if (before.fields.has('days') && !touched.has('days') && !timing?.parsed.days) setRepeatDays(before.days);
-        if (before.fields.has('time') && !touched.has('time') && !timing?.parsed.startTime) setSlots(before.slots);
+        if (before.fields.has('time') && !touched.has('time') && !timing?.parsed.startTime) {
+          setSlots(before.slots);
+          setSameEveryDay(before.same);
+          setPerDaySlots(before.perDay);
+        }
+        if (before.list) setSubtasks((cur) => (cur === before.list ? [] : cur));
         guessBeforeRef.current = null;
       }
       setGuessNote(null);
       return;
     }
     if (!guessBeforeRef.current) {
-      guessBeforeRef.current = { fields: new Set(), planId, categoryId, days: repeatDays, slots };
+      guessBeforeRef.current = { fields: new Set(), planId, categoryId, days: repeatDays, slots, same: sameEveryDay, perDay: perDaySlots };
     }
     const applying = guessBeforeRef.current.fields;
     // Days and time come only from an exact match: a weaker guess hands back
@@ -801,7 +806,16 @@ export function TaskSheet({
     if (guess.source !== 'match') {
       const before = guessBeforeRef.current;
       if (applying.has('days') && !touched.has('days') && !timing?.parsed.days) setRepeatDays(before.days);
-      if (applying.has('time') && !touched.has('time') && !timing?.parsed.startTime) setSlots(before.slots);
+      if (applying.has('time') && !touched.has('time') && !timing?.parsed.startTime) {
+        setSlots(before.slots);
+        setSameEveryDay(before.same);
+        setPerDaySlots(before.perDay);
+      }
+      if (before.list) {
+        const guessedList = before.list;
+        setSubtasks((cur) => (cur === guessedList ? [] : cur));
+        before.list = undefined;
+      }
       applying.delete('days');
       applying.delete('time');
     }
@@ -811,7 +825,9 @@ export function TaskSheet({
       applying.add('plan');
       applied = true;
     }
-    if (!touched.has('category')) {
+    // A guessed category comes with its plan: never against a pinned or hand-picked plan.
+    const planGuessed = !!guess.planId && !initialPlanId && !touched.has('plan');
+    if (!touched.has('category') && (planGuessed || !guess.planId || guess.planId === planId)) {
       const category = guess.source === 'last-plan'
         ? categories.find((c) => c.icon === plans.find((p) => p.id === guess.planId)?.emoji)?.id ?? ''
         : guess.categoryId ?? '';
@@ -828,12 +844,23 @@ export function TaskSheet({
         applied = true;
       }
       if (guess.slots?.length && !initialStartTime && !touched.has('time') && !timing?.parsed.startTime) {
-        setSameEveryDay(true);
-        setSlots(toInputSlots({ startTime: guess.slots[0].startTime, endTime: guess.slots[0].endTime, slots: guess.slots }));
+        const asInput = (list: TaskSlot[]) => toInputSlots({ startTime: list[0].startTime, endTime: list[0].endTime, slots: list });
+        setSlots(asInput(guess.slots));
+        if (guess.uniform === false && guess.perDaySlots) {
+          // Different times on different days: carry each day's own.
+          setSameEveryDay(false);
+          setPerDaySlots(Object.fromEntries(Object.entries(guess.perDaySlots).map(([d, list]) => [d, asInput(list!)])));
+        } else {
+          setSameEveryDay(true);
+        }
         applying.add('time');
         applied = true;
       }
-      if (guess.subtasks?.length && subtasks.length === 0) setSubtasks(guess.subtasks.map(entryToSubtaskDraft));
+      if (guess.subtasks?.length && subtasks.length === 0) {
+        const list = guess.subtasks.map(entryToSubtaskDraft);
+        setSubtasks(list);
+        guessBeforeRef.current.list = list;
+      }
     }
     if (applied) {
       setGuessNote(
@@ -841,6 +868,8 @@ export function TaskSheet({
           : guess.source === 'similar' ? 'Plan and category suggested from a similar block'
             : 'Suggested: the plan you last added to',
       );
+    } else {
+      setGuessNote(null);
     }
   }, [settledTitle]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -861,7 +890,9 @@ export function TaskSheet({
     const time = (slot: TaskSlot) => formatTimingChip({ title: '', matched: '', ...slot });
     if (newDays.length === 0) {
       if (!onOpenTask) return null;
-      const first = match.perDaySlots[match.days[0]]?.[0];
+      // A block with different times per day is named by its days alone.
+      const sameTimes = new Set(match.days.map((d) => JSON.stringify(match.perDaySlots[d]))).size <= 1;
+      const first = sameTimes ? match.perDaySlots[match.days[0]]?.[0] : undefined;
       const runs = formatTimingChip({ title: '', matched: '', days: match.days });
       return { message: `${name} already runs ${runs}${first ? ` ${time(first)}` : ''}.`, actionLabel: 'Open it', onAction: () => onOpenTask(match.task) };
     }
