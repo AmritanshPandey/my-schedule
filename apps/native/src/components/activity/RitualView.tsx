@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { trackingStartOf, type TrackingScope } from "@planr/core/lib/vacation";
 import { Dimensions, Modal, Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import {
@@ -58,8 +59,10 @@ const BUCKET_ICONS: Record<RitualTimeBucketKey, TablerIcon> = {
 
 const SEVENTH = `${100 / 7}%` as const;
 
-function appliesToDay(ritual: Ritual, dateISO: string, trackingStart?: string): boolean {
-  return ritualScheduledOnDate(ritual, dateISO, trackingStart);
+function appliesToDay(ritual: Ritual, dateISO: string, trackingStart?: TrackingScope): boolean {
+  // Listing ignores breaks — a routine still shows on a day off; only its
+  // stats skip the day.
+  return ritualScheduledOnDate(ritual, dateISO, trackingStartOf(trackingStart));
 }
 
 // The web's `pt-4 first:pt-1` — each header is the first child of its own
@@ -287,7 +290,7 @@ interface RitualViewProps {
   rituals: Ritual[];
   ritualCompletions: RitualCompletion[];
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   /** Mark a routine done for a day, rated 1–100 for how closely it was followed. */
   onMarkDone: (ritualId: string, dateISO: string, followed: number) => void;
   onUnmarkDone: (ritualId: string, dateISO: string) => void;

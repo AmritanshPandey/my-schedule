@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackingStartOf, type TrackingScope } from "@planr/core/lib/vacation";
 import { Pressable, View } from 'react-native';
 import { IconChevronRight, IconFlame } from '@tabler/icons-react-native';
 import type { Ritual, RitualCompletion } from '@planr/core/lib/scheduleTypes';
@@ -20,7 +21,7 @@ interface RoutineRowProps {
   ritualCompletions: RitualCompletion[];
   selectedDateISO: string;
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   /** Mark the day done, rated 1–100 (100 when the user doesn't say). */
   onMarkDone: (ritualId: string, dateISO: string, followed: number) => void;
   onUnmarkDone: (ritualId: string, dateISO: string) => void;
@@ -52,7 +53,7 @@ export default function RoutineRow({
   const entries = entriesForRitualDate(ritualCompletions, ritual.id, selectedDateISO);
   const progress = ritualDayProgress(ritual, entries);
   const done = progress.complete;
-  const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStart);
+  const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStartOf(trackingStart));
   const missed = selectedDateISO < todayISO() && scheduled && !done;
   const { streak, timesDone } = calculateRitualStats(ritual, ritualCompletions, selectedDateISO, trackingStart);
 

@@ -13,6 +13,7 @@
  * Pure and React-free so it can be unit-tested directly.
  */
 
+import { isOffTracking, trackingScope } from "./vacation";
 import type { Milestone, Plan, Ritual, Schedule, Task, DayKey } from "./scheduleTypes";
 import { isPlanRunning } from "./planLifecycle";
 import { DAYS } from "./scheduleConstants";
@@ -123,7 +124,7 @@ export function selectNeedsAttention(
 
   // ── Rituals whose run ends tonight unless acted on ───────────────────────
   const yesterdayISO = shiftISO(todayISO, -1);
-  const trackingStart = schedule.preferences?.startDate;
+  const trackingStart = trackingScope(schedule.preferences);
   const atRiskRituals: AtRiskRitual[] = (schedule.rituals ?? [])
     .filter((r) => {
       const dueToday = ritualScheduledOnDate(r, todayISO, trackingStart);
@@ -237,7 +238,7 @@ export function selectNeedsAttention(
         if (event.completionType !== "missed" || event.subtaskId) continue;
         const dateISO = localISODate(new Date(event.completedAt));
         if (dateISO >= todayISO || dateISO < cutoff) continue;
-        if (trackingStart && dateISO < trackingStart) continue;
+        if (isOffTracking(trackingStart, dateISO)) continue;
         // A recurring task shares one id across weekday buckets, so the same
         // event would otherwise be counted once per bucket it appears in.
         if (isPaused(task.planId)) continue;

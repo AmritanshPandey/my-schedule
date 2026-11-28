@@ -51,6 +51,13 @@ export interface Schedule {
   activities?: Partial<Record<DayKey, Task[]>>;
   rituals?: Ritual[];
   ritualCompletions?: { ritualId: string; date: string }[];
+  /** Vacation mode (mirrors packages/core/lib/vacation.ts): inclusive ranges. */
+  preferences?: { vacations?: { startISO: string; endISO: string }[] };
+}
+
+/** Mirrors packages/core/lib/vacation.ts `isOnVacation`. */
+export function isOnVacation(schedule: Schedule, dateISO: string): boolean {
+  return (schedule.preferences?.vacations ?? []).some((v) => v.startISO <= dateISO && dateISO <= v.endISO);
 }
 
 export interface DueReminder {
@@ -165,6 +172,8 @@ export function computeDueReminders(
 ): DueReminder[] {
   if (!settings.enabled) return [];
   const { dateISO, minutes: nowMin } = localNow(tz, now);
+  // Vacation mode: a day off is silent, in the user's own local day.
+  if (isOnVacation(schedule, dateISO)) return [];
   const dayKey = weekdayOf(dateISO);
   const inWindow = (min: number) => min <= nowMin && nowMin - min < windowMinutes;
   const out: DueReminder[] = [];

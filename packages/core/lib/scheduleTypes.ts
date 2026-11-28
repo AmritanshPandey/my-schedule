@@ -731,6 +731,19 @@ export interface SchedulePreferences {
    * clamped to [MIN_SLEEP_HOURS, MAX_SLEEP_HOURS]. Unset = DEFAULT_SLEEP_HOURS.
    */
   sleepHours?: number;
+  /**
+   * Vacation mode: dated breaks (inclusive, sorted, non-overlapping) on which
+   * nothing is expected — no misses, no streak breaks, no reminders. See
+   * lib/vacation.ts.
+   */
+  vacations?: VacationRange[];
+}
+
+/** One stretch of time off. Both ends inclusive, "YYYY-MM-DD". */
+export interface VacationRange {
+  id: string;
+  startISO: string;
+  endISO: string;
 }
 
 /**

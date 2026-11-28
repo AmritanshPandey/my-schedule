@@ -16,6 +16,7 @@ import {
   IconChevronRight,
   IconClockExclamation,
   IconFlag,
+  IconBeach,
   IconFlame,
   IconListCheck,
   IconPlus,
@@ -81,6 +82,19 @@ function CardTitle({ icon, title, trailing }: { icon?: TablerIcon; title: string
 // ── Hero ────────────────────────────────────────────────────────────────────
 
 function StreakBadge({ streak }: { streak: ExecutionStreak }) {
+  if (streak.onBreak) {
+    const held = streak.streak > 0 ? ` · ${streak.streak} held` : '';
+    return (
+      <View
+        accessible
+        accessibilityLabel={`On break${streak.streak > 0 ? `, ${streak.streak}-day streak held` : ''}`}
+        className="flex-shrink-0 flex-row items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 dark:bg-sky-400/10"
+      >
+        <Icon icon={IconBeach} size={18} strokeWidth={2} className="text-sky-800 dark:text-sky-200" />
+        <Text className="text-[14px] font-semibold text-sky-800 dark:text-sky-200">On break{held}</Text>
+      </View>
+    );
+  }
   if (streak.streak <= 0) return null;
   return (
     // The gradient fills behind a plain row: as the sizing container itself it

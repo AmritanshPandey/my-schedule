@@ -27,6 +27,7 @@
  * Pure and React-free, so it is unit-testable directly.
  */
 
+import { trackingScope, trackingStartOf } from "./vacation";
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { isPlanRunning } from "./planLifecycle";
@@ -136,7 +137,7 @@ export function computeSlotReliability(
 ): SlotReliability {
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
   const byDay = uniqueTasksByDay(schedule);
-  const trackingStart = schedule.preferences?.startDate;
+  const trackingStart = trackingScope(schedule.preferences);
   const todayISO = localISODate(now);
 
   const byBand = Object.fromEntries(
@@ -152,7 +153,7 @@ export function computeSlotReliability(
   // unfinished morning task as a failure at 9am would be wrong.
   for (let i = 1; i <= lookbackDays; i++) {
     const dateISO = addDaysToISO(todayISO, -i);
-    if (trackingStart && dateISO < trackingStart) break;
+    if (trackingStartOf(trackingStart) && dateISO < trackingStartOf(trackingStart)!) break;
     const weekday = DAYS[(new Date(`${dateISO}T12:00:00`).getDay() + 6) % 7] as DayKey;
 
     for (const task of byDay.get(weekday) ?? []) {

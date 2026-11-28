@@ -27,6 +27,7 @@ import { setStoredThemePreference } from '../storage/themeStore';
 import CategoryManager from './category/CategoryManager';
 import BackupRows from './settings/BackupRows';
 import RemindersRows from './settings/RemindersRows';
+import TimeOffRows from './settings/TimeOffRows';
 import HealthRows from './settings/HealthRows';
 import { isHealthAvailable } from '../lib/health';
 import ConfirmSheet from './ui/ConfirmSheet';
@@ -548,6 +549,13 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
                   className="w-full"
                 />
               </View>
+            </Card>
+          </View>
+
+          <View>
+            <SectionLabel>Time off</SectionLabel>
+            <Card>
+              <TimeOffRows schedule={schedule} setSchedule={setSchedule} />
             </Card>
           </View>
 

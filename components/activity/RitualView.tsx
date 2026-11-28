@@ -1,5 +1,6 @@
 "use client";
 
+import { trackingStartOf, type TrackingScope } from "@/lib/vacation";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import {
@@ -52,8 +53,10 @@ const BUCKET_ICONS: Record<RitualTimeBucketKey, ComponentType<{ size?: number; s
   anytime: IconInfinity,
 };
 
-function appliesToDay(ritual: Ritual, dateISO: string, trackingStart?: string): boolean {
-  return ritualScheduledOnDate(ritual, dateISO, trackingStart);
+function appliesToDay(ritual: Ritual, dateISO: string, trackingStart?: TrackingScope): boolean {
+  // Listing ignores breaks — a routine still shows on a day off; only its
+  // stats skip the day.
+  return ritualScheduledOnDate(ritual, dateISO, trackingStartOf(trackingStart));
 }
 
 const VIEW_OPTIONS = [
@@ -290,7 +293,7 @@ interface RitualViewProps {
   rituals: Ritual[];
   ritualCompletions: RitualCompletion[];
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   /** Mark a routine done for a day, rated 1–100 for how closely it was followed. */
   onMarkDone: (ritualId: string, dateISO: string, followed: number) => void;
   onUnmarkDone: (ritualId: string, dateISO: string) => void;

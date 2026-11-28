@@ -11,6 +11,7 @@ import { getSlots } from "./taskMutations";
 import { isTrackedTask } from "./taskCompletion";
 import { parseTimeToMinutes, formatDisplayTime } from "./timeUtils";
 import { localISODate } from "./dateUtils";
+import { isOnVacation } from "./vacation";
 import { isRitualDayComplete } from "./consistency/ritualDayStatus";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { headline, sessionsForDate } from "./sessions";
@@ -96,6 +97,8 @@ export function collectRemindersFor(
   if (!settings.enabled) return [];
 
   const todayISO = localISODate(now);
+  // Vacation mode: a day off is silent — no task, routine or nudge reminders.
+  if (isOnVacation(schedule.preferences?.vacations, todayISO)) return [];
   const dayKey = JS_TO_DAYKEY[now.getDay()];
   const nowMs = now.getTime();
   const earliestMs = nowMs - graceMs;

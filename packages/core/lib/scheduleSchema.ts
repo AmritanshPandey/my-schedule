@@ -397,6 +397,7 @@ const preferences = z.object({
   acknowledgedMisses: z.array(z.string()).optional(),
   acknowledgedAttention: z.array(z.string()).optional(),
   sleepHours: z.number().finite().optional(),
+  vacations: z.array(z.object({ id: nonEmptyId, startISO: isoDate, endISO: isoDate }).passthrough()).optional(),
 }).passthrough();
 
 export const ScheduleSchema = z.object({

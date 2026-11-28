@@ -12,6 +12,7 @@
  * Mounted `dynamic(..., { ssr: false })` by both shells, matching
  * TaskDetailView — this reads `window`/IndexedDB-backed state.
  */
+import { type TrackingScope } from "@/lib/vacation";
 import { useMemo, useState } from "react";
 import { IconEdit, IconTrash, IconCheck, IconPlus, IconMinus, IconFlame, IconTrophy, IconX } from "@tabler/icons-react";
 import type { Milestone, Ritual, RitualCompletion } from "@/lib/useScheduleDB";
@@ -37,7 +38,7 @@ interface RoutineDetailViewProps {
   ritual: Ritual;
   ritualCompletions: RitualCompletion[];
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   onBack: () => void;
   /** Mark today done, rated 1–100 for how closely it was followed. */
   onMarkDone: (followed: number) => void;

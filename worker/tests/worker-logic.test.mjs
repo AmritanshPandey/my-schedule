@@ -110,3 +110,12 @@ test("worker: 'ending soon' fires 5 minutes before the end, only when on", () =>
   assert.equal(due({ endingSoon: true }, "07:55")[0]?.tag, "planr-task-end-t1-2026-09-21-0");
   assert.equal(due({}, "07:55").length, 0);
 });
+
+// ── Vacation mode (mirrors packages/core/lib/vacation.ts) ──────────────────
+
+test("worker: nothing fires on a vacation day, in the user's local date", () => {
+  const sched = { ...leadSchedule(), preferences: { vacations: [{ id: "v", startISO: "2026-09-20", endISO: "2026-09-22" }] } };
+  assert.deepEqual(computeDueReminders(sched, SETTINGS, "UTC", new Date("2026-09-21T07:00:00Z")), []);
+  const after = { ...leadSchedule(), preferences: { vacations: [{ id: "v", startISO: "2026-09-14", endISO: "2026-09-20" }] } };
+  assert.equal(computeDueReminders(after, SETTINGS, "UTC", new Date("2026-09-21T07:00:00Z")).length, 1);
+});

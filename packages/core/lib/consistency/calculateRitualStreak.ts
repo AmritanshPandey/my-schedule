@@ -9,6 +9,7 @@
  * unchecked-today grace.
  */
 
+import { isOffTracking, type TrackingScope } from "../vacation";
 import type { DayKey, Ritual, RitualCompletion } from "../scheduleTypes";
 import { localISODate, todayISO } from "../dateUtils";
 import { isRitualDayComplete, ritualDayProgress } from "./ritualDayStatus";
@@ -55,9 +56,10 @@ export function ritualScheduledOnDate(
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate)
    *  — a schedule-wide floor. Optional and checked first so every existing
    *  call site keeps compiling and behaving identically until updated. */
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): boolean {
-  if (trackingStart && dateISO < trackingStart) return false;
+  // Before tracking starts, or on a vacation day: not scheduled.
+  if (isOffTracking(trackingStart, dateISO)) return false;
   const recurrence = ritual.recurrence;
   if (recurrence?.kind === "interval" && recurrence.intervalDays && recurrence.intervalDays >= 2 && recurrence.anchorDate) {
     const diff = dayDiff(recurrence.anchorDate, dateISO);
@@ -114,7 +116,7 @@ export function calculateRitualStats(
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate)
    *  — days before this were never "scheduled", so they can't start or break
    *  a streak, and don't count toward adherence. */
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): RitualStats {
   const byDate = groupByDate(ritual, completions);
   const completeOn = (iso: string) => isRitualDayComplete(ritual, byDate.get(iso) ?? []);
@@ -179,7 +181,7 @@ export function calculateBestStreak(
   ritual: Ritual,
   completions: RitualCompletion[],
   uptoISO: string = todayISO(),
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): number {
   const byDate = groupByDate(ritual, completions);
   const completeOn = (iso: string) => isRitualDayComplete(ritual, byDate.get(iso) ?? []);

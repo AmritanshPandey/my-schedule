@@ -5,6 +5,7 @@
  * buildCalendarDays shape: only in-month days, no adjacent-month filler —
  * the component adds leading blank cells itself from `firstDow`.
  */
+import type { TrackingScope } from "../vacation";
 import type { Ritual, RitualCompletion } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
 import { ritualScheduledOnDate } from "../ritualRecurrence";
@@ -25,7 +26,7 @@ export function buildRitualMonthDays(
   year: number,
   month: number,
   today: string,
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): RitualCalendarDay[] {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const byDate = new Map<string, RitualCompletion[]>();
@@ -63,7 +64,7 @@ export function buildAllRoutinesMonthDays(
   year: number,
   month: number,
   today: string,
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): RitualCalendarDay[] {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const byRitualDate = new Map<string, RitualCompletion[]>();

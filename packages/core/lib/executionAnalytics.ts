@@ -18,6 +18,7 @@
  *   week is measured against today's task set. This is the one approximation.
  */
 
+import { trackingScope } from "./vacation";
 import type { Schedule } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
@@ -73,6 +74,8 @@ export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: D
   // Settings → Tracking → "Tracking starts": nothing before it counts — not
   // its scheduled days, and not done or missed events dated before it.
   const trackingStart = schedule.preferences?.startDate;
+  // Vacation days expected nothing, so they add nothing to "scheduled".
+  const scope = trackingScope(schedule.preferences);
 
   // Scheduled occurrences in a week = sum over that week's 7 dates of the tasks
   // due on each (honors skips + recurrence intervals/one-off, so a biweekly task
@@ -84,7 +87,7 @@ export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: D
       d.setDate(mon.getDate() + di);
       const dateISO = localISODate(d);
       for (const task of schedule.activities[DAYS[di]] ?? []) {
-        if (isTaskScheduledOn(task, dateISO, true, trackingStart) && isTrackedTask(task)) count++;
+        if (isTaskScheduledOn(task, dateISO, true, scope) && isTrackedTask(task)) count++;
       }
     }
     return count;

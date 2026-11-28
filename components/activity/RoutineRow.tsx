@@ -9,6 +9,7 @@
  * stays at 100%. A routine is there to keep you on track, not to grade you,
  * so the rating never decides whether the day counts.
  */
+import { trackingStartOf, type TrackingScope } from "@/lib/vacation";
 import { useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { IconChevronRight, IconFlame, IconTrash } from "@tabler/icons-react";
@@ -30,7 +31,7 @@ interface RoutineRowProps {
   ritualCompletions: RitualCompletion[];
   selectedDateISO: string;
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   /** Mark the day done, rated 1–100 (100 when the user doesn't say). */
   onMarkDone: (ritualId: string, dateISO: string, followed: number) => void;
   onUnmarkDone: (ritualId: string, dateISO: string) => void;
@@ -52,7 +53,7 @@ export default function RoutineRow({
   const entries = entriesForRitualDate(ritualCompletions, ritual.id, selectedDateISO);
   const progress = ritualDayProgress(ritual, entries);
   const done = progress.complete;
-  const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStart);
+  const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStartOf(trackingStart));
   const missed = selectedDateISO < todayISO() && scheduled && !done;
   const { streak, timesDone } = calculateRitualStats(ritual, ritualCompletions, selectedDateISO, trackingStart);
 

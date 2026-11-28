@@ -13,6 +13,7 @@
  * Pure and React-free so it can be unit-tested directly.
  */
 
+import { isOffTracking, trackingScope } from "./vacation";
 import type { DayKey, Milestone, Plan, Ritual, Schedule, Session, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { addDaysToISO, localISODate } from "./dateUtils";
@@ -271,7 +272,7 @@ export const WEEK_VERDICT_LABEL: Record<WeekVerdict, string> = {
 
 export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStatus {
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
-  const trackingStart = schedule.preferences?.startDate;
+  const trackingStart = trackingScope(schedule.preferences);
   const todayIdx = new Date(`${todayISO}T00:00:00`).getDay();
   const monday = addDaysToISO(todayISO, -((todayIdx + 6) % 7));
 
@@ -279,8 +280,9 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     // Commitments never count. This keeps the desktop week bar's long-standing
     // occurrence behaviour (no isTaskScheduledOn) so no existing number moves.
     const dateISO = addDaysToISO(monday, i);
-    // A day before the tracking start isn't part of the record at all.
-    const tracked = !trackingStart || dateISO >= trackingStart;
+    // A day before the tracking start, or on a vacation, isn't part of the
+    // record at all.
+    const tracked = !isOffTracking(trackingStart, dateISO);
     const tasks = tracked ? (schedule.activities[day] ?? []).filter(isTrackedTask) : [];
     const isToday = dateISO === todayISO;
     const eventOn = (task: Task, type: "task" | "missed") =>
@@ -323,7 +325,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   for (const { dateISO } of days) {
     if (dateISO > todayISO) continue;
     const scheduled = (schedule.rituals ?? []).filter((ritual) =>
-      ritualScheduledOnDate(ritual, dateISO, schedule.preferences?.startDate),
+      ritualScheduledOnDate(ritual, dateISO, trackingScope(schedule.preferences)),
     );
     routinesDue += scheduled.length;
     // trackingType-aware: a half-logged quantity routine is not done.
@@ -559,7 +561,7 @@ export interface TodayRoutineRow {
 /** The routines due today, open ones first, in their saved order otherwise. */
 export function selectTodayRoutines(schedule: Schedule, todayISO: string): { rows: TodayRoutineRow[]; done: number; total: number } {
   const rituals = (schedule.rituals ?? []).filter((ritual) =>
-    ritualScheduledOnDate(ritual, todayISO, schedule.preferences?.startDate),
+    ritualScheduledOnDate(ritual, todayISO, trackingScope(schedule.preferences)),
   );
   const doneIds = completedRitualIdsOn(schedule.rituals ?? [], schedule.ritualCompletions ?? [], todayISO);
   const rows = rituals
@@ -624,7 +626,7 @@ export function selectRoutineConsistency(schedule: Schedule, todayISO: string): 
     let due = 0;
     let done = 0;
     const days = dates.map((dateISO): RoutineDayMark => {
-      if (!ritualScheduledOnDate(ritual, dateISO, schedule.preferences?.startDate)) return "off";
+      if (!ritualScheduledOnDate(ritual, dateISO, trackingScope(schedule.preferences))) return "off";
       if (dateISO > todayISO) return "future";
       const isDone = doneByDate.get(dateISO)!.has(ritual.id);
       // Today isn't missed until it's over.

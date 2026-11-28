@@ -46,6 +46,7 @@ import { normalizeDayStartTime } from "./timeline/displayWindow";
 import { MIN_SLEEP_HOURS, MAX_SLEEP_HOURS } from "./timeline/sleepWindow";
 import { normalizeTasks, entryToTask, resetStaleCompletions } from "./scheduleNormalize";
 import { applyAutoMissed } from "./consistency/autoMiss";
+import { normalizeVacations } from "./vacation";
 import { CategoryRegistry } from "./taskCategories";
 import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
@@ -778,7 +779,7 @@ function normalizeNotes(raw: unknown): Note[] {
 
 function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
   if (!raw || typeof raw !== "object") return {};
-  const source = raw as { dayStartTime?: unknown; dayEndMinutes?: unknown; dayEndAuto?: unknown; startDate?: unknown; lastRolloverISO?: unknown; acknowledgedMisses?: unknown; acknowledgedAttention?: unknown; sleepHours?: unknown };
+  const source = raw as { dayStartTime?: unknown; dayEndMinutes?: unknown; dayEndAuto?: unknown; startDate?: unknown; lastRolloverISO?: unknown; acknowledgedMisses?: unknown; acknowledgedAttention?: unknown; sleepHours?: unknown; vacations?: unknown };
   const dayStartTime = normalizeDayStartTime(source.dayStartTime);
   // Accept a numeric dayEndMinutes in minutes (may be > 1440 to represent next-day hours)
   let dayEndMinutes: number | undefined = undefined;
@@ -818,6 +819,7 @@ function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
     const rounded = Math.round(source.sleepHours * 2) / 2;
     if (rounded >= MIN_SLEEP_HOURS && rounded <= MAX_SLEEP_HOURS) sleepHours = rounded;
   }
+  const vacations = normalizeVacations(source.vacations);
   return {
     ...(dayStartTime ? { dayStartTime } : {}),
     ...(typeof dayEndMinutes === "number" ? { dayEndMinutes } : {}),
@@ -827,6 +829,7 @@ function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
     ...(acknowledgedMisses && acknowledgedMisses.length ? { acknowledgedMisses } : {}),
     ...(acknowledgedAttention && acknowledgedAttention.length ? { acknowledgedAttention } : {}),
     ...(typeof sleepHours === "number" ? { sleepHours } : {}),
+    ...(vacations ? { vacations } : {}),
   };
 }
 
