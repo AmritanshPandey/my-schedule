@@ -200,6 +200,18 @@ export function TaskSheet({
   const [planId, setPlanId] = useState('');
   const [taskType, setTaskType] = useState<TaskTypeValue>('task');
   const [title, setTitle] = useState('');
+  // The title field is uncontrolled: it is handed its text only when the form
+  // sets it (on open, or on switching edit scope), via `key` + `defaultValue`.
+  // A controlled `value` is written back into the native field on every render,
+  // stamped with the last keystroke JS has seen; when iOS is still holding the
+  // change callbacks for keys already typed (as it does while the keyboard
+  // moves, e.g. on the first hardware key), that write-back matches native's
+  // event count and replaces the typed text: "Meet at 7-8pm" became "M".
+  const [titleField, setTitleField] = useState({ key: 0, initial: '' });
+  const resetTitle = useCallback((next: string) => {
+    setTitle(next);
+    setTitleField((f) => ({ key: f.key + 1, initial: next }));
+  }, []);
   const [description, setDescription] = useState('');
   const [slots, setSlots] = useState<EditableSlot[]>([{ startTime: '', endTime: '' }]);
   const [sameEveryDay, setSameEveryDay] = useState(true);
@@ -253,7 +265,7 @@ export function TaskSheet({
       const selectedDays = activeDays && activeDays.length > 0 ? activeDays : [activeDay];
       setPlanId(task.planId);
       setTaskType(task.taskType ?? 'task');
-      setTitle(task.title);
+      resetTitle(task.title);
       setDescription(task.description ?? '');
       const perDay: Partial<Record<DayKey, EditableSlot[]>> = {};
       for (const d of selectedDays) {
@@ -291,7 +303,7 @@ export function TaskSheet({
       const pid = initialPlanId ?? plans[0]?.id ?? '';
       setPlanId(pid);
       setTaskType(initialTaskType ?? 'task');
-      setTitle('');
+      resetTitle('');
       setDescription('');
       setSlots([{ startTime: initialStartTime ?? '', endTime: initialEndTime ?? '' }]);
       setPerDaySlots({});
@@ -322,7 +334,7 @@ export function TaskSheet({
     setEditScope(scope);
     if (mode !== 'edit' || !task) return;
     const src = scope === 'occurrence' && occurrenceDateISO ? resolveOccurrence(task, occurrenceDateISO) : task;
-    setTitle(src.title);
+    resetTitle(src.title);
     setDescription(src.description ?? '');
     if (scope === 'occurrence') {
       setSlots([{ startTime: displayToInputTime(src.startTime), endTime: displayToInputTime(src.endTime) }]);
@@ -737,9 +749,10 @@ export function TaskSheet({
       {!isOccurrenceScope && !isCommitment && <PlanSelector plans={plans} selectedId={planId} onSelect={handleSelectPlan} />}
 
       <Input
+        key={titleField.key}
         ref={titleRef}
         label="Title"
-        value={title}
+        defaultValue={titleField.initial}
         onChangeText={setTitle}
         placeholder="What are you working on?"
         onSubmitEditing={handleSave}
