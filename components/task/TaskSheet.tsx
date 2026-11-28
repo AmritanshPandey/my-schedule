@@ -361,6 +361,8 @@ export function TaskSheet({
   const touchedRef = useRef<Set<string>>(new Set());
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
+  /** What guessed fields held before the first guess, so a title that stops matching puts them back. */
+  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[] } | null>(null);
   /** The title (typed time removed) once typing pauses — what guesses read. */
   const [settledTitle, setSettledTitle] = useState("");
   const [moreOpen, setMoreOpenState] = useState(false);
@@ -467,6 +469,7 @@ export function TaskSheet({
     setTimingOff(false);
     touchedRef.current = new Set();
     setGuessNote(null);
+    guessBeforeRef.current = null;
     setSettledTitle("");
     try { setMoreOpenState(sessionStorage.getItem("planr.taskSheet.more") === "1"); } catch { setMoreOpenState(false); }
     setDuplicateStep("idle");
@@ -1001,11 +1004,37 @@ export function TaskSheet({
   useEffect(() => {
     if (!isOpen || !isCreate || !settledTitle) return;
     const guess = guessTaskDefaults(scheduleLike, settledTitle, todayISOValue);
-    if (guess.source === "default") return;
     const touched = touchedRef.current;
+    if (guess.source === "default") {
+      // The title no longer matches a block: put back what the guess replaced.
+      const before = guessBeforeRef.current;
+      if (before) {
+        if (before.fields.has("plan") && !touched.has("plan")) setPlanId(before.planId);
+        if (before.fields.has("category") && !touched.has("category")) setCategoryId(before.categoryId);
+        if (before.fields.has("days") && !touched.has("days") && !timing?.parsed.days) setRepeatDays(before.days);
+        if (before.fields.has("time") && !touched.has("time") && !timing?.parsed.startTime) setSlots(before.slots);
+        guessBeforeRef.current = null;
+      }
+      setGuessNote(null);
+      return;
+    }
+    if (!guessBeforeRef.current) {
+      guessBeforeRef.current = { fields: new Set(), planId, categoryId, days: repeatDays, slots };
+    }
+    const applying = guessBeforeRef.current.fields;
+    // Days and time come only from an exact match: a weaker guess hands back
+    // whatever an earlier, exact one set.
+    if (guess.source !== "match") {
+      const before = guessBeforeRef.current;
+      if (applying.has("days") && !touched.has("days") && !timing?.parsed.days) setRepeatDays(before.days);
+      if (applying.has("time") && !touched.has("time") && !timing?.parsed.startTime) setSlots(before.slots);
+      applying.delete("days");
+      applying.delete("time");
+    }
     let applied = false;
     if (guess.planId && !initialPlanId && !touched.has("plan") && guess.planId !== planId) {
       setPlanId(guess.planId);
+      applying.add("plan");
       applied = true;
     }
     if (!touched.has("category")) {
@@ -1015,17 +1044,20 @@ export function TaskSheet({
         : guess.categoryId ?? "";
       if (category !== categoryId) {
         setCategoryId(category);
+        applying.add("category");
         applied = true;
       }
     }
     if (guess.source === "match") {
       if (guess.days && !touched.has("days") && !timing?.parsed.days) {
         setRepeatDays(guess.days);
+        applying.add("days");
         applied = true;
       }
       if (guess.slots?.length && !initialStartTime && !touched.has("time") && !timing?.parsed.startTime) {
         setSameEveryDay(true);
         setSlots(toInputSlots({ startTime: guess.slots[0].startTime, endTime: guess.slots[0].endTime, slots: guess.slots }));
+        applying.add("time");
         applied = true;
       }
       if (guess.subtasks?.length && subtasks.length === 0) setSubtasks(guess.subtasks.map(entryToSubtaskDraft));
