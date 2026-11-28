@@ -748,6 +748,8 @@ export interface SchedulePreferences {
    * clamped to [MIN_SLEEP_HOURS, MAX_SLEEP_HOURS]. Unset = DEFAULT_SLEEP_HOURS.
    */
   sleepHours?: number;
+  /** The plan the user last added a task to — the new-task form's fallback guess (lib/taskGuess.ts). */
+  lastTaskPlanId?: string;
 }
 
 /**
