@@ -9,7 +9,8 @@
  *
  * Pure and React-free, so it is unit-testable directly.
  */
-import type { DayKey, Schedule, ScheduleEntry, Task, TaskSlot } from "./scheduleTypes";
+import type { DayKey, Schedule, Task, TaskSlot } from "./scheduleTypes";
+import type { ScheduleEntry } from "./scheduleEntry";
 import { DAYS } from "./scheduleConstants";
 import { getSlots } from "./taskMutations";
 
