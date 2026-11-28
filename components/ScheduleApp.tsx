@@ -155,6 +155,7 @@ import {
 import {
   applyTaskDelete,
   createTask,
+  addTimesToTask,
   createTaskDeleteSnapshot,
   uid,
   sortTasksByTime,
@@ -1536,7 +1537,12 @@ export default function ScheduleApp() {
       }
     } else {
       // Create mode
-      setSchedule(createTask(taskDraft, data.repeatDays, data.planItems));
+      setSchedule((prev) => {
+        const next = createTask(taskDraft, data.repeatDays, data.planItems)(prev);
+        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
+        const planId = data.taskDraft.planId;
+        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
+      });
     }
     closeTaskSheet();
   }
@@ -1773,7 +1779,7 @@ export default function ScheduleApp() {
       haptic("medium");
       setSchedule(duplicateTaskSlot(taskId, sourceDay, slotIndex, targetDay, targetDateISO, startTime, endTime));
       setToastMessage({
-        message: `Copied to ${formatDisplayTime(startTime)}`,
+        message: `Added ${formatDisplayTime(startTime)}`,
         actionLabel: "Undo",
         onAction: () => { undo(); setToastMessage(null); haptic("light"); },
       });
@@ -4969,7 +4975,22 @@ export default function ScheduleApp() {
           }
           onClose={closeTaskSheet}
           onSave={handleTaskSheetSave}
-          onDuplicate={(data) => {
+          onAddTimes={(taskId, additions) => {
+            const name = Object.values(schedule.activities).flat().find((t) => t.id === taskId)?.title ?? "task";
+            setSchedule(addTimesToTask(taskId, additions));
+            closeTaskSheet();
+            haptic("medium");
+            setToastMessage({
+              message: `Added to ${name}`,
+              actionLabel: "Undo",
+              onAction: () => { undo(); setToastMessage(null); haptic("light"); },
+            });
+          }}
+          onOpenTask={(task) => {
+            closeTaskSheet();
+            setTimeout(() => openEditSheet(task), 350);
+          }}
+          onMakeCopy={(data) => {
             const newId = uid();
             const newTask: Task = { ...data.taskDraft, id: newId };
             const days = data.repeatDays.length > 0 ? data.repeatDays : [activeDay];

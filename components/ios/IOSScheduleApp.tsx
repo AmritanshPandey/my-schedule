@@ -73,6 +73,7 @@ import { valueForDate } from "@/lib/metricEntries";
 import {
   applyTaskDelete,
   createTask,
+  addTimesToTask,
   createTaskDeleteSnapshot,
   sortTasksByTime,
   getSlots,
@@ -832,7 +833,12 @@ export default function IOSScheduleApp() {
         setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
       }
     } else {
-      setSchedule(createTask(data.taskDraft, data.repeatDays, data.planItems));
+      setSchedule((prev) => {
+        const next = createTask(data.taskDraft, data.repeatDays, data.planItems)(prev);
+        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
+        const planId = data.taskDraft.planId;
+        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
+      });
     }
     closeTaskSheet();
   }
@@ -2091,6 +2097,16 @@ export default function IOSScheduleApp() {
             presentation={taskSheetMode === "create" ? "sheet" : "page"}
             onClose={closeTaskSheet}
             onSave={handleTaskSheetSave}
+            onAddTimes={(taskId, additions) => {
+              const name = Object.values(schedule.activities).flat().find((t) => t.id === taskId)?.title ?? "task";
+              setSchedule(addTimesToTask(taskId, additions));
+              closeTaskSheet();
+              setToast({ message: `Added to ${name}`, actionLabel: "Undo", onAction: () => { undo(); setToast(null); } });
+            }}
+            onOpenTask={(task) => {
+              closeTaskSheet();
+              setTimeout(() => openEditSheet(task), 350);
+            }}
             onDelete={taskSheetTask ? () => { requestDeleteTask(taskSheetTask.id, activeDay); closeTaskSheet(); } : undefined}
             onResetOccurrence={taskSheetTask && taskSheetDateISO ? () => setSchedule(clearTaskException(taskSheetTask.id, taskSheetDateISO)) : undefined}
             onCopySubtaskToTasks={(entry, targetTaskIds) => {
