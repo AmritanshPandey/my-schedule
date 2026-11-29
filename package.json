@@ -11,6 +11,7 @@
     "copy-pdf-worker": "node scripts/copy-pdf-worker.mjs",
     "predev": "node scripts/copy-pdf-worker.mjs",
     "dev": "next dev",
+    "ux:guide": "node -e \"require('fs').rmSync('docs/ux/guide',{recursive:true,force:true})\" && playwright test -c playwright.ux.config.ts && node scripts/ux-guide/build.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build-finetune-dataset": "node --experimental-strip-types scripts/build-finetune-dataset.mjs",
     "eval-finetune": "node --experimental-strip-types scripts/eval-finetune.mjs",
