@@ -69,9 +69,6 @@ export default function TimeOffRows({
         >
           Book time off
         </Button>
-        <Text className="text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-          No misses, reminders or streak breaks while you’re away.
-        </Text>
       </View>
     </View>
   );

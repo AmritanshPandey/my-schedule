@@ -158,9 +158,6 @@ export default function BackupRows({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Export backup</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            Downloads everything as a JSON file · plans, history, notes
-          </p>
         </div>
         <Button variant="secondary" size="sm" onClick={handleExport}>
           Export
@@ -206,9 +203,6 @@ export default function BackupRows({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Version history</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                Daily cloud snapshots · roll back if something goes wrong
-              </p>
             </div>
             <IconChevronDown
               size={14}

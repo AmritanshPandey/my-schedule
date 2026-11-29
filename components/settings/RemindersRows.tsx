@@ -58,11 +58,6 @@ export default function RemindersRows() {
   const uid = user?.uid ?? null;
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [support, setSupport] = useState<NotificationSupport>("unsupported");
-  // Background delivery needs a public VAPID key AND a signed-in user (the server
-  // reads the subscription from that user's Firestore). Without both, reminders
-  // stay foreground-only and the copy says so.
-  const backgroundCapable = isPushSupported() && !!uid;
-
   useEffect(() => {
     setSettings(getReminderSettings());
     setSupport(notificationSupport());
@@ -152,11 +147,6 @@ export default function RemindersRows() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Reminders</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            {backgroundCapable
-              ? "At your task and routine times — even when PlanR is closed"
-              : "At your task and routine times, while PlanR is open"}
-          </p>
         </div>
         <Toggle on={enabled} onChange={(v) => void handleMainToggle(v)} label="Reminders" />
       </div>
@@ -186,7 +176,6 @@ export default function RemindersRows() {
                   <div className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">Remind me</p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">Each task can set its own</p>
                     </div>
                     <div className="relative">
                       <select
@@ -203,8 +192,7 @@ export default function RemindersRows() {
                     </div>
                   </div>
                   <SubRow
-                    label="Ending soon"
-                    description={`A heads-up ${ENDING_SOON_MINUTES} minutes before a task ends`}
+                    label={`Ending soon · ${ENDING_SOON_MINUTES} min`}
                     on={!!settings.endingSoon}
                     onChange={(v) => patch({ endingSoon: v })}
                   />
@@ -217,7 +205,6 @@ export default function RemindersRows() {
               />
               <SubRow
                 label="Evening nudge"
-                description="One heads-up if tasks are still open"
                 on={settings.streakNudge}
                 onChange={(v) => patch({ streakNudge: v })}
               />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { IconTrash } from "@tabler/icons-react";
+import { IconListCheck, IconTrash } from "@tabler/icons-react";
 import type { Schedule, TaskCategory } from "@/lib/useScheduleDB";
 import { canDeleteCategory, categoryUsageCounts } from "@/lib/taskCategories";
 import { accentStyles } from "@/lib/colorSystem";
@@ -89,9 +89,13 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
                     <span className="block truncate text-[14px] font-bold text-neutral-900 dark:text-white">
                       {category.title}
                     </span>
-                    <span className="mt-0.5 block text-[12px] text-neutral-500 dark:text-neutral-400">
-                      {inUse === 0 ? "Not used yet" : `Used by ${inUse} task${inUse === 1 ? "" : "s"}`}
-                    </span>
+                    {inUse > 0 && (
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                        <IconListCheck size={13} strokeWidth={2} aria-hidden="true" />
+                        {inUse}
+                        <span className="sr-only"> task{inUse === 1 ? "" : "s"}</span>
+                      </span>
+                    )}
                   </span>
                 </button>
                 <button

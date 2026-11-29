@@ -19,6 +19,7 @@ import { formatSlotsDuration, formatDisplayTime } from '@planr/core/lib/timeUtil
 import { haptic } from '../../lib/haptics';
 import CheckDraw from '../ui/CheckDraw';
 import Pill from '../ui/Pill';
+import { categoryHex } from '@planr/core/lib/colorSystem';
 import Pulse from '../ui/Pulse';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -99,8 +100,13 @@ function IOSTimelineRow({
 
   const duration = singleSlot ? formatSlotsDuration([slots[slotIndex!]]) : formatSlotsDuration(slots);
   const timeLabel = formatDisplayTime(slot?.startTime ?? '');
-  const label = linkedPlan?.title || category?.title || '';
-  const subtitle = [label, duration].filter(Boolean).join(' · ');
+  // Category colour + duration at a glance; the plan name goes to screen
+  // readers (and the detail sheet). Commitments keep their category name
+  // visible: it's the only identity they have.
+  const dotColor = category ? categoryHex(category.color) : null;
+  const visibleLabel = !tracked ? category?.title ?? '' : '';
+  const srLabel = linkedPlan?.title || (tracked ? category?.title : '') || '';
+  const metaText = [visibleLabel, duration].filter(Boolean).join(' · ');
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a
@@ -180,31 +186,22 @@ function IOSTimelineRow({
 
   // ── Trailing status ─────────────────────────────────────────────────────────
   let trailing: ReactNode = null;
-  if (done) {
+  // Done, missed and in progress are carried by the rail node, the card tint
+  // and the title, so they spend no words (screen readers get `stateLabel`).
+  // Chips stay only where they hold a number.
+  const stateLabel = done ? 'Completed' : missed ? 'Missed' : partlyDone ? partlyDoneLabel(completedCount, totalCount) : isCurrent ? 'In progress' : '';
+  if (done && mode === 'steps' && completedCount < totalCount) {
     trailing = (
       <Pill variant="success" size="sm">
-        {mode === 'steps' && completedCount < totalCount ? `Done · ${completedCount} of ${totalCount}` : 'Completed'}
+        {`${completedCount}/${totalCount}`}
       </Pill>
     );
-  } else if (missed) {
-    trailing = (
-      <Pill variant="danger" size="sm">
-        Missed
-      </Pill>
-    );
+  } else if (done || missed) {
+    trailing = null;
   } else if (partlyDone) {
     trailing = (
       <View className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
-        <Text className="text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{partlyDoneLabel(completedCount, totalCount)}</Text>
-      </View>
-    );
-  } else if (isCurrent) {
-    trailing = (
-      <View className="shrink-0 flex-row items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-1">
-        <Pulse>
-          <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-        </Pulse>
-        <Text className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">In progress</Text>
+        <Text className="text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
       </View>
     );
   } else if (hasItems) {
@@ -272,19 +269,28 @@ function IOSTimelineRow({
               : undefined
           }
         >
-          <View className="min-w-0 flex-1">
+          <View
+            className="min-w-0 flex-1"
+            accessible
+            accessibilityLabel={[task.title, stateLabel, srLabel, duration].filter(Boolean).join(', ')}
+          >
             <Text
               className={`truncate text-[16px] font-bold leading-tight ${
-                !tracked
+                !tracked || done
                   ? 'text-neutral-500 dark:text-neutral-400'
                   : missed
-                    ? 'text-neutral-400 line-through dark:text-neutral-500'
+                    ? 'text-neutral-500 line-through dark:text-neutral-400'
                     : 'text-neutral-900 dark:text-white'
               }`}
             >
               {task.title}
             </Text>
-            {subtitle ? <Text className="mt-0.5 truncate text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
+            {dotColor || metaText ? (
+              <View className="mt-0.5 flex-row items-center gap-1.5">
+                {dotColor ? <View className="h-2 w-2 rounded-full" style={{ backgroundColor: dotColor }} /> : null}
+                {metaText ? <Text className="truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{metaText}</Text> : null}
+              </View>
+            ) : null}
           </View>
           <View className="shrink-0 flex-row items-center gap-1.5">
             {trailing}

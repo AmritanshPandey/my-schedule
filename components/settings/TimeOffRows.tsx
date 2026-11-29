@@ -80,9 +80,6 @@ export default function TimeOffRows({
           Book
         </Button>
       </div>
-      <p className="px-4 pb-3.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-        No misses, reminders or streak breaks while you&rsquo;re away.
-      </p>
     </div>
   );
 }

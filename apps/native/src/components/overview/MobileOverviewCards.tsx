@@ -16,6 +16,7 @@ import {
   IconCalendarCheck,
   IconCheck,
   IconChevronRight,
+  IconClock,
   IconClockExclamation,
   IconFlag,
   IconBeach,
@@ -85,7 +86,6 @@ function CardTitle({ icon, title, trailing }: { icon?: TablerIcon; title: string
 
 function StreakBadge({ streak }: { streak: ExecutionStreak }) {
   if (streak.onBreak) {
-    const held = streak.streak > 0 ? ` · ${streak.streak} held` : '';
     return (
       <View
         accessible
@@ -93,7 +93,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
         className="flex-shrink-0 flex-row items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 dark:bg-sky-400/10"
       >
         <Icon icon={IconBeach} size={18} strokeWidth={2} className="text-sky-800 dark:text-sky-200" />
-        <Text className="text-[14px] font-semibold text-sky-800 dark:text-sky-200">On break{held}</Text>
+        {streak.streak > 0 && <Text className="text-[14px] font-semibold tabular-nums text-sky-800 dark:text-sky-200">{streak.streak}</Text>}
       </View>
     );
   }
@@ -109,8 +109,19 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       <LinearGradient colors={['#F43F5E', '#F59E0B']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6 }}>
         <Icon icon={IconFlame} size={18} strokeWidth={2} className="text-white" />
-        <Text className="text-[14px] font-semibold text-white">{streak.streak}-day streak</Text>
+        <Text className="text-[14px] font-semibold tabular-nums text-white">{streak.streak}</Text>
       </View>
+    </View>
+  );
+}
+
+/** "🕗 8:00 AM · 45m": when the next thing starts and how long it runs. */
+function NextUpMeta({ time, minutes }: { time?: string; minutes: number }) {
+  const text = [time, minutes > 0 ? formatMinutesBrief(minutes) : ''].filter(Boolean).join(' · ');
+  return (
+    <View accessible accessibilityLabel={`Next up${text ? `, ${text}` : ''}`} className="mt-5 flex-row items-center gap-1.5">
+      <Icon icon={IconClock} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
+      <Text className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{text}</Text>
     </View>
   );
 }
@@ -155,18 +166,15 @@ export function OverviewHero({
       {total > 0 && (
         <View className="mt-5 flex-row items-center gap-3">
           <ProgressBar pct={pct} height={8} className="flex-1" fillClassName="bg-amber-600 dark:bg-amber-500" />
-          <Text className="text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
-            {done} of {total} done
+          <Text accessibilityLabel={`${done} of ${total} done`} className="text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            {done}/{total}
           </Text>
         </View>
       )}
 
       {next.kind === 'task' ? (
         <>
-          <View className="mt-5 flex-row items-center justify-between gap-3">
-            <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Next up{next.timeLabel ? ` · ${next.timeLabel}` : ''}</Text>
-            {minutes > 0 && <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Duration: {formatMinutesBrief(minutes)}</Text>}
-          </View>
+          <NextUpMeta time={next.timeLabel} minutes={minutes} />
           <View className="mt-2 flex-row items-center justify-between gap-3">
             <Text className="min-w-0 flex-1 text-[28px] font-bold leading-[34px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.task.title}</Text>
             {subtasks && (
@@ -217,12 +225,7 @@ export function OverviewHero({
         </>
       ) : next.kind === 'session' ? (
         <>
-          <View className="mt-5 flex-row items-center justify-between gap-3">
-            <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Next up{next.timeLabel ? ` · ${next.timeLabel}` : ''}</Text>
-            {next.session.estimatedMinutes ? (
-              <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Duration: {formatMinutesBrief(next.session.estimatedMinutes)}</Text>
-            ) : null}
-          </View>
+          <NextUpMeta time={next.timeLabel} minutes={next.session.estimatedMinutes ?? 0} />
           <View className="mt-2 flex-row items-center justify-between gap-3">
             <Text className="min-w-0 flex-1 text-[28px] font-bold leading-[34px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.session.title}</Text>
             {onOpenSession ? (
@@ -338,6 +341,8 @@ export function AttentionCard({
       icon: IconFlame,
       title: row.ritual.title,
       status: 'Not done',
+      // The icon already says this; only numbers earn words on the row.
+      quiet: true,
       detail: `${row.streak}-day run ends tonight`,
       onOpen: () => onNavigate(2),
       dismissKey: ritualAttentionKey(row.ritual.id, today) as string | null,
@@ -347,6 +352,7 @@ export function AttentionCard({
       icon: IconClockExclamation,
       title: row.task.title,
       status: formatReliabilityRate(row.from.rate),
+      quiet: false,
       detail: `${bandRangeLabel(row.from.band)} rarely finishes`,
       onOpen: () => onReviewUnreliableSlot(row),
       dismissKey: slotRiskKey(row.task.id, today) as string | null,
@@ -356,6 +362,8 @@ export function AttentionCard({
       icon: IconTrendingDown,
       title: row.milestone.title,
       status: row.daysBehind ? formatDaysBehind(row.daysBehind) : 'Off pace',
+      // The icon already says this; only numbers earn words on the row.
+      quiet: !row.daysBehind,
       detail: row.forecastDate ? `Projects ${formatDateShort(row.forecastDate)}` : row.plan?.title ?? 'Milestone',
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneRiskKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
@@ -365,6 +373,7 @@ export function AttentionCard({
       icon: IconFlag,
       title: row.milestone.title,
       status: formatDaysOverdue(row.daysOverdue),
+      quiet: false,
       detail: row.plan?.title ?? 'Milestone',
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneOverdueKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
@@ -374,6 +383,8 @@ export function AttentionCard({
       icon: row.stepsLeft ? IconMinus : IconX,
       title: row.task.title,
       status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : 'Not done',
+      // The icon already says this; only numbers earn words on the row.
+      quiet: !row.stepsLeft,
       detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
       onOpen: () => onHandleMissed(row),
       dismissKey: null as string | null,
@@ -404,7 +415,7 @@ export function AttentionCard({
         }
       />
       <View className="mt-3">
-        {visible.map(({ key, icon, title, status, detail, onOpen, dismissKey }, index) => (
+        {visible.map(({ key, icon, title, status, quiet, detail, onOpen, dismissKey }, index) => (
           <View key={key} className={`flex-row items-center gap-3 py-3 ${index > 0 ? 'border-t border-neutral-100 dark:border-white/[0.07]' : ''}`}>
             <View className="h-10 w-10 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-400/15">
               <Icon icon={icon} size={20} strokeWidth={2} className="text-amber-700 dark:text-amber-300" />
@@ -421,7 +432,7 @@ export function AttentionCard({
               <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-medium text-neutral-950 dark:text-white">
                 {title}
               </Text>
-              <Text className="text-[14px] font-semibold text-amber-700 dark:text-amber-400">{status}</Text>
+              {!quiet && <Text className="text-[14px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</Text>}
               <Icon icon={IconArrowUpRight} size={20} strokeWidth={1.9} className="text-neutral-700 dark:text-neutral-300" />
             </Pressable>
             {dismissKey ? (

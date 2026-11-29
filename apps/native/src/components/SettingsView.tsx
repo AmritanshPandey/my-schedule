@@ -197,7 +197,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
   );
 
   const settingTitle = 'text-[13px] font-semibold text-neutral-800 dark:text-white';
-  const settingHint = 'mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400';
 
   return (
     <View className="min-h-full bg-[#F5F5F5] dark:bg-[#111111]">
@@ -217,8 +216,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               {isGuest ? (
                 <Card>
                   <View className="px-4 py-4">
-                    <Text className="mb-0.5 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
-                    <Text className="mb-3.5 text-[12px] text-neutral-500 dark:text-neutral-400">Back up your data and access it across all your devices.</Text>
+                    <Text className="mb-3 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
                     {apple.isAppleSignInAvailable && (
                       <View className={`mb-2.5 ${apple.signingIn ? 'opacity-60' : ''}`} pointerEvents={apple.signingIn ? 'none' : 'auto'}>
                         <AppleSignInButton onPress={() => void apple.signIn()} />
@@ -296,7 +294,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
                   <Text className={settingTitle}>Start of day</Text>
-                  <Text className={settingHint}>Where the timeline opens, and when missed tasks are counted</Text>
                 </View>
                 <Select
                   label="Start of day"
@@ -314,7 +311,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
                   <Text className={settingTitle}>Sleep needed</Text>
-                  <Text className={settingHint}>Warns when the schedule eats into it</Text>
                 </View>
                 <Select
                   label="Sleep needed"
@@ -332,7 +328,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
                   <Text className={settingTitle}>Tracking starts</Text>
-                  <Text className={settingHint}>Streaks and trends ignore everything before this date</Text>
                 </View>
                 <View className="w-full min-w-0 flex-row items-start gap-2">
                   <View className="min-w-0 flex-1">

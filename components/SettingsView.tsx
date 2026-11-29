@@ -247,10 +247,7 @@ export function SettingsView({
               {isGuest ? (
                 <Card>
                   <div className="px-4 py-4">
-                    <p className="mb-0.5 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</p>
-                    <p className="mb-3.5 text-[12px] text-neutral-500 dark:text-neutral-400">
-                      Back up your data and access it across all your devices.
-                    </p>
+                    <p className="mb-3 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</p>
                     <m.button type="button" onClick={signIn} disabled={signingIn || !isAuthAvailable} whileTap={{ scale: 0.97 }}
                       aria-describedby={!isAuthAvailable || signInError ? "settings-view-auth-note" : undefined}
                       className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[13px] font-semibold text-neutral-700 hover:bg-white disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.07]">
@@ -324,9 +321,6 @@ export function SettingsView({
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Start of day</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Where the timeline opens, and when missed tasks are counted
-                  </p>
                 </div>
                 <div className="relative w-full sm:w-64 sm:shrink-0">
                   <select
@@ -351,9 +345,6 @@ export function SettingsView({
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Sleep needed</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Warns when the schedule eats into it
-                  </p>
                 </div>
                 <div className="relative w-full sm:w-64 sm:shrink-0">
                   <select
@@ -378,9 +369,6 @@ export function SettingsView({
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Tracking starts</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Streaks and trends ignore everything before this date
-                  </p>
                   {trackingStartsLater && (
                     <p className="mt-1 text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
                       Starts {formatDayNoteLabel(trackingStart)}. Until then, nothing shows or counts.
@@ -448,11 +436,6 @@ export function SettingsView({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-bold text-neutral-900 dark:text-white">AI features</p>
-                    <p className="text-[12px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
-                      {aiEnabled
-                        ? "The assistant, plan generation, and the weekly read"
-                        : "Every AI button and screen is hidden"}
-                    </p>
                   </div>
                   <Toggle on={aiEnabled} onChange={setAiEnabled} label="AI features" />
                 </div>

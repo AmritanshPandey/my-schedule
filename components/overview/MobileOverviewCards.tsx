@@ -13,6 +13,7 @@ import {
   IconCalendarCheck,
   IconCheck,
   IconChevronRight,
+  IconClock,
   IconClockExclamation,
   IconFlag,
   IconBeach,
@@ -79,7 +80,8 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
         className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 text-[14px] font-semibold text-sky-800 dark:bg-sky-400/10 dark:text-sky-200"
       >
         <IconBeach size={18} strokeWidth={2} aria-hidden="true" />
-        On break{streak.streak > 0 ? ` · ${streak.streak} held` : ""}
+        <span className="sr-only">On break{streak.streak > 0 ? `, ${streak.streak}-day streak held` : ""}</span>
+        {streak.streak > 0 && <span aria-hidden="true" className="tabular-nums">{streak.streak}</span>}
       </span>
     );
   }
@@ -91,7 +93,19 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 px-3.5 py-1.5 text-[14px] font-semibold text-white"
     >
       <IconFlame size={18} strokeWidth={2} aria-hidden="true" />
-      {streak.streak}-day streak
+      <span aria-hidden="true" className="tabular-nums">{streak.streak}</span>
+      <span className="sr-only">{streak.streak}-day streak</span>
+    </span>
+  );
+}
+
+/** "🕗 8:00 AM · 45m": when the next thing starts and how long it runs. */
+function NextUpMeta({ time, minutes }: { time?: string; minutes: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 tabular-nums">
+      <IconClock size={16} strokeWidth={2} aria-hidden="true" />
+      <span className="sr-only">Next up</span>
+      {[time, minutes > 0 ? formatMinutesBrief(minutes) : ""].filter(Boolean).join(" · ")}
     </span>
   );
 }
@@ -150,7 +164,7 @@ export function OverviewHero({
             <div className="h-full rounded-full bg-amber-600 transition-[width] duration-500 motion-reduce:transition-none dark:bg-amber-500" style={{ width: `${pct}%` }} />
           </div>
           <span className="shrink-0 text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
-            {done} of {total} done
+            {done}/{total}<span className="sr-only"> done</span>
           </span>
         </div>
       )}
@@ -158,8 +172,7 @@ export function OverviewHero({
       {next.kind === "task" ? (
         <>
           <div className="mt-5 flex items-center justify-between gap-3 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-            <span>Next up{next.timeLabel ? ` · ${next.timeLabel}` : ""}</span>
-            {taskDurationMinutes(next.task) > 0 && <span>Duration: {formatMinutesBrief(taskDurationMinutes(next.task))}</span>}
+            <NextUpMeta time={next.timeLabel} minutes={taskDurationMinutes(next.task)} />
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
             <h3 className="min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.task.title}</h3>
@@ -198,8 +211,7 @@ export function OverviewHero({
       ) : next.kind === "session" ? (
         <>
           <div className="mt-5 flex items-center justify-between gap-3 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-            <span>Next up{next.timeLabel ? ` · ${next.timeLabel}` : ""}</span>
-            {next.session.estimatedMinutes ? <span>Duration: {formatMinutesBrief(next.session.estimatedMinutes)}</span> : null}
+            <NextUpMeta time={next.timeLabel} minutes={next.session.estimatedMinutes ?? 0} />
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
             <h3 className="min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.session.title}</h3>
@@ -290,6 +302,8 @@ export function AttentionCard({
       icon: IconFlame,
       title: row.ritual.title,
       status: "Not done",
+      // The icon already says this; only numbers earn words on the row.
+      quiet: true,
       detail: `${row.streak}-day run ends tonight`,
       onOpen: () => onNavigate(2),
       dismissKey: ritualAttentionKey(row.ritual.id, today) as string | null,
@@ -299,6 +313,7 @@ export function AttentionCard({
       icon: IconClockExclamation,
       title: row.task.title,
       status: formatReliabilityRate(row.from.rate),
+      quiet: false,
       detail: `${bandRangeLabel(row.from.band)} rarely finishes`,
       onOpen: () => onReviewUnreliableSlot(row),
       dismissKey: slotRiskKey(row.task.id, today) as string | null,
@@ -308,6 +323,8 @@ export function AttentionCard({
       icon: IconTrendingDown,
       title: row.milestone.title,
       status: row.daysBehind ? formatDaysBehind(row.daysBehind) : "Off pace",
+      // The icon already says this; only numbers earn words on the row.
+      quiet: !row.daysBehind,
       detail: row.forecastDate ? `Projects ${formatDateShort(row.forecastDate)}` : row.plan?.title ?? "Milestone",
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneRiskKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
@@ -317,6 +334,7 @@ export function AttentionCard({
       icon: IconFlag,
       title: row.milestone.title,
       status: formatDaysOverdue(row.daysOverdue),
+      quiet: false,
       detail: row.plan?.title ?? "Milestone",
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneOverdueKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
@@ -326,6 +344,8 @@ export function AttentionCard({
       icon: row.stepsLeft ? IconMinus : IconX,
       title: row.task.title,
       status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : "Not done",
+      // The icon already says this; only numbers earn words on the row.
+      quiet: !row.stepsLeft,
       detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
       onOpen: () => onHandleMissed(row),
       dismissKey: null as string | null,
@@ -350,7 +370,7 @@ export function AttentionCard({
         }
       />
       <ul className="mt-3 divide-y divide-neutral-100 dark:divide-white/[0.07]">
-        {visible.map(({ key, icon: Icon, title, status, detail, onOpen, dismissKey }) => (
+        {visible.map(({ key, icon: Icon, title, status, quiet, detail, onOpen, dismissKey }) => (
           <li key={key} className="flex items-center gap-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
               <Icon size={20} strokeWidth={2} aria-hidden="true" />
@@ -362,7 +382,7 @@ export function AttentionCard({
               aria-label={`${title}: ${status}, ${detail}`}
             >
               <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-neutral-950 dark:text-white">{title}</span>
-              <span className="shrink-0 text-[14px] font-semibold text-amber-700 dark:text-amber-400">{status}</span>
+              {!quiet && <span className="shrink-0 text-[14px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</span>}
               <IconArrowUpRight size={20} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-neutral-700 dark:text-neutral-300" />
             </button>
             {dismissKey ? (

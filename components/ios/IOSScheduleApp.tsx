@@ -1,5 +1,6 @@
 "use client";
 
+import { dayTitle } from "@/lib/leadSentence";
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
@@ -24,6 +25,7 @@ import {
   IconTargetArrow,
   IconTemplate,
   IconTrash,
+  IconListCheck,
 } from "@tabler/icons-react";
 import type { TaskSaveData } from "@/components/task/TaskSheet";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
@@ -1675,9 +1677,7 @@ export default function IOSScheduleApp() {
             </div>
 
             <PageHeading
-              title={activeDay === todayKey
-                ? "Today's Task"
-                : new Date(activeDateISO + "T00:00:00").toLocaleDateString(undefined, { weekday: "long" })}
+              title={dayTitle(activeDateISO, todayISO())}
               subtitle={`${dayDone}/${dayTracked.length + daySessions.length} done`}
               actions={[
                 ...(todayEditMode
@@ -1817,7 +1817,7 @@ export default function IOSScheduleApp() {
                     onClick={() => setSelectedPlanId(plan.id)}
                     className="w-full rounded-2xl border border-neutral-200 bg-white p-4 text-left dark:border-white/[0.08] dark:bg-neutral-900"
                   >
-                    <div className="mb-3 flex items-start gap-3">
+                    <div className="flex items-start gap-3">
                       <span
                         className="grid h-12 w-12 shrink-0 place-items-center rounded-xl"
                         style={{ backgroundColor: `${planHex}1F`, color: planHex }}
@@ -1828,9 +1828,12 @@ export default function IOSScheduleApp() {
                         <p className="truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{plan.title}</p>
                         <p className="mt-1 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{range}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-[12px] font-bold text-neutral-500 dark:bg-white/[0.07] dark:text-neutral-300">{taskCount} tasks</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-[12px] font-bold tabular-nums text-neutral-500 dark:bg-white/[0.07] dark:text-neutral-300">
+                        <IconListCheck size={14} strokeWidth={2} aria-hidden="true" />
+                        {taskCount}
+                        <span className="sr-only"> tasks</span>
+                      </span>
                     </div>
-                    {plan.description && <p className="line-clamp-2 text-[12px] font-normal leading-snug text-neutral-500 dark:text-neutral-400">{plan.description}</p>}
                   </button>
                 );
               })

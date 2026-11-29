@@ -1,4 +1,5 @@
 import LaunchOverlay from '../ui/LaunchOverlay';
+import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
 import EmptyState from '../ui/EmptyState';
@@ -21,6 +22,7 @@ import {
   IconTargetArrow,
   IconTemplate,
   IconTrash,
+  IconListCheck,
 } from '@tabler/icons-react-native';
 import type { DayKey, MetricEntry, Milestone, Note, Plan, ProgressTracker, Ritual, RunPlanInputs, Schedule, Session, Task, TaskTypeValue, TrackerCadence } from '@planr/core/lib/scheduleTypes';
 import { DAYS, DAY_FULL_LABELS, DAY_LABELS, dayKeyOfISO } from '@planr/core/lib/scheduleConstants';
@@ -1831,7 +1833,7 @@ export default function IOSScheduleApp() {
             </View>
 
             <PageHeading
-              title={activeDay === todayKey ? "Today's Task" : new Date(activeDateISO + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' })}
+              title={dayTitle(activeDateISO, todayISO())}
               subtitle={`${dayDone}/${dayTracked.length + daySessions.length} done`}
               actions={[
                 ...(todayEditMode
@@ -1973,7 +1975,7 @@ export default function IOSScheduleApp() {
                     onPress={() => setSelectedPlanId(plan.id)}
                     className="w-full rounded-2xl border border-neutral-200 bg-white p-4 active:bg-neutral-50/80 dark:border-white/[0.08] dark:bg-neutral-900 dark:active:bg-[#1B1B1B]"
                   >
-                    <View className="mb-3 flex-row items-start gap-3">
+                    <View className="flex-row items-start gap-3">
                       <View className="h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${planHex}1F` }}>
                         <Icon icon={planGlyph} size={24} strokeWidth={1.5} color={planHex} />
                       </View>
@@ -1981,11 +1983,11 @@ export default function IOSScheduleApp() {
                         <Text className="truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{plan.title}</Text>
                         <Text className="mt-1 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{range}</Text>
                       </View>
-                      <View className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-white/[0.07]">
-                        <Text className="text-[12px] font-bold text-neutral-500 dark:text-neutral-300">{taskCount} tasks</Text>
+                      <View className="shrink-0 flex-row items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-white/[0.07]">
+                        <Icon icon={IconListCheck} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-300" />
+                        <Text className="text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-300">{taskCount}</Text>
                       </View>
                     </View>
-                    {!!plan.description && <Text className="line-clamp-2 text-[12px] font-normal leading-snug text-neutral-500 dark:text-neutral-400">{plan.description}</Text>}
                   </Pressable>
                 );
               })

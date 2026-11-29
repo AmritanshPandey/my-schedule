@@ -5,6 +5,7 @@ import { m } from "framer-motion";
 import {
   IconCalendar,
   IconCheck,
+  IconChartLine,
   IconChecklist,
   IconFlame,
   IconPlus,
@@ -168,11 +169,6 @@ function PlanCardInner({
           <h2 className="line-clamp-2 text-[16px] font-bold leading-snug text-neutral-950 dark:text-white">
             {plan.title}
           </h2>
-          {plan.description && (
-            <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-              {plan.description}
-            </p>
-          )}
           {dateRange && (
             <div className="mt-1.5 flex items-center gap-1.5">
               {/* neutral-500/400, not 400/500: the lighter pair measured
@@ -192,8 +188,9 @@ function PlanCardInner({
       {/* ── Row 3: what's in the plan ────────────────────────────────────── */}
       <div className="mt-3.5 flex items-center gap-2 lg:mt-auto lg:pt-4">
         <div className="flex flex-1 items-center gap-1.5 rounded-xl border border-transparent bg-neutral-50 px-3 py-2 text-[12px] font-semibold text-neutral-600 transition-colors group-hover:border-neutral-200 group-hover:bg-white dark:bg-white/[0.04] dark:text-neutral-300 dark:group-hover:border-white/[0.10] dark:group-hover:bg-white/[0.06]">
-          <IconChecklist size={12} strokeWidth={2.2} className="shrink-0" />
-          {taskCount} task{taskCount !== 1 ? "s" : ""}
+          <IconChecklist size={12} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+          <span className="tabular-nums">{taskCount}</span>
+          <span className="sr-only"> task{taskCount !== 1 ? "s" : ""}</span>
           {/* "trackers", not "tracked": this counts ProgressTracker rows — the
               numeric metrics behind the plan's "Progress tracking" section — and
               has nothing to do with isTrackedTask, which is what "tracked"
@@ -203,8 +200,10 @@ function PlanCardInner({
               it is unreadable. One step down from the pill's own colour keeps
               the hierarchy while clearing AA. */}
           {trackerCount > 0 && (
-            <span className="text-neutral-500 transition-colors group-hover:text-neutral-600 dark:text-neutral-400 dark:group-hover:text-neutral-300">
-              {" "}· {trackerCount} tracker{trackerCount !== 1 ? "s" : ""}
+            <span className="ml-1.5 inline-flex items-center gap-1 text-neutral-500 transition-colors group-hover:text-neutral-600 dark:text-neutral-400 dark:group-hover:text-neutral-300">
+              <IconChartLine size={12} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+              <span className="tabular-nums">{trackerCount}</span>
+              <span className="sr-only"> tracker{trackerCount !== 1 ? "s" : ""}</span>
             </span>
           )}
         </div>

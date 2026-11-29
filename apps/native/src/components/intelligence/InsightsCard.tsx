@@ -1,6 +1,6 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { IconAlertTriangle, IconArrowRight, IconCircleCheck, IconTrendingDown } from '@tabler/icons-react-native';
+import { IconAlertTriangle, IconArrowRight, IconChevronDown, IconCircleCheck, IconTrendingDown } from '@tabler/icons-react-native';
 import type { DayKey, Schedule, Task } from '@planr/core/lib/scheduleTypes';
 import { DAYS } from '@planr/core/lib/scheduleConstants';
 import { localISODate } from '@planr/core/lib/dateUtils';
@@ -8,6 +8,7 @@ import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { applySuggestion, dismissInsight, undoSuggestion } from '@planr/core/lib/intelligence/suggestions';
 import { isAppliable, type Insight } from '@planr/core/lib/intelligence/types';
 import { buildProgressFacts, templateSummary } from '@planr/core/lib/intelligence/progressFacts';
+import { leadSentence } from '@planr/core/lib/leadSentence';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -118,6 +119,8 @@ export default function InsightsCard({
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
   const summary = useMemo(() => templateSummary(buildProgressFacts(report, deferred), report), [report, deferred]);
+  const read = leadSentence(summary);
+  const [readOpen, setReadOpen] = useState(false);
 
   if (report.sampleSize === 0 && report.insights.length === 0) return null;
 
@@ -158,7 +161,21 @@ export default function InsightsCard({
       <Text accessibilityRole="header" className="text-[17px] font-bold leading-tight text-neutral-950 dark:text-white">
         This week's read
       </Text>
-      <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{summary}</Text>
+      {/* The headline sentence; the rest is one tap away. */}
+      <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
+      {read.rest ? (
+        <View className="-ml-3.5 mt-0.5 self-start">
+          <Button
+            variant="ghost"
+            size="sm"
+            accessibilityState={{ expanded: readOpen }}
+            onPress={() => { haptic('light'); setReadOpen((v) => !v); }}
+            trailingIcon={<Icon icon={IconChevronDown} size={15} strokeWidth={2.2} className={`text-neutral-600 dark:text-neutral-300 ${readOpen ? 'rotate-180' : ''}`} />}
+          >
+            {readOpen ? 'Less' : 'More'}
+          </Button>
+        </View>
+      ) : null}
 
       {report.insights.length > 0 && (
         <View className="mt-4 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]">

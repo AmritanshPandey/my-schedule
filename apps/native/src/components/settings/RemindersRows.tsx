@@ -188,7 +188,6 @@ export default function RemindersRows() {
         </View>
         <View className="min-w-0 flex-1">
           <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Reminders</Text>
-          <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">At your task and routine times — even when PlanR is closed</Text>
         </View>
         <Toggle on={enabled} onChange={(v) => void handleMainToggle(v)} label="Reminders" />
       </View>
@@ -207,7 +206,6 @@ export default function RemindersRows() {
               <View className="flex-row items-center gap-3 border-t border-neutral-100 py-2.5 dark:border-white/[0.05]">
                 <View className="min-w-0 flex-1">
                   <Text className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">Remind me</Text>
-                  <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">Each task can set its own</Text>
                 </View>
                 <Select
                   value={String(settings.leadMinutes ?? 0)}
@@ -220,8 +218,7 @@ export default function RemindersRows() {
               </View>
               <View className="border-t border-neutral-100 dark:border-white/[0.05]">
                 <SubRow
-                  label="Ending soon"
-                  description={`A heads-up ${ENDING_SOON_MINUTES} minutes before a task ends`}
+                  label={`Ending soon · ${ENDING_SOON_MINUTES} min`}
                   on={!!settings.endingSoon}
                   onChange={(v) => patch({ endingSoon: v })}
                 />
@@ -234,7 +231,6 @@ export default function RemindersRows() {
           <View className="border-t border-neutral-100 dark:border-white/[0.05]">
             <SubRow
               label="Evening nudge"
-              description="One heads-up if tasks are still open"
               on={settings.streakNudge}
               onChange={(v) => patch({ streakNudge: v })}
             />

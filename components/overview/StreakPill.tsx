@@ -46,8 +46,8 @@ export default function StreakPill({ streak }: { streak: ExecutionStreak }) {
         className={atRisk ? "text-amber-600 dark:text-amber-300" : "text-rose-500 dark:text-rose-400"}
       />
       <span className="flex flex-col leading-none">
-        <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">Current streak</span>
-        <span className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+        <span className="sr-only">Current streak: </span>
+        <span className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
           <span className="text-[20px] font-extrabold tabular-nums text-neutral-950 dark:text-white">{streak.streak}</span> {streak.streak === 1 ? "day" : "days"}
         </span>
       </span>
