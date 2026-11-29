@@ -236,7 +236,7 @@ self.addEventListener('push', (event) => {
     tag: payload.tag || undefined,
     renotify: !!payload.tag,
     icon: '/icons/icon.svg',
-    badge: '/icons/icon.svg',
+    badge: '/icons/badge-96.png',
     // Matches lib/reminders.ts's alertOptions. Without requireInteraction a
     // notification auto-dismisses after a few seconds, so one that arrives
     // while the user is looking elsewhere is indistinguishable from one that

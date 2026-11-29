@@ -72,7 +72,11 @@ function compactDays(token: string): DayKey[] | null {
     out.push(hit[1]);
     rest = rest.replace(hit[0], "");
   }
-  return out.length >= 2 ? out : null;
+  if (out.length < 2) return null;
+  // Day codes run in week order ("MWF", "TTh"). Out of order ("WTF" would be
+  // Wed, Tue, Fri) it's a word that happens to use the same letters.
+  for (let k = 1; k < out.length; k++) if (DAYS.indexOf(out[k]) <= DAYS.indexOf(out[k - 1])) return null;
+  return out;
 }
 
 /** A single day name ("Sat", "Sunday"), as opposed to a run like "MWF". */

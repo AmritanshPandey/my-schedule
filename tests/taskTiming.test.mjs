@@ -124,3 +124,13 @@ test("a trailing 'at', 'from' or '@' goes with the time", () => {
   assert.equal(parseTaskTiming("Gym from 6-7", ctx).title, "Gym");
   assert.equal(parseTaskTiming("Call @ 6pm 30m", ctx).title, "Call");
 });
+
+test("a run of day letters out of week order is a word, not days", () => {
+  // "WTF" would be Wed, Tue, Fri: nobody writes days backwards.
+  assert.equal(parseTaskTiming("Team WTF", ctx), null);
+  assert.equal(parseTaskTiming("Ship the WTF list 6-7pm", ctx)?.days, undefined);
+  // Week-order runs still read as days.
+  assert.deepEqual(parseTaskTiming("Gym MWF", ctx).days, MWF);
+  assert.deepEqual(parseTaskTiming("Gym MTuWThF", ctx).days, ["monday", "tuesday", "wednesday", "thursday", "friday"]);
+  assert.deepEqual(parseTaskTiming("Gym TTh", ctx).days, ["tuesday", "thursday"]);
+});

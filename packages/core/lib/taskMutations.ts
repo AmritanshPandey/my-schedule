@@ -600,7 +600,26 @@ function sameSlot(a: TaskSlot, b: TaskSlot): boolean {
     && parseTimeToMinutes(a.endTime) === parseTimeToMinutes(b.endTime);
 }
 
-/** What `addTimesToTask` would actually add: the days and slots the task lacks. */
+/** Whether two blocks share any minutes. Touching end-to-start doesn't count. */
+function slotsOverlap(a: TaskSlot, b: TaskSlot): boolean {
+  const span = (x: TaskSlot): [number, number] | null => {
+    const s = parseTimeToMinutes(x.startTime);
+    const e = parseTimeToMinutes(x.endTime);
+    if (s === null || e === null) return null;
+    return [s, e <= s ? e + 24 * 60 : e]; // past midnight
+  };
+  const sa = span(a);
+  const sb = span(b);
+  if (!sa || !sb) return sameSlot(a, b);
+  return sa[0] < sb[1] && sb[0] < sa[1];
+}
+
+/**
+ * What `addTimesToTask` would actually add: the days and slots the task lacks.
+ * A time that overlaps one the task already has that day isn't new (it would
+ * double-book the same task), and of two new times that overlap each other
+ * only the first is kept.
+ */
 export function newTimesForTask(
   schedule: Schedule,
   taskId: string,
@@ -612,7 +631,11 @@ export function newTimesForTask(
     if (!wanted?.length) continue;
     const copy = (schedule.activities[day] ?? []).find((t) => t.id === taskId);
     const have = copy ? getSlots(copy) : [];
-    const fresh = wanted.filter((w, i) => !have.some((h) => sameSlot(h, w)) && wanted.findIndex((x) => sameSlot(x, w)) === i);
+    const fresh: TaskSlot[] = [];
+    for (const w of wanted) {
+      if (have.some((h) => slotsOverlap(h, w)) || fresh.some((f) => slotsOverlap(f, w))) continue;
+      fresh.push(w);
+    }
     if (fresh.length) out[day] = fresh;
   }
   return out;

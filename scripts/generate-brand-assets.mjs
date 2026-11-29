@@ -127,6 +127,9 @@ async function main() {
   await png(square, join(pub, "icons/icon-512.png"), { size: 512, flatten: INK });
   // Maskable: full bleed, mark inside the 80% safe circle.
   await png(iconSvg({ background: INK, scale: 0.46 }), join(pub, "icons/maskable-512.png"), { size: 512, flatten: INK });
+  // Android's notification badge: a white silhouette on transparent. The OS
+  // keeps only the alpha, so a colour tile would show as a grey square.
+  await png(iconSvg({ scale: 0.78, bar: "#FFFFFF", dot: "#FFFFFF" }), join(pub, "icons/badge-96.png"), { size: 96 });
   await png(square, join(pub, "apple-touch-icon.png"), { size: 180, flatten: INK });
   // Favicon: bigger mark on a rounded tile so it holds at 16px.
   const fav = iconSvg({ background: INK, radius: 230, scale: 0.62 });

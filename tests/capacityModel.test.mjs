@@ -360,3 +360,41 @@ test("heaviestDay is silent without enough history, or when nothing stands out",
   const roomy = { ...modelWithSustained(600), byWeekday: Object.fromEntries(ALL_DAYS.map((d) => [d, 600])) };
   assert.equal(heaviestDay(schedule({ activities }), roomy, NOW), null);
 });
+
+// ── Vacation mode ────────────────────────────────────────────────────────────
+
+/** Every day of the N complete weeks before this one, as ISO dates. */
+function pastDays(weeks) {
+  const out = [];
+  const start = new Date("2026-09-14T12:00:00");
+  start.setDate(start.getDate() - 7 * weeks);
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+test("a week with time off doesn't drag the typical week down", () => {
+  // An hour done every day for 6 weeks, except a week away (Aug 17–23).
+  const days = pastDays(6).filter((d) => d < "2026-08-17" || d > "2026-08-23");
+  const task = hourTask("t1", days.map((d) => doneEvent("t1", d)));
+  const base = schedule({ activities: activitiesWith([task]) });
+  const away = { ...base, preferences: { vacations: [{ id: "v", startISO: "2026-08-17", endISO: "2026-08-23" }] } };
+
+  const without = computeCapacityModel(base, NOW);
+  const withBreak = computeCapacityModel(away, NOW);
+  assert.ok(without.weeks.some((w) => w.completedMinutes === 0), "sanity: the empty week counts without a break");
+  assert.ok(!withBreak.weeks.some((w) => w.weekStartISO === "2026-08-17"), "the week away is left out");
+  assert.equal(withBreak.sustainedWeeklyMinutes, 7 * 60);
+  assert.equal(withBreak.byWeekday.monday, 60);
+});
+
+test("planned minutes this week skip days off", () => {
+  const task = hourTask("t1", []);
+  const base = schedule({ activities: activitiesWith([task]) });
+  assert.equal(plannedWeeklyMinutes(base, NOW), 7 * 60);
+  const away = { ...base, preferences: { vacations: [{ id: "v", startISO: "2026-09-17", endISO: "2026-09-20" }] } };
+  assert.equal(plannedWeeklyMinutes(away, NOW), 3 * 60);
+});

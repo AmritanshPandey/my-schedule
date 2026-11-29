@@ -33,6 +33,8 @@ export interface CombinedGroup {
   title: string;
   count: number;
   survivorId: string;
+  /** The block's `combineGroupKey`, so each block is announced once. */
+  key?: string;
 }
 
 function combinable(task: Task): boolean {
@@ -158,7 +160,7 @@ export function combineDuplicateTasks(schedule: Schedule): { schedule: Schedule;
       survivorOf.set(id, survivorId);
       if (id !== survivorId) remap.set(id, survivorId);
     }
-    combined.push({ title: members.get(survivorId)!.title.trim(), count: ids.length, survivorId });
+    combined.push({ title: members.get(survivorId)!.title.trim(), count: ids.length, survivorId, key });
   }
 
   if (combined.length === 0) return { schedule, combined };
@@ -189,6 +191,22 @@ export function combineDuplicateTasks(schedule: Schedule): { schedule: Schedule;
 }
 
 /** The one-time note after combining: "Combined 3 Gym tasks into one". */
+/**
+ * The combined blocks not yet announced, marking them as announced. A block
+ * combining again (a sync bringing its duplicates back) stays quiet; a block
+ * combined for the first time, such as a renamed copy, gets its own note.
+ */
+export function groupsToAnnounce(groups: readonly CombinedGroup[], announced: Set<string>): CombinedGroup[] {
+  const fresh: CombinedGroup[] = [];
+  for (const g of groups) {
+    const id = g.key ?? g.survivorId;
+    if (announced.has(id)) continue;
+    announced.add(id);
+    fresh.push(g);
+  }
+  return fresh;
+}
+
 export function planCombineToast(groups: readonly CombinedGroup[]): string | null {
   if (groups.length === 0) return null;
   if (groups.length === 1) return `Combined ${groups[0].count} ${groups[0].title} tasks into one`;

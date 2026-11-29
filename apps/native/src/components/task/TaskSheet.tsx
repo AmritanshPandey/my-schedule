@@ -175,6 +175,9 @@ function plusMinutes(inputTime: string, minutes: number): string {
  * "This day only" scoped edits, duplicate, and delete. Validation and the
  * saved shape match the web exactly (the shell's handlers are shared logic).
  */
+/** What a guess replaced, so it can be put back. */
+type GuessSnapshot = { fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] };
+
 export function TaskSheet({
   mode,
   task,
@@ -262,13 +265,13 @@ export function TaskSheet({
   // ── Faster adding (create only): typed times, guesses, the existing-block
   // offer. See @planr/core/lib/taskTiming.ts and taskGuess.ts.
   const isCreate = mode === 'create';
-  const [timing, setTiming] = useState<{ parsed: ParsedTiming; before: { slots: EditableSlot[]; days: DayKey[] } } | null>(null);
+  const [timing, setTiming] = useState<{ parsed: ParsedTiming; before: { slots: EditableSlot[]; days: DayKey[] }; guess?: GuessSnapshot | null } | null>(null);
   const [timingOff, setTimingOff] = useState(false);
   const touchedRef = useRef<Set<string>>(new Set());
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
   /** What guessed fields held before the first guess, so a title that stops matching puts them back. */
-  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] } | null>(null);
+  const guessBeforeRef = useRef<GuessSnapshot | null>(null);
   const [settledTitle, setSettledTitle] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [addSlots, setAddSlots] = useState<EditableSlot[]>([{ startTime: '', endTime: '' }]);
@@ -716,6 +719,26 @@ export function TaskSheet({
   // ── Typed times and days ─────────────────────────────────────────────────
   const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours };
 
+  /**
+   * Put back the time and days from before a typed timing. When a guess had
+   * filled them and that guess has since been dropped (the title moved on to
+   * something else), go back past the guess too: "Gym" → "Gym 6-7" →
+   * "Run 6-7" → "Run" must not end with Gym's time.
+   */
+  function clearTiming(t: NonNullable<typeof timing>) {
+    const g = t.guess;
+    if (g && guessBeforeRef.current !== g) {
+      if (g.fields.has('time')) {
+        setSlots(g.slots);
+        setSameEveryDay(g.same);
+        setPerDaySlots(g.perDay);
+      } else setSlots(t.before.slots);
+      setRepeatDays(g.fields.has('days') ? g.days : t.before.days);
+      return;
+    }
+    restoreTiming(t.before);
+  }
+
   function restoreTiming(before: { slots: EditableSlot[]; days: DayKey[] }) {
     setSlots(before.slots);
     setRepeatDays(before.days);
@@ -725,7 +748,7 @@ export function TaskSheet({
     setTitle(next);
     if (!isCreate) return;
     if (!next.trim()) {
-      if (timing) restoreTiming(timing.before);
+      if (timing) clearTiming(timing);
       setTiming(null);
       setTimingOff(false);
       return;
@@ -734,7 +757,7 @@ export function TaskSheet({
     const parsed = parseTaskTiming(next, timingContext);
     if (!parsed) {
       if (timing) {
-        restoreTiming(timing.before);
+        clearTiming(timing);
         setTiming(null);
       }
       return;
@@ -747,11 +770,11 @@ export function TaskSheet({
       setSlots(before.slots);
     }
     setRepeatDays(parsed.days?.length ? parsed.days : before.days);
-    setTiming({ parsed, before });
+    setTiming({ parsed, before, guess: timing ? timing.guess : guessBeforeRef.current });
   }
 
   function undoTiming() {
-    if (timing) restoreTiming(timing.before);
+    if (timing) clearTiming(timing);
     setTiming(null);
     setTimingOff(true);
   }
