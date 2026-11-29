@@ -37,6 +37,7 @@
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { isPlanRunning } from "./planLifecycle";
+import { isOnVacation, trackingScope } from "./vacation";
 import { isTrackedTask, completionForDate } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
 import { isTaskScheduledOn } from "./taskOccurrence";
@@ -211,6 +212,10 @@ export function computeCapacityModel(
     const start = addDaysToISO(currentWeekStart, -7 * i);
     // A week that ended before tracking began is not this user's history.
     if (trackingStart && addDaysToISO(start, 6) < trackingStart) continue;
+    // A week with time off in it isn't a normal week; counting it would pull
+    // the "what you usually finish" figure down for every week after.
+    const vacations = schedule.preferences?.vacations;
+    if (vacations?.length && [0, 1, 2, 3, 4, 5, 6].some((o) => isOnVacation(vacations, addDaysToISO(start, o)))) continue;
 
     let weekTotal = 0;
     for (let offset = 0; offset < 7; offset++) {
@@ -258,7 +263,7 @@ export function plannedWeeklyMinutes(schedule: Schedule, now: Date = new Date())
     for (const task of schedule.activities[day] ?? []) {
       if (!isTrackedTask(task)) continue;
       if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
-      if (!isTaskScheduledOn(task, dateISO, true, schedule.preferences?.startDate)) continue;
+      if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
       total += taskMinutes(task);
     }
   }
@@ -355,7 +360,7 @@ export function heaviestDay(
     for (const task of schedule.activities[day] ?? []) {
       if (!isTrackedTask(task)) continue;
       if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
-      if (!isTaskScheduledOn(task, dateISO, true, schedule.preferences?.startDate)) continue;
+      if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
       planned += taskMinutes(task);
     }
     const usual = model.byWeekday[day];

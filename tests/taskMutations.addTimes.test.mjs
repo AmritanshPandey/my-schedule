@@ -143,3 +143,19 @@ test("deleting one time keeps every other time's records on the right time", () 
   assert.deepEqual(t.completedSlotIndices, [0]);
   assert.deepEqual(t.completionHistory.map((e) => [e.id, e.slotIndex]), [["e0", 0], ["e2", 1]]);
 });
+
+test("a time that overlaps one the task already has on that day isn't added", () => {
+  // Mon/Wed 6–7 AM. 6:30–7:30 on Monday would double-book the same task.
+  const overlap = slot("06:30 AM", "07:30 AM");
+  assert.deepEqual(newTimesForTask(monWed(), "gym", { monday: [overlap] }), {});
+  const s = monWed();
+  assert.equal(addTimesToTask("gym", { monday: [overlap] })(s), s, "nothing new: the same schedule back");
+  // Touching end-to-start is fine, and the same time on a new day is fine.
+  assert.deepEqual(newTimesForTask(monWed(), "gym", { monday: [slot("07:00 AM", "08:00 AM")] }), { monday: [slot("07:00 AM", "08:00 AM")] });
+  assert.deepEqual(newTimesForTask(monWed(), "gym", { friday: [overlap] }), { friday: [overlap] });
+  // Two new times that overlap each other: only the first is kept.
+  assert.deepEqual(
+    newTimesForTask(monWed(), "gym", { friday: [slot("09:00 AM", "10:00 AM"), slot("09:30 AM", "10:30 AM")] }),
+    { friday: [slot("09:00 AM", "10:00 AM")] },
+  );
+});

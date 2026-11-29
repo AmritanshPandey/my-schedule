@@ -53,3 +53,16 @@ test("a day with several times offers to delete just one of them", () => {
   ]);
   assert.deepEqual(deleteTimeOptions({ ...two, slots: undefined }), []);
 });
+
+const { groupsToAnnounce } = await import("@/packages/core/lib/combineDuplicates.ts");
+
+test("each block is announced the first time it's combined, not only the first block", () => {
+  const seen = new Set();
+  const gym = { title: "Gym", count: 2, survivorId: "a", key: "gym|p" };
+  const read = { title: "Read", count: 2, survivorId: "b", key: "read|p" };
+  assert.deepEqual(groupsToAnnounce([gym], seen), [gym]);
+  // The same block combining again after a sync stays quiet…
+  assert.deepEqual(groupsToAnnounce([gym], seen), []);
+  // …but a renamed copy that joins a different block later is announced.
+  assert.deepEqual(groupsToAnnounce([gym, read], seen), [read]);
+});

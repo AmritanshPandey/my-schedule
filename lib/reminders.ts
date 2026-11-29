@@ -138,7 +138,7 @@ function alertOptions(reminder: PendingReminder): AlertNotificationOptions {
     body: reminder.body,
     tag: reminder.tag,
     icon: "/icons/icon.svg",
-    badge: "/icons/icon.svg",
+    badge: "/icons/badge-96.png",
     requireInteraction: true,
     renotify: true,
     vibrate: [120, 60, 120],

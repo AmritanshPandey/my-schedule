@@ -54,7 +54,7 @@ test("a block split across days becomes one task, each day keeping its time", ()
   assert.deepEqual(allIds(schedule), new Set(["a"]));
   assert.deepEqual(getSlots(schedule.activities.wednesday[0]), [slot("07:00 AM", "08:00 AM")]);
   assert.deepEqual(getSlots(schedule.activities.monday[0]), [slot("06:00 AM", "07:00 AM")]);
-  assert.deepEqual(combined, [{ title: "Gym", count: 3, survivorId: "a" }]);
+  assert.deepEqual(combined.map(({ key: _k, ...g }) => g), [{ title: "Gym", count: 3, survivorId: "a" }]);
   assert.equal(schedule.activities.friday[0].title, "Gym", "every day carries the surviving task's title");
 });
 

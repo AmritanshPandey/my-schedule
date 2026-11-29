@@ -95,3 +95,23 @@ test('opening the form for a task hands the field that task’s title', () => {
   });
   expect(titleInput(root).props.defaultValue).toBe('Long run');
 });
+
+test('removing a typed time never brings back another title’s guessed time', () => {
+  const gym = { id: 'gym', title: 'Gym', planId: 'p1', startTime: '06:00 AM', endTime: '07:00 AM', subtasks: [] };
+  const activities = { monday: [gym], wednesday: [gym] } as unknown as TaskSheetProps['activities'];
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, activities })} />);
+  const type = (text: string) => {
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText(text));
+    ReactTestRenderer.act(() => {
+      jest.advanceTimersByTime(500);
+    });
+  };
+  type('Gym'); // guesses Gym's 6–7 AM
+  type('Gym 6-7pm'); // a typed time takes over
+  type('Run 6-7pm'); // a different title: the Gym guess is dropped
+  type('Run'); // the typed time goes: back to the blank time, not Gym's
+  ReactTestRenderer.act(() => titleInput(root).props.onSubmitEditing());
+  const saved = onSave.mock.calls[0]?.[0]?.taskDraft;
+  expect(saved?.startTime).not.toBe('06:00 AM');
+});

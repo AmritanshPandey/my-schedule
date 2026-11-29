@@ -255,6 +255,9 @@ function plusMinutes(inputTime: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** What a guess replaced, so it can be put back. */
+type GuessSnapshot = { fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] };
+
 export function TaskSheet({
   mode,
   task,
@@ -354,7 +357,7 @@ export function TaskSheet({
   const timeRef = useRef<HTMLDivElement>(null);
   const planRef = useRef<HTMLDivElement>(null);
   /** The time and days the title set, and what they were before, for ✕. */
-  const [timing, setTiming] = useState<{ parsed: ParsedTiming; before: { slots: EditableSlot[]; days: DayKey[] } } | null>(null);
+  const [timing, setTiming] = useState<{ parsed: ParsedTiming; before: { slots: EditableSlot[]; days: DayKey[] }; guess?: GuessSnapshot | null } | null>(null);
   /** After ✕, or a time or day set by hand: the title isn't read until it's cleared. */
   const [timingOff, setTimingOff] = useState(false);
   /** Fields changed by hand. Guesses and the offer respect them. */
@@ -362,7 +365,7 @@ export function TaskSheet({
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
   /** What guessed fields held before the first guess, so a title that stops matching puts them back. */
-  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] } | null>(null);
+  const guessBeforeRef = useRef<GuessSnapshot | null>(null);
   /** The title (typed time removed) once typing pauses — what guesses read. */
   const [settledTitle, setSettledTitle] = useState("");
   const [moreOpen, setMoreOpenState] = useState(false);
@@ -932,6 +935,26 @@ export function TaskSheet({
   // ── Typed times and days ─────────────────────────────────────────────────
   const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours };
 
+  /**
+   * Put back the time and days from before a typed timing. When a guess had
+   * filled them and that guess has since been dropped (the title moved on to
+   * something else), go back past the guess too: "Gym" → "Gym 6-7" →
+   * "Run 6-7" → "Run" must not end with Gym's time.
+   */
+  function clearTiming(t: NonNullable<typeof timing>) {
+    const g = t.guess;
+    if (g && guessBeforeRef.current !== g) {
+      if (g.fields.has("time")) {
+        setSlots(g.slots);
+        setSameEveryDay(g.same);
+        setPerDaySlots(g.perDay);
+      } else setSlots(t.before.slots);
+      setRepeatDays(g.fields.has("days") ? g.days : t.before.days);
+      return;
+    }
+    restoreTiming(t.before);
+  }
+
   function restoreTiming(before: { slots: EditableSlot[]; days: DayKey[] }) {
     setSlots(before.slots);
     setRepeatDays(before.days);
@@ -941,7 +964,7 @@ export function TaskSheet({
     setTitle(next);
     if (!isCreate) return;
     if (!next.trim()) {
-      if (timing) restoreTiming(timing.before);
+      if (timing) clearTiming(timing);
       setTiming(null);
       setTimingOff(false);
       return;
@@ -950,7 +973,7 @@ export function TaskSheet({
     const parsed = parseTaskTiming(next, timingContext);
     if (!parsed) {
       if (timing) {
-        restoreTiming(timing.before);
+        clearTiming(timing);
         setTiming(null);
       }
       return;
@@ -963,12 +986,12 @@ export function TaskSheet({
       setSlots(before.slots);
     }
     setRepeatDays(parsed.days?.length ? parsed.days : before.days);
-    setTiming({ parsed, before });
+    setTiming({ parsed, before, guess: timing ? timing.guess : guessBeforeRef.current });
   }
 
   /** ✕ on the chip: back to the time and days from before, and stop reading the title. */
   function undoTiming() {
-    if (timing) restoreTiming(timing.before);
+    if (timing) clearTiming(timing);
     setTiming(null);
     setTimingOff(true);
   }

@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
-import { combineDuplicateTasks, planCombineToast, undoCombine } from '@planr/core/lib/combineDuplicates';
+import { combineDuplicateTasks, groupsToAnnounce, planCombineToast, undoCombine } from '@planr/core/lib/combineDuplicates';
 
-// One note per app session: after the first combine, later ones (from sync)
-// run quietly. An undone block is remembered (synced) and never combined again.
-let announced = false;
+// One note per block per session: a block combining again (a sync bringing
+// its duplicates back) stays quiet; a new block, such as a renamed copy, is
+// announced. An undone block is remembered (synced) and never combined again.
+const announced = new Set<string>();
 
 /**
  * Native twin of lib/useCombineDuplicates.ts: duplicate weekly tasks of the
@@ -29,9 +30,8 @@ export function useCombineDuplicates(
       after = combineDuplicateTasks(prev).schedule;
       return after;
     });
-    const message = planCombineToast(combined);
-    if (message && !announced) {
-      announced = true;
+    const message = planCombineToast(groupsToAnnounce(combined, announced));
+    if (message) {
       notify(message, () => {
         // Only the combine is reversed; anything synced in since stays.
         if (before && after) setSchedule((current) => undoCombine(current, before!, after!));
