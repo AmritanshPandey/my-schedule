@@ -82,7 +82,7 @@ const flowHtml = flows.map((flow, fi) => {
             <p class="t"><span class="num">${s.step}</span>${esc(s.title)}</p>
             <p class="note">${esc(s.note)}</p>
           </div>
-          ${si < steps.length - 1 ? '<span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ""}
+          ${si < steps.length - 1 ? '<span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ""}
         </li>`).join("");
     return `
       <div class="panel" role="${keys.length > 1 ? "tabpanel" : "group"}" id="panel-${flow.id}-${k}"${keys.length > 1 ? ` aria-labelledby="tab-${flow.id}-${k}"` : ""}${i === 0 ? "" : " hidden"}>
@@ -166,15 +166,17 @@ h2 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.02em; lin
 .chip-dark { background: #121212; color: #f4f3f0; }
 .rail { overflow-x: auto; margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
 .steps { list-style: none; margin: 0; padding: 16px 0 28px; display: flex; gap: 0; width: max-content; }
-.step { position: relative; width: 232px; padding-right: 44px; scroll-snap-align: start; display: grid; align-content: start; gap: 14px; }
-.step:last-child { padding-right: 16px; }
-.shot { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; box-shadow: var(--shadow); outline: 1px solid var(--line); outline-offset: 0; overflow: hidden; width: 216px; aspect-ratio: 390 / 844; max-width: 100%; transition: transform .2s ease; }
+/* --phone is the screen width, --gap the space between screens; the arrow sits centred in that gap. */
+.steps { --phone: 216px; --gap: 56px; }
+.step { position: relative; width: calc(var(--phone) + var(--gap)); padding-right: var(--gap); scroll-snap-align: start; display: grid; align-content: start; gap: 14px; }
+.step:last-child { width: calc(var(--phone) + 16px); padding-right: 16px; }
+.shot { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; box-shadow: var(--shadow); outline: 1px solid var(--line); outline-offset: 0; overflow: hidden; width: var(--phone); aspect-ratio: 390 / 844; max-width: 100%; transition: transform .2s ease; }
 .shot.is-dark { outline-color: #2c2b29; }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .shot:hover { transform: translateY(-2px); }
 .shot:focus-visible, .tabs button:focus-visible, .index a:focus-visible, .lb button:focus-visible { outline: 3px solid var(--done); outline-offset: 3px; }
-.arrow { position: absolute; right: 13px; top: calc(216px * 844 / 390 / 2 - 9px); color: var(--muted); }
-.cap { display: grid; gap: 4px; width: 216px; }
+.arrow { position: absolute; right: calc((var(--gap) - 30px) / 2); top: calc(var(--phone) * 844 / 390 / 2 - 15px); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.cap { display: grid; gap: 4px; width: var(--phone); }
 .t { margin: 0; font-weight: 700; font-size: 15px; line-height: 1.3; display: flex; gap: 8px; align-items: baseline; }
 .num { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 5px; background: var(--chip); color: var(--on-chip); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; transform: translateY(-1px); }
 .note { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--body); }
@@ -194,9 +196,7 @@ h2 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.02em; lin
 footer { padding-block: 0 48px; color: var(--muted); font-size: 13px; }
 @media (max-width: 560px) {
   .intro { padding-block: 28px 20px; }
-  .step { width: 196px; padding-right: 36px; }
-  .shot, .cap { width: 180px; }
-  .arrow { right: 9px; top: calc(180px * 844 / 390 / 2 - 9px); }
+  .steps { --phone: 180px; --gap: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .shot { transition: none; } .shot:hover { transform: none; } html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
