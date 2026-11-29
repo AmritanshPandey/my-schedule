@@ -32,19 +32,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { Note, Schedule } from '@planr/core/lib/scheduleTypes';
-import { clearStepMarks } from '@planr/core/lib/subtaskMode';
-import { DAYS } from '@planr/core/lib/scheduleConstants';
 import { applyAutoMissed } from '@planr/core/lib/consistency/autoMiss';
 import { pushHistory, popHistory, HISTORY_LIMIT } from '@planr/core/lib/scheduleHistory';
 import { validateSchedule } from '@planr/core/lib/scheduleSchema';
 import { mergeSchedules } from '@planr/core/lib/mergeSchedule';
 import { stampSchedule } from '@planr/core/lib/stampSchedule';
-import { clearSessionProgress } from '@planr/core/lib/sessions';
 import { restoreMissing, restoredCount, type RestoreHandler } from '@planr/core/lib/restoreMerge';
 import {
   emptySchedule as emptyEmpty,
   hasMeaningfulData,
-  normalizeMilestoneTimelines,
   safeMigrate as safeMigrateWith,
   schedulesEqual,
 } from '@planr/core/lib/scheduleMigrate';
@@ -398,44 +394,7 @@ export function useScheduleDB() {
     }
   }
 
-  /**
-   * Wipe all *progress* — task completions (incl. history), ritual check-ins,
-   * and logged metric values — while keeping the structure.
-   */
-  async function clearProgress(): Promise<void> {
-    const current = scheduleRef.current;
-    const next: Schedule = (() => {
-      const activities = {} as Schedule['activities'];
-      for (const day of DAYS) {
-        activities[day] = (current.activities[day] ?? []).map((t) => {
-          const { completed: _c, completedAt: _a, completedSubtaskIds: _s, completedSlotIndices: _sl, completionHistory: _h, missed: _m, missedAt: _ma, missedSlotIndices: _msl, ...rest } = t;
-          void _c; void _a; void _s; void _sl; void _h; void _m; void _ma; void _msl;
-          return clearStepMarks(rest);
-        });
-      }
-      const milestones = normalizeMilestoneTimelines(
-        current.plans,
-        current.milestones.map((m) => {
-          const { actualCompletedDate: _ad, completedDate: _cd, ...rest } = m;
-          void _ad; void _cd;
-          return { ...rest, status: 'upcoming' as const, completionStatus: 'pending' as const };
-        }),
-      );
-      return { ...current, activities, milestones, ritualCompletions: [], metricEntries: [], setLogs: [], progressionSteps: [], ...clearSessionProgress(current) };
-    })();
-    const stamped = stampSchedule(current, next);
-    scheduleRef.current = stamped;
-    setScheduleState(stamped);
-    if (storageKey) {
-      try {
-        writeRecord(storageKey, stamped);
-      } catch (err) {
-        logError('mmkv:clear-progress', err);
-      }
-    }
-  }
-
-  return { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo };
 }
 
 export type ScheduleDB = ReturnType<typeof useScheduleDB>;

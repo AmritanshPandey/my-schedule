@@ -134,19 +134,11 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
     () => buildActiveHours(breakdown, preferences?.sleepHours),
     [breakdown, preferences?.sleepHours],
   );
-  // The day's real end: a fixed "End of day" caps an abnormally late task;
-  // otherwise it's the end of the last timed task on this weekday (never the
-  // 4 AM schedule boundary). Null when nothing is timed.
-  //
-  // `dayEndAuto` has to be checked, not just the presence of `dayEndMinutes`:
-  // the settings row leaves the old fixed value in place when you switch to
-  // "Follow last task", so reading the number alone silently ignores the mode.
-  // And the scan is gated on `isTaskScheduledOn` so a skipped occurrence can no
-  // longer drag the day's end out to a block that never ran.
+  // The day's real end: the end of the last timed task on this weekday (never
+  // the 4 AM schedule boundary). Null when nothing is timed. The scan is gated
+  // on `isTaskScheduledOn` so a skipped occurrence can't drag the day's end
+  // out to a block that never ran.
   const resolvedDayEndMinutes = useMemo(() => {
-    if (!preferences?.dayEndAuto && typeof preferences?.dayEndMinutes === "number") {
-      return preferences.dayEndMinutes;
-    }
     let lastEnd: number | null = null;
     for (const t of activities[day] ?? []) {
       if (!isTaskScheduledOn(t, dateISO, true, preferences?.startDate)) continue;
@@ -162,7 +154,7 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
       }
     }
     return lastEnd;
-  }, [activities, day, dateISO, preferences?.dayEndAuto, preferences?.dayEndMinutes, preferences?.startDate]);
+  }, [activities, day, dateISO, preferences?.startDate]);
   const segments = useMemo(
     () => donutSegments(slices, totalMinutes, CIRCUMFERENCE),
     [slices, totalMinutes],

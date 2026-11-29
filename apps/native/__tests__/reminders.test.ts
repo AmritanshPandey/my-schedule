@@ -11,7 +11,6 @@ import {
   buildReminderTrigger,
   cancelAllReminders,
   registerReminderBackgroundHandler,
-  sendTestNotification,
   setReminderDelivery,
   setReminderSettings,
   snoozeIdFor,
@@ -217,12 +216,6 @@ test('Dismiss clears the reminder without bringing it back', async () => {
 test('snoozing a snoozed reminder reuses its ID', () => {
   expect(snoozeIdFor('planr-task-a-2026-10-12-0')).toBe('planr-snooze-task-a-2026-10-12-0');
   expect(snoozeIdFor('planr-snooze-task-a-2026-10-12-0')).toBe('planr-snooze-task-a-2026-10-12-0');
-});
-
-test('the test notification looks and sounds like a reminder', async () => {
-  setReminderDelivery({ alarmMode: true });
-  expect(await sendTestNotification()).toEqual({ ok: true });
-  expect(os.displayed.get('planr-test').android).toMatchObject({ channelId: 'planr-alarms', loopSound: true });
 });
 
 test('Android: reminders get sound channels in place of the old silent one', async () => {

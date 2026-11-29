@@ -705,14 +705,11 @@ export interface Note {
 export interface SchedulePreferences {
   dayStartTime?: string;
   /**
-   * Timeline end expressed as minutes from midnight. Allows values beyond 24h
-   * (e.g. 28:00 -> 1680) to represent an end into the next calendar day.
+   * @deprecated The "End of day" setting was removed; nothing reads this. Kept
+   * so values saved by older builds still validate and round-trip through sync.
    */
   dayEndMinutes?: number;
-  /**
-   * When true, derive the timeline end from the last timed task rather than a fixed minute value.
-   * Mirrors the "Auto from tasks" behaviour used for the start-of-day setting.
-   */
+  /** @deprecated See `dayEndMinutes`. */
   dayEndAuto?: boolean;
   /**
    * ISO date ("YYYY-MM-DD") from which analytics are measured. Streaks,

@@ -400,34 +400,6 @@ export async function cancelRestAlert(): Promise<void> {
   }
 }
 
-export type TestNotificationResult = { ok: true } | { ok: false; error: string };
-
-/**
- * The native counterpart of the web's "Send test" (a real push via the
- * Worker): shows one notification on this device right now, exactly as a
- * reminder will look and sound — ringing, in alarm mode — to confirm the
- * whole chain works.
- */
-export async function sendTestNotification(): Promise<TestNotificationResult> {
-  const lib = kit();
-  if (!lib) return { ok: false, error: "Notifications aren't available in this build." };
-  if ((await notificationSupport()) !== 'granted') return { ok: false, error: 'Notifications are turned off for PlanR.' };
-  try {
-    await ensureSetup(lib);
-    await lib.default.displayNotification(
-      buildReminderNotification(
-        lib,
-        { id: `${ID_PREFIX}test`, title: 'PlanR reminders are on', body: "This is how a reminder will look when it's time." },
-        getReminderDelivery().alarmMode,
-      ),
-    );
-    return { ok: true };
-  } catch (err) {
-    logError('reminders:test', err);
-    return { ok: false, error: 'Something went wrong sending the test.' };
-  }
-}
-
 // ── Notification actions ──────────────────────────────────────────────────────
 
 /** Snooze and Dismiss, pressed on a reminder itself. */

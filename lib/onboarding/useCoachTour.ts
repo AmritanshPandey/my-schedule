@@ -2,10 +2,9 @@
 
 /**
  * Per-tour "have they seen it" state — same guarded localStorage pattern as
- * lib/errorTelemetry.ts and components/ai/AIOnboarding.tsx (typeof window
- * checks, try/catch, a planr-prefixed key). One key per tour id, so tours
- * are independent: finishing "today" doesn't mark "plans" as seen too, and
- * a tour can be reset (replayed) individually.
+ * components/ai/AIOnboarding.tsx (typeof window checks, try/catch, a
+ * planr-prefixed key). One key per tour id, so tours are independent:
+ * finishing "today" doesn't mark "plans" as seen too.
  */
 
 import { useEffect, useState } from "react";
@@ -28,14 +27,6 @@ function markTourSeen(id: string): void {
     localStorage.setItem(storageKey(id), "1");
   } catch {
     // non-fatal — the tour just won't remember it was shown
-  }
-}
-
-export function resetTour(id: string): void {
-  try {
-    localStorage.removeItem(storageKey(id));
-  } catch {
-    // non-fatal
   }
 }
 

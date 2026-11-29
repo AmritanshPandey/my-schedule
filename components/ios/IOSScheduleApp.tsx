@@ -394,7 +394,7 @@ export default function IOSScheduleApp() {
   bootLog(isIOSSafeMode() ? "IOS_SAFE_MODE_ENABLED" : "PHONE_SHELL_ENABLED");
   void isStandalonePWA();
 
-  const { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, restoreData, undo } = useScheduleDB();
   // Hand over from the first-paint splash the moment the schedule is ready.
   useEffect(() => {
     if (ready) dismissSplash();
@@ -1862,7 +1862,6 @@ export default function IOSScheduleApp() {
               schedule={schedule}
               setSchedule={setSchedule}
               onClearData={clearData}
-              onClearProgress={clearProgress}
               onRestoreData={restoreData}
               onUpdatePreferences={(patch) => setSchedule((prev) => ({ ...prev, preferences: { ...prev.preferences, ...patch } }))}
               onClose={() => setActiveTab(4)}

@@ -6,7 +6,6 @@ import { mergeCloudIfNewer, queueSync, noteLatestSchedule, type CloudSnapshot } 
 import { getLocalLastUpdated, writeLocalLastUpdated } from "@/lib/localMeta";
 import { logError } from "@/lib/errorLog";
 import { useAuth } from "@/contexts/AuthProvider";
-import { DAYS } from "@/lib/scheduleConstants";
 import { bootLog } from "@/lib/iosSafeMode";
 
 export { DAYS, DAY_LABELS, DAY_FULL_LABELS } from "@/lib/scheduleConstants";
@@ -14,7 +13,6 @@ export { DAYS, DAY_LABELS, DAY_FULL_LABELS } from "@/lib/scheduleConstants";
 // Pure normalization lives in scheduleNormalize.ts (no React/auth deps, so it's
 // unit-testable). Re-exported here so existing import sites are unchanged.
 export { normalizeTasks, resetStaleCompletions } from "@/lib/scheduleNormalize";
-import { clearStepMarks } from "@planr/core/lib/subtaskMode";
 import { applyAutoMissed } from "@/lib/consistency/autoMiss";
 import { isEditableTarget } from "@/lib/keyboardEvents";
 import { pushHistory, popHistory, HISTORY_LIMIT } from "@/lib/scheduleHistory";
@@ -22,7 +20,6 @@ import { validateSchedule } from "@/lib/scheduleSchema";
 import { mergeSchedules, resolveLocalWrite } from "@/lib/mergeSchedule";
 import { onLocalWrite, publishLocalWrite } from "@/lib/tabSync";
 import { stampSchedule } from "@/lib/stampSchedule";
-import { clearSessionProgress } from "@/lib/sessions";
 import { restoreMissing, restoredCount, type RestoreHandler } from "@/lib/restoreMerge";
 
 // ─── Shared domain types (packages/core/lib/scheduleTypes.ts) ─────────────
@@ -93,7 +90,6 @@ import type { Schedule } from "@planr/core/lib/scheduleTypes";
 import {
   emptySchedule as emptyEmpty,
   hasMeaningfulData,
-  normalizeMilestoneTimelines,
   safeMigrate as safeMigrateWith,
   schedulesEqual,
 } from "@planr/core/lib/scheduleMigrate";
@@ -690,42 +686,5 @@ export function useScheduleDB() {
     }
   }
 
-  /**
-   * Wipe all *progress* — task completions (incl. history), ritual check-ins,
-   * and logged metric values — while keeping the structure (plans, tasks,
-   * trackers, rituals, milestones, notes). Used by Settings → "Clear progress".
-   */
-  async function clearProgress(): Promise<void> {
-    const next: Schedule = (() => {
-      const activities = {} as Schedule["activities"];
-      for (const day of DAYS) {
-        activities[day] = (schedule.activities[day] ?? []).map((t) => {
-          const { completed: _c, completedAt: _a, completedSubtaskIds: _s, completedSlotIndices: _sl, completionHistory: _h, missed: _m, missedAt: _ma, missedSlotIndices: _msl, ...rest } = t;
-          void _c; void _a; void _s; void _sl; void _h; void _m; void _ma; void _msl;
-          return clearStepMarks(rest);
-        });
-      }
-      // Un-complete milestones: strip the completion dates and re-derive status
-      // from the roadmap timeline (keeps the milestones, resets their progress).
-      const milestones = normalizeMilestoneTimelines(
-        schedule.plans,
-        schedule.milestones.map((m) => {
-          const { actualCompletedDate: _ad, completedDate: _cd, ...rest } = m;
-          void _ad; void _cd;
-          return { ...rest, status: "upcoming" as const, completionStatus: "pending" as const };
-        }),
-      );
-      return { ...schedule, activities, milestones, ritualCompletions: [], metricEntries: [], setLogs: [], progressionSteps: [], ...clearSessionProgress(schedule) };
-    })();
-    // Cleared ritual check-ins and metric rows are deletions; the reset tasks
-    // and milestones are edits. Both need recording or the merge undoes them.
-    const stamped = stampSchedule(scheduleRef.current, next);
-    scheduleRef.current = stamped;
-    setScheduleState(stamped);
-    if (dbRef.current && storageKey) {
-      await writeDB(dbRef.current, storageKey, stamped, storageUid).catch((err) => logError("indexeddb:clear-progress", err));
-    }
-  }
-
-  return { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo };
 }

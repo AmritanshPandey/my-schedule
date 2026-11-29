@@ -4,7 +4,7 @@ import { storage } from '../../storage/mmkv';
 /**
  * Native port of lib/onboarding/useCoachTour.ts — per-tour "have they seen
  * it" state, one key per tour id (same `planr-tour-<id>` keys, in MMKV), so
- * tours are independent and each can be replayed on its own.
+ * tours are independent.
  */
 function storageKey(id: string): string {
   return `planr-tour-${id}`;
@@ -23,14 +23,6 @@ function markTourSeen(id: string): void {
     storage.set(storageKey(id), '1');
   } catch {
     // non-fatal — the tour just won't remember it was shown
-  }
-}
-
-export function resetTour(id: string): void {
-  try {
-    storage.delete(storageKey(id));
-  } catch {
-    // non-fatal
   }
 }
 
