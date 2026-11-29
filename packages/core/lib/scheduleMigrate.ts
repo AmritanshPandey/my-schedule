@@ -782,7 +782,7 @@ function normalizeNotes(raw: unknown): Note[] {
 
 function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
   if (!raw || typeof raw !== "object") return {};
-  const source = raw as { dayStartTime?: unknown; dayEndMinutes?: unknown; dayEndAuto?: unknown; startDate?: unknown; lastRolloverISO?: unknown; acknowledgedMisses?: unknown; acknowledgedAttention?: unknown; sleepHours?: unknown };
+  const source = raw as { dayStartTime?: unknown; dayEndMinutes?: unknown; dayEndAuto?: unknown; startDate?: unknown; lastRolloverISO?: unknown; acknowledgedMisses?: unknown; acknowledgedAttention?: unknown; sleepHours?: unknown; lastTaskPlanId?: unknown; combineDeclined?: unknown };
   const dayStartTime = normalizeDayStartTime(source.dayStartTime);
   // Accept a numeric dayEndMinutes in minutes (may be > 1440 to represent next-day hours)
   let dayEndMinutes: number | undefined = undefined;
@@ -831,6 +831,10 @@ function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
     ...(acknowledgedMisses && acknowledgedMisses.length ? { acknowledgedMisses } : {}),
     ...(acknowledgedAttention && acknowledgedAttention.length ? { acknowledgedAttention } : {}),
     ...(typeof sleepHours === "number" ? { sleepHours } : {}),
+    ...(typeof source.lastTaskPlanId === "string" && source.lastTaskPlanId ? { lastTaskPlanId: source.lastTaskPlanId } : {}),
+    ...(Array.isArray(source.combineDeclined) && source.combineDeclined.some((k) => typeof k === "string")
+      ? { combineDeclined: (source.combineDeclined.filter((k) => typeof k === "string") as string[]).slice(-200) }
+      : {}),
   };
 }
 

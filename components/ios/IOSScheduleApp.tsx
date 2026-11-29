@@ -3,6 +3,7 @@
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
+import { useCombineDuplicates } from "@/lib/useCombineDuplicates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -74,10 +75,12 @@ import { valueForDate } from "@/lib/metricEntries";
 import {
   applyTaskDelete,
   createTask,
+  addTimesToTask,
   createTaskDeleteSnapshot,
   sortTasksByTime,
   getSlots,
   removeTaskSlot,
+  deleteTimeOptions,
   uid,
   updateTaskDays,
   updateTaskPerDay,
@@ -176,6 +179,8 @@ type ConfirmState = {
   confirmLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
+  /** Narrower choices, least destructive first, shown above Cancel/Confirm. */
+  options?: Array<{ label: string; onSelect: () => void }>;
 };
 
 type TaskDeleteRequest = {
@@ -346,6 +351,24 @@ function ConfirmOverlay({ state, onClose }: { state: ConfirmState; onClose: () =
             <p className="mt-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</p>
           </div>
         </div>
+        {state.options?.length ? (
+          <div className="mb-2 space-y-2">
+            {state.options.map((option) => (
+              <Button
+                key={option.label}
+                variant="destructiveSecondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  option.onSelect();
+                  onClose();
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
@@ -371,7 +394,7 @@ export default function IOSScheduleApp() {
   bootLog(isIOSSafeMode() ? "IOS_SAFE_MODE_ENABLED" : "PHONE_SHELL_ENABLED");
   void isStandalonePWA();
 
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, undo } = useScheduleDB();
   // Hand over from the first-paint splash the moment the schedule is ready.
   useEffect(() => {
     if (ready) dismissSplash();
@@ -512,6 +535,11 @@ export default function IOSScheduleApp() {
   }, []);
   // A milestone whose targets are all met completes itself, with Undo.
   useMilestoneAutoComplete(schedule, setSchedule, ready, setToast);
+  // One block, one task: duplicates of the same block are combined, with Undo.
+  const notifyCombined = useCallback((message: string, onUndo: () => void) => {
+    setToast({ message, actionLabel: "Undo", onAction: () => { onUndo(); setToast(null); } });
+  }, [setToast]);
+  useCombineDuplicates(schedule, setSchedule, ready && synced, notifyCombined);
   const [initialNoteId, setInitialNoteId] = useState<string | null>(null);
   const scheduleRef = useRef(schedule);
   scheduleRef.current = schedule;
@@ -811,7 +839,12 @@ export default function IOSScheduleApp() {
         setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
       }
     } else {
-      setSchedule(createTask(data.taskDraft, data.repeatDays, data.planItems));
+      setSchedule((prev) => {
+        const next = createTask(data.taskDraft, data.repeatDays, data.planItems)(prev);
+        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
+        const planId = data.taskDraft.planId;
+        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
+      });
     }
     closeTaskSheet();
   }
@@ -2100,6 +2133,16 @@ export default function IOSScheduleApp() {
             presentation={taskSheetMode === "create" ? "sheet" : "page"}
             onClose={closeTaskSheet}
             onSave={handleTaskSheetSave}
+            onAddTimes={(taskId, additions) => {
+              const name = Object.values(schedule.activities).flat().find((t) => t.id === taskId)?.title ?? "task";
+              setSchedule(addTimesToTask(taskId, additions));
+              closeTaskSheet();
+              setToast({ message: `Added to ${name}`, actionLabel: "Undo", onAction: () => { undo(); setToast(null); } });
+            }}
+            onOpenTask={(task) => {
+              closeTaskSheet();
+              setTimeout(() => openEditSheet(task), 350);
+            }}
             onDelete={taskSheetTask ? () => { requestDeleteTask(taskSheetTask.id, activeDay); closeTaskSheet(); } : undefined}
             onResetOccurrence={taskSheetTask && taskSheetDateISO ? () => setSchedule(clearTaskException(taskSheetTask.id, taskSheetDateISO)) : undefined}
             onCopySubtaskToTasks={(entry, targetTaskIds) => {
@@ -2225,6 +2268,19 @@ export default function IOSScheduleApp() {
             confirmLabel: taskDeleteDetails.activeDays.length > 1 ? "Delete all" : "Delete",
             destructive: true,
             onConfirm: () => performTaskDelete(taskDeleteDetails.activeDays.length > 1 ? "all" : "day"),
+            options: [
+              ...deleteTimeOptions(taskDeleteDetails.task).map((option) => ({
+                label: option.label,
+                onSelect: () => {
+                  setSchedule(removeTaskSlot(taskDeleteDetails.task.id, taskDeleteDetails.sourceDay, option.slotIndex));
+                  setTaskDeleteRequest(null);
+                  setToast({ message: "Removed that time", actionLabel: "Undo", onAction: () => { undo(); setToast(null); } });
+                },
+              })),
+              ...(taskDeleteDetails.activeDays.length > 1
+                ? [{ label: `Delete ${DAY_FULL_LABELS[taskDeleteDetails.sourceDay]}s only`, onSelect: () => performTaskDelete("day") }]
+                : []),
+            ],
           }}
           onClose={() => setTaskDeleteRequest(null)}
         />

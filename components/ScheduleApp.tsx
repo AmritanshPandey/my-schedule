@@ -3,6 +3,7 @@
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
+import { useCombineDuplicates } from "@/lib/useCombineDuplicates";
 import { markActivated } from "@/lib/activation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
@@ -156,6 +157,7 @@ import {
 import {
   applyTaskDelete,
   createTask,
+  addTimesToTask,
   createTaskDeleteSnapshot,
   uid,
   sortTasksByTime,
@@ -171,6 +173,7 @@ import {
   createSubtask,
   getSlots,
   removeTaskSlot,
+  deleteTimeOptions,
   retimeSlot,
   moveTaskSlot,
   duplicateTaskSlot,
@@ -843,7 +846,7 @@ export default function ScheduleApp() {
     void isStandalonePWA();
   }
   const { user, isGuest, authLoading } = useAuth();
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
   // Hand over from the first-paint splash the moment the schedule is ready.
   useEffect(() => {
     if (ready) dismissSplash();
@@ -1009,6 +1012,12 @@ export default function ScheduleApp() {
 
   // Completing a Finance task logs its amount to the chosen tracker.
   useFinanceLogging(schedule, setSchedule, ready);
+  const notifyCombined = useCallback((message: string, onUndo: () => void) => {
+    setToastMessage({ message, actionLabel: "Undo", onAction: () => { onUndo(); setToastMessage(null); haptic("light"); } });
+  // setToastMessage is a stable local function over a state setter.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useCombineDuplicates(schedule, setSchedule, ready && synced, notifyCombined);
 
   function setToastMessage(next: string | ToastState | null) {
     setToastState(typeof next === "string" ? { message: next } : next);
@@ -1534,7 +1543,12 @@ export default function ScheduleApp() {
       }
     } else {
       // Create mode
-      setSchedule(createTask(taskDraft, data.repeatDays, data.planItems));
+      setSchedule((prev) => {
+        const next = createTask(taskDraft, data.repeatDays, data.planItems)(prev);
+        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
+        const planId = data.taskDraft.planId;
+        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
+      });
     }
     closeTaskSheet();
   }
@@ -1807,7 +1821,7 @@ export default function ScheduleApp() {
       haptic("medium");
       setSchedule(duplicateTaskSlot(taskId, sourceDay, slotIndex, targetDay, targetDateISO, startTime, endTime));
       setToastMessage({
-        message: `Copied to ${formatDisplayTime(startTime)}`,
+        message: `Added ${formatDisplayTime(startTime)}`,
         actionLabel: "Undo",
         onAction: () => { undo(); setToastMessage(null); haptic("light"); },
       });
@@ -3147,6 +3161,19 @@ export default function ScheduleApp() {
     if (labels.length <= 1) return labels.join("");
     if (labels.length === 2) return labels.join(" and ");
     return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+  }
+
+  /** Remove one time from the source day, keeping the task and its other times. */
+  function performTimeDelete(slotIndex: number) {
+    if (!taskDeleteDetails) return;
+    setSchedule(removeTaskSlot(taskDeleteDetails.task.id, taskDeleteDetails.sourceDay, slotIndex));
+    setTaskDeleteRequest(null);
+    haptic("medium");
+    setToastMessage({
+      message: "Removed that time",
+      actionLabel: "Undo",
+      onAction: () => { undo(); setToastMessage(null); haptic("light"); },
+    });
   }
 
   function performTaskDelete(scope: TaskDeleteScope) {
@@ -4990,7 +5017,22 @@ export default function ScheduleApp() {
           }
           onClose={closeTaskSheet}
           onSave={handleTaskSheetSave}
-          onDuplicate={(data) => {
+          onAddTimes={(taskId, additions) => {
+            const name = Object.values(schedule.activities).flat().find((t) => t.id === taskId)?.title ?? "task";
+            setSchedule(addTimesToTask(taskId, additions));
+            closeTaskSheet();
+            haptic("medium");
+            setToastMessage({
+              message: `Added to ${name}`,
+              actionLabel: "Undo",
+              onAction: () => { undo(); setToastMessage(null); haptic("light"); },
+            });
+          }}
+          onOpenTask={(task) => {
+            closeTaskSheet();
+            setTimeout(() => openEditSheet(task), 350);
+          }}
+          onMakeCopy={(data) => {
             const newId = uid();
             const newTask: Task = { ...data.taskDraft, id: newId };
             const days = data.repeatDays.length > 0 ? data.repeatDays : [activeDay];
@@ -5163,7 +5205,7 @@ export default function ScheduleApp() {
         description={taskDeleteCopy?.description}
         confirmLabel={taskDeleteCopy?.confirmLabel}
         actions={taskDeleteDetails ? (
-          taskDeleteDetails.activeDays.length > 1 || canDeleteThisDate ? (
+          taskDeleteDetails.activeDays.length > 1 || canDeleteThisDate || deleteTimeOptions(taskDeleteDetails.task).length > 0 ? (
             <div className="space-y-2.5">
               {/* Least destructive first. "This date only" is a skip: the task
                   and its history stay, only this occurrence goes. Offered just
@@ -5179,6 +5221,18 @@ export default function ScheduleApp() {
                   Remove {formatDayNoteLabel(taskDeleteRequest.dateISO)} only
                 </Button>
               )}
+              {/* A day with several times can lose just one of them. */}
+              {deleteTimeOptions(taskDeleteDetails.task).map((option) => (
+                <Button
+                  key={option.slotIndex}
+                  type="button"
+                  variant="destructiveSecondary"
+                  fullWidth
+                  onClick={() => performTimeDelete(option.slotIndex)}
+                >
+                  {option.label}
+                </Button>
+              ))}
               <Button
                 type="button"
                 variant="destructiveSecondary"

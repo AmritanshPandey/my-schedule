@@ -118,6 +118,8 @@ export function useScheduleDB() {
   const [schedule, setScheduleState] = useState<Schedule>(emptyEmpty());
   const [ready, setReady] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
+  /** The boot cloud pull has been absorbed (see lib/useScheduleDB.ts `synced`). */
+  const [synced, setSynced] = useState(false);
   const scheduleRef = useRef(schedule);
   const historyRef = useRef<Schedule[]>([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -140,6 +142,7 @@ export function useScheduleDB() {
   useEffect(() => {
     if (!storageKey) {
       setReady(false);
+    setSynced(false);
       return;
     }
 
@@ -149,6 +152,7 @@ export function useScheduleDB() {
     if (writeTimer.current) clearTimeout(writeTimer.current);
     pendingWriteRef.current = null;
     setReady(false);
+    setSynced(false);
     setIsFirstLaunch(false);
 
     const stored = readRecord(activeStorageKey);
@@ -186,11 +190,13 @@ export function useScheduleDB() {
       if (!activeUid) setIsFirstLaunch(true);
     }
     setReady(true);
+    if (!activeUid) setSynced(true);
 
     if (activeUid) {
       void (async () => {
         const cloudResult = await mergeCloudIfNewer(activeUid, getLocalLastUpdated(activeUid));
         if (cancelled) return;
+        setSynced(true);
         const merged = cloudResult === 'merged';
         // Deliberately no push here (see lib/useScheduleDB.ts): the debounced
         // write path pushes unsynced work on the first edit, as a
@@ -429,7 +435,7 @@ export function useScheduleDB() {
     }
   }
 
-  return { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, clearProgress, restoreData, isFirstLaunch, undo, canUndo };
 }
 
 export type ScheduleDB = ReturnType<typeof useScheduleDB>;

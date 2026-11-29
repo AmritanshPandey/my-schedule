@@ -402,6 +402,8 @@ const preferences = z.object({
   acknowledgedMisses: z.array(z.string()).optional(),
   acknowledgedAttention: z.array(z.string()).optional(),
   sleepHours: z.number().finite().optional(),
+  lastTaskPlanId: z.string().optional(),
+  combineDeclined: z.array(z.string()).optional(),
 }).passthrough();
 
 export const ScheduleSchema = z.object({

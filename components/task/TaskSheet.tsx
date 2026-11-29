@@ -13,6 +13,7 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import {
   IconArrowLeft,
   IconCheck,
+  IconChevronDown,
   IconClock,
   IconCopy,
   IconCopyPlus,
@@ -58,7 +59,12 @@ import {
   displayToInputTime,
   inputToDisplayTime,
   getSlots,
+  newTimesForTask,
 } from "@/lib/taskMutations";
+import { formatTimingChip, parseTaskTiming, type ParsedTiming } from "@/lib/taskTiming";
+import { findMatchingBlock, guessTaskDefaults } from "@/lib/taskGuess";
+import TimingChip from "./TimingChip";
+import ExistingBlockOffer from "./ExistingBlockOffer";
 import type { TaskSlot } from "@/lib/useScheduleDB";
 import { parseTimeToMinutes, formatMinutes, minutesToInputTime } from "@/lib/timeUtils";
 import { detailsDurationMinutes, detailsToFormValues, formValuesToDetails, showsStrengthFields, taskFieldTemplate } from "@/lib/taskFields";
@@ -151,7 +157,15 @@ export interface TaskSheetProps {
   canEditOccurrence?: boolean;
   onClose: () => void;
   onSave: (data: TaskSaveData) => void;
-  onDuplicate?: (data: TaskSaveData) => void;
+  /**
+   * Add days or times to an existing task, keeping it one task — the edit
+   * form's "Add days or times" and the new-task form's existing-block offer.
+   */
+  onAddTimes?: (taskId: string, additions: Partial<Record<DayKey, TaskSlot[]>>) => void;
+  /** A genuinely separate copy ("Copy of …"), a new task. */
+  onMakeCopy?: (data: TaskSaveData) => void;
+  /** Switch the form to editing an existing task ("Open it"). */
+  onOpenTask?: (task: Task) => void;
   /**
    * Copy a subtask into other existing tasks. Persists immediately (outside this
    * sheet's draft) via the parent's schedule reducer. Omitted → the row's
@@ -264,7 +278,9 @@ export function TaskSheet({
   canEditOccurrence = false,
   onClose,
   onSave,
-  onDuplicate,
+  onAddTimes,
+  onMakeCopy,
+  onOpenTask,
   onCopySubtaskToTasks,
   onDelete,
   onResetOccurrence,
@@ -330,6 +346,39 @@ export function TaskSheet({
   const [activeUntil, setActiveUntil] = useState("");
 
   const titleRef = useRef<HTMLInputElement>(null);
+
+  // ── Faster adding (create only): typed times, guesses, the existing-block
+  // offer. See lib/taskTiming.ts and lib/taskGuess.ts.
+  const isCreate = mode === "create";
+  const daysRef = useRef<HTMLDivElement>(null);
+  const timeRef = useRef<HTMLDivElement>(null);
+  const planRef = useRef<HTMLDivElement>(null);
+  /** The time and days the title set, and what they were before, for ✕. */
+  const [timing, setTiming] = useState<{ parsed: ParsedTiming; before: { slots: EditableSlot[]; days: DayKey[] } } | null>(null);
+  /** After ✕, or a time or day set by hand: the title isn't read until it's cleared. */
+  const [timingOff, setTimingOff] = useState(false);
+  /** Fields changed by hand. Guesses and the offer respect them. */
+  const touchedRef = useRef<Set<string>>(new Set());
+  const [touchedTick, setTouchedTick] = useState(0);
+  const [guessNote, setGuessNote] = useState<string | null>(null);
+  /** What guessed fields held before the first guess, so a title that stops matching puts them back. */
+  const guessBeforeRef = useRef<{ fields: Set<string>; planId: string; categoryId: string; days: DayKey[]; slots: EditableSlot[]; same: boolean; perDay: Partial<Record<DayKey, EditableSlot[]>>; list?: SubtaskDraft[] } | null>(null);
+  /** The title (typed time removed) once typing pauses — what guesses read. */
+  const [settledTitle, setSettledTitle] = useState("");
+  const [moreOpen, setMoreOpenState] = useState(false);
+  /** The "Add days or times" sheet's time. */
+  const [addSlots, setAddSlots] = useState<EditableSlot[]>([{ startTime: "", endTime: "" }]);
+
+  function markTouched(field: "plan" | "category" | "note" | "type" | "list" | "time" | "days") {
+    touchedRef.current.add(field);
+    setTouchedTick((n) => n + 1);
+    if (field === "plan" || field === "category") setGuessNote(null);
+  }
+
+  function setMoreOpen(open: boolean) {
+    setMoreOpenState(open);
+    try { sessionStorage.setItem("planr.taskSheet.more", open ? "1" : "0"); } catch { /* private mode: fine */ }
+  }
 
   // Anchor for "every N weeks" + default date for a one-off: the viewed date, else today.
   const baseDateISO = occurrenceDateISO || localISODate(new Date());
@@ -416,6 +465,13 @@ export function TaskSheet({
       setActiveUntil("");
     }
     setFocusNewSubtask(false);
+    setTiming(null);
+    setTimingOff(false);
+    touchedRef.current = new Set();
+    setGuessNote(null);
+    guessBeforeRef.current = null;
+    setSettledTitle("");
+    try { setMoreOpenState(sessionStorage.getItem("planr.taskSheet.more") === "1"); } catch { setMoreOpenState(false); }
     setDuplicateStep("idle");
     setEditScope("all");
     setTimeout(() => titleRef.current?.focus(), 80);
@@ -445,6 +501,7 @@ export function TaskSheet({
 
   // ── Subtask management ─────────────────────────────────────────────────────
   function addSubtask() {
+    markTouched("list");
     setSubtasks((prev) => [...prev, { id: uid(), title: "", info: "", duration: "" }]);
     setFocusNewSubtask(true);
   }
@@ -812,7 +869,7 @@ export function TaskSheet({
       : { activeFrom: undefined, activeUntil: undefined };
     const taskDraft: Omit<Task, "id"> = {
       details: formValuesToDetails(fieldTemplate, details),
-      title: title.trim(),
+      title: savedTitle,
       description: description.trim() || undefined,
       startTime: primary.startTime,
       endTime: primary.endTime,
@@ -858,17 +915,241 @@ export function TaskSheet({
   }
 
   function openDuplicatePicker() {
-    setDuplicateDays(repeatDays);
+    setDuplicateDays([]);
+    setAddSlots(editorSlots.length ? editorSlots : [{ startTime: "", endTime: "" }]);
     setDuplicateStep("picking");
   }
 
+  /** "Add days or times": the picked days (or extra times on days it runs) join this task. */
+  function confirmAddTimes() {
+    if (!task || !onAddTimes || duplicateDays.length === 0) return;
+    const display = toDisplaySlots(addSlots.filter((s) => s.startTime && s.endTime));
+    if (display.length === 0) return;
+    onAddTimes(task.id, Object.fromEntries(duplicateDays.map((d) => [d, display])));
+    setDuplicateStep("idle");
+  }
+
+  // ── Typed times and days ─────────────────────────────────────────────────
+  const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours };
+
+  function restoreTiming(before: { slots: EditableSlot[]; days: DayKey[] }) {
+    setSlots(before.slots);
+    setRepeatDays(before.days);
+  }
+
+  function handleTitleChange(next: string) {
+    setTitle(next);
+    if (!isCreate) return;
+    if (!next.trim()) {
+      if (timing) restoreTiming(timing.before);
+      setTiming(null);
+      setTimingOff(false);
+      return;
+    }
+    if (timingOff) return;
+    const parsed = parseTaskTiming(next, timingContext);
+    if (!parsed) {
+      if (timing) {
+        restoreTiming(timing.before);
+        setTiming(null);
+      }
+      return;
+    }
+    const before = timing?.before ?? { slots, days: repeatDays };
+    if (parsed.startTime && parsed.endTime) {
+      setSameEveryDay(true);
+      setSlots([{ startTime: displayToInputTime(parsed.startTime), endTime: displayToInputTime(parsed.endTime) }]);
+    } else {
+      setSlots(before.slots);
+    }
+    setRepeatDays(parsed.days?.length ? parsed.days : before.days);
+    setTiming({ parsed, before });
+  }
+
+  /** ✕ on the chip: back to the time and days from before, and stop reading the title. */
+  function undoTiming() {
+    if (timing) restoreTiming(timing.before);
+    setTiming(null);
+    setTimingOff(true);
+  }
+
+  /** A time or day set by hand wins; the typed text then stays in the title. */
+  function userSetTime() {
+    setTiming(null);
+    setTimingOff(true);
+    markTouched("time");
+  }
+  function userSetDays() {
+    setTiming(null);
+    setTimingOff(true);
+    markTouched("days");
+  }
+
+  const savedTitle = timing ? timing.parsed.title : title.trim();
+
+  // ── Guesses from the user's own blocks ───────────────────────────────────
+  const todayISOValue = localISODate(new Date());
+  const scheduleLike = useMemo(
+    () => ({ activities: activities ?? {}, plans, categories, preferences }) as unknown as Schedule,
+    [activities, plans, categories, preferences],
+  );
+
+  useEffect(() => {
+    if (!isOpen || !isCreate) return;
+    const next = timing ? timing.parsed.title : title.trim();
+    const t = setTimeout(() => setSettledTitle(next), 400);
+    return () => clearTimeout(t);
+  }, [title, timing, isOpen, isCreate]);
+
+  useEffect(() => {
+    if (!isOpen || !isCreate || !settledTitle) return;
+    const guess = guessTaskDefaults(scheduleLike, settledTitle, todayISOValue);
+    const touched = touchedRef.current;
+    if (guess.source === "default") {
+      // The title no longer matches a block: put back what the guess replaced.
+      const before = guessBeforeRef.current;
+      if (before) {
+        if (before.fields.has("plan") && !touched.has("plan")) setPlanId(before.planId);
+        if (before.fields.has("category") && !touched.has("category")) setCategoryId(before.categoryId);
+        if (before.fields.has("days") && !touched.has("days") && !timing?.parsed.days) setRepeatDays(before.days);
+        if (before.fields.has("time") && !touched.has("time") && !timing?.parsed.startTime) {
+          setSlots(before.slots);
+          setSameEveryDay(before.same);
+          setPerDaySlots(before.perDay);
+        }
+        if (before.list) setSubtasks((cur) => (cur === before.list ? [] : cur));
+        guessBeforeRef.current = null;
+      }
+      setGuessNote(null);
+      return;
+    }
+    if (!guessBeforeRef.current) {
+      guessBeforeRef.current = { fields: new Set(), planId, categoryId, days: repeatDays, slots, same: sameEveryDay, perDay: perDaySlots };
+    }
+    const applying = guessBeforeRef.current.fields;
+    // Days and time come only from an exact match: a weaker guess hands back
+    // whatever an earlier, exact one set.
+    if (guess.source !== "match") {
+      const before = guessBeforeRef.current;
+      if (applying.has("days") && !touched.has("days") && !timing?.parsed.days) setRepeatDays(before.days);
+      if (applying.has("time") && !touched.has("time") && !timing?.parsed.startTime) {
+        setSlots(before.slots);
+        setSameEveryDay(before.same);
+        setPerDaySlots(before.perDay);
+      }
+      if (before.list) {
+        const guessedList = before.list;
+        setSubtasks((cur) => (cur === guessedList ? [] : cur));
+        before.list = undefined;
+      }
+      applying.delete("days");
+      applying.delete("time");
+    }
+    let applied = false;
+    if (guess.planId && !initialPlanId && !touched.has("plan") && guess.planId !== planId) {
+      setPlanId(guess.planId);
+      applying.add("plan");
+      applied = true;
+    }
+    // A guessed category comes with its plan: never against a plan that was
+    // pinned (opened from a plan's page) or picked by hand.
+    const planGuessed = !!guess.planId && !initialPlanId && !touched.has("plan");
+    if (!touched.has("category") && (planGuessed || !guess.planId || guess.planId === planId)) {
+      // The last plan brings its own category, as the first plan does on open.
+      const category = guess.source === "last-plan"
+        ? categories.find((c) => c.icon === plans.find((p) => p.id === guess.planId)?.emoji)?.id ?? ""
+        : guess.categoryId ?? "";
+      if (category !== categoryId) {
+        setCategoryId(category);
+        applying.add("category");
+        applied = true;
+      }
+    }
+    if (guess.source === "match") {
+      if (guess.days && !touched.has("days") && !timing?.parsed.days) {
+        setRepeatDays(guess.days);
+        applying.add("days");
+        applied = true;
+      }
+      if (guess.slots?.length && !initialStartTime && !touched.has("time") && !timing?.parsed.startTime) {
+        const asInput = (list: TaskSlot[]) => toInputSlots({ startTime: list[0].startTime, endTime: list[0].endTime, slots: list });
+        setSlots(asInput(guess.slots));
+        if (guess.uniform === false && guess.perDaySlots) {
+          // Different times on different days: carry each day's own.
+          setSameEveryDay(false);
+          setPerDaySlots(Object.fromEntries(Object.entries(guess.perDaySlots).map(([d, list]) => [d, asInput(list!)])));
+        } else {
+          setSameEveryDay(true);
+        }
+        applying.add("time");
+        applied = true;
+      }
+      if (guess.subtasks?.length && subtasks.length === 0) {
+        const list = guess.subtasks.map(entryToSubtaskDraft);
+        setSubtasks(list);
+        guessBeforeRef.current.list = list;
+      }
+    }
+    if (applied) {
+      setGuessNote(
+        guess.source === "match" ? `Suggested from your "${match?.task.title.trim() ?? settledTitle}" block`
+          : guess.source === "similar" ? "Plan and category suggested from a similar block"
+            : "Suggested: the plan you last added to",
+      );
+    } else {
+      setGuessNote(null);
+    }
+  }, [settledTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── The existing-block offer ─────────────────────────────────────────────
+  const match = useMemo(
+    () => (isOpen && isCreate && settledTitle ? findMatchingBlock((activities ?? {}) as Schedule["activities"], settledTitle, todayISOValue) : null),
+    [isOpen, isCreate, settledTitle, activities, todayISOValue],
+  );
+
+  const offer = useMemo(() => {
+    if (!match || !onAddTimes || repeatMode !== "weekly") return null;
+    if (["plan", "category", "list", "note", "type"].some((f) => touchedRef.current.has(f))) return null;
+    if (taskType !== (match.task.taskType ?? "task")) return null;
+    const additions: Partial<Record<DayKey, TaskSlot[]>> = {};
+    for (const day of repeatDays) {
+      const daySlots = (perDayActive ? perDaySlots[day] ?? slots : slots).filter((x) => x.startTime && x.endTime);
+      if (daySlots.length === 0) return null;
+      additions[day] = toDisplaySlots(daySlots);
+    }
+    const name = match.task.title.trim();
+    const fresh = newTimesForTask(scheduleLike, match.task.id, additions);
+    const newDays = DAYS.filter((d) => fresh[d]);
+    const time = (slot: TaskSlot) => formatTimingChip({ title: "", matched: "", ...slot });
+    if (newDays.length === 0) {
+      if (!onOpenTask) return null;
+      // A block with different times per day is named by its days alone.
+      const sameTimes = new Set(match.days.map((d) => JSON.stringify(match.perDaySlots[d]))).size <= 1;
+      const first = sameTimes ? match.perDaySlots[match.days[0]]?.[0] : undefined;
+      const runs = formatTimingChip({ title: "", matched: "", days: match.days });
+      return {
+        message: `${name} already runs ${runs}${first ? ` ${time(first)}` : ""}.`,
+        actionLabel: "Open it",
+        onAction: () => onOpenTask(match.task),
+      };
+    }
+    const names = newDays.map((d) => DAY_FULL_LABELS[d]);
+    const dayList = names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    return {
+      message: `Add ${dayList} ${time(fresh[newDays[0]]![0])} to your ${name}?`,
+      actionLabel: "Add",
+      onAction: () => onAddTimes(match.task.id, fresh),
+    };
+    // touchedTick: a hand edit to plan, category, list, note or type hides the offer.
+  }, [match, onAddTimes, onOpenTask, repeatMode, taskType, repeatDays, perDayActive, perDaySlots, slots, scheduleLike, touchedTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function confirmDuplicate() {
-    if (!canSave || !selectedPlan || !onDuplicate) return;
+    if (!canSave || !selectedPlan || !onMakeCopy) return;
     const validSubtasks = subtasks
       .filter((s) => s.title.trim().length > 0)
       .map((draft) => subtaskDraftToEntry(draft));
     const dupSlots = toDisplaySlots(slots);
-    onDuplicate({
+    onMakeCopy({
       taskDraft: {
         title: `Copy of ${title.trim()}`,
         description: description.trim() || undefined,
@@ -894,6 +1175,20 @@ export function TaskSheet({
     onClose();
   }
 
+  /** The save hint's tap: scroll to (and focus) whatever is missing. */
+  function focusMissing() {
+    const target =
+      title.trim().length === 0 ? titleRef.current
+        : !isCommitment && !selectedPlan ? planRef.current
+          : !allSlotsValidNow ? timeRef.current
+            : daysRef.current;
+    let smooth = true;
+    try { smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* old browser: animate */ }
+    target?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+    if (target === titleRef.current) titleRef.current?.focus();
+    else target?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+  }
+
   function handleTitleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -909,6 +1204,537 @@ export function TaskSheet({
 
   const eyebrow = mode === "create" ? "Add" : "Edit";
   const headingTitle = mode === "create" ? "New task" : (task?.title ?? "Task");
+
+  const scopeSection = (
+    <>
+      {/* Edit scope — all occurrences vs just this date */}
+      {canScopeToOccurrence && (
+        <div>
+          <p className={FORM_LABEL}>Apply changes to</p>
+          <SegmentedControl
+            ariaLabel="Apply changes to"
+            options={SCOPE_OPTIONS}
+            value={editScope}
+            onChange={applyScope}
+          />
+          {isOccurrenceScope && (
+            <p className="mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+              Changes apply only to {occurrenceDateLabel} — title, time &amp; note.
+              {hasOccurrenceOverride && onResetOccurrence && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => { haptic("light"); onResetOccurrence(); }}
+                    className="font-semibold text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
+                  >
+                    Reset this day
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const typeSection = (
+    <>
+      {/* Task type toggle */}
+      {!isOccurrenceScope && (
+      <div>
+        <p className={FORM_LABEL}>Type</p>
+        <SegmentedControl
+          ariaLabel="Task type"
+          options={TYPE_OPTIONS}
+          value={taskType}
+          onChange={(t) => { markTouched("type"); setTaskType(t); }}
+        />
+        {/* Every type says what it is, so the choice isn't jargon to a newcomer. */}
+        <p className="mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+          {taskType === "commitment"
+            ? "Blocks your calendar but is never tracked — no checkbox, and it stays out of your streak, consistency and completion stats."
+            : taskType === "session"
+              ? "A timed block made of steps, like a workout or a study set, checked off as you go."
+              : "Something to get done. Check it off when it is."}
+        </p>
+      </div>
+      )}
+    </>
+  );
+  const planSection = (
+    <>
+      {/* Plan selector — held time belongs to no plan. */}
+      {!isOccurrenceScope && !isCommitment && (
+        <PlanSelector
+          plans={plans}
+          selectedId={planId}
+          onSelect={(p) => { markTouched("plan"); handleSelectPlan(p); }}
+        />
+      )}
+    </>
+  );
+  const titleSection = (
+    <div>
+                    {/* Title */}
+                    <Input
+                      ref={titleRef}
+                      label="Title"
+                      value={title}
+                      onChange={(e) => handleTitleChange(e.target.value)}
+                      placeholder="What are you working on?"
+                      onKeyDown={handleTitleKeyDown}
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      spellCheck
+                      aria-label="Task title"
+                      aria-invalid={title.length > 0 && title.trim().length === 0}
+                    />
+      {isCreate && timing && <TimingChip label={formatTimingChip(timing.parsed)} onUndo={undoTiming} />}
+      {offer && <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} />}
+    </div>
+  );
+  const categorySection = (
+    <>
+      {/* Category carries the icon and colour. Hidden in occurrence
+          scope only: identity belongs to the template, not to a single
+          date's override. Commitments DO get to pick one — optional for
+          them (see `canSave`), because held time is often genuinely
+          anonymous, but "Commute" is a real kind of time and deserves a
+          wedge of its own in the day breakdown. */}
+      {!isOccurrenceScope && (
+        <CategorySelector
+          categories={categories}
+          selectedId={categoryId}
+          onSelect={(category) => { markTouched("category"); setCategoryId(category.id); }}
+          onClear={() => { markTouched("category"); setCategoryId(""); }}
+          onCreate={() => { setEditingCategory(null); setCategorySheetOpen(true); }}
+          onEdit={onUpdateCategory ? (category) => { setEditingCategory(category); setCategorySheetOpen(true); } : undefined}
+          onDelete={
+            onDeleteCategory
+              ? (category) => {
+                  onDeleteCategory(category.id);
+                  // The field would otherwise point at an id that no
+                  // longer resolves, which renders as neutral with no
+                  // explanation.
+                  if (categoryId === category.id) setCategoryId("");
+                }
+              : undefined
+          }
+          usage={categoryUsage}
+          optional
+          emptyLabel={isCommitment ? undefined : "None (adds an icon and colour)"}
+        />
+      )}
+    </>
+  );
+  const detailsSection = (
+    <>
+      {/* The category's own fields (Study: subject, topic…). Template
+          identity, like the category itself, so not per-date. */}
+      {!isOccurrenceScope && fieldTemplate && taskType !== "commitment" && (
+        <TaskDetailsFields
+          template={fieldTemplate}
+          values={details}
+          onChange={handleDetailChange}
+          trackers={trackers.filter((t) => !selectedPlan || t.planId === selectedPlan.id)}
+        />
+      )}
+    </>
+  );
+  const occursSection = (
+    <>
+      {/* Occurs with — pair this task with another overlapping-time
+          task so the calendar draws them as one combined block. Each
+          side keeps its own category/completion/stats; see
+          lib/taskMerge.ts. Same occurrence-scope gate as the category
+          picker above: merging is a template concept, not a per-date
+          override. */}
+      {!isOccurrenceScope && task && (onMergeTask || onUnmergeTask) && (
+        <div>
+          <p className={FORM_LABEL}>Occurs with</p>
+          {mergePartner ? (
+            <div className="flex items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
+                {mergePartner.title}
+              </span>
+              {onUnmergeTask && (
+                <button
+                  type="button"
+                  onClick={() => onUnmergeTask(task.id)}
+                  className="shrink-0 text-[12.5px] font-bold text-rose-600 dark:text-rose-400"
+                >
+                  Unmerge
+                </button>
+              )}
+            </div>
+          ) : onMergeTask && mergeCandidateTasks.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {mergeCandidateTasks.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onMergeTask(task.id, c.id)}
+                  className="rounded-full border border-neutral-200 px-3 py-1.5 text-[12.5px] font-semibold text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:border-white/20 dark:hover:bg-white/[0.04]"
+                >
+                  + {c.title}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-neutral-400 dark:text-neutral-500">
+              No overlapping tasks scheduled
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const noteSection = (
+    <>
+      {/* Description */}
+      <Textarea
+        label="Note (optional)"
+        value={description}
+        onChange={(e) => { markTouched("note"); setDescription(e.target.value); }}
+        placeholder="Short note or context…"
+        onKeyDown={handleDescriptionKeyDown}
+        autoComplete="off"
+        spellCheck
+        aria-label="Task note"
+      />
+    </>
+  );
+  const perDaySection = (
+    <>
+      {/* Same-vs-custom schedule per day (only when spanning >1 weekday) */}
+      {canCustomizePerDay && (
+        <div>
+          <p className={FORM_LABEL}>Schedule</p>
+          <SegmentedControl
+            ariaLabel="Schedule"
+            options={PER_DAY_OPTIONS}
+            value={sameEveryDay ? "same" : "custom"}
+            onChange={(value) => setSameEveryDay(value === "same")}
+          />
+          {/* Which day's times are being edited — a single choice, so
+              a radiogroup rather than the toggles WeekdayPicker draws. */}
+          {perDayActive && (
+            <div role="radiogroup" aria-label="Day to edit" className="mt-3 grid max-w-[392px] grid-cols-7 gap-1.5">
+              {DAYS.filter((d) => repeatDays.includes(d)).map((day) => {
+                const active = resolvedEditDay === day;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={DAY_FULL_LABELS[day]}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setEditDay(day)}
+                    className={`flex h-11 min-w-0 items-center justify-center rounded-full border text-[14px] font-semibold transition-colors lg:h-10 lg:text-[13px] ${choiceChipTone(active)}`}
+                  >
+                    {DAY_LABELS[day]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const timeSection = (
+    <>
+      {/* Time slot */}
+      <TimeSlotPicker
+        slots={editorSlots}
+        onSlotsChange={(next) => { userSetTime(); setEditorSlots(next); }}
+        suggestedSlots={suggestedSlots}
+        usualTimeSlot={usualTimeSlot}
+      />
+      {timeError && (
+        <p className="-mt-3 text-[12px] font-semibold text-rose-500 dark:text-rose-400">
+          {timeError.message}
+        </p>
+      )}
+      {/* A clash sits with the time that causes it, not with the
+          advice further down the form. */}
+      <BuilderHints hints={clashHints} onAction={applyBuilderHint} />
+    </>
+  );
+  const reminderSection = (
+    <>
+      {/* When this task's reminder comes — the whole task's setting, so
+          not offered while editing a single day. */}
+      {!isOccurrenceScope && (
+        <ChipRow label="Reminder">
+          {/* A chip equal to the default would only repeat it — unless this task
+              already chose it explicitly. */}
+          {[undefined, ...REMINDER_LEAD_OPTIONS.filter((m) => m !== defaultLead || reminderLead === m)].map((m) => (
+            <ChoiceChip
+              key={m ?? "default"}
+              active={reminderLead === m}
+              label={m === undefined ? `Default (${leadLabel(defaultLead).toLowerCase()})` : m === 0 ? "At start" : `${m}m before`}
+              onClick={() => { haptic("light"); setReminderLead(m); }}
+            />
+          ))}
+        </ChipRow>
+      )}
+    </>
+  );
+  const otherHintsSection = (
+    <>
+      <BuilderHints hints={otherHints} onAction={applyBuilderHint} />
+    </>
+  );
+  const activeSection = (
+    <>
+      {/* Active window — optional start/end dates for a recurring task */}
+      {showActiveWindow && (
+        <div className="space-y-2">
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <p className={typography.eyebrow}>Active dates (optional)</p>
+            {selectedPlan && formatPlanRange(selectedPlan) && (
+              <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                Plan: {formatPlanRange(selectedPlan)}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={FORM_LABEL} htmlFor="task-active-from">Starts</label>
+              <DateInput
+                value={activeFrom}
+                onChange={(v) => setActiveFrom(v)}
+                max={activeUntil || undefined}
+                id="task-active-from"
+                ariaLabel="Task start date"
+              />
+            </div>
+            <div>
+              <label className={FORM_LABEL} htmlFor="task-active-until">Ends</label>
+              <DateInput
+                value={activeUntil}
+                onChange={(v) => setActiveUntil(v)}
+                min={activeFrom || undefined}
+                id="task-active-until"
+                ariaLabel="Task end date"
+              />
+            </div>
+          </div>
+          {(activeFrom || activeUntil) && (
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                Only shows on the schedule within this range.
+              </p>
+              <button
+                type="button"
+                onClick={() => { setActiveFrom(""); setActiveUntil(""); }}
+                className="text-[12px] font-semibold text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+          {dateWindowError && (
+            <p className="text-[12px] font-semibold text-rose-500 dark:text-rose-400">
+              {dateWindowError}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const listSection = (
+    <>
+      {/* Subtasks / Session Steps */}
+      {/* Commitments have nothing to check off, so no subtask list. */}
+      {!isOccurrenceScope && taskType !== "commitment" && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className={typography.eyebrow}>
+              {taskType === "session" ? "Session steps" : fieldTemplate?.listLabel ?? "Subtasks"}
+            </p>
+            {canExpand && title.trim().length > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setExpandSheetOpen(true)} icon={<IconSparkles size={15} strokeWidth={2} />}>
+                Expand
+              </Button>
+            )}
+          </div>
+
+          {/* What a tick means. Only once there is something to tick. */}
+          {taskType === "task" && stepCount > 0 && (
+            <div data-testid="subtask-mode">
+              <SegmentedControl<SubtaskMode>
+                ariaLabel="What happens to ticked subtasks"
+                options={[
+                  { value: "checklist", label: SUBTASK_MODE_LABEL.checklist },
+                  { value: "steps", label: SUBTASK_MODE_LABEL.steps },
+                ]}
+                value={subtaskMode}
+                onChange={(next) => { haptic("light"); setPickedMode(next); }}
+              />
+              <p className="mt-1.5 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                {SUBTASK_MODE_HINT[subtaskMode]}
+              </p>
+            </div>
+          )}
+
+          <DndContext sensors={subtaskSensors} onDragEnd={handleSubtasksDragEnd}>
+            <SortableContext items={subtaskIds} strategy={verticalListSortingStrategy}>
+              {subtasks.map((s, i) => (
+                <m.div
+                  key={s.id}
+                  layout
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  transition={{ duration: 0.18, ease: "easeInOut" }}
+                  style={{ overflow: "hidden" }}
+                >
+                  <SubtaskDraftRow
+                    draft={s}
+                    autoFocus={focusNewSubtask && i === subtasks.length - 1}
+                    showDeadline={taskType === "task"}
+                    itemFields={taskType === "task" ? fieldTemplate?.itemFields : undefined}
+                    showStrength={showStrength}
+                    onChange={updateSubtask}
+                    onDelete={removeSubtask}
+                    onDuplicate={duplicateSubtask}
+                    onCopyToTask={
+                      onCopySubtaskToTasks && copyCandidates.length > 0 ? openCopyToTask : undefined
+                    }
+                  />
+                </m.div>
+              ))}
+            </SortableContext>
+          </DndContext>
+
+          <AddRowButton
+            label={taskType === "session" ? "Add step" : fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : "Add subtask"}
+            onClick={addSubtask}
+          />
+
+          {/* Standard rest between steps — session-only, and purely additive:
+              it feeds the total below but never nudges the task's own time. */}
+          {taskType === "session" && stepCount > 0 && (
+            <ChipRow label="Buffer between steps">
+              {[0, 1, 2, 5, 10].map((m) => (
+                <ChoiceChip
+                  key={m}
+                  active={(stepBuffer ?? 0) === m}
+                  label={m === 0 ? "None" : `${m}m`}
+                  onClick={() => { haptic("light"); setStepBuffer(m === 0 ? undefined : m); }}
+                />
+              ))}
+            </ChipRow>
+          )}
+
+          {/* Total step/subtask time — always visible once there's anything
+              to add up, whether or not the task has a valid time slot yet. */}
+          {(stepCount > 0 || combinedStepMinutes != null) && (
+            <div
+              className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
+                subtaskDurationError
+                  ? "border-rose-300/60 bg-rose-50/60 dark:border-rose-400/25 dark:bg-rose-500/[0.06]"
+                  : "border-blue-200/60 bg-blue-50/50 dark:border-blue-400/20 dark:bg-blue-500/[0.06]"
+              }`}
+            >
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
+                <IconClock size={13} strokeWidth={2.2} className={subtaskDurationError ? "text-rose-500 dark:text-rose-400" : "text-blue-500 dark:text-blue-400"} />
+                Total {taskType === "session" ? "step" : "subtask"} time
+                {stepBufferTotalMinutes > 0 && ` (incl. ${formatMinutes(stepBufferTotalMinutes)} buffer)`}
+              </span>
+              <span
+                className={`text-[13px] font-extrabold tabular-nums ${
+                  subtaskDurationError
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-blue-600 dark:text-blue-400"
+                }`}
+              >
+                {combinedStepMinutes != null ? formatMinutes(combinedStepMinutes) : "—"}
+                {allottedMinutes != null && (
+                  <span className="text-neutral-500 dark:text-neutral-400"> / {formatMinutes(allottedMinutes)}</span>
+                )}
+              </span>
+            </div>
+          )}
+          {subtaskDurationError && (
+            <p className="text-[12px] font-semibold text-rose-500 dark:text-rose-400">
+              {subtaskDurationError}
+            </p>
+          )}
+        </section>
+      )}
+    </>
+  );
+
+  // Which days it runs, or its one date. The repeat mode itself lives under More.
+  const daysSection = !isOccurrenceScope && (
+    <div ref={daysRef}>
+      {repeatMode === "once" ? (
+        <div>
+          <label className={FORM_LABEL} htmlFor="task-once-date">Date</label>
+          <DateInput
+            value={onceDate}
+            onChange={(v) => setOnceDate(v)}
+            id="task-once-date"
+            aria-invalid={!onceDate}
+            ariaLabel="One-off task date"
+          />
+        </div>
+      ) : showRepeatDays ? (
+        <div>
+          <p className={FORM_LABEL}>{repeatMode === "interval" ? `Every ${intervalWeeks} weeks on` : "When"}</p>
+          <WeekdayPicker selected={repeatDays} onChange={(d) => { userSetDays(); setRepeatDays(d); }} allDaysOption fallbackDay={activeDay} />
+        </div>
+      ) : null}
+    </div>
+  );
+
+  // Weekly, multi-week or one-off. Weekly is the default, so this sits under More.
+  const repeatModeSection = !isOccurrenceScope && (
+    <div className="space-y-2">
+      <p className={FORM_LABEL}>Repeat</p>
+      <SegmentedControl
+        ariaLabel="Repeat"
+        options={REPEAT_OPTIONS}
+        value={repeatMode}
+        onChange={setRepeatMode}
+      />
+      {repeatMode === "interval" && (
+        <div className="flex items-center gap-2 pt-1">
+          <span className="text-[13px] text-neutral-500 dark:text-neutral-400">Every</span>
+          <IconButton label="Fewer weeks" size="sm" onClick={() => setIntervalWeeks((n) => Math.max(2, n - 1))} disabled={intervalWeeks <= 2}>
+            <IconMinus size={16} strokeWidth={2.5} />
+          </IconButton>
+          <span className="w-6 text-center text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">{intervalWeeks}</span>
+          <IconButton label="More weeks" size="sm" onClick={() => setIntervalWeeks((n) => Math.min(8, n + 1))} disabled={intervalWeeks >= 8}>
+            <IconPlus size={16} strokeWidth={2.5} />
+          </IconButton>
+          <span className="text-[13px] text-neutral-500 dark:text-neutral-400">weeks</span>
+        </div>
+      )}
+    </div>
+  );
+
+  // The list sits in the open when the category names it (Exercises,
+  // Ingredients…), for a session, or once it has items; otherwise under More.
+  const listInOpen = !isOccurrenceScope && taskType !== "commitment" &&
+    (taskType === "session" || (fieldTemplate != null && fieldTemplate.listLabel !== "Checklist") || subtasks.length > 0);
+
+  // What More holds that is set, for its summary line — and for opening by itself.
+  const moreSummary = [
+    taskType !== "task" ? (taskType === "session" ? "Session" : "Commitment") : null,
+    repeatMode === "once" ? "One-off" : repeatMode === "interval" ? `Every ${intervalWeeks} weeks` : null,
+    description.trim() ? "note" : null,
+    reminderLead !== undefined ? "reminder" : null,
+    // Saving fills the plan's own start in; only dates the user chose count.
+    (activeFrom && activeFrom !== selectedPlan?.startDate) || (activeUntil && activeUntil !== selectedPlan?.endDate) ? "dates" : null,
+    Object.values(details).some((v) => v.trim()) ? "details" : null,
+    mergePartner ? "paired" : null,
+  ].filter(Boolean) as string[];
+  const moreVisible = moreOpen || moreSummary.length > 0;
 
   const sheetContent = (
     <>
@@ -935,25 +1761,43 @@ export function TaskSheet({
               >
                 <IconArrowLeft size={18} strokeWidth={2} />
               </IconButton>
-              <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Duplicate task</p>
+              <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Add days or times</p>
             </div>
 
-            {/* Title preview */}
-            <div className="mb-5 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-              <p className={`mb-0.5 ${typography.eyebrow}`}>New title</p>
-              <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Copy of {title}</p>
-            </div>
+            <p className="mb-5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+              They join {title.trim() || "this task"}: one task, with each day and time you add.
+            </p>
 
-            {/* Day selector */}
-            <div className="mb-6">
-              <p className={`mb-2.5 ${typography.eyebrow}`}>Copy to days</p>
+            <div className="mb-5">
+              <p className={`mb-2.5 ${typography.eyebrow}`}>Days</p>
               <WeekdayPicker selected={duplicateDays} onChange={setDuplicateDays} allowEmpty />
             </div>
 
-            <Button fullWidth onClick={confirmDuplicate} disabled={duplicateDays.length === 0}>
-              <IconCopy size={15} />
-              Create copy
-            </Button>
+            <div className="mb-6">
+              <TimeSlotPicker slots={addSlots} onSlotsChange={setAddSlots} />
+            </div>
+
+            {onAddTimes && (
+              <Button
+                fullWidth
+                onClick={confirmAddTimes}
+                disabled={duplicateDays.length === 0 || !addSlots.some((x) => x.startTime && x.endTime)}
+              >
+                <IconPlus size={16} strokeWidth={2.5} />
+                Add days or times
+              </Button>
+            )}
+            {onMakeCopy && (
+              <Button
+                fullWidth
+                variant="ghost"
+                className="mt-2"
+                onClick={confirmDuplicate}
+              >
+                <IconCopy size={15} />
+                Make a separate copy
+              </Button>
+            )}
           </m.div>
         )}
 
@@ -984,471 +1828,57 @@ export function TaskSheet({
             />
 
             <div className={`mt-4 space-y-7 ${presentation === "page" ? "pb-4" : ""}`}>
-              {/* Edit scope — all occurrences vs just this date */}
-              {canScopeToOccurrence && (
-                <div>
-                  <p className={FORM_LABEL}>Apply changes to</p>
-                  <SegmentedControl
-                    ariaLabel="Apply changes to"
-                    options={SCOPE_OPTIONS}
-                    value={editScope}
-                    onChange={applyScope}
-                  />
-                  {isOccurrenceScope && (
-                    <p className="mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-                      Changes apply only to {occurrenceDateLabel} — title, time &amp; note.
-                      {hasOccurrenceOverride && onResetOccurrence && (
-                        <>
-                          {" "}
-                          <button
-                            type="button"
-                            onClick={() => { haptic("light"); onResetOccurrence(); }}
-                            className="font-semibold text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
-                          >
-                            Reset this day
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Task type toggle */}
+              {scopeSection}
+              {titleSection}
+              {daysSection}
+              {perDaySection}
+              <div ref={timeRef} className="space-y-7">{timeSection}</div>
               {!isOccurrenceScope && (
-              <div>
-                <p className={FORM_LABEL}>Type</p>
-                <SegmentedControl
-                  ariaLabel="Task type"
-                  options={TYPE_OPTIONS}
-                  value={taskType}
-                  onChange={setTaskType}
-                />
-                {/* Every type says what it is, so the choice isn't jargon to a newcomer. */}
-                <p className="mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-                  {taskType === "commitment"
-                    ? "Blocks your calendar but is never tracked — no checkbox, and it stays out of your streak, consistency and completion stats."
-                    : taskType === "session"
-                      ? "A timed block made of steps, like a workout or a study set, checked off as you go."
-                      : "Something to get done. Check it off when it is."}
-                </p>
-              </div>
-              )}
-
-              {/* Plan selector — held time belongs to no plan. */}
-              {!isOccurrenceScope && !isCommitment && (
-                <PlanSelector
-                  plans={plans}
-                  selectedId={planId}
-                  onSelect={handleSelectPlan}
-                />
-              )}
-
-              {/* Title */}
-              <Input
-                ref={titleRef}
-                label="Title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="What are you working on?"
-                onKeyDown={handleTitleKeyDown}
-                autoComplete="off"
-                enterKeyHint="done"
-                spellCheck
-                aria-label="Task title"
-                aria-invalid={title.length > 0 && title.trim().length === 0}
-              />
-
-              {/* Category carries the icon and colour. Hidden in occurrence
-                  scope only: identity belongs to the template, not to a single
-                  date's override. Commitments DO get to pick one — optional for
-                  them (see `canSave`), because held time is often genuinely
-                  anonymous, but "Commute" is a real kind of time and deserves a
-                  wedge of its own in the day breakdown. */}
-              {!isOccurrenceScope && (
-                <CategorySelector
-                  categories={categories}
-                  selectedId={categoryId}
-                  onSelect={(category) => setCategoryId(category.id)}
-                  onClear={() => setCategoryId("")}
-                  onCreate={() => { setEditingCategory(null); setCategorySheetOpen(true); }}
-                  onEdit={onUpdateCategory ? (category) => { setEditingCategory(category); setCategorySheetOpen(true); } : undefined}
-                  onDelete={
-                    onDeleteCategory
-                      ? (category) => {
-                          onDeleteCategory(category.id);
-                          // The field would otherwise point at an id that no
-                          // longer resolves, which renders as neutral with no
-                          // explanation.
-                          if (categoryId === category.id) setCategoryId("");
-                        }
-                      : undefined
-                  }
-                  usage={categoryUsage}
-                  optional
-                  emptyLabel={isCommitment ? undefined : "None (adds an icon and colour)"}
-                />
-              )}
-
-              {/* The category's own fields (Study: subject, topic…). Template
-                  identity, like the category itself, so not per-date. */}
-              {!isOccurrenceScope && fieldTemplate && taskType !== "commitment" && (
-                <TaskDetailsFields
-                  template={fieldTemplate}
-                  values={details}
-                  onChange={handleDetailChange}
-                  trackers={trackers.filter((t) => !selectedPlan || t.planId === selectedPlan.id)}
-                />
-              )}
-
-              {/* Occurs with — pair this task with another overlapping-time
-                  task so the calendar draws them as one combined block. Each
-                  side keeps its own category/completion/stats; see
-                  lib/taskMerge.ts. Same occurrence-scope gate as the category
-                  picker above: merging is a template concept, not a per-date
-                  override. */}
-              {!isOccurrenceScope && task && (onMergeTask || onUnmergeTask) && (
-                <div>
-                  <p className={FORM_LABEL}>Occurs with</p>
-                  {mergePartner ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
-                        {mergePartner.title}
-                      </span>
-                      {onUnmergeTask && (
-                        <button
-                          type="button"
-                          onClick={() => onUnmergeTask(task.id)}
-                          className="shrink-0 text-[12.5px] font-bold text-rose-600 dark:text-rose-400"
-                        >
-                          Unmerge
-                        </button>
-                      )}
-                    </div>
-                  ) : onMergeTask && mergeCandidateTasks.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {mergeCandidateTasks.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => onMergeTask(task.id, c.id)}
-                          className="rounded-full border border-neutral-200 px-3 py-1.5 text-[12.5px] font-semibold text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:border-white/20 dark:hover:bg-white/[0.04]"
-                        >
-                          + {c.title}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-[13px] text-neutral-400 dark:text-neutral-500">
-                      No overlapping tasks scheduled
-                    </p>
+                <div ref={planRef} className="space-y-2">
+                  {guessNote && (
+                    <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{guessNote}</p>
                   )}
-                </div>
-              )}
-
-              {/* Description */}
-              <Textarea
-                label="Note (optional)"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Short note or context…"
-                onKeyDown={handleDescriptionKeyDown}
-                autoComplete="off"
-                spellCheck
-                aria-label="Task note"
-              />
-
-              {/* Same-vs-custom schedule per day (only when spanning >1 weekday) */}
-              {canCustomizePerDay && (
-                <div>
-                  <p className={FORM_LABEL}>Schedule</p>
-                  <SegmentedControl
-                    ariaLabel="Schedule"
-                    options={PER_DAY_OPTIONS}
-                    value={sameEveryDay ? "same" : "custom"}
-                    onChange={(value) => setSameEveryDay(value === "same")}
-                  />
-                  {/* Which day's times are being edited — a single choice, so
-                      a radiogroup rather than the toggles WeekdayPicker draws. */}
-                  {perDayActive && (
-                    <div role="radiogroup" aria-label="Day to edit" className="mt-3 grid max-w-[392px] grid-cols-7 gap-1.5">
-                      {DAYS.filter((d) => repeatDays.includes(d)).map((day) => {
-                        const active = resolvedEditDay === day;
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            aria-label={DAY_FULL_LABELS[day]}
-                            tabIndex={active ? 0 : -1}
-                            onClick={() => setEditDay(day)}
-                            className={`flex h-11 min-w-0 items-center justify-center rounded-full border text-[14px] font-semibold transition-colors lg:h-10 lg:text-[13px] ${choiceChipTone(active)}`}
-                          >
-                            {DAY_LABELS[day]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Time slot */}
-              <TimeSlotPicker
-                slots={editorSlots}
-                onSlotsChange={setEditorSlots}
-                suggestedSlots={suggestedSlots}
-                usualTimeSlot={usualTimeSlot}
-              />
-              {timeError && (
-                <p className="-mt-3 text-[12px] font-semibold text-rose-500 dark:text-rose-400">
-                  {timeError.message}
-                </p>
-              )}
-              {/* A clash sits with the time that causes it, not with the
-                  advice further down the form. */}
-              <BuilderHints hints={clashHints} onAction={applyBuilderHint} />
-
-              {/* When this task's reminder comes — the whole task's setting, so
-                  not offered while editing a single day. */}
-              {!isOccurrenceScope && (
-                <ChipRow label="Reminder">
-                  {/* A chip equal to the default would only repeat it — unless this task
-                      already chose it explicitly. */}
-                  {[undefined, ...REMINDER_LEAD_OPTIONS.filter((m) => m !== defaultLead || reminderLead === m)].map((m) => (
-                    <ChoiceChip
-                      key={m ?? "default"}
-                      active={reminderLead === m}
-                      label={m === undefined ? `Default (${leadLabel(defaultLead).toLowerCase()})` : m === 0 ? "At start" : `${m}m before`}
-                      onClick={() => { haptic("light"); setReminderLead(m); }}
-                    />
-                  ))}
-                </ChipRow>
-              )}
-
-              {/* Recurrence mode */}
-              {!isOccurrenceScope && (
-                <div className="space-y-2">
-                  <p className={FORM_LABEL}>Repeat</p>
-                  <SegmentedControl
-                    ariaLabel="Repeat"
-                    options={REPEAT_OPTIONS}
-                    value={repeatMode}
-                    onChange={setRepeatMode}
-                  />
-                  {/* Which weekdays it recurs on. Meaningless for a one-off
-                      (the date below decides), and overridden by the per-day
-                      editor, which has its own day row. */}
-                  {showRepeatDays && (
-                    <div className="pt-2">
-                      <p className="mb-2 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">On these days</p>
-                      <WeekdayPicker selected={repeatDays} onChange={setRepeatDays} allDaysOption fallbackDay={activeDay} />
-                    </div>
-                  )}
-                  {repeatMode === "interval" && (
-                    <div className="flex items-center gap-2 pt-1">
-                      <span className="text-[13px] text-neutral-500 dark:text-neutral-400">Every</span>
-                      <IconButton label="Fewer weeks" size="sm" onClick={() => setIntervalWeeks((n) => Math.max(2, n - 1))} disabled={intervalWeeks <= 2}>
-                        <IconMinus size={16} strokeWidth={2.5} />
-                      </IconButton>
-                      <span className="w-6 text-center text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">{intervalWeeks}</span>
-                      <IconButton label="More weeks" size="sm" onClick={() => setIntervalWeeks((n) => Math.min(8, n + 1))} disabled={intervalWeeks >= 8}>
-                        <IconPlus size={16} strokeWidth={2.5} />
-                      </IconButton>
-                      <span className="text-[13px] text-neutral-500 dark:text-neutral-400">weeks</span>
-                    </div>
-                  )}
-                  {repeatMode === "once" && (
-                    <div>
-                      <label className={FORM_LABEL} htmlFor="task-once-date">Date</label>
-                      <DateInput
-                        value={onceDate}
-                        onChange={(v) => setOnceDate(v)}
-                        id="task-once-date"
-                        aria-invalid={!onceDate}
-                        ariaLabel="One-off task date"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <BuilderHints hints={otherHints} onAction={applyBuilderHint} />
-
-              {/* Active window — optional start/end dates for a recurring task */}
-              {showActiveWindow && (
-                <div className="space-y-2">
-                  <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                    <p className={typography.eyebrow}>Active dates (optional)</p>
-                    {selectedPlan && formatPlanRange(selectedPlan) && (
-                      <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                        Plan: {formatPlanRange(selectedPlan)}
-                      </p>
-                    )}
+                  <div className="grid gap-7 sm:grid-cols-2 sm:gap-3">
+                    {planSection}
+                    {categorySection}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={FORM_LABEL} htmlFor="task-active-from">Starts</label>
-                      <DateInput
-                        value={activeFrom}
-                        onChange={(v) => setActiveFrom(v)}
-                        max={activeUntil || undefined}
-                        id="task-active-from"
-                        ariaLabel="Task start date"
-                      />
-                    </div>
-                    <div>
-                      <label className={FORM_LABEL} htmlFor="task-active-until">Ends</label>
-                      <DateInput
-                        value={activeUntil}
-                        onChange={(v) => setActiveUntil(v)}
-                        min={activeFrom || undefined}
-                        id="task-active-until"
-                        ariaLabel="Task end date"
-                      />
-                    </div>
-                  </div>
-                  {(activeFrom || activeUntil) && (
-                    <div className="flex items-center justify-between">
-                      <p className="text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-                        Only shows on the schedule within this range.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => { setActiveFrom(""); setActiveUntil(""); }}
-                        className="text-[12px] font-semibold text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  )}
-                  {dateWindowError && (
-                    <p className="text-[12px] font-semibold text-rose-500 dark:text-rose-400">
-                      {dateWindowError}
-                    </p>
-                  )}
                 </div>
               )}
+              {listInOpen && listSection}
+              {otherHintsSection}
 
-              {/* Subtasks / Session Steps */}
-              {/* Commitments have nothing to check off, so no subtask list. */}
-              {!isOccurrenceScope && taskType !== "commitment" && (
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className={typography.eyebrow}>
-                      {taskType === "session" ? "Session steps" : fieldTemplate?.listLabel ?? "Subtasks"}
-                    </p>
-                    {canExpand && title.trim().length > 0 && (
-                      <Button variant="ghost" size="sm" onClick={() => setExpandSheetOpen(true)} icon={<IconSparkles size={15} strokeWidth={2} />}>
-                        Expand
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* What a tick means. Only once there is something to tick. */}
-                  {taskType === "task" && stepCount > 0 && (
-                    <div data-testid="subtask-mode">
-                      <SegmentedControl<SubtaskMode>
-                        ariaLabel="What happens to ticked subtasks"
-                        options={[
-                          { value: "checklist", label: SUBTASK_MODE_LABEL.checklist },
-                          { value: "steps", label: SUBTASK_MODE_LABEL.steps },
-                        ]}
-                        value={subtaskMode}
-                        onChange={(next) => { haptic("light"); setPickedMode(next); }}
-                      />
-                      <p className="mt-1.5 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-                        {SUBTASK_MODE_HINT[subtaskMode]}
-                      </p>
-                    </div>
-                  )}
-
-                  <DndContext sensors={subtaskSensors} onDragEnd={handleSubtasksDragEnd}>
-                    <SortableContext items={subtaskIds} strategy={verticalListSortingStrategy}>
-                      {subtasks.map((s, i) => (
-                        <m.div
-                          key={s.id}
-                          layout
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          transition={{ duration: 0.18, ease: "easeInOut" }}
-                          style={{ overflow: "hidden" }}
-                        >
-                          <SubtaskDraftRow
-                            draft={s}
-                            autoFocus={focusNewSubtask && i === subtasks.length - 1}
-                            showDeadline={taskType === "task"}
-                            itemFields={taskType === "task" ? fieldTemplate?.itemFields : undefined}
-                            showStrength={showStrength}
-                            onChange={updateSubtask}
-                            onDelete={removeSubtask}
-                            onDuplicate={duplicateSubtask}
-                            onCopyToTask={
-                              onCopySubtaskToTasks && copyCandidates.length > 0 ? openCopyToTask : undefined
-                            }
-                          />
-                        </m.div>
-                      ))}
-                    </SortableContext>
-                  </DndContext>
-
-                  <AddRowButton
-                    label={taskType === "session" ? "Add step" : fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : "Add subtask"}
-                    onClick={addSubtask}
-                  />
-
-                  {/* Standard rest between steps — session-only, and purely additive:
-                      it feeds the total below but never nudges the task's own time. */}
-                  {taskType === "session" && stepCount > 0 && (
-                    <ChipRow label="Buffer between steps">
-                      {[0, 1, 2, 5, 10].map((m) => (
-                        <ChoiceChip
-                          key={m}
-                          active={(stepBuffer ?? 0) === m}
-                          label={m === 0 ? "None" : `${m}m`}
-                          onClick={() => { haptic("light"); setStepBuffer(m === 0 ? undefined : m); }}
-                        />
-                      ))}
-                    </ChipRow>
-                  )}
-
-                  {/* Total step/subtask time — always visible once there's anything
-                      to add up, whether or not the task has a valid time slot yet. */}
-                  {(stepCount > 0 || combinedStepMinutes != null) && (
-                    <div
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
-                        subtaskDurationError
-                          ? "border-rose-300/60 bg-rose-50/60 dark:border-rose-400/25 dark:bg-rose-500/[0.06]"
-                          : "border-blue-200/60 bg-blue-50/50 dark:border-blue-400/20 dark:bg-blue-500/[0.06]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
-                        <IconClock size={13} strokeWidth={2.2} className={subtaskDurationError ? "text-rose-500 dark:text-rose-400" : "text-blue-500 dark:text-blue-400"} />
-                        Total {taskType === "session" ? "step" : "subtask"} time
-                        {stepBufferTotalMinutes > 0 && ` (incl. ${formatMinutes(stepBufferTotalMinutes)} buffer)`}
+              {!isOccurrenceScope && (
+                <section>
+                  <button
+                    type="button"
+                    aria-expanded={moreVisible}
+                    onClick={() => setMoreOpen(!moreVisible)}
+                    className="flex h-11 w-full items-center justify-between rounded-xl px-1 text-left text-[14px] font-semibold text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
+                  >
+                    <span>
+                      More
+                      <span className="font-medium text-neutral-500 dark:text-neutral-400">
+                        {moreSummary.length ? ` · ${moreSummary.join(" · ")}` : " · type, note, reminder, dates"}
                       </span>
-                      <span
-                        className={`text-[13px] font-extrabold tabular-nums ${
-                          subtaskDurationError
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-blue-600 dark:text-blue-400"
-                        }`}
-                      >
-                        {combinedStepMinutes != null ? formatMinutes(combinedStepMinutes) : "—"}
-                        {allottedMinutes != null && (
-                          <span className="text-neutral-500 dark:text-neutral-400"> / {formatMinutes(allottedMinutes)}</span>
-                        )}
-                      </span>
+                    </span>
+                    <IconChevronDown size={16} strokeWidth={2} className={`shrink-0 transition-transform motion-reduce:transition-none ${moreVisible ? "rotate-180" : ""}`} />
+                  </button>
+                  {moreVisible && (
+                    <div className="mt-4 space-y-7">
+                      {typeSection}
+                      {detailsSection}
+                      {noteSection}
+                      {reminderSection}
+                      {repeatModeSection}
+                      {activeSection}
+                      {occursSection}
+                      {!listInOpen && listSection}
                     </div>
-                  )}
-                  {subtaskDurationError && (
-                    <p className="text-[12px] font-semibold text-rose-500 dark:text-rose-400">
-                      {subtaskDurationError}
-                    </p>
                   )}
                 </section>
               )}
+              {/* Occurrence scope keeps only what a single date can change. */}
+              {isOccurrenceScope && noteSection}
             </div>
 
             {/* Footer — pinned in both, so the save stays in view over a long
@@ -1463,9 +1893,14 @@ export function TaskSheet({
               style={presentation === "page" ? { paddingBottom: "max(12px, env(safe-area-inset-bottom))" } : undefined}
             >
               {saveHint && (
-                <p className="w-full text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400" aria-live="polite">
+                <button
+                  type="button"
+                  onClick={focusMissing}
+                  aria-live="polite"
+                  className="w-full text-center text-[12px] font-medium text-neutral-500 underline-offset-2 hover:text-neutral-800 hover:underline dark:text-neutral-400 dark:hover:text-neutral-200"
+                >
                   {saveHint}
-                </p>
+                </button>
               )}
               <Button className="min-w-0 flex-1" onClick={handleSave} disabled={!canSave}>
                 <IconCheck size={18} strokeWidth={2.5} />
@@ -1473,12 +1908,12 @@ export function TaskSheet({
                   {mode === "create" ? "Add task" : isOccurrenceScope ? "Save this day" : "Save changes"}
                 </span>
               </Button>
-              {mode === "edit" && !isOccurrenceScope && onDuplicate && (
+              {mode === "edit" && !isOccurrenceScope && (onAddTimes || onMakeCopy) && (
                 <Button
                   variant="secondary"
                   onClick={openDuplicatePicker}
                   disabled={!canSave}
-                  aria-label="Duplicate task"
+                  aria-label="Add days or times"
                   className="h-12 w-12 shrink-0 !px-0 text-neutral-700 shadow-sm ring-1 ring-black/[0.03] hover:border-neutral-300 hover:bg-neutral-100 dark:bg-white/[0.06] dark:text-neutral-200 dark:ring-white/[0.06] dark:hover:bg-white/[0.10]"
                 >
                   <IconCopyPlus size={20} strokeWidth={2} />

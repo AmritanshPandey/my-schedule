@@ -13,6 +13,7 @@ import { parseTimeToMinutes, toScheduleDayMinutes } from "./timeUtils";
 import type { ScheduleEntry } from "./scheduleEntry";
 import { allStepsDone, clearStepMarks, isOneOffTask, isStepsTask, laterMark, stepDone, stepDoneOn, withMark, withoutMark } from "./subtaskMode";
 import { unifyStepMarks } from "./stepMarks";
+import { formatTimingChip } from "./taskTiming";
 
 export { uid } from "./id";
 export type { TaskSlot } from "./scheduleTypes";
@@ -107,6 +108,12 @@ export function removeTaskSlot(
       .map((index) => (index > slotIndex ? index - 1 : index));
     const remainingSlots = slots.filter((_, index) => index !== slotIndex);
     const completed = nextCompletedIndices.length === remainingSlots.length;
+    const shift = (index: number) => (index > slotIndex ? index - 1 : index);
+    // Later times move down one; the deleted time's own records go with it.
+    const missedSlotIndices = task.missedSlotIndices?.filter((i) => i !== slotIndex).map(shift);
+    const completionHistory = task.completionHistory
+      ?.filter((e) => e.slotIndex !== slotIndex)
+      .map((e) => (e.slotIndex !== undefined && e.slotIndex > slotIndex ? { ...e, slotIndex: e.slotIndex - 1 } : e));
 
     return {
       ...prev,
@@ -118,6 +125,8 @@ export function removeTaskSlot(
             : {
                 ...withSlots({ ...item, slots: remainingSlots }),
                 completedSlotIndices: nextCompletedIndices,
+                ...(missedSlotIndices ? { missedSlotIndices } : {}),
+                ...(completionHistory ? { completionHistory } : {}),
                 completed,
                 completedAt: completed ? item.completedAt : undefined,
               }
@@ -585,21 +594,74 @@ function freshCopy(task: Task): Task {
   return { ...clearStepMarks(clearOccurrenceState(task)), id: uid(), mergeGroupId: undefined, continuesTaskId: undefined };
 }
 
+/** Same block of time, whatever the stored spelling ("6:00 AM" vs "06:00 AM"). */
+function sameSlot(a: TaskSlot, b: TaskSlot): boolean {
+  return parseTimeToMinutes(a.startTime) === parseTimeToMinutes(b.startTime)
+    && parseTimeToMinutes(a.endTime) === parseTimeToMinutes(b.endTime);
+}
+
+/** What `addTimesToTask` would actually add: the days and slots the task lacks. */
+export function newTimesForTask(
+  schedule: Schedule,
+  taskId: string,
+  additions: Partial<Record<DayKey, TaskSlot[]>>,
+): Partial<Record<DayKey, TaskSlot[]>> {
+  const out: Partial<Record<DayKey, TaskSlot[]>> = {};
+  for (const day of DAYS) {
+    const wanted = additions[day];
+    if (!wanted?.length) continue;
+    const copy = (schedule.activities[day] ?? []).find((t) => t.id === taskId);
+    const have = copy ? getSlots(copy) : [];
+    const fresh = wanted.filter((w, i) => !have.some((h) => sameSlot(h, w)) && wanted.findIndex((x) => sameSlot(x, w)) === i);
+    if (fresh.length) out[day] = fresh;
+  }
+  return out;
+}
+
 /**
- * Drop an independent copy of one slot at a new time, leaving the original
- * exactly where it was.
+ * Add days and/or time slots to one task, keeping it one task.
  *
- * The Alt-variant of `moveTaskSlot`, and deliberately not a special case of it:
- * a move merges into an existing copy on the target day and remaps that day's
- * completed-slot indices, whereas a duplicate is always a NEW task. Sharing the
- * code would mean the copy inheriting the target's completion state.
+ * A task is one id with a copy in each weekday bucket it runs on, and each
+ * copy may carry its own times (custom per day) or several slots. A new day
+ * gets a copy of the task (same id, list and settings) with a clean slate:
+ * completion, history and per-date edits describe the other days'
+ * occurrences, not this one's. A day the task already runs on gains the extra
+ * slots. Days not named are untouched. Nothing new → the same schedule back.
+ */
+export function addTimesToTask(
+  taskId: string,
+  additions: Partial<Record<DayKey, TaskSlot[]>>,
+): (prev: Schedule) => Schedule {
+  return (prev) => {
+    const add = newTimesForTask(prev, taskId, additions);
+    const days = DAYS.filter((d) => add[d]);
+    if (days.length === 0) return prev;
+    const template = DAYS.map((d) => (prev.activities[d] ?? []).find((t) => t.id === taskId)).find(Boolean);
+    if (!template) return prev;
+
+    const activities = { ...prev.activities };
+    for (const day of days) {
+      const tasks = prev.activities[day] ?? [];
+      const existing = tasks.find((t) => t.id === taskId);
+      if (existing) {
+        activities[day] = tasks.map((t) => (t.id === taskId ? withSlots({ ...t, slots: [...getSlots(t), ...add[day]!] }) : t));
+      } else {
+        const copy = withSlots<Task>({ ...clearOccurrenceState(template), id: taskId, slots: add[day]! });
+        activities[day] = [...tasks, copy];
+      }
+    }
+    return { ...prev, activities };
+  };
+}
+
+/**
+ * Drop another time for a task, leaving the original where it was.
  *
- * The copy starts fresh — no completion, no history, no per-date exceptions —
- * for the same reason `duplicateDay` clears them: they describe occurrences of
- * the original, not of the thing just created. Recurrence is kept so "another
- * one of these" really is another one of these, except a `once` rule, which is
- * repinned to the drop date (leaving it on the source's date would file the
- * copy on a day it isn't drawn on).
+ * The Alt-variant of `moveTaskSlot`. The time joins the SAME task: an extra
+ * slot on a day it already runs, or a new day of it (`addTimesToTask`), so a
+ * block stays one task however many times it has. A one-off belongs to its
+ * date, so copying one elsewhere still makes a separate task, fresh and
+ * repinned to the drop date.
  */
 export function duplicateTaskSlot(
   taskId: string,
@@ -613,16 +675,17 @@ export function duplicateTaskSlot(
   return (prev) => {
     const sourceTask = (prev.activities[sourceDay] ?? []).find((t) => t.id === taskId);
     if (!sourceTask) return prev; // dragged task vanished mid-drag — no-op
-    void slotIndex; // the copy is single-slot; which slot was grabbed only set the time
+    void slotIndex; // which slot was grabbed only set the time
+
+    if (sourceTask.recurrence?.type !== "once") {
+      return addTimesToTask(taskId, { [targetDay]: [{ startTime, endTime }] })(prev);
+    }
 
     const copy = withSlots<Task>({
       ...freshCopy(sourceTask),
-      ...(sourceTask.recurrence?.type === "once"
-        ? { recurrence: { ...sourceTask.recurrence, dateISO: targetDateISO } }
-        : null),
+      recurrence: { ...sourceTask.recurrence, dateISO: targetDateISO },
       slots: [{ startTime, endTime }],
     });
-
     return {
       ...prev,
       activities: {
@@ -634,9 +697,9 @@ export function duplicateTaskSlot(
 }
 
 /**
- * Copy a weekday's tasks onto one or more target weekdays as independent copies
- * (new ids, completion cleared). Recurrence is dropped so copies are plain
- * weekly on their new day. Copies are appended after any existing tasks.
+ * Copy a weekday's tasks onto other weekdays. A repeating task gains those
+ * days (same task, same times; an extra slot where it already runs that day).
+ * A one-off becomes a fresh weekly task on each target day, as before.
  */
 export function duplicateDay(
   source: DayKey,
@@ -645,16 +708,21 @@ export function duplicateDay(
   const targetSet = new Set(targets.filter((d) => d !== source));
   return (prev) => {
     if (targetSet.size === 0) return prev;
-    const sourceTasks = prev.activities[source] ?? [];
-    const activities = { ...prev.activities };
-    for (const day of targetSet) {
-      const copies = sourceTasks.map((t) => {
-        const { recurrence: _r, ...copy } = freshCopy(t);
-        return copy;
-      });
-      activities[day] = [...(prev.activities[day] ?? []), ...copies];
+    let next = prev;
+    for (const task of prev.activities[source] ?? []) {
+      if (task.recurrence?.type === "once") {
+        const activities = { ...next.activities };
+        for (const day of targetSet) {
+          const { recurrence: _r, ...copy } = freshCopy(task);
+          activities[day] = [...(activities[day] ?? []), copy];
+        }
+        next = { ...next, activities };
+        continue;
+      }
+      const slots = getSlots(task);
+      next = addTimesToTask(task.id, Object.fromEntries([...targetSet].map((d) => [d, slots])))(next);
     }
-    return { ...prev, activities };
+    return next;
   };
 }
 
@@ -968,4 +1036,18 @@ export function sortTasksByTime(tasks: Task[]): Task[] {
     if (le !== re) return le - re;
     return left.title.localeCompare(right.title);
   });
+}
+
+/**
+ * For a day with several times, one "delete just this time" choice per time,
+ * labelled as the delete sheet shows it ("Only the 6:00–7:00 PM time").
+ * A single-time day has none: deleting that day already removes its time.
+ */
+export function deleteTimeOptions(task: Pick<Task, "startTime" | "endTime" | "slots">): Array<{ slotIndex: number; label: string }> {
+  const slots = getSlots(task);
+  if (slots.length < 2) return [];
+  return slots.map((slot, slotIndex) => ({
+    slotIndex,
+    label: `Only the ${formatTimingChip({ title: "", matched: "", ...slot })} time`,
+  }));
 }
