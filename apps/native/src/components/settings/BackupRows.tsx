@@ -183,7 +183,6 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
         <RowIcon icon={IconDownload} />
         <View className="min-w-0 flex-1">
           <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Export backup</Text>
-          <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">Exports everything as JSON · plans, history, notes</Text>
         </View>
         <Button variant="secondary" size="sm" onPress={() => void handleExport()}>
           Export
@@ -223,7 +222,6 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
             <RowIcon icon={IconHistory} />
             <View className="min-w-0 flex-1">
               <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Version history</Text>
-              <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">Daily cloud snapshots · roll back if something goes wrong</Text>
             </View>
             <View style={{ transform: [{ rotate: historyOpen ? '180deg' : '0deg' }] }}>
               <Icon icon={IconChevronDown} size={14} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />

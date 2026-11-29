@@ -52,32 +52,30 @@ export default function SignInPrompt({ className = "" }: { className?: string })
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-neutral-200 bg-white px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.03] ${className}`}
+      className={`rounded-2xl border border-neutral-200 bg-white px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.03] ${className}`}
     >
-      <IconButton label="Dismiss" variant="ghost" size="sm" onClick={dismiss} className="absolute right-2 top-2">
-        <IconX size={16} strokeWidth={2} />
-      </IconButton>
-      <div className="flex items-start gap-3 pr-6">
+      {/* One row: the cloud says what it's for, the button says what to do. */}
+      <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-          <IconCloudUp size={18} strokeWidth={2} />
+          <IconCloudUp size={18} strokeWidth={2} aria-hidden="true" />
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold text-neutral-900 dark:text-white">Back up your plan</p>
-          <p className="mt-0.5 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-            Sign in to sync across devices and never lose your progress.
-          </p>
-          <Button
-            size="sm"
-            onClick={() => { haptic("light"); void signIn(); }}
-            loading={signingIn}
-            aria-describedby={error ? "signin-prompt-error" : undefined}
-            className="mt-2.5"
-          >
-            {signingIn ? "Signing in…" : "Continue with Google"}
-          </Button>
-          <AuthErrorNote message={error} id="signin-prompt-error" className="text-[11px]" />
-        </div>
+        <p className="min-w-0 flex-1 truncate text-[14px] font-bold text-neutral-900 dark:text-white">
+          Not backed up
+          <span className="sr-only">. Sign in with Google to sync across devices.</span>
+        </p>
+        <Button
+          size="sm"
+          onClick={() => { haptic("light"); void signIn(); }}
+          loading={signingIn}
+          aria-describedby={error ? "signin-prompt-error" : undefined}
+        >
+          {signingIn ? "Signing in…" : "Back up"}
+        </Button>
+        <IconButton label="Dismiss" variant="ghost" size="sm" onClick={dismiss}>
+          <IconX size={16} strokeWidth={2} />
+        </IconButton>
       </div>
+      <AuthErrorNote message={error} id="signin-prompt-error" className="text-[11px]" />
     </div>
   );
 }

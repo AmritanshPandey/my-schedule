@@ -1,5 +1,6 @@
 "use client";
 
+import { dayTitle } from "@/lib/leadSentence";
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
@@ -4194,9 +4195,7 @@ export default function ScheduleApp() {
               {/* Title row */}
               <div className="flex items-center justify-between">
                 <h1 className="text-[24px] font-bold leading-tight tracking-[-0.8px] text-neutral-900 dark:text-white">
-                  {activeDateISO === todayISO()
-                    ? "Today's Task"
-                    : new Date(activeDateISO + "T00:00:00").toLocaleDateString(undefined, { weekday: "long" })}
+                  {dayTitle(activeDateISO, todayISO())}
                 </h1>
                 <div className="flex items-center gap-2.5">
                   {todayEditMode && (

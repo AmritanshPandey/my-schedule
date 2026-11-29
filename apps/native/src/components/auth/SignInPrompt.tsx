@@ -57,10 +57,9 @@ export default function SignInPrompt({ className = '' }: { className?: string })
           <Icon icon={IconCloudUp} size={18} strokeWidth={2} className="text-emerald-600 dark:text-emerald-400" />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">Back up your plan</Text>
-          <Text className="mt-0.5 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-            Sign in to sync across devices and never lose your progress.
-          </Text>
+          {/* The sign-in buttons say what to do; Apple's and Google's own
+              buttons stay as they are, so only the sentence goes. */}
+          <Text accessibilityLabel="Not backed up. Sign in to sync across devices." className="text-[14px] font-bold text-neutral-900 dark:text-white">Not backed up</Text>
           {apple.isAppleSignInAvailable && (
             <View className={`mt-2.5 ${apple.signingIn ? 'opacity-60' : ''}`} pointerEvents={apple.signingIn ? 'none' : 'auto'}>
               <AppleSignInButton onPress={() => void apple.signIn()} />

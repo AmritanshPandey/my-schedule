@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconTrash } from '@tabler/icons-react-native';
+import { IconListCheck, IconTrash } from '@tabler/icons-react-native';
 import type { Schedule, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import { canDeleteCategory, categoryUsageCounts } from '@planr/core/lib/taskCategories';
 import { accentStyles } from '@planr/core/lib/colorSystem';
@@ -88,9 +88,12 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
                   </View>
                   <View className="min-w-0 flex-1">
                     <Text className="truncate text-[14px] font-bold text-neutral-900 dark:text-white">{category.title}</Text>
-                    <Text className="mt-0.5 text-[12px] text-neutral-500 dark:text-neutral-400">
-                      {inUse === 0 ? 'Not used yet' : `Used by ${inUse} task${inUse === 1 ? '' : 's'}`}
-                    </Text>
+                    {inUse > 0 ? (
+                      <View accessible accessibilityLabel={`Used by ${inUse} task${inUse === 1 ? '' : 's'}`} className="mt-0.5 flex-row items-center gap-1">
+                        <Icon icon={IconListCheck} size={13} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
+                        <Text className="text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">{inUse}</Text>
+                      </View>
+                    ) : null}
                   </View>
                 </Pressable>
                 <Pressable

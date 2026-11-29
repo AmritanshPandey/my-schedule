@@ -5,6 +5,7 @@ import CheckDraw from "@/components/ui/CheckDraw";
 import { subtaskModeOf } from "@/lib/subtaskMode";
 import { partlyDoneLabel } from "@/lib/subtaskModeCopy";
 import Pill from "@/components/ui/Pill";
+import { categoryHex } from "@/lib/colorSystem";
 import type { Plan, Task, TaskCategory } from "@/lib/useScheduleDB";
 import {
   calculateTaskProgress,
@@ -106,10 +107,14 @@ export default function IOSTimelineRow({
 
   const duration = singleSlot ? formatSlotsDuration([slots[slotIndex!]]) : formatSlotsDuration(slots);
   const timeLabel = formatDisplayTime(slot?.startTime ?? "");
-  // Plan name is the identity; commitments have no plan, so fall back to the
-  // category name ("Commute", "Held time").
-  const label = linkedPlan?.title || category?.title || "";
-  const subtitle = [label, duration].filter(Boolean).join(" · ");
+  // The row reads at a glance: category colour + duration. The plan name
+  // stays for screen readers (and in the detail sheet) rather than repeating
+  // on every row. Commitments have no plan, so they keep their category name
+  // ("Commute", "Held time") visible: it's the only identity they have.
+  const dotColor = category ? categoryHex(category.color) : null;
+  const visibleLabel = !tracked ? category?.title ?? "" : "";
+  const srLabel = linkedPlan?.title || (tracked ? category?.title : "") || "";
+  const hasMeta = !!(dotColor || duration || visibleLabel);
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a
@@ -185,25 +190,22 @@ export default function IOSTimelineRow({
 
   // ── Trailing status ─────────────────────────────────────────────────────────
   let trailing: React.ReactNode = null;
-  if (done) {
+  // Done, missed and in progress are already carried by the rail node, the
+  // card tint and the title, so they spend no words; screen readers get them
+  // from `stateLabel`. Chips stay only where they hold a number.
+  const stateLabel = done ? "Completed" : missed ? "Missed" : partlyDone ? partlyDoneLabel(completedCount, totalCount) : isCurrent ? "In progress" : "";
+  if (done && mode === "steps" && completedCount < totalCount) {
     trailing = (
       <Pill variant="success" size="sm">
-        {mode === "steps" && completedCount < totalCount ? `Done · ${completedCount} of ${totalCount}` : "Completed"}
+        <span aria-hidden="true">{completedCount}/{totalCount}</span>
       </Pill>
     );
-  } else if (missed) {
-    trailing = <Pill variant="danger" size="sm">Missed</Pill>;
+  } else if (done || missed) {
+    trailing = null;
   } else if (partlyDone) {
     trailing = (
-      <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">
-        {partlyDoneLabel(completedCount, totalCount)}
-      </span>
-    );
-  } else if (isCurrent) {
-    trailing = (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
-        In progress
+      <span aria-hidden="true" className="inline-flex shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">
+        {completedCount}/{totalCount}
       </span>
     );
   } else if (hasItems) {
@@ -276,15 +278,20 @@ export default function IOSTimelineRow({
         >
           <div className="min-w-0 flex-1">
             <p className={`truncate text-[16px] font-bold leading-tight ${
-              !tracked ? "text-neutral-500 dark:text-neutral-400"
-              : missed ? "text-neutral-400 line-through decoration-rose-400 dark:text-neutral-500"
+              !tracked || done ? "text-neutral-500 dark:text-neutral-400"
+              : missed ? "text-neutral-500 line-through decoration-rose-400 dark:text-neutral-400"
               : "text-neutral-900 dark:text-white"
             }`}>
               {task.title}
+              {stateLabel && <span className="sr-only">, {stateLabel}</span>}
             </p>
-            {subtitle && (
-              <p className="mt-0.5 truncate text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">
-                {subtitle}
+            {hasMeta && (
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                {dotColor && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />}
+                {visibleLabel && <span className="truncate">{visibleLabel}</span>}
+                {visibleLabel && duration && <span aria-hidden="true">·</span>}
+                {duration && <span>{duration}</span>}
+                {srLabel && <span className="sr-only">, {srLabel}</span>}
               </p>
             )}
           </div>

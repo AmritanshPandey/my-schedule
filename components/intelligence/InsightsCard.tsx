@@ -1,14 +1,16 @@
 "use client";
 
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   IconAlertTriangle,
   IconArrowRight,
+  IconChevronDown,
   IconCircleCheck,
   IconSparkles,
   IconTrendingDown,
 } from "@tabler/icons-react";
 import { CARD } from "@/components/ui/surfaces";
+import { leadSentence } from "@/lib/leadSentence";
 import { haptic } from "@/lib/haptics";
 import { localISODate } from "@/lib/dateUtils";
 import { DAYS } from "@/lib/scheduleConstants";
@@ -123,6 +125,8 @@ export default function InsightsCard({ schedule, setSchedule, onToast, onReviewT
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
   const summary = useProgressSummary(report, deferred);
+  const read = leadSentence(summary.text);
+  const [readOpen, setReadOpen] = useState(false);
 
   if (report.sampleSize === 0 && report.insights.length === 0) return null;
 
@@ -185,9 +189,22 @@ export default function InsightsCard({ schedule, setSchedule, onToast, onReviewT
         ) : null}
       </div>
 
+      {/* The headline sentence; the rest is one tap away. */}
       <p className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300" aria-live="polite">
-        {summary.text}
+        {readOpen ? summary.text : read.lead}
       </p>
+      {read.rest && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={readOpen}
+          onClick={() => { haptic("light"); setReadOpen((v) => !v); }}
+          trailingIcon={<IconChevronDown size={15} strokeWidth={2.2} aria-hidden className={readOpen ? "rotate-180" : ""} />}
+          className="-ml-3.5 mt-0.5"
+        >
+          {readOpen ? "Less" : "More"}
+        </Button>
+      )}
       {summary.note && (
         <p className="mt-1.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{summary.note}</p>
       )}
