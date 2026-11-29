@@ -58,14 +58,9 @@ export default function TimeOffRows({
         );
       })}
       <View className="gap-3 px-4 py-3.5">
-        <View className="flex-row items-start gap-2">
-          <View className="min-w-0 flex-1">
-            <DateInput value={start} onChange={setStart} min={today} label="From" />
-          </View>
-          <View className="min-w-0 flex-1">
-            <DateInput value={end} onChange={setEnd} min={start || today} label="Until" />
-          </View>
-        </View>
+        {/* Stacked: side by side, "Sun, 29 Nov 2026" doesn't fit a half-width field. */}
+        <DateInput value={start} onChange={setStart} min={today} label="From" />
+        <DateInput value={end} onChange={setEnd} min={start || today} label="Until" />
         <Button
           variant="primary"
           size="md"
