@@ -58,16 +58,6 @@ export function getBootLog(): BootLogEntry[] {
   return readBootLog();
 }
 
-export function clearBootLog(): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.removeItem(BOOT_LOG_KEY);
-  } catch {
-    /* best effort */
-  }
-  logged.clear();
-}
-
 export function isIOSDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent || "";

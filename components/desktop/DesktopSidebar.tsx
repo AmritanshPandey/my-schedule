@@ -35,7 +35,6 @@ interface DesktopSidebarProps {
   onCreateRitual: () => void;
   onBulkImport?: () => void;
   onOpenSettings: () => void;
-  onOpenSettingsTab?: () => void;
   onOpenNotes?: () => void;
   onOpenWallpaper?: () => void;
 }
@@ -86,7 +85,6 @@ export default function DesktopSidebar({
   onCreateRitual,
   onBulkImport,
   onOpenSettings,
-  onOpenSettingsTab,
   onOpenNotes,
   onOpenWallpaper,
 }: DesktopSidebarProps) {
@@ -230,7 +228,7 @@ export default function DesktopSidebar({
         {aiEnabled && (
           <button
             type="button"
-            onClick={() => { haptic("light"); if (onOpenSettingsTab) onOpenSettingsTab(); else onOpenSettings(); }}
+            onClick={() => { haptic("light"); onOpenSettings(); }}
             title={statusTitle}
             className={`flex w-full items-center rounded-xl py-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.04] ${collapsed ? "justify-center px-0" : "gap-2.5 px-3.5"}`}
           >
@@ -303,7 +301,7 @@ export default function DesktopSidebar({
         {/* Settings */}
         <button
           type="button"
-          onClick={() => { haptic("light"); if (onOpenSettingsTab) onOpenSettingsTab(); else onOpenSettings(); }}
+          onClick={() => { haptic("light"); onOpenSettings(); }}
           title={collapsed ? "Settings" : undefined}
           className={`flex w-full items-center rounded-xl py-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-white/[0.04] dark:hover:text-neutral-300 ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"}`}
         >

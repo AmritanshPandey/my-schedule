@@ -262,9 +262,9 @@ test("resolveDayWindowMinutes falls back to sane defaults when preferences are e
   assert.ok(dayEndMinutes > dayStartMinutes);
 });
 
-test("resolveDayWindowMinutes honors an explicit non-auto dayEndMinutes", () => {
+test("resolveDayWindowMinutes ignores a dayEndMinutes left by the removed End-of-day setting", () => {
   const { dayEndMinutes } = resolveDayWindowMinutes({ dayEndMinutes: 20 * 60, dayEndAuto: false });
-  assert.equal(dayEndMinutes, 20 * 60);
+  assert.equal(dayEndMinutes, resolveDayWindowMinutes({}).dayEndMinutes);
 });
 
 // ── Sustained capacity ───────────────────────────────────────────────────────

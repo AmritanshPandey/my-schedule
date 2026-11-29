@@ -43,7 +43,6 @@ const TaskSheet = dynamic(() => import("@/components/task/TaskSheet").then(m => 
 const PlanDetailView = dynamic(() => import("@/components/plan/PlanDetailView"), { ssr: false });
 const TrackingView = dynamic(() => import("@/components/tracking/TrackingView"), { ssr: false });
 const AIPlanCreatorSheet = dynamic(() => import("@/components/plan/AIPlanCreatorSheet"), { ssr: false });
-const SettingsSheet = dynamic(() => import("@/components/auth/SettingsSheet").then(m => ({ default: m.SettingsSheet })), { ssr: false });
 const SettingsView = dynamic(() => import("@/components/SettingsView").then(m => ({ default: m.SettingsView })), { ssr: false });
 const AIOnboarding = dynamic(() => import("@/components/ai/AIOnboarding"), { ssr: false });
 const RoutineDetailView = dynamic(() => import("@/components/activity/RoutineDetailView"), { ssr: false });
@@ -843,7 +842,7 @@ export default function ScheduleApp() {
     void isStandalonePWA();
   }
   const { user, isGuest, authLoading } = useAuth();
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, isFirstLaunch, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, clearData, restoreData, isFirstLaunch, undo } = useScheduleDB();
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
@@ -949,7 +948,6 @@ export default function ScheduleApp() {
 
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   // Run sessions: desktop shows them read-only (the phone is where runs are logged).
   const [sessionDetailId, setSessionDetailId] = useState<string | null>(null);
@@ -3808,8 +3806,7 @@ export default function ScheduleApp() {
           onCreatePlan={openAddPlan}
           onCreateRitual={openCreateRitual}
           onBulkImport={() => setBulkImportOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenSettingsTab={() => setActiveTab(5)}
+          onOpenSettings={() => setActiveTab(5)}
           onOpenNotes={() => { setSelectedPlanId(null); setActiveTab(6); }}
           onOpenWallpaper={() => { haptic("light"); setWallpaperOpen(true); }}
         />
@@ -3843,26 +3840,6 @@ export default function ScheduleApp() {
       </div>
 
 
-      {!iosSafeMode && (
-        <SettingsSheet
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          onClearData={clearData}
-          onClearProgress={clearProgress}
-          onRestoreData={restoreData}
-          schedule={schedule}
-          onUpdatePreferences={(patch) =>
-            setSchedule((prev) => ({
-              ...prev,
-              preferences: {
-                ...prev.preferences,
-                ...patch,
-              },
-            }))
-          }
-          onOpenAI={() => { setSettingsOpen(false); setActiveTab(7); }}
-        />
-      )}
       <TemplatesSheet
         open={templatesOpen}
         onClose={() => setTemplatesOpen(false)}
@@ -4809,7 +4786,6 @@ export default function ScheduleApp() {
                 schedule={schedule}
                 setSchedule={setSchedule}
                 onClearData={clearData}
-                onClearProgress={clearProgress}
                 onRestoreData={restoreData}
                 onUpdatePreferences={(patch) =>
                   setSchedule((prev) => ({

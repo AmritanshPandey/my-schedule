@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
-import { IconAlertTriangle, IconBell, IconBellOff, IconClock, IconSend } from '@tabler/icons-react-native';
+import { IconAlertTriangle, IconBell, IconBellOff, IconClock } from '@tabler/icons-react-native';
 import { formatDisplayTime, minutesToInputTime } from '@planr/core/lib/timeUtils';
 import { REMINDER_LEAD_OPTIONS, leadLabel, ENDING_SOON_MINUTES } from '@planr/core/lib/reminders';
 import { haptic } from '../../lib/haptics';
@@ -14,14 +14,12 @@ import {
   openBatteryOptimizationSettings,
   openExactAlarmSettings,
   requestNotificationPermission,
-  sendTestNotification,
   setReminderDelivery,
   setReminderSettings,
   type ExactAlarmAccess,
   type NotificationSupport,
   type ReminderDelivery,
   type ReminderSettings,
-  type TestNotificationResult,
 } from '../../lib/reminders';
 import Toggle from '../ui/Toggle';
 import Select from '../ui/Select';
@@ -106,7 +104,7 @@ const ICON_TILE = 'h-8 w-8 shrink-0 items-center justify-center rounded-xl borde
 
 /**
  * Native port of components/settings/RemindersRows.tsx — the permission
- * dance, the per-device reminder settings, and "Send test". Where the web
+ * dance and the per-device reminder settings. Where the web
  * subscribes this browser to Web Push (so a Worker can reach it when the PWA
  * is closed), native schedules local notifications with the OS directly —
  * they fire whether or not PlanR is open, with no subscription to manage — so
@@ -123,9 +121,6 @@ export default function RemindersRows() {
   const [delivery, setDelivery] = useState<ReminderDelivery>(getReminderDelivery);
   const [exactAlarm, setExactAlarm] = useState<ExactAlarmAccess>('not-needed');
   const [batteryOptimized, setBatteryOptimized] = useState(false);
-  const [sendingTest, setSendingTest] = useState(false);
-  const [testResult, setTestResult] = useState<TestNotificationResult | null>(null);
-  const clearResultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,29 +160,6 @@ export default function RemindersRows() {
       patch({ enabled: perm === 'granted' });
     },
     [support, patch],
-  );
-
-  const handleSendTest = useCallback(async () => {
-    if (sendingTest) return;
-    haptic('light');
-    setSendingTest(true);
-    setTestResult(null);
-    if (clearResultTimer.current) clearTimeout(clearResultTimer.current);
-    try {
-      setTestResult(await sendTestNotification());
-    } catch {
-      setTestResult({ ok: false, error: 'Something went wrong sending the test.' });
-    } finally {
-      setSendingTest(false);
-      clearResultTimer.current = setTimeout(() => setTestResult(null), 6000);
-    }
-  }, [sendingTest]);
-
-  useEffect(
-    () => () => {
-      if (clearResultTimer.current) clearTimeout(clearResultTimer.current);
-    },
-    [],
   );
 
   if (!settings) return null;
@@ -299,21 +271,6 @@ export default function RemindersRows() {
               onPress={() => void openBatteryOptimizationSettings()}
             />
           )}
-          <View className="flex-row items-center justify-between gap-3 border-t border-neutral-100 py-2.5 dark:border-white/[0.05]">
-            <View className="min-w-0 flex-1">
-              <Text className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">Test this device</Text>
-              {testResult && (
-                <Text
-                  className={`mt-0.5 text-[11px] leading-snug ${
-                    testResult.ok ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
-                  }`}
-                >
-                  {testResult.ok ? 'Sent — check your notifications' : testResult.error}
-                </Text>
-              )}
-            </View>
-            <RowButton label={sendingTest ? 'Sending…' : 'Send test'} icon={IconSend} onPress={() => void handleSendTest()} disabled={sendingTest} />
-          </View>
         </View>
       )}
     </View>

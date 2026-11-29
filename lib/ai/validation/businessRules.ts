@@ -45,7 +45,7 @@ export interface BusinessRuleContext {
    *  passes whatever should count as "busy") tasks, keyed by weekday. */
   existingTasksByDay: Partial<Record<DayKey, BusinessRuleTaskRef[]>>;
   rituals: BusinessRuleRitualRef[];
-  /** From schedule.preferences.dayStartTime / dayEndMinutes / dayEndAuto —
+  /** From schedule.preferences.dayStartTime —
    *  see buildBusinessRuleContext below for how these are derived; kept as
    *  plain minute numbers here so this module never has to know about
    *  SchedulePreferences' shape. */
@@ -272,21 +272,14 @@ export function runBusinessRules(
 }
 
 /** Convenience: builds the minute-window part of BusinessRuleContext from
- *  SchedulePreferences, so callers don't need to know the day-start/day-end
- *  derivation rules. `dayEndAuto` (derive end from the last scheduled task)
- *  is intentionally approximated with the app's own generous fallback
- *  constant here rather than replicated exactly — this is an advisory
- *  warning, not the real timeline renderer, and doesn't need pixel parity
- *  with it. */
+ *  SchedulePreferences, so callers don't need to know the day-start
+ *  derivation rules. The day end is always the app's own generous fallback
+ *  constant: there's no "End of day" setting any more, and any old
+ *  `dayEndMinutes` / `dayEndAuto` still stored in preferences is ignored. */
 export function resolveDayWindowMinutes(preferences: {
   dayStartTime?: string;
-  dayEndMinutes?: number;
-  dayEndAuto?: boolean;
 }): { dayStartMinutes: number; dayEndMinutes: number } {
   const dayStartMinutes = getConfiguredDayStartMinutes(preferences.dayStartTime) ?? DEFAULT_TIMELINE_START_MINUTES;
-  const dayEndMinutes =
-    !preferences.dayEndAuto && typeof preferences.dayEndMinutes === "number"
-      ? preferences.dayEndMinutes
-      : TIMELINE_END_MINUTES;
+  const dayEndMinutes = TIMELINE_END_MINUTES;
   return { dayStartMinutes, dayEndMinutes };
 }

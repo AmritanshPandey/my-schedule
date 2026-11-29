@@ -366,7 +366,7 @@ export default function IOSScheduleApp() {
   bootLog(isIOSSafeMode() ? "IOS_SAFE_MODE_ENABLED" : "PHONE_SHELL_ENABLED");
   void isStandalonePWA();
 
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, clearData, restoreData, undo } = useScheduleDB();
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
@@ -1812,7 +1812,6 @@ export default function IOSScheduleApp() {
               schedule={schedule}
               setSchedule={setSchedule}
               onClearData={clearData}
-              onClearProgress={clearProgress}
               onRestoreData={restoreData}
               onUpdatePreferences={(patch) => setSchedule((prev) => ({ ...prev, preferences: { ...prev.preferences, ...patch } }))}
               onClose={() => setActiveTab(4)}

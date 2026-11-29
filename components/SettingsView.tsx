@@ -4,17 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, m } from "framer-motion";
 import {
-  IconCheck,
   IconClock,
   IconCloud,
-  IconCompass,
-  IconCopy,
   IconMoon,
-  IconRefresh,
-  IconShield,
   IconSparkles,
   IconSun,
-  IconTerminal2,
   IconTrash,
   IconX,
   IconChevronDown,
@@ -23,20 +17,13 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { getAIProviderState } from "@/lib/ai/config";
 import { useBrowserAI } from "@/lib/ai/useBrowserAI";
 import { useAIReady } from "@/lib/ai/useAIReady";
-import { resetTour } from "@/lib/onboarding/useCoachTour";
-import { TOUR_IDS } from "@/lib/onboarding/tours";
 import CategoryManager from "@/components/category/CategoryManager";
 import { useGoogleSignIn } from "@/components/auth/useGoogleSignIn";
 import { AuthErrorNote } from "@/components/auth/AuthErrorNote";
 import { deleteCloudData } from "@/lib/cloudSync";
 import { useSyncStatus } from "@/lib/useSyncStatus";
 import { haptic } from "@/lib/haptics";
-import { hardRefreshApp } from "@/lib/chunkRecovery";
 import { versionLabel } from "@/lib/buildInfo";
-import { collectDiagnostics, formatDiagnostics, type DiagnosticsSnapshot } from "@/lib/diagnostics";
-import { clearErrorLog } from "@/lib/errorLog";
-import { isErrorTelemetryEnabled, setErrorTelemetryEnabled } from "@/lib/errorTelemetry";
-import { clearBootLog } from "@/lib/iosSafeMode";
 import { useAIEnabledSetting } from "@/lib/ai/useAIEnabled";
 import Toggle from "@/components/ui/Toggle";
 import { formatDisplayTime, minutesToInputTime } from "@/lib/timeUtils";
@@ -82,41 +69,6 @@ function useAINavLabel(): string {
   return `${PROVIDER_LABEL[type] ?? "MLX"} · Provider, instructions`;
 }
 
-// ── Replay tours row ─────────────────────────────────────────────────────────
-
-function ReplayToursRow() {
-  const [justReset, setJustReset] = useState(false);
-
-  function handleReplay() {
-    haptic("light");
-    TOUR_IDS.forEach(resetTour);
-    setJustReset(true);
-    window.setTimeout(() => setJustReset(false), 2200);
-  }
-
-  return (
-    <Row>
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 text-neutral-500 dark:border-white/[0.06] dark:bg-white/[0.04] dark:text-neutral-300">
-        <IconCompass size={14} strokeWidth={2} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Guided tours</p>
-        <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-          {justReset ? "Reset — they'll show again as you visit each tab." : "Short intro to Today, Plans, and Routine"}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={handleReplay}
-        disabled={justReset}
-        className="shrink-0 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-200"
-      >
-        {justReset ? "Done" : "Replay"}
-      </button>
-    </Row>
-  );
-}
-
 // ── Primitives ────────────────────────────────────────────────────────────────
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -152,13 +104,6 @@ const DAY_START_OPTIONS = Array.from({ length: 48 }, (_, index) => {
   return { value, label: formatDisplayTime(value) };
 });
 
-const DAY_END_OPTIONS = Array.from({ length: 9 }, (_, i) => {
-  const minutes = 24 * 60 + i * 30; // 1440..1680
-  const baseLabel = formatDisplayTime(minutesToInputTime(minutes % 1440));
-  const label = minutes >= 1440 ? `${baseLabel} (next day)` : baseLabel;
-  return { value: String(minutes), label };
-});
-
 const SLEEP_HOURS_OPTIONS = Array.from({ length: (MAX_SLEEP_HOURS - MIN_SLEEP_HOURS) * 2 + 1 }, (_, i) => {
   const hours = MIN_SLEEP_HOURS + i * 0.5;
   return { value: String(hours), label: `${hours % 1 === 0 ? hours : hours.toFixed(1)}h` };
@@ -179,9 +124,7 @@ function readTheme(): ThemeMode {
 
 // ── Sync row ──────────────────────────────────────────────────────────────────
 
-function SyncRow({ schedule: _schedule }: { schedule: Schedule }) {
-  // useSyncStatus flushes the engine's latest tracked snapshot via getLastSchedule,
-  // which is kept fresh on every edit — so we no longer need the schedule prop here.
+function SyncRow() {
   const { tone, label, isBusy, lastResult, syncNow } = useSyncStatus();
   const color = tone === "warn" ? "text-amber-500" : tone === "error" ? "text-rose-500" : "text-emerald-500 dark:text-emerald-400";
 
@@ -205,130 +148,6 @@ function SyncRow({ schedule: _schedule }: { schedule: Schedule }) {
   );
 }
 
-function ErrorTelemetryRow() {
-  const { isGuest } = useAuth();
-  const [on, setOn] = useState(false);
-  useEffect(() => { setOn(isErrorTelemetryEnabled()); }, []);
-  if (isGuest) return null;
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    setErrorTelemetryEnabled(next);
-    haptic("light");
-  };
-  return (
-    <>
-      <Divider />
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 text-neutral-500 dark:border-white/[0.06] dark:bg-white/[0.04] dark:text-neutral-300">
-          <IconShield size={14} strokeWidth={2} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Share error reports</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            Sends crash details to your own cloud space to help fix bugs · no schedule content
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label="Share error reports"
-          onClick={toggle}
-          className={`relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors duration-200 ${
-            on ? "bg-[#00A63E]" : "bg-neutral-200 dark:bg-white/[0.12]"
-          }`}
-        >
-          <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-[left] duration-200 ${on ? "left-[21px]" : "left-[3px]"}`} />
-        </button>
-      </div>
-    </>
-  );
-}
-
-function DiagnosticsCard() {
-  const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-
-  const refresh = useCallback(() => {
-    void collectDiagnostics().then(setSnapshot);
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  async function copyDiagnostics() {
-    if (!snapshot) return;
-    const text = formatDiagnostics(snapshot);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    } finally {
-      window.setTimeout(() => setCopyState("idle"), 1800);
-    }
-  }
-
-  const latestError = snapshot?.errors.at(-1);
-  const latestBoot = snapshot?.bootLog.at(-1);
-  const platformMode = snapshot?.platform.iosSafeMode
-    ? "iOS safe mode"
-    : snapshot?.platform.iosAppShell
-      ? "Phone shell"
-      : "Standard mode";
-
-  return (
-    <Card>
-      <Row className="items-start">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 text-neutral-500 dark:border-white/[0.06] dark:bg-white/[0.04]">
-          <IconTerminal2 size={14} strokeWidth={2} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Diagnostics</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            {snapshot
-              ? `${platformMode} · Sync ${snapshot.sync.status} · ${snapshot.errors.length} errors`
-              : "Collecting app diagnostics…"}
-          </p>
-          {latestBoot && (
-            <p className="mt-2 truncate font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
-              Last boot: {latestBoot.event}
-            </p>
-          )}
-          {latestError && (
-            <p className="mt-1 truncate font-mono text-[10px] text-rose-500 dark:text-rose-400">
-              Last error: {latestError.source}: {latestError.message}
-            </p>
-          )}
-        </div>
-      </Row>
-      <Divider />
-      <div className="grid grid-cols-3 gap-2 px-4 py-3">
-        <Button variant="secondary" size="sm" onClick={copyDiagnostics} disabled={!snapshot}>
-          {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy"}
-        </Button>
-        <Button variant="secondary" size="sm" onClick={refresh}>
-          Refresh
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            clearBootLog();
-            clearErrorLog();
-            refresh();
-          }}
-        >
-          Clear logs
-        </Button>
-      </div>
-      <ErrorTelemetryRow />
-    </Card>
-  );
-}
-
 // ── Google logo ───────────────────────────────────────────────────────────────
 
 function GoogleLogo() {
@@ -349,18 +168,22 @@ interface SettingsViewProps {
   /** Needed by the category manager, which edits schedule.categories. */
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onClearData: () => Promise<void>;
-  onClearProgress?: () => Promise<void>;
   onRestoreData?: RestoreHandler;
   onUpdatePreferences?: (patch: Partial<SchedulePreferences>) => void;
   onClose?: () => void;
   onOpenAI: () => void;
 }
 
+/**
+ * The Settings tab. Kept deliberately short, and in the same order as the
+ * native port (apps/native/src/components/SettingsView.tsx):
+ * Account · Appearance · Schedule · Reminders · Categories · Intelligence ·
+ * Data · Delete, then the version line.
+ */
 export function SettingsView({
   schedule,
   setSchedule,
   onClearData,
-  onClearProgress,
   onRestoreData,
   onUpdatePreferences,
   onClose,
@@ -375,8 +198,6 @@ export function SettingsView({
   const [themeReady, setThemeReady] = useState(false);
   const [clearPhase, setClearPhase] = useState<"idle" | "clearing">("idle");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const [progressPhase, setProgressPhase] = useState<"idle" | "confirm" | "clearing">("idle");
-  const [refreshing, setRefreshing] = useState(false);
   const clearCopy = buildDeleteConfirmationCopy("everything", {
     title: "Delete everything?",
     description: "This permanently deletes all local and cloud data. Cannot be undone.",
@@ -394,32 +215,10 @@ export function SettingsView({
     setClearPhase("clearing");
     try { await onClearData(); await deleteCloudData(); } finally { setClearPhase("idle"); onClose?.(); }
   }, [onClearData, onClose]);
-  const handleClearProgress = useCallback(async () => {
-    if (!onClearProgress) return;
-    setProgressPhase("clearing");
-    try { await onClearProgress(); } finally { setProgressPhase("idle"); }
-  }, [onClearProgress]);
-  const handleHardRefresh = useCallback(async () => {
-    haptic("light");
-    setRefreshing(true);
-    try {
-      await hardRefreshApp();
-      setRefreshing(false);
-    } catch {
-      setRefreshing(false);
-    }
-  }, []);
   const dayStartTime = schedule.preferences?.dayStartTime ?? "";
   const handleDayStartChange = useCallback((value: string) => {
     onUpdatePreferences?.({ dayStartTime: normalizeDayStartTime(value) });
   }, [onUpdatePreferences]);
-  // "" = the fixed 4:00 AM default; "auto" = follow the last task (a real,
-  // deliberate choice, so it's not treated as unset the way "" is below).
-  const dayEndSelectValue = schedule.preferences?.dayEndAuto
-    ? "auto"
-    : typeof schedule.preferences?.dayEndMinutes === "number"
-    ? String(schedule.preferences.dayEndMinutes)
-    : "";
   const trackingStart = schedule.preferences?.startDate ?? "";
   const trackingStartsLater = trackingStart > localISODate(new Date());
   const handleTrackingStartChange = useCallback((value: string) => {
@@ -437,9 +236,6 @@ export function SettingsView({
           <h1 className="text-[26px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">
             Settings
           </h1>
-          <p className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
-            Account, AI, appearance, and data
-          </p>
         </div>
 
         <div className="stagger-rise space-y-6">
@@ -484,10 +280,151 @@ export function SettingsView({
                       {busy ? "…" : "Sign out"}
                     </m.button>
                   </Row>
+                  <Divider />
+                  <SyncRow />
                 </Card>
               )}
             </div>
           )}
+
+          {/* ── Appearance ──────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Appearance</SectionLabel>
+            <Card>
+              <Row>
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 dark:border-white/[0.06] dark:bg-white/[0.04]">
+                  {themeReady && (theme === "dark" ? <IconMoon size={14} strokeWidth={2} className="text-neutral-500" /> : <IconSun size={14} strokeWidth={2} className="text-neutral-500" />)}
+                </div>
+                <span className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Theme</span>
+                {themeReady && (
+                  <div className="flex rounded-xl border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                    {(["light", "dark"] as ThemeMode[]).map((t) => (
+                      <button key={t} type="button" onClick={() => setAppTheme(t)}
+                        aria-pressed={theme === t}
+                        className={`flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors ${
+                          theme === t
+                            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                            : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
+                        }`}>
+                        {t === "light" ? <IconSun size={11} strokeWidth={2} /> : <IconMoon size={11} strokeWidth={2} />}
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Row>
+            </Card>
+          </div>
+
+          {/* ── Schedule ────────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Schedule</SectionLabel>
+            <Card>
+              <Row className="items-start max-sm:flex-col sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Start of day</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                    Where the timeline opens, and when missed tasks are counted
+                  </p>
+                </div>
+                <div className="relative w-full sm:w-64 sm:shrink-0">
+                  <select
+                    aria-label="Start of day"
+                    value={dayStartTime}
+                    onChange={(e) => handleDayStartChange(e.target.value)}
+                    className={`${SETTINGS_CONTROL_CLASS} w-full pr-9 appearance-none ${!dayStartTime ? "!text-neutral-500 dark:!text-neutral-400" : ""}`}
+                  >
+                    <option value="">Auto (first task)</option>
+                    {DAY_START_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <IconClock size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
+                </div>
+              </Row>
+
+              <Divider />
+
+              <Row className="items-start max-sm:flex-col sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Sleep needed</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                    Warns when the schedule eats into it
+                  </p>
+                </div>
+                <div className="relative w-full sm:w-64 sm:shrink-0">
+                  <select
+                    aria-label="Sleep needed"
+                    value={schedule.preferences?.sleepHours != null ? String(schedule.preferences.sleepHours) : ""}
+                    onChange={(e) => onUpdatePreferences?.({ sleepHours: e.target.value ? Number(e.target.value) : undefined })}
+                    className={`${SETTINGS_CONTROL_CLASS} w-full pr-9 appearance-none ${schedule.preferences?.sleepHours == null ? "!text-neutral-500 dark:!text-neutral-400" : ""}`}
+                  >
+                    <option value="">Default (8h)</option>
+                    {SLEEP_HOURS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <IconMoon size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
+                </div>
+              </Row>
+
+              <Divider />
+
+              <Row className="items-start max-sm:flex-col sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Tracking starts</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                    Streaks and trends ignore everything before this date
+                  </p>
+                  {trackingStartsLater && (
+                    <p className="mt-1 text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
+                      Starts {formatDayNoteLabel(trackingStart)}. Until then, nothing shows or counts.
+                    </p>
+                  )}
+                </div>
+                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">
+                  <DateInput
+                    value={trackingStart}
+                    onChange={(v) => handleTrackingStartChange(v)}
+                    ariaLabel="Tracking start date"
+                    size="sm"
+                    className="flex-1 sm:w-44 sm:flex-none"
+                  />
+                  <IconButton
+                    label="Use all history"
+                    title="All history"
+                    size="md"
+                    onClick={() => handleTrackingStartChange("")}
+                    disabled={!trackingStart}
+                  >
+                    <IconX size={16} strokeWidth={2.2} />
+                  </IconButton>
+                </div>
+              </Row>
+            </Card>
+          </div>
+
+          {/* ── Reminders ───────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Reminders</SectionLabel>
+            <Card>
+              <RemindersRows />
+            </Card>
+          </div>
+
+          {/* ── Categories ──────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Categories</SectionLabel>
+            <Card>
+              <div className="px-4 py-3">
+                <CategoryManager schedule={schedule} setSchedule={setSchedule} />
+              </div>
+            </Card>
+          </div>
 
           {/* ── Intelligence ─────────────────────────────────────────────────
               The master switch stays visible when AI is off — it is the only
@@ -532,284 +469,18 @@ export function SettingsView({
             </div>
           )}
 
-          {/* ── Help ───────────────────────────────────────────────────────── */}
-          <div>
-            <SectionLabel>Help</SectionLabel>
-            <Card>
-              <ReplayToursRow />
-            </Card>
-          </div>
-
-          {/* ── Categories ──────────────────────────────────────────────────── */}
-          <div>
-            <SectionLabel>Categories</SectionLabel>
-            <Card>
-              <div className="px-4 py-3">
-                <p className="mb-3 text-[12px] text-neutral-500 dark:text-neutral-400">
-                  A task&apos;s category sets its icon and colour, and groups it in
-                  &ldquo;Where the day goes&rdquo;.
-                </p>
-                <CategoryManager schedule={schedule} setSchedule={setSchedule} />
-              </div>
-            </Card>
-          </div>
-
-          {/* ── Appearance ──────────────────────────────────────────────────── */}
-          <div>
-            <SectionLabel>Appearance</SectionLabel>
-            <Card>
-              <Row>
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 dark:border-white/[0.06] dark:bg-white/[0.04]">
-                  {themeReady && (theme === "dark" ? <IconMoon size={14} strokeWidth={2} className="text-neutral-500" /> : <IconSun size={14} strokeWidth={2} className="text-neutral-500" />)}
-                </div>
-                <span className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Appearance</span>
-                {themeReady && (
-                  <div className="flex rounded-xl border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                    {(["light", "dark"] as ThemeMode[]).map((t) => (
-                      <button key={t} type="button" onClick={() => setAppTheme(t)}
-                        className={`flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors ${
-                          theme === t
-                            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                            : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
-                        }`}>
-                        {t === "light" ? <IconSun size={11} strokeWidth={2} /> : <IconMoon size={11} strokeWidth={2} />}
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </Row>
-            </Card>
-          </div>
-
-          <div>
-            <SectionLabel>Reminders</SectionLabel>
-            <Card>
-              <RemindersRows />
-            </Card>
-          </div>
-
-          <div>
-            <SectionLabel>Timeline</SectionLabel>
-            <Card>
-              <Row className="items-start max-sm:flex-col sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Start of day</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Where the timeline scrolls to, and the day boundary for missed-task and free-time checks. The Overview breakdown always runs a fixed 4 AM–4 AM day.
-                  </p>
-                </div>
-                <div className="relative w-full sm:w-64 sm:shrink-0">
-                  <select
-                    aria-label="Start of day"
-                    value={dayStartTime}
-                    onChange={(e) => handleDayStartChange(e.target.value)}
-                    className={`${SETTINGS_CONTROL_CLASS} w-full pr-9 appearance-none ${!dayStartTime ? "!text-neutral-500 dark:!text-neutral-400" : ""}`}
-                  >
-                    <option value="">Auto (first task)</option>
-                    {DAY_START_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <IconClock size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
-                </div>
-              </Row>
-
-              <Divider />
-
-              <Row className="items-start max-sm:flex-col sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">End of day</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    How far past midnight your day can run (12–4 AM), or follow your last task. Times show as &quot;(next day)&quot;.
-                  </p>
-                </div>
-                <div className="relative w-full sm:w-64 sm:shrink-0">
-                  <select
-                    aria-label="End of day"
-                    value={dayEndSelectValue}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === "auto") {
-                        onUpdatePreferences?.({ dayEndAuto: true, dayEndMinutes: undefined });
-                      } else if (v === "") {
-                        onUpdatePreferences?.({ dayEndAuto: undefined, dayEndMinutes: undefined });
-                      } else {
-                        onUpdatePreferences?.({ dayEndAuto: undefined, dayEndMinutes: Number(v) });
-                      }
-                    }}
-                    className={`${SETTINGS_CONTROL_CLASS} w-full pr-9 appearance-none ${dayEndSelectValue === "" ? "!text-neutral-500 dark:!text-neutral-400" : ""}`}
-                  >
-                    <option value="">Default (4:00 AM)</option>
-                    <option value="auto">Follow last task</option>
-                    {DAY_END_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <IconClock size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
-                </div>
-              </Row>
-
-              <Divider />
-
-              <Row className="items-start max-sm:flex-col sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Sleep needed</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    The night you&apos;re aiming for. Sets your waking day and warns when the schedule eats into it.
-                  </p>
-                </div>
-                <div className="relative w-full sm:w-64 sm:shrink-0">
-                  <select
-                    aria-label="Sleep needed"
-                    value={schedule.preferences?.sleepHours != null ? String(schedule.preferences.sleepHours) : ""}
-                    onChange={(e) => onUpdatePreferences?.({ sleepHours: e.target.value ? Number(e.target.value) : undefined })}
-                    className={`${SETTINGS_CONTROL_CLASS} w-full pr-9 appearance-none ${schedule.preferences?.sleepHours == null ? "!text-neutral-500 dark:!text-neutral-400" : ""}`}
-                  >
-                    <option value="">Default (8h)</option>
-                    {SLEEP_HOURS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <IconMoon size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
-                </div>
-              </Row>
-            </Card>
-          </div>
-
-          <div>
-            <SectionLabel>Tracking</SectionLabel>
-            <Card>
-              <Row className="items-start max-sm:flex-col sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Tracking starts</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Tasks, routines, streaks and trends are all ignored before this date. Off = show and count all history.
-                  </p>
-                  {trackingStartsLater && (
-                    <p className="mt-1 text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
-                      Starts {formatDayNoteLabel(trackingStart)}. Until then, nothing shows or counts.
-                    </p>
-                  )}
-                </div>
-                <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">
-                  <DateInput
-                    value={trackingStart}
-                    onChange={(v) => handleTrackingStartChange(v)}
-                    ariaLabel="Tracking start date"
-                    size="sm"
-                    className="flex-1 sm:w-44 sm:flex-none"
-                  />
-                  <IconButton
-                    label="Use all history"
-                    title="All history"
-                    size="md"
-                    onClick={() => handleTrackingStartChange("")}
-                    disabled={!trackingStart}
-                  >
-                    <IconX size={16} strokeWidth={2.2} />
-                  </IconButton>
-                </div>
-              </Row>
-            </Card>
-          </div>
-
-          {/* ── App ─────────────────────────────────────────────────────────── */}
-          <div>
-            <SectionLabel>App</SectionLabel>
-            <Card>
-              <div className="flex items-center gap-3 px-4 py-3.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300">
-                  <IconRefresh size={14} strokeWidth={2} className={refreshing ? "animate-spin" : ""} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Check for updates</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    Clears the app cache and reloads the latest version · keeps your data
-                  </p>
-                </div>
-                <Button variant="secondary" size="sm" onClick={handleHardRefresh} loading={refreshing}>
-                  {refreshing ? "Updating…" : "Update"}
-                </Button>
-              </div>
-              <Divider />
-              <div className="px-4 py-2.5">
-                <p className="text-[10px] text-neutral-500 dark:text-neutral-400">{versionLabel()}</p>
-              </div>
-            </Card>
-          </div>
-
-          <div>
-            <SectionLabel>Debug</SectionLabel>
-            <DiagnosticsCard />
-          </div>
-
           {/* ── Data ────────────────────────────────────────────────────────── */}
           <div>
             <SectionLabel>Data</SectionLabel>
             <Card>
-              {!isGuest && (
-                <>
-                  <SyncRow schedule={schedule} />
-                  <Divider />
-                </>
-              )}
               <BackupRows schedule={schedule} onRestoreData={onRestoreData} />
-              <Divider />
-              {/* Clear progress — keeps plans/tasks/trackers, wipes completions & logs */}
-              {onClearProgress && (
-                <>
-                  <div className="px-4 py-3.5">
-                    <AnimatePresence mode="wait" initial={false}>
-                      {progressPhase === "idle" && (
-                        <m.div key="p-idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                          className="flex items-center gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400">
-                            <IconRefresh size={14} strokeWidth={2} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Clear progress</p>
-                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Resets completions & logged values · keeps your plans and tasks</p>
-                          </div>
-                          <Button variant="destructiveSecondary" size="sm" onClick={() => setProgressPhase("confirm")}>
-                            Reset
-                          </Button>
-                        </m.div>
-                      )}
-                      {progressPhase === "confirm" && (
-                        <m.div key="p-confirm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                          <p className="mb-3 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
-                            Clears all task completions, completion history, routine check-ins, logged metrics, and milestone progress. Your plans, tasks, trackers, milestones, and routines stay. Cannot be undone.
-                          </p>
-                          <div className="flex gap-2">
-                            <Button variant="secondary" size="md" onClick={() => setProgressPhase("idle")} className="flex-1">
-                              Cancel
-                            </Button>
-                            <Button variant="destructive" size="md" onClick={handleClearProgress} icon={<IconRefresh size={16} strokeWidth={2} />} className="flex-1">
-                              Clear progress
-                            </Button>
-                          </div>
-                        </m.div>
-                      )}
-                      {progressPhase === "clearing" && (
-                        <m.div key="p-clearing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3">
-                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-200 border-t-neutral-600" />
-                          <span className="text-[13px] font-medium text-neutral-500">Clearing progress…</span>
-                        </m.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                  <Divider />
-                </>
-              )}
+            </Card>
+          </div>
 
-              {/* Clear data */}
+          {/* ── Delete ──────────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Delete</SectionLabel>
+            <Card>
               <div className="px-4 py-3.5">
                 <AnimatePresence mode="wait" initial={false}>
                   {clearPhase === "idle" && (
@@ -841,7 +512,7 @@ export function SettingsView({
             </Card>
           </div>
 
-          <p className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · Personal Execution OS</p>
+          <p className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
         </div>
       </div>
 

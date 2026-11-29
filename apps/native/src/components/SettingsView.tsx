@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, Share, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
-import { IconClock, IconCloud, IconCompass, IconMoon, IconRefresh, IconShield, IconSun, IconTerminal2, IconTrash, IconUserX, IconX } from '@tabler/icons-react-native';
+import { IconClock, IconCloud, IconMoon, IconSun, IconTrash, IconUserX, IconX } from '@tabler/icons-react-native';
 import type { Schedule, SchedulePreferences } from '@planr/core/lib/scheduleTypes';
-import { TOUR_IDS } from '@planr/core/lib/onboarding/tours';
 import { formatDisplayTime, minutesToInputTime } from '@planr/core/lib/timeUtils';
 import { buildDeleteConfirmationCopy } from '@planr/core/lib/deleteConfirm';
 import { normalizeDayStartTime } from '@planr/core/lib/timeline/displayWindow';
@@ -19,10 +18,6 @@ import { deleteCloudData } from '../lib/cloudSync';
 import { useSyncStatus } from '../lib/useSyncStatus';
 import { haptic } from '../lib/haptics';
 import { versionLabel } from '../lib/buildInfo';
-import { collectDiagnostics, formatDiagnostics, type DiagnosticsSnapshot } from '../lib/diagnostics';
-import { clearErrorLog } from '../lib/errorLog';
-import { isErrorTelemetryEnabled, setErrorTelemetryEnabled } from '../lib/errorTelemetry';
-import { resetTour } from '../lib/onboarding/useCoachTour';
 import { setStoredThemePreference } from '../storage/themeStore';
 import CategoryManager from './category/CategoryManager';
 import BackupRows from './settings/BackupRows';
@@ -30,7 +25,6 @@ import RemindersRows from './settings/RemindersRows';
 import HealthRows from './settings/HealthRows';
 import { isHealthAvailable } from '../lib/health';
 import ConfirmSheet from './ui/ConfirmSheet';
-import Toggle from './ui/Toggle';
 import Select from './ui/Select';
 import DateInput from './ui/DateInput';
 import { CARD as CARD_SURFACE } from './ui/surfaces';
@@ -66,24 +60,9 @@ function RowIcon({ icon, tone = 'text-neutral-500 dark:text-neutral-300', box = 
   );
 }
 
-function SmallButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Button variant="secondary" size="sm" onPress={onPress} disabled={disabled}>
-      {label}
-    </Button>
-  );
-}
-
 const DAY_START_OPTIONS = Array.from({ length: 48 }, (_, index) => {
   const value = minutesToInputTime(index * 30);
   return { value, label: formatDisplayTime(value) };
-});
-
-const DAY_END_OPTIONS = Array.from({ length: 9 }, (_, i) => {
-  const minutes = 24 * 60 + i * 30; // 1440..1680
-  const baseLabel = formatDisplayTime(minutesToInputTime(minutes % 1440));
-  const label = minutes >= 1440 ? `${baseLabel} (next day)` : baseLabel;
-  return { value: String(minutes), label };
 });
 
 const SLEEP_HOURS_OPTIONS = Array.from({ length: (MAX_SLEEP_HOURS - MIN_SLEEP_HOURS) * 2 + 1 }, (_, i) => {
@@ -92,32 +71,6 @@ const SLEEP_HOURS_OPTIONS = Array.from({ length: (MAX_SLEEP_HOURS - MIN_SLEEP_HO
 });
 
 type ThemeMode = 'light' | 'dark';
-
-// ── Replay tours row ─────────────────────────────────────────────────────────
-
-function ReplayToursRow() {
-  const [justReset, setJustReset] = useState(false);
-
-  function handleReplay() {
-    haptic('light');
-    TOUR_IDS.forEach(resetTour);
-    setJustReset(true);
-    setTimeout(() => setJustReset(false), 2200);
-  }
-
-  return (
-    <Row>
-      <RowIcon icon={IconCompass} />
-      <View className="min-w-0 flex-1">
-        <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Guided tours</Text>
-        <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-          {justReset ? "Reset — they'll show again as you visit each tab." : 'Short intro to Today, Plans, and Routine'}
-        </Text>
-      </View>
-      <SmallButton label={justReset ? 'Done' : 'Replay'} onPress={handleReplay} disabled={justReset} />
-    </Row>
-  );
-}
 
 // ── Sync row ──────────────────────────────────────────────────────────────────
 
@@ -145,101 +98,6 @@ function SyncRow() {
   );
 }
 
-function ErrorTelemetryRow() {
-  const { isGuest } = useAuth();
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    setOn(isErrorTelemetryEnabled());
-  }, []);
-  if (isGuest) return null;
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    setErrorTelemetryEnabled(next);
-  };
-  return (
-    <>
-      <Divider />
-      <Row>
-        <RowIcon icon={IconShield} />
-        <View className="min-w-0 flex-1">
-          <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Share error reports</Text>
-          <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            Sends crash details to your own cloud space to help fix bugs · no schedule content
-          </Text>
-        </View>
-        <Toggle on={on} onChange={toggle} label="Share error reports" />
-      </Row>
-    </>
-  );
-}
-
-function DiagnosticsCard() {
-  const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
-
-  const refresh = useCallback(() => {
-    void collectDiagnostics().then(setSnapshot);
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  // The web copies to the clipboard; the share sheet is the native route
-  // (Copy is one of its actions) without a clipboard module.
-  async function shareDiagnostics() {
-    if (!snapshot) return;
-    try {
-      await Share.share({ message: formatDiagnostics(snapshot), title: 'PlanR diagnostics' });
-    } catch {
-      // dismissed or unavailable — nothing to report
-    }
-  }
-
-  const latestError = snapshot?.errors.at(-1);
-  const platformMode = snapshot ? `${snapshot.platform.os === 'ios' ? (snapshot.platform.isPad ? 'iPad' : 'iPhone') : 'Android'} app` : '';
-
-  return (
-    <Card>
-      <Row className="items-start">
-        <RowIcon icon={IconTerminal2} tone="text-neutral-500" />
-        <View className="min-w-0 flex-1">
-          <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Diagnostics</Text>
-          <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-            {snapshot ? `${platformMode} · Sync ${snapshot.sync.status} · ${snapshot.errors.length} errors` : 'Collecting app diagnostics…'}
-          </Text>
-          {latestError && (
-            <Text className="mt-1 truncate font-mono text-[10px] text-rose-500 dark:text-rose-400">
-              Last error: {latestError.source}: {latestError.message}
-            </Text>
-          )}
-        </View>
-      </Row>
-      <Divider />
-      <View className="flex-row gap-2 px-4 py-3">
-        <Button variant="secondary" size="sm" onPress={() => void shareDiagnostics()} disabled={!snapshot} className="flex-1">
-          Share
-        </Button>
-        <Button variant="secondary" size="sm" onPress={refresh} className="flex-1">
-          Refresh
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onPress={() => {
-            clearErrorLog();
-            refresh();
-          }}
-          className="flex-1"
-        >
-          Clear logs
-        </Button>
-      </View>
-      <ErrorTelemetryRow />
-    </Card>
-  );
-}
-
 // ── Main view ─────────────────────────────────────────────────────────────────
 
 interface SettingsViewProps {
@@ -247,25 +105,23 @@ interface SettingsViewProps {
   /** Needed by the category manager, which edits schedule.categories. */
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onClearData: () => Promise<void>;
-  onClearProgress?: () => Promise<void>;
   onRestoreData?: RestoreHandler;
   onUpdatePreferences?: (patch: Partial<SchedulePreferences>) => void;
   onClose?: () => void;
 }
 
 /**
- * Native port of components/SettingsView.tsx — the full-page Settings tab:
- * account (Google sign-in / sign-out), help (replay tours), categories,
- * appearance, reminders, timeline (start/end of day, sleep), tracking start,
- * app version, diagnostics with opt-in error reports, and data (cloud sync,
- * backup/restore/version history/demo data, clear progress, clear all).
+ * Native port of components/SettingsView.tsx — the Settings tab, in the same
+ * order: Account (sign-in, cloud sync) · Appearance · Schedule (start of day,
+ * sleep, tracking start) · Reminders · Health · Categories · Data (backup,
+ * restore, version history) · Delete (clear all, delete account), then the
+ * version line.
  *
- * Two web rows have no native meaning and are left out: the Intelligence
- * card (the on-device AI isn't part of the native build — the web hides it
- * the same way when AI is locked off) and "Check for updates" (an App Store
- * app updates through the store, not by clearing a service-worker cache).
+ * Native adds Health (Apple Health) and leaves out the web's Intelligence
+ * card: the on-device AI isn't part of the native build, and the web hides
+ * that card the same way when AI is locked off.
  */
-export function SettingsView({ schedule, setSchedule, onClearData, onClearProgress, onRestoreData, onUpdatePreferences, onClose }: SettingsViewProps) {
+export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData, onUpdatePreferences, onClose }: SettingsViewProps) {
   const { user, isGuest, authLoading, logout, deleteAccount } = useAuth();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletePhase, setDeletePhase] = useState<'idle' | 'deleting'>('idle');
@@ -276,7 +132,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
   const [busy, setBusy] = useState(false);
   const [clearPhase, setClearPhase] = useState<'idle' | 'clearing'>('idle');
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const [progressPhase, setProgressPhase] = useState<'idle' | 'confirm' | 'clearing'>('idle');
   const clearCopy = buildDeleteConfirmationCopy('everything', {
     title: 'Delete everything?',
     description: 'This permanently deletes all local and cloud data. Cannot be undone.',
@@ -325,15 +180,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
       setDeletePhase('idle');
     }
   }, [deleteAccount, onClearData, onClose]);
-  const handleClearProgress = useCallback(async () => {
-    if (!onClearProgress) return;
-    setProgressPhase('clearing');
-    try {
-      await onClearProgress();
-    } finally {
-      setProgressPhase('idle');
-    }
-  }, [onClearProgress]);
   const dayStartTime = schedule.preferences?.dayStartTime ?? '';
   const handleDayStartChange = useCallback(
     (value: string) => {
@@ -341,12 +187,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
     },
     [onUpdatePreferences],
   );
-  // "" = the fixed 4:00 AM default; "auto" = follow the last task.
-  const dayEndSelectValue = schedule.preferences?.dayEndAuto
-    ? 'auto'
-    : typeof schedule.preferences?.dayEndMinutes === 'number'
-      ? String(schedule.preferences.dayEndMinutes)
-      : '';
   const trackingStart = schedule.preferences?.startDate ?? '';
   const handleTrackingStartChange = useCallback(
     (value: string) => {
@@ -366,7 +206,6 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
           <Text accessibilityRole="header" className="text-[26px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">
             Settings
           </Text>
-          <Text className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">Account, appearance, and data</Text>
         </View>
 
         <View className="gap-6">
@@ -412,31 +251,12 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
                       Sign out
                     </Button>
                   </Row>
+                  <Divider />
+                  <SyncRow />
                 </Card>
               )}
             </View>
           )}
-
-          {/* ── Help ───────────────────────────────────────────────────────── */}
-          <View>
-            <SectionLabel>Help</SectionLabel>
-            <Card>
-              <ReplayToursRow />
-            </Card>
-          </View>
-
-          {/* ── Categories ──────────────────────────────────────────────────── */}
-          <View>
-            <SectionLabel>Categories</SectionLabel>
-            <Card>
-              <View className="px-4 py-3">
-                <Text className="mb-3 text-[12px] text-neutral-500 dark:text-neutral-400">
-                  A task's category sets its icon and colour, and groups it in “Where the day goes”.
-                </Text>
-                <CategoryManager schedule={schedule} setSchedule={setSchedule} />
-              </View>
-            </Card>
-          </View>
 
           {/* ── Appearance ──────────────────────────────────────────────────── */}
           <View>
@@ -444,7 +264,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
             <Card>
               <Row>
                 <RowIcon icon={theme === 'dark' ? IconMoon : IconSun} tone="text-neutral-500" />
-                <Text className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Appearance</Text>
+                <Text className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Theme</Text>
                 <View className="flex-row rounded-xl border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                   {(['light', 'dark'] as ThemeMode[]).map((t) => (
                     <Pressable
@@ -468,31 +288,14 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
             </Card>
           </View>
 
+          {/* ── Schedule ────────────────────────────────────────────────────── */}
           <View>
-            <SectionLabel>Reminders</SectionLabel>
-            <Card>
-              <RemindersRows />
-            </Card>
-          </View>
-
-          {isHealthAvailable() ? (
-            <View>
-              <SectionLabel>Health</SectionLabel>
-              <Card>
-                <HealthRows />
-              </Card>
-            </View>
-          ) : null}
-
-          <View>
-            <SectionLabel>Timeline</SectionLabel>
+            <SectionLabel>Schedule</SectionLabel>
             <Card>
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
                   <Text className={settingTitle}>Start of day</Text>
-                  <Text className={settingHint}>
-                    Where the timeline scrolls to, and the day boundary for missed-task and free-time checks. The Overview breakdown always runs a fixed 4 AM–4 AM day.
-                  </Text>
+                  <Text className={settingHint}>Where the timeline opens, and when missed tasks are counted</Text>
                 </View>
                 <Select
                   label="Start of day"
@@ -509,34 +312,8 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
 
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
-                  <Text className={settingTitle}>End of day</Text>
-                  <Text className={settingHint}>How far past midnight your day can run (12–4 AM), or follow your last task. Times show as "(next day)".</Text>
-                </View>
-                <Select
-                  label="End of day"
-                  value={dayEndSelectValue}
-                  options={[{ value: '', label: 'Default (4:00 AM)' }, { value: 'auto', label: 'Follow last task' }, ...DAY_END_OPTIONS]}
-                  onChange={(v) => {
-                    if (v === 'auto') {
-                      onUpdatePreferences?.({ dayEndAuto: true, dayEndMinutes: undefined });
-                    } else if (v === '') {
-                      onUpdatePreferences?.({ dayEndAuto: undefined, dayEndMinutes: undefined });
-                    } else {
-                      onUpdatePreferences?.({ dayEndAuto: undefined, dayEndMinutes: Number(v) });
-                    }
-                  }}
-                  icon={IconClock}
-                  muted={dayEndSelectValue === ''}
-                  className="w-full"
-                />
-              </View>
-
-              <Divider />
-
-              <View className="gap-3 px-4 py-3.5">
-                <View className="min-w-0">
                   <Text className={settingTitle}>Sleep needed</Text>
-                  <Text className={settingHint}>The night you're aiming for. Sets your waking day and warns when the schedule eats into it.</Text>
+                  <Text className={settingHint}>Warns when the schedule eats into it</Text>
                 </View>
                 <Select
                   label="Sleep needed"
@@ -548,16 +325,13 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
                   className="w-full"
                 />
               </View>
-            </Card>
-          </View>
 
-          <View>
-            <SectionLabel>Tracking</SectionLabel>
-            <Card>
+              <Divider />
+
               <View className="gap-3 px-4 py-3.5">
                 <View className="min-w-0">
                   <Text className={settingTitle}>Tracking starts</Text>
-                  <Text className={settingHint}>Tasks, routines, streaks and trends are all ignored before this date. Off = show and count all history.</Text>
+                  <Text className={settingHint}>Streaks and trends ignore everything before this date</Text>
                 </View>
                 <View className="w-full min-w-0 flex-row items-start gap-2">
                   <View className="min-w-0 flex-1">
@@ -571,87 +345,45 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
             </Card>
           </View>
 
-          {/* ── App ─────────────────────────────────────────────────────────── */}
+          {/* ── Reminders ───────────────────────────────────────────────────── */}
           <View>
-            <SectionLabel>App</SectionLabel>
+            <SectionLabel>Reminders</SectionLabel>
             <Card>
-              <View className="px-4 py-2.5">
-                <Text className="text-[10px] text-neutral-500 dark:text-neutral-400">{versionLabel()}</Text>
-              </View>
+              <RemindersRows />
             </Card>
           </View>
 
+          {isHealthAvailable() ? (
+            <View>
+              <SectionLabel>Health</SectionLabel>
+              <Card>
+                <HealthRows />
+              </Card>
+            </View>
+          ) : null}
+
+          {/* ── Categories ──────────────────────────────────────────────────── */}
           <View>
-            <SectionLabel>Debug</SectionLabel>
-            <DiagnosticsCard />
+            <SectionLabel>Categories</SectionLabel>
+            <Card>
+              <View className="px-4 py-3">
+                <CategoryManager schedule={schedule} setSchedule={setSchedule} />
+              </View>
+            </Card>
           </View>
 
           {/* ── Data ────────────────────────────────────────────────────────── */}
           <View>
             <SectionLabel>Data</SectionLabel>
             <Card>
-              {!isGuest && (
-                <>
-                  <SyncRow />
-                  <Divider />
-                </>
-              )}
               <BackupRows schedule={schedule} onRestoreData={onRestoreData} />
-              <Divider />
-              {/* Clear progress — keeps plans/tasks/trackers, wipes completions & logs */}
-              {onClearProgress && (
-                <>
-                  <View className="px-4 py-3.5">
-                    {progressPhase === 'idle' && (
-                      <View className="flex-row items-center gap-3">
-                        <RowIcon
-                          icon={IconRefresh}
-                          tone="text-amber-600 dark:text-amber-400"
-                          box="border-amber-100 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10"
-                        />
-                        <View className="min-w-0 flex-1">
-                          <Text className={settingTitle}>Clear progress</Text>
-                          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">Resets completions & logged values · keeps your plans and tasks</Text>
-                        </View>
-                        <Button variant="destructiveSecondary" size="sm" onPress={() => setProgressPhase('confirm')}>
-                          Reset
-                        </Button>
-                      </View>
-                    )}
-                    {progressPhase === 'confirm' && (
-                      <View>
-                        <Text className="mb-3 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
-                          Clears all task completions, completion history, routine check-ins, logged metrics, and milestone progress. Your plans, tasks, trackers, milestones, and
-                          routines stay. Cannot be undone.
-                        </Text>
-                        <View className="flex-row gap-2">
-                          <Button variant="secondary" size="md" onPress={() => setProgressPhase('idle')} className="flex-1">
-                            Cancel
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="md"
-                            onPress={() => void handleClearProgress()}
-                            icon={<Icon icon={IconRefresh} size={16} strokeWidth={2} className={BUTTON_TEXT.destructive} />}
-                            className="flex-1"
-                          >
-                            Clear progress
-                          </Button>
-                        </View>
-                      </View>
-                    )}
-                    {progressPhase === 'clearing' && (
-                      <View className="flex-row items-center gap-3">
-                        <ActivityIndicator size="small" />
-                        <Text className="text-[13px] font-medium text-neutral-500">Clearing progress…</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Divider />
-                </>
-              )}
+            </Card>
+          </View>
 
-              {/* Clear data */}
+          {/* ── Delete ──────────────────────────────────────────────────────── */}
+          <View>
+            <SectionLabel>Delete</SectionLabel>
+            <Card>
               <View className="px-4 py-3.5">
                 {clearPhase === 'idle' && (
                   <View className="flex-row items-center gap-3">
@@ -687,16 +419,16 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
                           <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Delete account</Text>
                           <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</Text>
                         </View>
-                        <Pressable
-                          accessibilityRole="button"
+                        <Button
+                          variant="destructiveSecondary"
+                          size="sm"
                           onPress={() => {
                             haptic('light');
                             setDeleteConfirmOpen(true);
                           }}
-                          className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 active:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10"
                         >
-                          <Text className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Delete</Text>
-                        </Pressable>
+                          Delete
+                        </Button>
                       </View>
                     )}
                     {deletePhase === 'deleting' && (
@@ -716,7 +448,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onClearProgre
             </Card>
           </View>
 
-          <Text className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · Personal Execution OS</Text>
+          <Text className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
         </View>
       </View>
 

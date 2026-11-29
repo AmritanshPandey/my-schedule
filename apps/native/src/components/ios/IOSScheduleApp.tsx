@@ -446,7 +446,7 @@ function readSetupDismissed(): boolean {
 
 export default function IOSScheduleApp() {
   const insets = useSafeAreaInsets();
-  const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, clearData, restoreData, undo } = useScheduleDB();
   // The back-up prompt waits for the first task: before it there's nothing
   // to back up, and it sat between a new user and their first step.
   const hasAnyTask = DAYS.some((day) => (schedule.activities[day] ?? []).length > 0);
@@ -1963,7 +1963,6 @@ export default function IOSScheduleApp() {
             schedule={schedule}
             setSchedule={setSchedule}
             onClearData={clearData}
-            onClearProgress={clearProgress}
             onRestoreData={restoreData}
             onUpdatePreferences={(patch) => setSchedule((prev) => ({ ...prev, preferences: { ...prev.preferences, ...patch } }))}
             onClose={() => setActiveTab(4)}

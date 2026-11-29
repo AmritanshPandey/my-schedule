@@ -9,13 +9,10 @@ import { logError } from "@/lib/errorLog";
  * Owns the whole "Continue with Google" interaction: busy state, the
  * swallow-vs-surface decision, and diagnostic logging.
  *
- * Three components render this button (LoginButton, SettingsSheet,
- * SettingsView) and each had its own empty `catch`. Centralizing here is what
- * keeps them from silently drifting apart again. Note that only SettingsView
- * is currently reachable: LoginButton is never imported, and SettingsSheet is
- * mounted with `open` hard-wired false because DesktopSidebar always receives
- * `onOpenSettingsTab`. Both are kept in sync anyway so they aren't broken if
- * they're wired back up.
+ * Two components render this button (LoginButton and SettingsView), and each
+ * used to have its own empty `catch`. Centralizing here is what keeps them
+ * from silently drifting apart again. Only SettingsView is currently
+ * reachable: LoginButton is never imported.
  *
  * Covers sign-in only — components keep their own `busy` state for sign-out.
  * The guest and signed-in branches are mutually exclusive, so the two never
