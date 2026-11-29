@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  PlanR's launch screen: the app icon's three-bar mark, centred on the app's
+  PlanR's launch screen: the app icon's full-stop mark (72pt), centred on the app's
   own page colour (SplashBackground: #F3F4F1 light, #0E0E0E dark). The JS
   side draws the same mark in the same place (src/components/ui/LaunchOverlay)
-  until the schedule has loaded, so the hand-off has no flash or jump.
+  and animates from there, so the hand-off has no flash or jump.
 -->
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="15702" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
     <device id="retina6_1" orientation="portrait" appearance="light"/>
@@ -22,10 +22,10 @@
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashMark" translatesAutoresizingMaskIntoConstraints="NO" id="Mk1-sp-lsh">
-                                <rect key="frame" x="175" y="414" width="64" height="68"/>
+                                <rect key="frame" x="171" y="412" width="72" height="72"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="64" id="Mk1-w"/>
-                                    <constraint firstAttribute="height" constant="68" id="Mk1-h"/>
+                                    <constraint firstAttribute="width" constant="72" id="Mk1-w"/>
+                                    <constraint firstAttribute="height" constant="72" id="Mk1-h"/>
                                 </constraints>
                             </imageView>
                         </subviews>
@@ -42,7 +42,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="SplashMark" width="64" height="68"/>
+        <image name="SplashMark" width="72" height="72"/>
         <namedColor name="SplashBackground">
             <color red="0.953" green="0.957" blue="0.945" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

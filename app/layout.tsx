@@ -6,15 +6,30 @@ import LandscapeBlocker from "@/components/LandscapeBlocker";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import ErrorReporter from "@/components/ErrorReporter";
+import startupScreens from "@/lib/startupScreens.json";
 
 export const metadata: Metadata = {
   title: "PlanR",
   description: "Goal-oriented planning with integrated progress tracking",
   manifest: "/manifest.json",
+  icons: {
+    // app/favicon.ico is linked by Next itself; the SVG serves browsers that
+    // prefer it.
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "PlanR",
+    // What an installed iOS PWA shows before the page paints: the splash's
+    // first frame, per screen and theme (scripts/generate-brand-assets.mjs).
+    startupImage: startupScreens.flatMap(({ w, h, dpr }) =>
+      (["light", "dark"] as const).map((theme) => ({
+        url: `/splash/startup-${w * dpr}x${h * dpr}-${theme}.png`,
+        media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait) and (prefers-color-scheme: ${theme})`,
+      }))
+    ),
   },
   // iOS otherwise turns every "6:15 AM" on the timeline into a dotted-underlined
   // calendar link (and numbers into phone links). None of it is useful here.
@@ -80,6 +95,18 @@ try{
           bg-neutral-50 showing as a band under the white header. Left/right stay
           (nothing else handles the landscape notch). */}
       <body className="min-h-full flex flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-white font-sans" style={{ paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+        {/* First-paint splash: static HTML so it shows before any JS runs, in
+            the theme the head script already set. lib/splash.ts removes it once
+            the schedule is ready. Inner HTML so React never owns (or later
+            trips over) the node it removes. Styles: app/globals.css. */}
+        <div
+          className="contents"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html:
+              '<div id="planr-splash" aria-hidden="true"><div class="planr-splash-mark"><span class="planr-splash-bar"></span><span class="planr-splash-bar"></span><span class="planr-splash-dot"></span></div></div>',
+          }}
+        />
         <LandscapeBlocker />
         <ErrorReporter />
         <ServiceWorkerRegistration />

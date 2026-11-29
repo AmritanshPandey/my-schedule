@@ -1,5 +1,6 @@
 "use client";
 
+import { dismissSplash } from "@/lib/splash";
 import { useFinanceLogging } from "@/lib/useFinanceLogging";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -370,6 +371,10 @@ export default function IOSScheduleApp() {
   void isStandalonePWA();
 
   const { schedule, setSchedule, ready, clearData, clearProgress, restoreData, undo } = useScheduleDB();
+  // Hand over from the first-paint splash the moment the schedule is ready.
+  useEffect(() => {
+    if (ready) dismissSplash();
+  }, [ready]);
 
   // The first task is the moment the app stops being empty; the install and
   // back-up prompts wait for it (lib/activation.ts).
