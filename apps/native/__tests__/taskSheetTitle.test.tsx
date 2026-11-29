@@ -1,0 +1,97 @@
+/**
+ * @format
+ */
+
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type { Plan } from '@planr/core/lib/scheduleTypes';
+import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
+
+// The title field must not be controlled. A controlled `value` is written back
+// into the native field on every render, and on iOS that write-back can land
+// after keys the field has already taken but not yet reported, replacing them:
+// a fast "Meet at 7-8pm" on a fresh form came out as "M". It is handed its
+// text only when the form itself sets the title.
+
+jest.useFakeTimers();
+
+const plan = { id: 'p1', title: 'Fitness', emoji: '🏃', color: 'emerald', items: [] } as unknown as Plan;
+
+function props(over: Partial<TaskSheetProps> = {}): TaskSheetProps {
+  return {
+    mode: 'create',
+    plans: [plan],
+    categories: [],
+    onCreateCategory: () => 'c1',
+    activeDay: 'monday',
+    isOpen: true,
+    onClose: () => {},
+    onSave: () => {},
+    ...over,
+  };
+}
+
+const metrics = { frame: { x: 0, y: 0, width: 440, height: 956 }, insets: { top: 62, left: 0, right: 0, bottom: 34 } };
+const inApp = (element: React.ReactElement) => <SafeAreaProvider initialMetrics={metrics}>{element}</SafeAreaProvider>;
+
+// Sheets take turns (lib/modalTurn, module-level): each test's sheet is
+// unmounted and its dismissal window let pass before the next one opens.
+let mounted: ReactTestRenderer.ReactTestRenderer | null = null;
+afterEach(() => {
+  ReactTestRenderer.act(() => mounted?.unmount());
+  mounted = null;
+  ReactTestRenderer.act(() => {
+    jest.advanceTimersByTime(5000);
+  });
+});
+
+function render(element: React.ReactElement) {
+  let root!: ReactTestRenderer.ReactTestRenderer;
+  ReactTestRenderer.act(() => {
+    root = ReactTestRenderer.create(inApp(element));
+  });
+  mounted = root;
+  ReactTestRenderer.act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  return root;
+}
+
+const titleInput = (root: ReactTestRenderer.ReactTestRenderer) =>
+  root.root.find((node) => node.props.accessibilityLabel === 'Task title' && typeof node.props.onChangeText === 'function');
+
+test('the title field is uncontrolled while typing', () => {
+  const root = render(<TaskSheet {...props()} />);
+  const before = titleInput(root);
+  expect(before.props.value).toBeUndefined();
+  expect(before.props.defaultValue).toBe('');
+
+  ReactTestRenderer.act(() => before.props.onChangeText('M'));
+  ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Meet at 7-8pm'));
+
+  const after = titleInput(root);
+  expect(after.props.value).toBeUndefined();
+  // Typing never feeds text back down to the native field.
+  expect(after.props.defaultValue).toBe('');
+});
+
+test('the typed title is what gets saved', () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+  // No time words in it: the form turns "at 7-8pm" into the task's time and
+  // keeps "Meet" as the title, which is a different behaviour from this one.
+  ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Meet Sam for coffee'));
+  ReactTestRenderer.act(() => titleInput(root).props.onSubmitEditing());
+  expect(onSave.mock.calls[0][0].taskDraft.title).toBe('Meet Sam for coffee');
+});
+
+test('opening the form for a task hands the field that task’s title', () => {
+  const task = { id: 't1', planId: 'p1', title: 'Long run', startTime: '7:00 AM', endTime: '8:00 AM' } as unknown as TaskSheetProps['task'];
+  const root = render(<TaskSheet {...props({ mode: 'edit', task, isOpen: false })} />);
+  ReactTestRenderer.act(() => root.update(inApp(<TaskSheet {...props({ mode: 'edit', task, isOpen: true })} />)));
+  ReactTestRenderer.act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  expect(titleInput(root).props.defaultValue).toBe('Long run');
+});
