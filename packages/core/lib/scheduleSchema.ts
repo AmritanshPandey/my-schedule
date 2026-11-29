@@ -404,6 +404,7 @@ const preferences = z.object({
   sleepHours: z.number().finite().optional(),
   lastTaskPlanId: z.string().optional(),
   combineDeclined: z.array(z.string()).optional(),
+  vacations: z.array(z.object({ id: nonEmptyId, startISO: isoDate, endISO: isoDate }).passthrough()).optional(),
 }).passthrough();
 
 export const ScheduleSchema = z.object({

@@ -8,6 +8,7 @@
 import type { Schedule } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
 import { ORDERED_DAYS, calculateStreak } from "./calculateDailyStats";
+import { isOnVacation } from "../vacation";
 
 // Earned thresholds worth acknowledging — time-based and objective, never
 // arbitrary points. Kept sparse so a "milestone" actually means something.
@@ -22,6 +23,8 @@ export interface ExecutionStreak {
   atRisk: boolean;
   /** Set when today's streak length lands exactly on a milestone (and was earned today). */
   milestone: number | null;
+  /** Today is a vacation day: the streak is held, nothing is expected. */
+  onBreak: boolean;
 }
 
 /**
@@ -52,9 +55,12 @@ export function buildActiveDates(schedule: Schedule): Set<string> {
 
 export function calculateExecutionStreak(schedule: Schedule, todayISO: string): ExecutionStreak {
   const active = buildActiveDates(schedule);
-  const streak = calculateStreak(active, todayISO, schedule.preferences?.startDate);
+  const vacations = schedule.preferences?.vacations;
+  const isOff = vacations?.length ? (iso: string) => isOnVacation(vacations, iso) : undefined;
+  const streak = calculateStreak(active, todayISO, schedule.preferences?.startDate, isOff);
   const doneToday = active.has(todayISO);
-  const atRisk = streak > 0 && !doneToday;
+  // Nothing is at risk on a day off.
+  const atRisk = streak > 0 && !doneToday && !isOff?.(todayISO);
   const milestone = doneToday && STREAK_MILESTONES.includes(streak) ? streak : null;
-  return { streak, doneToday, atRisk, milestone };
+  return { streak, doneToday, atRisk, milestone, onBreak: !!isOff?.(todayISO) };
 }

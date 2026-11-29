@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { type TrackingScope } from "@planr/core/lib/vacation";
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconCheck, IconEdit, IconFlame, IconMinus, IconPlus, IconTrash, IconTrophy, IconX } from '@tabler/icons-react-native';
@@ -27,7 +28,7 @@ interface RoutineDetailViewProps {
   ritual: Ritual;
   ritualCompletions: RitualCompletion[];
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  trackingStart?: TrackingScope;
   onBack: () => void;
   /** Mark today done, rated 1–100 for how closely it was followed. */
   onMarkDone: (followed: number) => void;

@@ -1,4 +1,6 @@
 import LaunchOverlay from '../ui/LaunchOverlay';
+import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
+import VacationBanner from '../vacation/VacationBanner';
 import EmptyState from '../ui/EmptyState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
@@ -840,6 +842,7 @@ export default function IOSScheduleApp() {
     return found ? localISODate(found.date) : todayISO();
   }, [activeDay, weekDates]);
   const isViewingToday = activeDateISO === todayISO();
+  const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
   const dayTasks = useMemo(() => sortTasksByTime(schedule.activities[activeDay] ?? []), [schedule.activities, activeDay]);
   const dayTasksView = useMemo(
@@ -1853,6 +1856,14 @@ export default function IOSScheduleApp() {
                 },
               ]}
             />
+            {activeVacation && (
+              <VacationBanner
+                vacation={activeVacation}
+                isToday={activeDateISO === todayISO()}
+                onEndEarly={() => { haptic('light'); setSchedule((prev) => endVacationEarly(prev, activeVacation.id, todayISO())); }}
+                className="mb-3"
+              />
+            )}
             {hasAnyTask && <SignInPrompt />}
             {renderTaskList(dayTasksView, activeDay, activeDateISO, () => openCreateSheet(), todayEditMode)}
           </TourTarget>
@@ -1991,7 +2002,7 @@ export default function IOSScheduleApp() {
             <RitualView
               rituals={schedule.rituals ?? []}
               ritualCompletions={schedule.ritualCompletions ?? []}
-              trackingStart={schedule.preferences?.startDate}
+              trackingStart={trackingScope(schedule.preferences)}
               onMarkDone={handleMarkRitualDone}
               onUnmarkDone={handleUnmarkRitualDone}
               onOpenDetail={(ritual) => setDetailRitualId(ritual.id)}
@@ -2421,7 +2432,7 @@ export default function IOSScheduleApp() {
           <RoutineDetailView
             ritual={detailRitual}
             ritualCompletions={schedule.ritualCompletions ?? []}
-            trackingStart={schedule.preferences?.startDate}
+            trackingStart={trackingScope(schedule.preferences)}
             onBack={() => setDetailRitualId(null)}
             onMarkDone={(followed) => handleMarkRitualDone(detailRitual.id, todayISO(), followed)}
             onUnmarkDone={() => handleUnmarkRitualDone(detailRitual.id, todayISO())}

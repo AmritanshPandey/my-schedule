@@ -25,6 +25,7 @@
  * Pure and React-free, so it is unit-testable directly.
  */
 
+import { trackingScope, trackingStartOf } from "../vacation";
 import type { DayKey, Plan, Schedule, Task, TaskCompletionEvent } from "../scheduleTypes";
 import { DAYS } from "../scheduleConstants";
 import { isPlanRunning } from "../planLifecycle";
@@ -153,7 +154,7 @@ export function computeTaskStats(
 ): TaskExecutionStats[] {
   const lookbackDays = options.lookbackDays ?? PATTERN_LOOKBACK_DAYS;
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
-  const trackingStart = schedule.preferences?.startDate;
+  const trackingStart = trackingScope(schedule.preferences);
   const todayISO = localISODate(now);
   const out: TaskExecutionStats[] = [];
 
@@ -168,7 +169,7 @@ export function computeTaskStats(
 
     for (let i = 1; i <= lookbackDays; i++) {
       const dateISO = addDaysToISO(todayISO, -i);
-      if (trackingStart && dateISO < trackingStart) break;
+      if (trackingStartOf(trackingStart) && dateISO < trackingStartOf(trackingStart)!) break;
       if (since && dateISO < since) break;
       const weekday = weekdayOf(dateISO);
       const copy = group.copies.get(weekday);

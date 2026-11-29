@@ -36,6 +36,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
 import { useAuth } from "@/contexts/AuthProvider";
 import SignInPrompt from "@/components/auth/SignInPrompt";
+import VacationBanner from "@/components/vacation/VacationBanner";
+import { endVacationEarly, trackingScope, vacationOn } from "@/lib/vacation";
 import { flushNow } from "@/lib/cloudSync";
 import { bootLog, isIOSSafeMode, isStandalonePWA } from "@/lib/iosSafeMode";
 
@@ -2894,6 +2896,7 @@ export default function ScheduleApp() {
   }, [weekOffset, activeDay, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
   activeDateISORef.current = activeDateISO;
   const isViewingToday = activeDateISO === todayISO();
+  const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
   // Resolve each weekday-template task to its occurrence on the selected date:
   // drop ones skipped for this date, apply per-date field overrides, and (for
@@ -4253,6 +4256,14 @@ export default function ScheduleApp() {
                 <ProgressBar pct={dayProgress.pct} height={6} className="mt-3" />
               )}
               <SignInPrompt className="mt-3" />
+              {activeVacation && (
+                <VacationBanner
+                  vacation={activeVacation}
+                  isToday={activeDateISO === localISODate(new Date())}
+                  onEndEarly={() => { haptic("light"); setSchedule((prev) => endVacationEarly(prev, activeVacation.id, localISODate(new Date()))); }}
+                  className="mt-3"
+                />
+              )}
 
               {/* Bulk-select bar — Cmd/Ctrl+click a timeline block in edit mode to
                   build this up, then act on all of them in one step. */}
@@ -4721,7 +4732,7 @@ export default function ScheduleApp() {
             <RitualView
               rituals={schedule.rituals ?? []}
               ritualCompletions={schedule.ritualCompletions ?? []}
-              trackingStart={schedule.preferences?.startDate}
+              trackingStart={trackingScope(schedule.preferences)}
               onMarkDone={handleMarkRitualDone}
               onUnmarkDone={handleUnmarkRitualDone}
               onOpenDetail={(ritual) => setDetailRitualId(ritual.id)}
@@ -5086,7 +5097,7 @@ export default function ScheduleApp() {
           <RoutineDetailView
             ritual={detailRitual}
             ritualCompletions={schedule.ritualCompletions ?? []}
-            trackingStart={schedule.preferences?.startDate}
+            trackingStart={trackingScope(schedule.preferences)}
             onBack={() => setDetailRitualId(null)}
             onMarkDone={(followed) => handleMarkRitualDone(detailRitual.id, todayISO(), followed)}
             onUnmarkDone={() => handleUnmarkRitualDone(detailRitual.id, todayISO())}

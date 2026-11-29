@@ -3,7 +3,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { IconChevronLeft, IconChevronRight, IconDotsVertical, IconClockX, IconAlertTriangle, IconTrash, IconEdit, IconCheck, IconRun } from "@tabler/icons-react";
+import { IconBeach, IconChevronLeft, IconChevronRight, IconDotsVertical, IconClockX, IconAlertTriangle, IconTrash, IconEdit, IconCheck, IconRun } from "@tabler/icons-react";
 import { headline, sessionsForDate } from "@/lib/sessions";
 import type { DayKey, Plan, Ritual, RitualCompletion, Schedule, Task, TaskSlot } from "@/lib/useScheduleDB";
 import { DAYS } from "@/lib/useScheduleDB";
@@ -12,6 +12,7 @@ import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTrac
 import { isTaskScheduledOn, resolveOccurrence } from "@/lib/taskOccurrence";
 import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { addDaysToISO, localISODate, todayISO } from "@/lib/dateUtils";
+import { isOnVacation } from "@/lib/vacation";
 import { currentMinutes, minutesToInputTime, parseTimeToMinutes } from "@/lib/timeUtils";
 import { categoryHex } from "@/lib/colorSystem";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
@@ -1175,13 +1176,23 @@ export function WeekGrid({
             <div className="sticky left-0 z-10 border-r border-neutral-200 bg-white dark:border-white/[0.07] dark:bg-neutral-950" />
             {days.map(({ day, date, dayIsToday }) => {
               const isActive = day === activeDay;
+              // Vacation mode: a day off gets a quiet sky wash and a beach mark.
+              const isOff = isOnVacation(schedule.preferences?.vacations, localISODate(date));
               return (
                 <div
                   key={day}
                   className={`group relative flex border-r border-neutral-200 transition-colors last:border-r-0 dark:border-white/[0.07] ${
-                    isActive ? "bg-neutral-950 dark:bg-white" : "hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
+                    isActive ? "bg-neutral-950 dark:bg-white" : isOff ? "bg-sky-500/[0.07] hover:bg-sky-500/[0.12] dark:bg-sky-400/[0.07]" : "hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
                   }`}
                 >
+                  {isOff && (
+                    <IconBeach
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-1.5 top-1.5 ${isActive ? "text-sky-300 dark:text-sky-700" : "text-sky-700 dark:text-sky-300"}`}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => { haptic("light"); onDaySelect(day); }}
@@ -1197,6 +1208,7 @@ export function WeekGrid({
                     }`}>
                       {date.getDate()}
                     </span>
+                    {isOff && <span className="sr-only">Time off</span>}
                   </button>
                   {onDayActions && (
                     <button

@@ -749,6 +749,19 @@ export interface SchedulePreferences {
   lastTaskPlanId?: string;
   /** Blocks whose automatic combine was undone, by `combineGroupKey` — never combined again (lib/combineDuplicates.ts). */
   combineDeclined?: string[];
+  /**
+   * Vacation mode: dated breaks (inclusive, sorted, non-overlapping) on which
+   * nothing is expected — no misses, no streak breaks, no reminders. See
+   * lib/vacation.ts.
+   */
+  vacations?: VacationRange[];
+}
+
+/** One stretch of time off. Both ends inclusive, "YYYY-MM-DD". */
+export interface VacationRange {
+  id: string;
+  startISO: string;
+  endISO: string;
 }
 
 /**

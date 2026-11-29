@@ -37,6 +37,8 @@ import IOSMergedTimelineRow from "@/components/ios/IOSMergedTimelineRow";
 import { useNowMinutes } from "@/lib/timeline/useNowMinutes";
 import SignInPrompt from "@/components/auth/SignInPrompt";
 import TodayTaskList from "@/components/today/TodayTaskList";
+import VacationBanner from "@/components/vacation/VacationBanner";
+import { endVacationEarly, trackingScope, vacationOn } from "@/lib/vacation";
 import DayActionsSheet from "@/components/DayActionsSheet";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -709,6 +711,7 @@ export default function IOSScheduleApp() {
     return found ? localISODate(found.date) : todayISO();
   }, [activeDay, weekDates]);
   const isViewingToday = activeDateISO === todayISO();
+  const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
   const dayTasks = useMemo(() => sortTasksByTime(schedule.activities[activeDay] ?? []), [schedule.activities, activeDay]);
   const dayTasksView = useMemo(
@@ -1693,6 +1696,14 @@ export default function IOSScheduleApp() {
                 },
               ]}
             />
+            {activeVacation && (
+              <VacationBanner
+                vacation={activeVacation}
+                isToday={activeDateISO === todayISO()}
+                onEndEarly={() => { haptic("light"); setSchedule((prev) => endVacationEarly(prev, activeVacation.id, todayISO())); }}
+                className="mb-3"
+              />
+            )}
             {hasAnyTask && <SignInPrompt />}
             {renderTaskList(dayTasksView, activeDay, activeDateISO, () => openCreateSheet(), todayEditMode)}
           </div>
@@ -1838,7 +1849,7 @@ export default function IOSScheduleApp() {
                 phoneShell
                 rituals={schedule.rituals ?? []}
                 ritualCompletions={schedule.ritualCompletions ?? []}
-                trackingStart={schedule.preferences?.startDate}
+                trackingStart={trackingScope(schedule.preferences)}
                 onMarkDone={handleMarkRitualDone}
                 onUnmarkDone={handleUnmarkRitualDone}
                 onOpenDetail={(ritual) => setDetailRitualId(ritual.id)}
@@ -2235,7 +2246,7 @@ export default function IOSScheduleApp() {
           <RoutineDetailView
             ritual={detailRitual}
             ritualCompletions={schedule.ritualCompletions ?? []}
-            trackingStart={schedule.preferences?.startDate}
+            trackingStart={trackingScope(schedule.preferences)}
             onBack={() => setDetailRitualId(null)}
             onMarkDone={(followed) => handleMarkRitualDone(detailRitual.id, todayISO(), followed)}
             onUnmarkDone={() => handleUnmarkRitualDone(detailRitual.id, todayISO())}

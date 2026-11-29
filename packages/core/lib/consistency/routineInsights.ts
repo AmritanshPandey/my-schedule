@@ -4,6 +4,7 @@
  * when there isn't enough data to say something true, the field is null and
  * the section renders nothing for it rather than inventing filler text.
  */
+import type { TrackingScope } from "../vacation";
 import type { Ritual, RitualCompletion } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
 import { calculateRitualStats, ritualScheduledOnDate } from "./calculateRitualStreak";
@@ -34,7 +35,7 @@ function windowPct(
   completions: RitualCompletion[],
   startISO: string,
   endISO: string,
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): number | null {
   // Index the window's rows once rather than re-scanning the whole history
   // for every routine on every day.
@@ -67,7 +68,7 @@ export function buildRoutineInsights(
   completions: RitualCompletion[],
   todayISO: string,
   /** Schedule-wide tracking start — insights ignore anything before it. */
-  trackingStart?: string,
+  trackingStart?: TrackingScope,
 ): RoutineInsights {
   const today = new Date(`${todayISO}T00:00:00`);
   const iso = (offsetDays: number) => {

@@ -9,6 +9,7 @@
  * which already supplies the dated completion overlay.
  */
 
+import { isOffTracking, type TrackingScope } from "./vacation";
 import type { Task, TaskException } from "./scheduleTypes";
 
 /** The override (if any) for a specific date. */
@@ -46,7 +47,7 @@ export function weeksBetween(anchorISO: string, dateISO: string): number {
  * call site keeps compiling and behaving identically until it's updated to
  * pass it through.
  */
-export function isTaskScheduledOn(task: Task, dateISO: string, weekdayHasTask: boolean, trackingStart?: string): boolean {
+export function isTaskScheduledOn(task: Task, dateISO: string, weekdayHasTask: boolean, trackingStart?: TrackingScope): boolean {
   if (!weekdayHasTask) return false;
   if (task.exceptions?.[dateISO]?.skipped) return false;
 
@@ -54,7 +55,8 @@ export function isTaskScheduledOn(task: Task, dateISO: string, weekdayHasTask: b
   // lexicographically, so no Date parsing is needed.
   if (task.activeFrom && dateISO < task.activeFrom) return false;
   if (task.activeUntil && dateISO > task.activeUntil) return false;
-  if (trackingStart && dateISO < trackingStart) return false;
+  // Before tracking starts, or on a vacation day: nothing was expected.
+  if (isOffTracking(trackingStart, dateISO)) return false;
 
   const r = task.recurrence;
   if (r) {

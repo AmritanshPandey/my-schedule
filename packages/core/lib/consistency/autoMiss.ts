@@ -24,6 +24,7 @@ import { isTaskScheduledOn } from "../taskOccurrence";
 import { allStepsDone, isOneOffTask, isStepsTask } from "../subtaskMode";
 import { occurrenceProgress } from "../taskProgress";
 import { getSlots } from "../taskMutations";
+import { isOnVacation } from "../vacation";
 
 /** Never backfill more than a month, so a long-absent user isn't flooded. */
 export const MAX_LOOKBACK_DAYS = 31;
@@ -86,6 +87,9 @@ export function applyAutoMissed(schedule: Schedule, now: Date): Schedule {
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
 
   for (let d = startISO; d <= endISO; d = addDaysToISO(d, 1)) {
+    // A vacation day expected nothing, so nothing on it can be missed. The
+    // watermark still moves past it, so coming back never re-scans the trip.
+    if (isOnVacation(prefs.vacations, d)) continue;
     const weekday = weekdayKeyOf(d);
     const bucket = activities[weekday];
     if (!bucket?.length) continue;

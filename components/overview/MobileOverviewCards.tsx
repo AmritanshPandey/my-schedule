@@ -15,6 +15,7 @@ import {
   IconChevronRight,
   IconClockExclamation,
   IconFlag,
+  IconBeach,
   IconFlame,
   IconListCheck,
   IconPlus,
@@ -71,6 +72,17 @@ function CardTitle({ icon: Icon, title, trailing, id }: { icon?: typeof IconFlag
 // ── Hero ────────────────────────────────────────────────────────────────────
 
 function StreakBadge({ streak }: { streak: ExecutionStreak }) {
+  if (streak.onBreak) {
+    return (
+      <span
+        data-testid="overview-streak"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 text-[14px] font-semibold text-sky-800 dark:bg-sky-400/10 dark:text-sky-200"
+      >
+        <IconBeach size={18} strokeWidth={2} aria-hidden="true" />
+        On break{streak.streak > 0 ? ` · ${streak.streak} held` : ""}
+      </span>
+    );
+  }
   if (streak.streak <= 0) return null;
   return (
     <span

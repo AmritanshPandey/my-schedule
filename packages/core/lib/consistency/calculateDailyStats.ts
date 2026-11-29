@@ -138,6 +138,9 @@ export function calculateStreak(
   completionDates: Set<string>,
   todayISO: string,
   floorISO?: string,
+  /** Days that expected nothing (vacation). They neither count nor break the
+   *  run — the walk just steps over them. Active days inside one still count. */
+  isOff?: (dateISO: string) => boolean,
 ): number {
   if (completionDates.size === 0) return 0;
   const cursor = new Date(todayISO + "T00:00:00");
@@ -146,6 +149,10 @@ export function calculateStreak(
   for (let i = 0; i < 365; i++) {
     const ds = localISODate(cursor);
     if (floorISO && ds < floorISO) break;
+    if (!completionDates.has(ds) && isOff?.(ds)) {
+      cursor.setDate(cursor.getDate() - 1);
+      continue;
+    }
     if (completionDates.has(ds)) {
       streak++;
       cursor.setDate(cursor.getDate() - 1);

@@ -32,6 +32,7 @@ import ConfirmSheet from "@/components/ui/ConfirmSheet";
 import BackupRows from "@/components/settings/BackupRows";
 import DeleteAccountRow from "@/components/settings/DeleteAccountRow";
 import RemindersRows from "@/components/settings/RemindersRows";
+import TimeOffRows from "@/components/settings/TimeOffRows";
 import { CARD as CARD_SURFACE } from "@/components/ui/surfaces";
 import { SETTINGS_CONTROL_CLASS } from "@/components/ui/Input";
 import { buildDeleteConfirmationCopy } from "@/lib/deleteConfirm";
@@ -405,6 +406,14 @@ export function SettingsView({
                   </IconButton>
                 </div>
               </Row>
+            </Card>
+          </div>
+
+          {/* ── Time off ────────────────────────────────────────────────────── */}
+          <div>
+            <SectionLabel>Time off</SectionLabel>
+            <Card>
+              <TimeOffRows schedule={schedule} setSchedule={setSchedule} />
             </Card>
           </div>
 
