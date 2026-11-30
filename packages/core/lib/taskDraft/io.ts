@@ -1,0 +1,215 @@
+/**
+ * Task <-> TaskDraft. The load half replaces each sheet's edit-open effect, the
+ * save half replaces each sheet's `handleSave`.
+ */
+
+import { DAYS, dayKeyOfISO, type DayKey } from "../scheduleConstants";
+import type { Task, TaskRecurrence, TaskSlot } from "../scheduleTypes";
+import { constrainTaskToPlanWindow } from "../planTaskWindow";
+import { detailsToFormValues, formValuesToDetails, taskFieldTemplate } from "../taskFields";
+import { entryToSubtaskDraft, subtaskDraftToEntry } from "../subtaskDraft";
+import { defaultSubtaskMode, subtaskModeOf } from "../subtaskMode";
+import { getSlots } from "../taskMutations";
+import { inputToDisplayTime } from "../timeUtils";
+import { groupsFromPerDay, perDayFromGroups } from "./groups";
+import type { DraftSchedule, SaveContext, TaskDraft, TaskSaveData } from "./types";
+
+const DEFAULT_DAY_START = "06:00";
+const DEFAULT_DAY_END = "23:00";
+
+export function emptyDraft(opts: { activeDay: DayKey; todayISO: string; planId?: string }): TaskDraft {
+  return {
+    taskType: "task",
+    title: "",
+    planId: opts.planId ?? "",
+    categoryId: "",
+    schedule: {
+      mode: "once",
+      dateISO: opts.todayISO,
+      days: [opts.activeDay],
+      rangeWeekdaysOn: false,
+      every: { unit: "week", interval: 1 },
+      end: { kind: "never" },
+      allDay: false,
+      slots: [],
+      groups: [],
+      touched: false,
+    },
+    details: {},
+    subtasks: [],
+    subtaskMode: null,
+    note: "",
+    streak: false,
+    guessed: new Set(),
+  };
+}
+
+const sameSlots = (a: TaskSlot[], b: TaskSlot[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * `weekdayCopies` holds the task's copy in each weekday bucket it lives in
+ * (they share one id). Copies with differing slots load as Custom groups.
+ */
+export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, Task>>, todayISO: string): TaskDraft {
+  const r = task.recurrence;
+  const copyDays = DAYS.filter((d) => weekdayCopies[d]);
+  const baseSlots = getSlots(task).map((s) => ({ ...s }));
+  const differs = copyDays.some((d) => !sameSlots(getSlots(weekdayCopies[d]!), baseSlots));
+
+  const schedule: DraftSchedule = {
+    mode: "repeat",
+    dateISO: todayISO,
+    days: copyDays,
+    rangeWeekdaysOn: false,
+    every: { unit: "week", interval: 1 },
+    end: { kind: "never" },
+    allDay: false,
+    slots: baseSlots,
+    groups: [],
+    touched: true,
+  };
+
+  if (r?.type === "once") {
+    schedule.mode = "once";
+    schedule.dateISO = r.dateISO;
+    schedule.days = [dayKeyOfISO(r.dateISO)];
+  } else if (differs) {
+    schedule.mode = "custom";
+    schedule.groups = groupsFromPerDay(
+      Object.fromEntries(copyDays.map((d) => [d, { slots: getSlots(weekdayCopies[d]!).map((s) => ({ ...s })), allDay: false }])),
+    );
+    if (task.activeFrom) schedule.dateISO = task.activeFrom;
+    if (task.activeUntil) schedule.untilISO = task.activeUntil;
+  } else if (task.activeFrom) {
+    schedule.mode = "range";
+    schedule.dateISO = task.activeFrom;
+    schedule.untilISO = task.activeUntil;
+    schedule.rangeWeekdaysOn = copyDays.length < DAYS.length;
+  } else {
+    if (r?.type === "weekly") {
+      schedule.dateISO = r.anchorISO;
+      schedule.every = { unit: "week", interval: r.interval };
+    }
+    if (task.activeUntil) schedule.end = { kind: "on", dateISO: task.activeUntil };
+  }
+
+  return {
+    taskType: task.taskType ?? "task",
+    title: task.title,
+    planId: task.planId,
+    categoryId: task.categoryId ?? "",
+    schedule,
+    details: detailsToFormValues(task.details),
+    subtasks: (task.subtasks ?? []).map(entryToSubtaskDraft),
+    subtaskMode: task.subtasks?.length ? subtaskModeOf(task) : null,
+    note: task.description ?? "",
+    reminderLead: task.reminderLeadMinutes,
+    streak: !!task.streakEnabled,
+    stepBuffer: task.stepBufferMinutes,
+    guessed: new Set(),
+  };
+}
+
+export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
+  const s = draft.schedule;
+  const selectedPlan = ctx.plans.find((p) => p.id === draft.planId) ?? null;
+  const isCommitment = draft.taskType === "commitment";
+
+  const validSubtasks = draft.subtasks
+    .filter((d) => d.title.trim().length > 0)
+    .map((d) => subtaskDraftToEntry(d));
+
+  const dayWindow: TaskSlot = {
+    startTime: inputToDisplayTime(ctx.dayStartTime ?? DEFAULT_DAY_START),
+    endTime: inputToDisplayTime(ctx.dayEndTime ?? DEFAULT_DAY_END),
+  };
+  const slotsFor = (allDay: boolean, slots: TaskSlot[]): TaskSlot[] => (allDay ? [dayWindow] : slots);
+
+  let recurrence: TaskRecurrence | undefined;
+  let repeatDays: DayKey[] = s.days;
+  let activeFrom: string | undefined;
+  let activeUntil: string | undefined;
+  let baseSlots = slotsFor(s.allDay, s.slots);
+  let perDaySlots: Partial<Record<DayKey, TaskSlot[]>> | undefined;
+  let perDayAllDay: Partial<Record<DayKey, boolean>> | undefined;
+
+  switch (s.mode) {
+    case "once":
+      recurrence = { type: "once", dateISO: s.dateISO };
+      repeatDays = [dayKeyOfISO(s.dateISO)];
+      break;
+    case "repeat":
+      // Only the week unit is stored for now; day and month arrive with the new recurrence types.
+      if (s.every.unit === "week" && s.every.interval > 1) {
+        recurrence = { type: "weekly", interval: s.every.interval, anchorISO: s.dateISO };
+      }
+      if (s.end.kind === "on") activeUntil = s.end.dateISO;
+      break;
+    case "range":
+      activeFrom = s.dateISO;
+      activeUntil = s.untilISO;
+      repeatDays = s.rangeWeekdaysOn ? s.days : [...DAYS];
+      break;
+    case "custom": {
+      const perDay = perDayFromGroups(s.groups);
+      repeatDays = perDay.days;
+      perDaySlots = {};
+      perDayAllDay = {};
+      for (const d of perDay.days) {
+        const allDay = perDay.perDayAllDay[d] === true;
+        perDaySlots[d] = slotsFor(allDay, perDay.perDaySlots[d] ?? []);
+        if (allDay) perDayAllDay[d] = true;
+      }
+      const first = perDay.days[0];
+      baseSlots = first ? perDaySlots[first] ?? [] : [];
+      if (s.untilISO) {
+        activeFrom = s.dateISO;
+        activeUntil = s.untilISO;
+      }
+      if (Object.keys(perDayAllDay).length === 0) perDayAllDay = undefined;
+      break;
+    }
+  }
+
+  const primary = baseSlots[0] ?? { startTime: "", endTime: "" };
+  const taskWindow = selectedPlan
+    ? constrainTaskToPlanWindow({ activeFrom, activeUntil }, selectedPlan)
+    : { activeFrom, activeUntil };
+  const isEdit = !!ctx.taskId;
+  const subtaskMode = draft.subtaskMode ?? defaultSubtaskMode(s.mode === "once");
+
+  const taskDraft: Omit<Task, "id"> = {
+    details: formValuesToDetails(draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, ctx.categories) : null, draft.details),
+    title: draft.title.trim(),
+    description: draft.note.trim() || undefined,
+    startTime: primary.startTime,
+    endTime: primary.endTime,
+    slots: baseSlots.length > 1 ? baseSlots : undefined,
+    categoryId: draft.categoryId || undefined,
+    planId: isCommitment ? "" : selectedPlan?.id ?? draft.planId,
+    taskType: draft.taskType,
+    // An edit persists an empty list explicitly, so it overrides any plan-template fallback.
+    subtasks: isEdit ? validSubtasks : validSubtasks.length > 0 ? validSubtasks : undefined,
+    subtaskMode: draft.taskType === "task" && validSubtasks.length > 0 ? subtaskMode : undefined,
+    recurrence,
+    activeFrom: taskWindow.activeFrom,
+    activeUntil: taskWindow.activeUntil,
+    stepBufferMinutes: draft.taskType === "session" && draft.stepBuffer ? draft.stepBuffer : undefined,
+    reminderLeadMinutes: draft.reminderLead,
+    streakEnabled: draft.streak ? true : undefined,
+  };
+
+  return {
+    taskDraft,
+    taskId: ctx.taskId,
+    repeatDays,
+    planItems:
+      !isEdit && draft.taskType === "task" && selectedPlan && validSubtasks.length > 0
+        ? { planId: selectedPlan.id, items: validSubtasks }
+        : null,
+    scope: "all",
+    recurrence,
+    perDaySlots,
+    perDayAllDay,
+  };
+}

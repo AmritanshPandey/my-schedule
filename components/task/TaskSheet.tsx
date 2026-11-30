@@ -78,27 +78,11 @@ import { validateTaskSlots } from "@/lib/scheduleRules";
 import BuilderHints from "@/components/intelligence/BuilderHints";
 import { buildTaskReviewContext, reviewTaskDraft, type BuilderHint } from "@/lib/intelligence/builderChecks";
 import DateInput from "@/components/ui/DateInput";
+import type { TaskSaveData } from "@/lib/taskDraft";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export interface TaskSaveData {
-  taskDraft: Omit<Task, "id">;
-  taskId?: string;          // only present in edit mode
-  repeatDays: DayKey[];
-  planItems: {
-    planId: string;
-    items: ScheduleEntry[];
-  } | null;
-  /** "occurrence" = apply edits to just `occurrenceDateISO` (per-date override). */
-  scope?: "all" | "occurrence";
-  /** Recurrence rule (absent = plain weekly on the repeatDays). */
-  recurrence?: TaskRecurrence;
-  /**
-   * When set, each listed weekday gets its own slots (custom-per-day). Routes to
-   * updateTaskPerDay. Absent = the uniform slots on `taskDraft` apply to all days.
-   */
-  perDaySlots?: Partial<Record<DayKey, TaskSlot[]>>;
-}
+export type { TaskSaveData };
 
 const JS_DAYS: DayKey[] = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 function weekdayOfISO(iso: string): DayKey {

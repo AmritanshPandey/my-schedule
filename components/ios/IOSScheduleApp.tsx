@@ -27,7 +27,7 @@ import {
   IconTrash,
   IconListCheck,
 } from "@tabler/icons-react";
-import type { TaskSaveData } from "@/components/task/TaskSheet";
+import type { TaskSaveData } from "@/lib/taskDraft";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";

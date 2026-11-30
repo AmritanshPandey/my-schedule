@@ -48,16 +48,9 @@ import TimingChip from './TimingChip';
 import ExistingBlockOffer from './ExistingBlockOffer';
 import { entryToSubtaskDraft, subtaskDraftToEntry, type SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import BuilderHints from '../intelligence/BuilderHints';
+import type { TaskSaveData } from '@planr/core/lib/taskDraft/index';
 
-export interface TaskSaveData {
-  taskDraft: Omit<Task, 'id'>;
-  taskId?: string;
-  repeatDays: DayKey[];
-  planItems: { planId: string; items: ScheduleEntry[] } | null;
-  scope?: 'all' | 'occurrence';
-  recurrence?: TaskRecurrence;
-  perDaySlots?: Partial<Record<DayKey, TaskSlot[]>>;
-}
+export type { TaskSaveData };
 
 const JS_DAYS: DayKey[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 function weekdayOfISO(iso: string): DayKey {

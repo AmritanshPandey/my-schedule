@@ -17,7 +17,7 @@ import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { TaskBlockCard } from "@/components/TaskBlockCard";
 import MergedTaskBlockCard from "@/components/MergedTaskBlockCard";
 import Skeleton from "@/components/ui/Skeleton";
-import type { TaskSaveData } from "@/components/task/TaskSheet";
+import type { TaskSaveData } from "@/lib/taskDraft";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import type { CreateTaskFromNoteInput } from "@/components/notes/NotesView";
 import { PlanCard } from "@/components/plan/PlanCard";
