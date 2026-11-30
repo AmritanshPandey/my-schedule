@@ -16,8 +16,8 @@ const DEADLINE_BADGE: Record<DeadlineState, { box: string; text: string }> = {
 };
 
 /** Same as the web helper — the shared core label (info, time, strength targets, detail). */
-export function getTaskDetailSegments(entry: ScheduleEntry, values?: TargetValues): DetailSegment[] | null {
-  return subtaskDetailSegments(entry, values);
+export function getTaskDetailSegments(entry: ScheduleEntry, values?: TargetValues, rounds = false): DetailSegment[] | null {
+  return subtaskDetailSegments(entry, values, { rounds });
 }
 
 export function getTaskDetailPill(entry: ScheduleEntry): string | null {
@@ -36,6 +36,7 @@ export default function TaskChecklistItem({
   values,
   onLogSets,
   logSummary,
+  rounds = false,
 }: {
   item: ScheduleEntry;
   isDone: boolean;
@@ -49,8 +50,10 @@ export default function TaskChecklistItem({
   onLogSets?: () => void;
   /** Today's logged recap, e.g. "3 sets logged · top 62.5 kg". */
   logSummary?: string;
+  /** A cardio repeat: its set count reads as rounds. */
+  rounds?: boolean;
 }) {
-  const detailSegments = getTaskDetailSegments(item, values);
+  const detailSegments = getTaskDetailSegments(item, values, rounds);
   const deadline = item.deadline
     ? {
         label: formatDeadline(item.deadline, item.deadlineScope ?? 'day'),

@@ -3,18 +3,23 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconCheck, IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
 import type { ScheduleEntry, TargetValues } from '@planr/core/lib/scheduleEntry';
-import type { LoggedSet, SetLog, Task } from '@planr/core/lib/scheduleTypes';
+import type { LoggedSet, SetLog, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import {
   allStepsDone,
   currentStepId,
+  focusRecap,
   formatClock,
   restRemainingSeconds,
+  stepCountdown,
   stepElapsedMs,
+  stepTarget,
   totalElapsedMs,
   type FocusAction,
+  type FocusRecap,
   type FocusState,
 } from '@planr/core/lib/focusSession';
-import { previousSetLog, setLogFor, setLogId, startingSets } from '@planr/core/lib/setLogs';
+import { previousSetLog, setLogFor, startingSets } from '@planr/core/lib/setLogs';
+import { isRoundsStep } from '@planr/core/lib/taskFields';
 import { formatStrengthTargets, hasStrengthTargets } from '@planr/core/lib/subtaskTargets';
 import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { haptic } from '../../lib/haptics';
@@ -28,8 +33,8 @@ import ProgressionCard from '../activity/ProgressionCard';
 import type { ProgressionSuggestion } from '@planr/core/lib/subtaskProgression';
 
 export interface FocusFinish {
-  logs: SetLog[];
   doneStepIds: string[];
+  recap: FocusRecap;
 }
 
 interface FocusModeProps {
@@ -39,11 +44,19 @@ interface FocusModeProps {
   items: ScheduleEntry[];
   valuesFor: (item: ScheduleEntry) => TargetValues;
   setLogs: readonly SetLog[] | undefined;
+  category: TaskCategory | null;
+  /** The task's category details worth seeing while doing it (Topic, Recipe…). */
+  context: Array<{ label: string; value: string }>;
   /** A progression step ready for this subtask today, if any. */
   suggestionFor?: (item: ScheduleEntry) => ProgressionSuggestion | null;
   onDecide?: (suggestion: ProgressionSuggestion, decision: 'accepted' | 'held') => void;
+  /** Save a subtask's sets for the day — every change, straight away. */
+  onSetsChange: (subtaskId: string, sets: LoggedSet[]) => void;
   onHide: () => void;
+  /** Settle the steps (sets are already saved) and show the recap. */
   onFinish: (result: FocusFinish) => void;
+  /** Undo this session's sets and forget it. */
+  onDiscard: () => void;
 }
 
 /**
@@ -52,7 +65,9 @@ interface FocusModeProps {
  * sheet: it is a place you stay for an hour, and an iOS sheet can be swiped
  * away by accident.
  */
-export default function FocusMode({ focus, dispatch, task, items, valuesFor, setLogs, suggestionFor, onDecide, onHide, onFinish }: FocusModeProps) {
+export default function FocusMode({
+  focus, dispatch, task, items, valuesFor, setLogs, category, context, suggestionFor, onDecide, onSetsChange, onHide, onFinish, onDiscard,
+}: FocusModeProps) {
   const insets = useSafeAreaInsets();
   const running = focus.runningSince != null;
   const resting = focus.restEndsAt != null;
@@ -61,19 +76,20 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
   const stepId = currentStepId(focus);
   const item = stepId ? items.find((i) => i.id === stepId) ?? null : null;
   const values = item ? valuesFor(item) : {};
-  const strength = !!item && (hasStrengthTargets(values) || !!focus.draftSets[item.id]);
   const previous = item ? previousSetLog(setLogs, task.id, item.id, focus.dateISO) : null;
-  // A session continues what was already logged today (from the Log sets sheet
-  // or an earlier focus run) rather than starting over and overwriting it.
+  // Sets are saved as they change, so today's row IS the session's sets.
   const todays = item ? setLogFor(setLogs, task.id, item.id, focus.dateISO) : null;
-  const sets: LoggedSet[] = item ? focus.draftSets[item.id] ?? todays?.sets ?? startingSets(values, previous) : [];
+  const sets: LoggedSet[] = item ? todays?.sets ?? startingSets(values, previous) : [];
+  const rounds = !!item && isRoundsStep(category, values);
+  const strength = !!item && !rounds && (hasStrengthTargets(values) || !!todays);
   const weightUnit = values.weightUnit ?? 'kg';
   const restSeconds = item?.restSeconds ?? (task.stepBufferMinutes ? task.stepBufferMinutes * 60 : 0);
 
   const suggestion = item && suggestionFor ? suggestionFor(item) : null;
   const restLeft = restRemainingSeconds(focus, now);
   const stepMs = stepElapsedMs(focus, now);
-  const targetMs = values.minutes != null ? values.minutes * 60_000 : null;
+  const targetMin = item ? stepTarget(item, values) : null;
+  const countdown = targetMin != null ? stepCountdown(focus, targetMin * 60_000, now) : null;
   const everyDone = allStepsDone(focus);
   const stepDone = !!stepId && focus.doneStepIds.includes(stepId);
   const total = items.length;
@@ -89,7 +105,23 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
     lastRest.current = restLeft;
   }, [restLeft, resting, running, dispatch]);
 
+  // A timed step running out, in the foreground (the notification covers the background).
+  const lastLeft = useRef<{ step: string | null; left: number | null }>({ step: stepId, left: countdown?.leftMs ?? null });
+  useEffect(() => {
+    const left = countdown?.leftMs ?? null;
+    const prev = lastLeft.current;
+    if (prev.step === stepId && running && left === 0 && prev.left != null && prev.left > 0) haptic('heavy');
+    lastLeft.current = { step: stepId, left };
+  }, [countdown?.leftMs, stepId, running]);
+
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
+
+  function changeSets(next: LoggedSet[]) {
+    if (!item) return;
+    dispatch({ type: 'noteBaseline', stepId: item.id, sets: todays?.sets ?? null });
+    onSetsChange(item.id, next);
+  }
 
   const upNext = useMemo(() => {
     const order = [...focus.stepIds.slice(focus.stepIndex + 1), ...focus.stepIds.slice(0, focus.stepIndex)];
@@ -97,23 +129,11 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
     return id ? items.find((i) => i.id === id)?.task ?? null : null;
   }, [focus.stepIds, focus.stepIndex, focus.doneStepIds, items]);
 
+  /** `alsoDone` is the step whose Finish was pressed — it counts as done. */
   function finish(alsoDone?: string | null) {
-    const logs: SetLog[] = [];
-    for (const [subtaskId, draft] of Object.entries(focus.draftSets)) {
-      if (!draft.some((s) => s.done)) continue;
-      const entry = items.find((i) => i.id === subtaskId);
-      logs.push({
-        id: setLogId(task.id, subtaskId, focus.dateISO),
-        taskId: task.id,
-        subtaskId,
-        dateISO: focus.dateISO,
-        weightUnit: entry ? valuesFor(entry).weightUnit ?? 'kg' : 'kg',
-        sets: draft,
-        completedAt: new Date().toISOString(),
-      });
-    }
     const done = alsoDone && !focus.doneStepIds.includes(alsoDone) ? [...focus.doneStepIds, alsoDone] : focus.doneStepIds;
-    onFinish({ logs, doneStepIds: total === 0 ? [] : done });
+    const settled = { ...focus, doneStepIds: total === 0 ? [] : done };
+    onFinish({ doneStepIds: settled.doneStepIds, recap: focusRecap({ state: settled, now: Date.now(), taskId: task.id, items, setLogs }) });
   }
 
   function primary() {
@@ -123,6 +143,7 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
     dispatch({ type: 'completeStep', now: Date.now() });
   }
 
+  const targetLine = item ? [targetMin != null ? formatMinutes(targetMin) : '', formatStrengthTargets(values, { rounds })].filter(Boolean).join(' · ') : '';
   const label = 'text-[12px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400';
   const clock = 'text-[56px] font-extrabold leading-none text-neutral-950 dark:text-white';
 
@@ -161,12 +182,35 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
           <Text className={`text-[26px] font-extrabold leading-tight ${stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}>
             {item?.task ?? task.title}
           </Text>
-          {item && (formatStrengthTargets(values) || values.minutes != null) ? (
+          {targetLine ? (
             <Text className="mt-1 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
-              {[values.minutes != null ? formatMinutes(values.minutes) : '', formatStrengthTargets(values)].filter(Boolean).join(' · ')}
+              {targetLine}
             </Text>
           ) : null}
           {item?.info ? <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">{item.info}</Text> : null}
+          {context.length > 0 ? (
+            contextOpen ? (
+              <View className="mt-3 gap-1.5">
+                {context.map(({ label: l, value }) => (
+                  <View key={l} className="flex-row gap-4">
+                    <Text className="w-28 text-[14px] text-neutral-500 dark:text-neutral-400">{l}</Text>
+                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{value}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setContextOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Show details: ${context.map((c) => `${c.label} ${c.value}`).join(', ')}`}
+                className="mt-2 min-h-[44px] justify-center"
+              >
+                <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
+                  {context.map((c) => c.value).join(' · ')}
+                </Text>
+              </Pressable>
+            )
+          ) : null}
         </View>
 
         {suggestion && item?.progression && onDecide ? (
@@ -178,29 +222,39 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
             <>
               <Text className={label}>Rest</Text>
               <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(restLeft * 1000)}</Text>
-              <View className="mt-3">
+              <View className="mt-3 flex-row gap-2">
+                <Button variant="secondary" size="md" accessibilityLabel="15 seconds less rest" onPress={() => dispatch({ type: 'adjustRest', seconds: -15, now: Date.now() })}>
+                  −15s
+                </Button>
                 <Button variant="secondary" size="md" onPress={() => dispatch({ type: 'skipRest' })}>
                   Skip rest
                 </Button>
+                <Button variant="secondary" size="md" accessibilityLabel="15 seconds more rest" onPress={() => dispatch({ type: 'adjustRest', seconds: 15, now: Date.now() })}>
+                  +15s
+                </Button>
               </View>
+            </>
+          ) : countdown ? (
+            <>
+              <Text className={label}>{countdown.done ? "Time's up" : running ? 'Left' : 'Paused'}</Text>
+              <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(countdown.leftMs)}</Text>
+              <Text className="mt-2 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatClock(stepMs)} elapsed
+              </Text>
             </>
           ) : (
             <>
               <Text className={label}>{running ? 'Elapsed' : 'Paused'}</Text>
               <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(stepMs)}</Text>
-              {targetMs != null ? (
-                <Text className="mt-2 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
-                  {stepMs < targetMs ? `${formatClock(targetMs - stepMs)} left of ${formatMinutes(values.minutes!)}` : `${formatMinutes(values.minutes!)} reached`}
-                </Text>
-              ) : null}
             </>
           )}
         </View>
 
-        {strength && item ? (
+        {(strength || rounds) && item ? (
           <SetTable
             sets={sets}
-            onChange={(next) => dispatch({ type: 'setSets', stepId: item.id, sets: next })}
+            onChange={changeSets}
+            rounds={rounds}
             previous={previous}
             weightUnit={weightUnit}
             showWeight={values.weight != null || sets.some((s) => s.weight != null)}
@@ -247,7 +301,7 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
         <Pressable className="absolute inset-0 justify-end bg-black/30" onPress={() => setConfirmLeave(false)} accessibilityLabel="Stay in focus">
           <Pressable className="rounded-t-[28px] bg-white px-5 pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(32, insets.bottom + 12) }} onPress={() => {}}>
             <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">Leave focus?</Text>
-            <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">The clock keeps running. Open the task again to pick up where you left off.</Text>
+            <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
             <View className="mt-5 gap-2">
               <Button variant="primary" fullWidth onPress={() => { setConfirmLeave(false); onHide(); }}>
                 Leave, keep the session
@@ -255,6 +309,10 @@ export default function FocusMode({ focus, dispatch, task, items, valuesFor, set
               <Button variant="secondary" fullWidth onPress={() => { setConfirmLeave(false); finish(); }}>
                 Finish now
               </Button>
+              <Button variant="destructiveSecondary" fullWidth onPress={() => { setConfirmLeave(false); onDiscard(); }}>
+                Discard session
+              </Button>
+              <Text className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</Text>
             </View>
           </Pressable>
         </Pressable>

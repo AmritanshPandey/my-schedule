@@ -37,7 +37,10 @@ import { valueForDate } from '@planr/core/lib/metricEntries';
 import { upsertSetLog } from '@planr/core/lib/setLogs';
 import { useFocusSession } from '../../lib/useFocusSession';
 import { decideProgression, pendingProgressionsForTask } from '@planr/core/lib/subtaskProgression';
-import FocusHost, { focusItems } from '../focus/FocusHost';
+import FocusHost, { focusItems, runningFocusTitle } from '../focus/FocusHost';
+import FocusResumeBar from '../focus/FocusResumeBar';
+import { currentStepId, stepTarget } from '@planr/core/lib/focusSession';
+import { currentTargets } from '@planr/core/lib/subtaskTargets';
 import {
   addSubtaskToTasks,
   applyTaskDelete,
@@ -546,10 +549,20 @@ export default function IOSScheduleApp() {
   const editingRitual = editRitualId ? (schedule.rituals ?? []).find((r) => r.id === editRitualId) ?? null : null;
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
   // Focus mode: device-local, restored on launch if a session from today is open.
-  const focus = useFocusSession((state) => {
-    const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
-    return task ? `Back to ${task.title}` : 'Back to it';
-  });
+  const focus = useFocusSession(
+    (state) => {
+      const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
+      return task ? `Back to ${task.title}` : 'Back to it';
+    },
+    // The current step's planned length, so a timed step running out alerts in the background.
+    (state) => {
+      const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
+      const stepId = currentStepId(state);
+      const item = task && stepId ? focusItems(task, plansById).find((i) => i.id === stepId) : undefined;
+      const minutes = task && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
+      return minutes != null ? minutes * 60_000 : null;
+    },
+  );
   const focusShowing = focus.open && !!focus.state;
 
   // Taps on the home-screen / Lock Screen widget: planr://task/<id>?date=…
@@ -1694,6 +1707,9 @@ export default function IOSScheduleApp() {
             onSaveSetLog={(log) => setSchedule((prev) => upsertSetLog(prev, log))}
             suggestions={subtasksTask && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksTask, todayISO()) : undefined}
             onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
+            focusSession={
+              focus.state && subtasksTask && focus.state.taskId === subtasksTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null
+            }
             onStartFocus={
               subtasksTask && subtasksRef.dateISO === todayISO()
                 ? () =>
@@ -2292,6 +2308,10 @@ export default function IOSScheduleApp() {
           }}
         />
       )}
+      {/* Not over a task page or the form: the task page's own button says "Resume". */}
+      {!subtasksRef && !taskSheetOpen && !detailRitual ? (
+        <FocusResumeBar focus={focus} taskTitle={runningFocusTitle(schedule, focus.state, plansById)} aboveNav={showBottomNav} />
+      ) : null}
 
       {/* Per-tab guided tour — short, skippable, once per device. */}
       {activeTourId && <CoachMarks key={activeTourId} open={tour.open} steps={NATIVE_TOUR_STEPS[activeTourId]} onFinish={tour.finish} />}
