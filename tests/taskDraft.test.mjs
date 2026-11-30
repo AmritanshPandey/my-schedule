@@ -340,3 +340,44 @@ test("guess subtasks fill only an empty untouched list; default guess is a no-op
   const noop = applyGuess(blank(), { planId: "p1", source: "default" }, new Set());
   assert.equal(noop.draft.planId, "");
 });
+
+test("clearing typed timing falls back past a guess that was dropped (Gym, Run)", () => {
+  const gym = applyGuess(blank(), matchGuess, new Set());
+  const typed = applyTiming({ ...gym.draft, title: "Gym 6-7" }, { title: "Gym", startTime: "06:00 AM", endTime: "07:00 AM", matched: "6-7" }, null, gym.before);
+  // Title became "Run 6-7": Gym's guess is gone, the typed time stays.
+  const dropped = undoFill(typed.draft, gym.before);
+  assert.deepEqual(dropped.schedule.slots, [slot("06:00 AM", "07:00 AM")]);
+  const cleared = applyTiming(dropped, null, typed.before, null);
+  assert.deepEqual(cleared.draft.schedule.slots, []);
+  assert.deepEqual(cleared.draft.schedule.days, ["monday"]);
+  assert.equal(cleared.draft.guessed.has("time"), false);
+  assert.equal(cleared.draft.guessed.has("days"), false);
+  // With the guess still active, clearing hands back its values.
+  const kept = applyTiming(typed.draft, null, typed.before, gym.before);
+  assert.deepEqual(kept.draft.schedule.slots, [slot("07:00 AM", "08:00 AM")]);
+  assert.equal(kept.draft.guessed.has("time"), true);
+});
+
+test("undoFill reverts guessed days and time independently", () => {
+  const g = applyGuess(blank(), matchGuess, new Set());
+  const timeTyped = applyTiming(g.draft, { title: "x", startTime: "06:00 AM", endTime: "07:00 AM", matched: "6-7" }, null, g.before).draft;
+  const a = undoFill(timeTyped, g.before);
+  assert.deepEqual(a.schedule.slots, [slot("06:00 AM", "07:00 AM")]);
+  assert.deepEqual(a.schedule.days, ["monday"]);
+  const daysTyped = applyTiming(g.draft, { title: "x", days: ["friday"], matched: "F" }, null, g.before).draft;
+  const b = undoFill(daysTyped, g.before);
+  assert.deepEqual(b.schedule.days, ["friday"]);
+  assert.deepEqual(b.schedule.slots, []);
+});
+
+test("non-uniform guess respects touched days; uniform guess on custom derives days", () => {
+  const perDaySlots = { monday: [slot("07:00 AM", "08:00 AM")], friday: [slot("05:00 PM", "06:00 PM")] };
+  const d = blank();
+  const r = applyGuess(d, { ...matchGuess, slots: perDaySlots.monday, perDaySlots, uniform: false }, new Set(["days"])).draft;
+  assert.deepEqual(r.schedule.groups.flatMap((g) => g.days), ["monday"]);
+  assert.equal(r.guessed.has("days"), false);
+  const custom = applyGuess(blank(), { ...matchGuess, slots: perDaySlots.monday, perDaySlots, uniform: false }, new Set()).draft;
+  const u = applyGuess(custom, { source: "match", slots: [slot("09:00 AM", "10:00 AM")], uniform: true }, new Set()).draft;
+  assert.equal(u.schedule.mode, "repeat");
+  assert.deepEqual(u.schedule.days, ["monday", "friday"]);
+});

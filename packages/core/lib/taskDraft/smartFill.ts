@@ -14,6 +14,7 @@
  * the matched text) is only for saving, which stays with the sheets.
  */
 
+import type { DayKey } from "../scheduleConstants";
 import type { Plan, TaskCategory } from "../scheduleTypes";
 import type { SubtaskDraft } from "../subtaskDraft";
 import { entryToSubtaskDraft } from "../subtaskDraft";
@@ -28,6 +29,11 @@ export interface FillSnapshot {
   categoryId: string;
   subtasks: SubtaskDraft[];
   guessed: TaskDraft["guessed"];
+  /**
+   * applyTiming only: the guess (its `before` from applyGuess) that was active
+   * when typing began. Clearing the timing falls back past it once it is gone.
+   */
+  guess?: FillSnapshot | null;
 }
 
 const cloneSlots = (slots: DraftSlot[]): DraftSlot[] => slots.map((s) => ({ ...s }));
@@ -51,32 +57,56 @@ function snapshotOf(d: TaskDraft): FillSnapshot {
   };
 }
 
+/** Copies one part of the schedule across: the weekdays, or the time blocks (with their mode). */
+function restorePart(to: DraftSchedule, from: DraftSchedule, part: "time" | "days") {
+  if (part === "days") {
+    to.days = [...from.days];
+    if (from.mode === "once" && to.mode === "repeat") to.mode = "once";
+  } else {
+    to.slots = cloneSlots(from.slots);
+    to.allDay = from.allDay;
+    to.groups = cloneGroups(from.groups);
+    if (to.mode === "custom" || from.mode === "custom") to.mode = from.mode;
+  }
+}
+
 /** A one-off date only repeats on weekdays once days are chosen. */
 const repeatsOnDays = (mode: DraftSchedule["mode"]): DraftSchedule["mode"] => (mode === "once" ? "repeat" : mode);
 
 /**
  * Applies times/days typed in the title. With no `before` it snapshots the
  * draft first and returns that snapshot; pass it back on later keystrokes so
- * the original times survive. `parsed` null with a `before` clears the
- * timing: the schedule goes back as it was (plan, category and subtasks are
- * left alone, a guess may have changed them meanwhile).
+ * the original times survive.
+ *
+ * `activeGuess` is the `before` that `applyGuess` returned for the guess that
+ * is still in force (null when none, or once it was dropped). It is recorded
+ * when typing begins; clearing the timing (`parsed` null with a `before`)
+ * puts the schedule back, but falls back past a guess that is no longer the
+ * active one to the values from before that guess ("Gym" > "Gym 6-7" >
+ * "Run 6-7" > "Run" must not keep Gym's time). Plan, category and subtasks
+ * are left alone.
  */
 export function applyTiming(
   d: TaskDraft,
   parsed: ParsedTiming | null,
   before: FillSnapshot | null,
+  activeGuess: FillSnapshot | null = null,
 ): { draft: TaskDraft; before: FillSnapshot | null } {
   if (!parsed) {
     if (!before) return { draft: d, before: null };
+    const schedule = cloneSchedule(before.schedule);
     const guessed = new Set(d.guessed);
+    const dropped = before.guess && before.guess !== activeGuess ? before.guess : null;
     for (const f of ["time", "days"] as const) {
-      if (before.guessed.has(f)) guessed.add(f);
+      const source: FillSnapshot = dropped && before.guessed.has(f) ? dropped : before;
+      if (source !== before) restorePart(schedule, source.schedule, f);
+      if (source.guessed.has(f)) guessed.add(f);
       else guessed.delete(f);
     }
-    return { draft: { ...d, schedule: cloneSchedule(before.schedule), guessed }, before: null };
+    return { draft: { ...d, schedule, guessed }, before: null };
   }
 
-  const snap = before ?? snapshotOf(d);
+  const snap = before ?? { ...snapshotOf(d), guess: activeGuess };
   const schedule = cloneSchedule(snap.schedule);
   const guessed = new Set(snap.guessed);
   let changed = false;
@@ -141,24 +171,30 @@ export function applyGuess(
 
   if (guess.source === "match") {
     const s = next.schedule;
-    if (guess.days && !touched.has("days") && s.mode !== "custom") {
+    const daysFree = !touched.has("days");
+    const groupDays = [...new Set(s.groups.flatMap((g) => g.days))];
+    if (guess.days && daysFree && s.mode !== "custom") {
       s.days = [...guess.days];
       s.mode = repeatsOnDays(s.mode);
       next.guessed.add("days");
     }
     if (guess.slots?.length && !touched.has("time")) {
       s.allDay = false;
-      if (guess.uniform === false && guess.perDaySlots) {
-        const perDay = Object.fromEntries(
-          Object.entries(guess.perDaySlots).map(([day, list]) => [day, { slots: cloneSlots(list ?? []), allDay: false }]),
-        );
+      // Days set by hand limit a per-day guess to those days.
+      const perDayEntries = Object.entries(guess.perDaySlots ?? {}).filter(([day]) => daysFree || s.days.includes(day as DayKey));
+      if (guess.uniform === false && perDayEntries.length > 0) {
+        const perDay = Object.fromEntries(perDayEntries.map(([day, list]) => [day, { slots: cloneSlots(list ?? []), allDay: false }]));
         s.mode = "custom";
         s.groups = groupsFromPerDay(perDay);
         s.slots = cloneSlots(guess.slots);
+        if (daysFree) next.guessed.add("days");
       } else {
         if (s.mode === "custom") {
+          // Collapsing to shared weekdays: the guess's days, else the groups' own.
           s.mode = "repeat";
           s.groups = [];
+          s.days = guess.days && daysFree ? [...guess.days] : groupDays;
+          if (guess.days && daysFree) next.guessed.add("days");
         }
         s.slots = cloneSlots(guess.slots);
       }
@@ -188,8 +224,13 @@ export function undoFill(d: TaskDraft, before: FillSnapshot): TaskDraft {
     next.categoryId = before.categoryId;
     next.guessed.delete("category");
   }
-  if (d.guessed.has("time") || d.guessed.has("days")) {
-    next.schedule = cloneSchedule(before.schedule);
+  const revertTime = d.guessed.has("time");
+  const revertDays = d.guessed.has("days");
+  if (revertTime || revertDays) {
+    next.schedule = cloneSchedule(d.schedule);
+    if (revertTime) restorePart(next.schedule, before.schedule, "time");
+    if (revertDays) restorePart(next.schedule, before.schedule, "days");
+    if (revertTime && revertDays) next.schedule.touched = before.schedule.touched;
     next.guessed.delete("time");
     next.guessed.delete("days");
   }
