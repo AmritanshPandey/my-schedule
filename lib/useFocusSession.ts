@@ -113,6 +113,8 @@ export function useNowTick(active: boolean): number {
   useEffect(() => {
     if (!active) return;
     const refresh = () => setNow(Date.now());
+    // Catch up at once: the clock may have been idle since long before this became active.
+    refresh();
     const id = window.setInterval(refresh, 1000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
