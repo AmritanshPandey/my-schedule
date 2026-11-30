@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { emptyDraft, draftFromTask, draftToSave, groupsFromPerDay, perDayFromGroups, endAfterToUntil, planChips, scheduleChips, scheduleSummary, detailChips, subtaskChips, moreChips, validateDraft } = await import("@/packages/core/lib/taskDraft/index.ts");
+const { emptyDraft, draftFromTask, draftToSave, groupsFromPerDay, perDayFromGroups, endAfterToUntil, planChips, scheduleChips, scheduleSummary, detailChips, subtaskChips, moreChips, validateDraft, applyTiming, applyGuess, undoFill } = await import("@/packages/core/lib/taskDraft/index.ts");
 
 const TODAY = "2026-11-30"; // a Monday
 const plans = [{ id: "p1", title: "Strength", emoji: "barbell" }];
@@ -264,4 +264,79 @@ test("validate needs a slot unless all day", () => {
 test("validate rejects range end before start", () => {
   assert.deepEqual(validateDraft(draftWith({ ...rangeSched, untilISO: "2026-05-01" })), { ok: false, missing: "range" });
   assert.deepEqual(validateDraft(draftWith(rangeSched)), { ok: true });
+});
+
+const blank = () => emptyDraft({ activeDay: "monday", todayISO: TODAY });
+const matchGuess = { planId: "p1", categoryId: "c1", days: ["monday", "wednesday"], slots: [slot("07:00 AM", "08:00 AM")], uniform: true, source: "match" };
+
+test("typed time beats guess and undo restores", () => {
+  const guessed = applyGuess(blank(), matchGuess, new Set());
+  assert.deepEqual(guessed.draft.schedule.slots, [slot("07:00 AM", "08:00 AM")]);
+  assert.deepEqual(guessed.draft.schedule.days, ["monday", "wednesday"]);
+  const typed = applyTiming({ ...guessed.draft, title: "Run 6:30am" }, { title: "Run", startTime: "06:30 AM", endTime: "07:30 AM", matched: "6:30am" }, null);
+  assert.deepEqual(typed.draft.schedule.slots, [slot("06:30 AM", "07:30 AM")]);
+  assert.equal(typed.draft.title, "Run 6:30am");
+  assert.equal(typed.draft.guessed.has("time"), false);
+  assert.deepEqual(typed.before.schedule.slots, [slot("07:00 AM", "08:00 AM")]);
+  const cleared = applyTiming(typed.draft, null, typed.before);
+  assert.deepEqual(cleared.draft.schedule.slots, [slot("07:00 AM", "08:00 AM")]);
+  assert.equal(cleared.draft.guessed.has("time"), true);
+  assert.equal(cleared.before, null);
+});
+
+test("typed timing keeps the first snapshot across keystrokes, and sets days", () => {
+  const first = applyTiming(blank(), { title: "Gym", startTime: "06:00 AM", endTime: "07:00 AM", days: ["monday", "friday"], matched: "6-7 MF" }, null);
+  assert.deepEqual(first.draft.schedule.days, ["monday", "friday"]);
+  assert.equal(first.draft.schedule.mode, "repeat");
+  assert.equal(first.draft.schedule.touched, true);
+  const again = applyTiming(first.draft, { title: "Gym", startTime: "06:00 AM", endTime: "08:00 AM", matched: "6-8" }, first.before);
+  assert.deepEqual(again.draft.schedule.slots, [slot("06:00 AM", "08:00 AM")]);
+  assert.deepEqual(again.draft.schedule.days, ["monday"]);
+  assert.equal(again.before, first.before);
+  assert.deepEqual(applyTiming(again.draft, null, again.before).draft.schedule.slots, []);
+});
+
+test("guess fills plan and category and marks them guessed", () => {
+  const { draft, before } = applyGuess(blank(), { planId: "p1", categoryId: "c1", source: "similar" }, new Set());
+  assert.equal(draft.planId, "p1");
+  assert.equal(draft.categoryId, "c1");
+  assert.deepEqual([...draft.guessed].sort(), ["category", "plan"]);
+  assert.equal(draft.schedule.slots.length, 0);
+  assert.equal(before.planId, "");
+  const undone = undoFill(draft, before);
+  assert.equal(undone.planId, "");
+  assert.equal(undone.guessed.size, 0);
+});
+
+test("touched plan is not overwritten", () => {
+  const d = { ...blank(), planId: "mine" };
+  const { draft } = applyGuess(d, { planId: "p1", categoryId: "c1", source: "similar" }, new Set(["plan"]));
+  assert.equal(draft.planId, "mine");
+  assert.equal(draft.categoryId, "");
+  assert.equal(draft.guessed.has("plan"), false);
+  const t = applyGuess(blank(), matchGuess, new Set(["time", "days"])).draft;
+  assert.equal(t.schedule.slots.length, 0);
+});
+
+test("non-uniform guess becomes custom groups", () => {
+  const perDaySlots = { monday: [slot("07:00 AM", "08:00 AM")], wednesday: [slot("07:00 AM", "08:00 AM")], friday: [slot("05:00 PM", "06:00 PM")] };
+  const { draft } = applyGuess(blank(), { ...matchGuess, slots: perDaySlots.monday, perDaySlots, uniform: false }, new Set());
+  assert.equal(draft.schedule.mode, "custom");
+  assert.deepEqual(draft.schedule.groups.map((g) => [g.days, g.slots]), [
+    [["monday", "wednesday"], [slot("07:00 AM", "08:00 AM")]],
+    [["friday"], [slot("05:00 PM", "06:00 PM")]],
+  ]);
+  assert.equal(draft.guessed.has("time"), true);
+});
+
+test("guess subtasks fill only an empty untouched list; default guess is a no-op", () => {
+  const g = { ...matchGuess, subtasks: [{ id: "e1", task: "Warm up" }] };
+  const { draft } = applyGuess(blank(), g, new Set());
+  assert.deepEqual(draft.subtasks.map((s) => s.title), ["Warm up"]);
+  assert.equal(draft.guessed.has("list"), true);
+  assert.equal(applyGuess(blank(), g, new Set(["list"])).draft.subtasks.length, 0);
+  const own = { ...blank(), subtasks: [{ id: "x", title: "Mine" }] };
+  assert.equal(applyGuess(own, g, new Set()).draft.subtasks[0].title, "Mine");
+  const noop = applyGuess(blank(), { planId: "p1", source: "default" }, new Set());
+  assert.equal(noop.draft.planId, "");
 });
