@@ -81,6 +81,25 @@ export function setLogSummary(log: SetLog): { sets: number; reps: number; topWei
 }
 
 /**
+ * A session's best working set as one short line for the task page:
+ * "Last 67.5 kg × 6", "Last × 12", "Last 2m". Heaviest wins, then most reps.
+ */
+export function lastSessionLabel(log: SetLog | null): string | null {
+  const done = log?.sets.filter((s) => s.done && !s.warmup) ?? [];
+  if (!log || done.length === 0) return null;
+  const best = done.reduce((a, b) => {
+    const aw = a.weight ?? -Infinity;
+    const bw = b.weight ?? -Infinity;
+    if (bw !== aw) return bw > aw ? b : a;
+    return (b.reps ?? 0) > (a.reps ?? 0) ? b : a;
+  });
+  if (best.weight != null && best.reps != null) return `Last ${best.weight} ${log.weightUnit} × ${best.reps}`;
+  if (best.reps != null) return `Last × ${best.reps}`;
+  if (best.minutes != null) return `Last ${best.minutes}m`;
+  return null;
+}
+
+/**
  * The cloud copy keeps 90 days of sessions, but always each subtask's most
  * recent one, so "Previous" still works on a fresh device for something done
  * less than once a quarter. The local copy is never trimmed.

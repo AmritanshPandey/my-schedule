@@ -9,7 +9,10 @@
  * transitions: start, pause, resume, a step change, a set, a rest.
  */
 
-import type { LoggedSet } from "./scheduleTypes";
+import type { ScheduleEntry, TargetValues, WeightUnit } from "./scheduleEntry";
+import type { LoggedSet, SetLog } from "./scheduleTypes";
+import { previousSetLog, setLogFor } from "./setLogs";
+import { parseDurationMinutes } from "./timeUtils";
 
 export interface FocusState {
   taskId: string;
@@ -30,8 +33,17 @@ export interface FocusState {
    * holds the rest's REMAINING ms instead, so the countdown freezes too.
    */
   restEndsAt: number | null;
-  /** Sets typed or ticked so far, per subtask. */
+  /**
+   * Sets typed or ticked, per subtask, from builds that saved sets only on
+   * Finish. Sets now go straight to the Schedule's set logs; an old session's
+   * drafts are handed over once by `migrateDrafts`.
+   */
   draftSets: Record<string, LoggedSet[]>;
+  /**
+   * Each exercise's saved sets for the day before this session first changed
+   * them (null: there was no row), so "Discard session" can put them back.
+   */
+  setBaseline?: Record<string, LoggedSet[] | null>;
   /** Subtasks marked done in this session. */
   doneStepIds: string[];
 }
@@ -43,7 +55,9 @@ export type FocusAction =
   | { type: "completeStep"; now: number }
   | { type: "setSets"; stepId: string; sets: LoggedSet[] }
   | { type: "startRest"; seconds: number; now: number }
-  | { type: "skipRest" };
+  | { type: "skipRest" }
+  | { type: "adjustRest"; seconds: number; now: number }
+  | { type: "noteBaseline"; stepId: string; sets: LoggedSet[] | null };
 
 export function startFocus(input: { taskId: string; day: string; dateISO: string; stepIds: string[]; alreadyDone?: string[]; now: number }): FocusState {
   const done = new Set(input.alreadyDone ?? []);
@@ -135,6 +149,17 @@ export function focusReducer(s: FocusState, action: FocusAction): FocusState {
         : { ...s, restEndsAt: action.now + action.seconds * 1000 };
     case "skipRest":
       return { ...s, restEndsAt: null };
+    case "adjustRest": {
+      if (s.restEndsAt == null) return s;
+      const delta = action.seconds * 1000;
+      // Paused: restEndsAt is the remaining ms. Running: it's a time, floored at now.
+      return s.runningSince == null
+        ? { ...s, restEndsAt: Math.max(0, s.restEndsAt + delta) }
+        : { ...s, restEndsAt: Math.max(action.now, s.restEndsAt + delta) };
+    }
+    case "noteBaseline":
+      if (s.setBaseline && action.stepId in s.setBaseline) return s;
+      return { ...s, setBaseline: { ...s.setBaseline, [action.stepId]: action.sets } };
   }
 }
 
@@ -160,3 +185,79 @@ export function formatClock(ms: number): string {
 
 /** The storage key both apps use for the in-progress session. */
 export const FOCUS_STORAGE_KEY = "planr-focus-session";
+
+/** A step's planned minutes: its own minutes target, else its duration text ("15m"). */
+export function stepTarget(item: ScheduleEntry, values: TargetValues): number | null {
+  if (values.minutes != null && values.minutes > 0) return values.minutes;
+  const parsed = parseDurationMinutes(item.duration);
+  return parsed != null && parsed > 0 ? parsed : null;
+}
+
+/** Time left on the current step against `targetMs`, and whether it has run out. */
+export function stepCountdown(s: FocusState, targetMs: number, now: number): { leftMs: number; done: boolean } {
+  const leftMs = Math.max(0, targetMs - stepElapsedMs(s, now));
+  return { leftMs, done: leftMs === 0 };
+}
+
+/** What "Discard session" writes back: each touched exercise's pre-session sets (null: remove the row). */
+export function discardEdits(s: FocusState): Array<{ subtaskId: string; sets: LoggedSet[] | null }> {
+  return Object.entries(s.setBaseline ?? {}).map(([subtaskId, sets]) => ({ subtaskId, sets }));
+}
+
+/** An older build's unsaved drafts with at least one ticked set, and the state without them. */
+export function migrateDrafts(s: FocusState): { state: FocusState; drafts: Array<{ subtaskId: string; sets: LoggedSet[] }> } {
+  const entries = Object.entries(s.draftSets ?? {});
+  if (entries.length === 0) return { state: s, drafts: [] };
+  const drafts = entries.filter(([, sets]) => sets.some((x) => x.done)).map(([subtaskId, sets]) => ({ subtaskId, sets }));
+  return { state: { ...s, draftSets: {} }, drafts };
+}
+
+export interface FocusRecapLift {
+  subtaskId: string;
+  name: string;
+  sets: number;
+  reps: number;
+  topWeight: number | null;
+  weightUnit: WeightUnit;
+  /** The same figures from the last session before today; null when there was none. */
+  prevTopWeight: number | null;
+  prevReps: number | null;
+}
+
+export interface FocusRecap {
+  totalMs: number;
+  stepsDone: number;
+  stepsTotal: number;
+  lifts: FocusRecapLift[];
+}
+
+function working(log: SetLog | null): LoggedSet[] {
+  return log?.sets.filter((x) => x.done && !x.warmup) ?? [];
+}
+
+function topWeight(sets: LoggedSet[]): number | null {
+  return sets.reduce<number | null>((max, x) => (x.weight != null && (max == null || x.weight > max) ? x.weight : max), null);
+}
+
+/** What the finish screen shows: time, steps, and each exercise logged today against last time. */
+export function focusRecap(input: { state: FocusState; now: number; taskId: string; items: ScheduleEntry[]; setLogs: readonly SetLog[] | undefined }): FocusRecap {
+  const { state, now, taskId, items, setLogs } = input;
+  const lifts: FocusRecapLift[] = [];
+  for (const item of items) {
+    const today = setLogFor(setLogs, taskId, item.id, state.dateISO);
+    const done = working(today);
+    if (!today || done.length === 0) continue;
+    const prev = working(previousSetLog(setLogs, taskId, item.id, state.dateISO));
+    lifts.push({
+      subtaskId: item.id,
+      name: item.task,
+      sets: done.length,
+      reps: done.reduce((n, x) => n + (x.reps ?? 0), 0),
+      topWeight: topWeight(done),
+      weightUnit: today.weightUnit ?? "kg",
+      prevTopWeight: prev.length ? topWeight(prev) : null,
+      prevReps: prev.length ? prev.reduce((n, x) => n + (x.reps ?? 0), 0) : null,
+    });
+  }
+  return { totalMs: totalElapsedMs(state, now), stepsDone: state.doneStepIds.length, stepsTotal: state.stepIds.length, lifts };
+}

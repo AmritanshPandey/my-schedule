@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { inferFieldKind, categoryFieldKind, taskFieldTemplate, filledFields, detailsDurationMinutes, formatFieldValue, normalizeTaskDetails, reconcileFinanceEntries, showsStrengthFields } =
+const { inferFieldKind, categoryFieldKind, taskFieldTemplate, filledFields, detailsDurationMinutes, formatFieldValue, normalizeTaskDetails, reconcileFinanceEntries, showsStrengthFields, isRoundsStep, focusContextFields, TASK_FIELD_TEMPLATES } =
   await import("@/packages/core/lib/taskFields.ts");
 const { subtaskDraftToEntry, entryToSubtaskDraft } = await import("@/packages/core/lib/subtaskDraft.ts");
 const { migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
@@ -208,4 +208,21 @@ test("strength categories show sets and weight; cardio and other kinds don't", (
     assert.equal(showsStrengthFields(yes), true, yes.title);
   for (const no of [c("Cardio"), c("Cardio", "barbell"), c("Morning run"), c("Running"), c("Cycling"), c("Hiking"), c("Swimming"), c("Sunday long", "run"), c("Commute", "bike"), c("Outdoors", "mountain"), c("Cardio", "run", "fitness"), c("Marathon training", "run"), c("Study"), c("Gym", "barbell", "none"), c("Gym", "barbell", "study"), null, undefined])
     assert.equal(showsStrengthFields(no), false, no?.title);
+});
+
+test("cardio repeats are rounds, lifts are sets", () => {
+  const cardio = { title: "Cardio", icon: "run" };
+  const strength = { title: "Strength", icon: "barbell" };
+  assert.equal(isRoundsStep(cardio, { sets: 6 }), true);
+  assert.equal(isRoundsStep(cardio, { sets: 6, reps: 10 }), false);
+  assert.equal(isRoundsStep(cardio, {}), false);
+  assert.equal(isRoundsStep(strength, { sets: 6 }), false);
+  assert.equal(isRoundsStep(null, { sets: 6 }), false);
+});
+
+test("focus shows a task's useful details, not its durations", () => {
+  const details = { subject: "Chemistry", topic: "Aldehydes", resources: "Ch. 12", studyMinutes: 90, difficulty: "Hard" };
+  assert.deepEqual(focusContextFields(TASK_FIELD_TEMPLATES.study, details).map((f) => f.def.key), ["subject", "topic", "resources"]);
+  assert.deepEqual(focusContextFields(null, details), []);
+  assert.deepEqual(focusContextFields(TASK_FIELD_TEMPLATES.study, undefined), []);
 });

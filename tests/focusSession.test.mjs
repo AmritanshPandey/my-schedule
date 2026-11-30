@@ -39,6 +39,7 @@ registerHooks({
 const {
   startFocus, focusReducer, stepElapsedMs, totalElapsedMs, restRemainingSeconds, currentStepId, isLastStep,
   allStepsDone, isFocusResumable, formatClock,
+  stepTarget, stepCountdown, discardEdits, migrateDrafts, focusRecap,
 } = await import("../lib/focusSession.ts");
 
 const T = 1_800_000_000_000;
@@ -119,4 +120,87 @@ test("the display clock", () => {
   assert.equal(formatClock(760 * S), "12:40");
   assert.equal(formatClock(3723 * S), "1:02:03");
   assert.equal(formatClock(-5), "0:00");
+});
+
+// ── Focus mode improvements ─────────────────────────────────────────────────
+
+test("an exercise's pre-session sets are noted once, on its first change", () => {
+  let s = start();
+  s = focusReducer(s, { type: "noteBaseline", stepId: "a", sets: [{ done: true, reps: 5 }] });
+  s = focusReducer(s, { type: "noteBaseline", stepId: "a", sets: [{ done: false }] });
+  s = focusReducer(s, { type: "noteBaseline", stepId: "b", sets: null });
+  assert.deepEqual(s.setBaseline, { a: [{ done: true, reps: 5 }], b: null });
+});
+
+test("rest can be lengthened or shortened while running, never below zero", () => {
+  let s = focusReducer(start(), { type: "startRest", seconds: 60, now: T });
+  s = focusReducer(s, { type: "adjustRest", seconds: 15, now: T });
+  assert.equal(s.restEndsAt, T + 75 * S);
+  s = focusReducer(s, { type: "adjustRest", seconds: -90, now: T });
+  assert.equal(s.restEndsAt, T);
+  assert.equal(restRemainingSeconds(s, T), 0);
+});
+
+test("rest adjusts its remaining time while paused", () => {
+  let s = focusReducer(start(), { type: "startRest", seconds: 30, now: T });
+  s = focusReducer(s, { type: "pause", now: T });
+  assert.equal(s.restEndsAt, 30 * S);
+  s = focusReducer(s, { type: "adjustRest", seconds: -15, now: T + 5 * S });
+  assert.equal(s.restEndsAt, 15 * S);
+  s = focusReducer(s, { type: "adjustRest", seconds: -60, now: T + 5 * S });
+  assert.equal(s.restEndsAt, 0);
+  const noRest = start();
+  assert.equal(focusReducer(noRest, { type: "adjustRest", seconds: 15, now: T }), noRest);
+});
+
+test("a timed step counts down to time's up", () => {
+  const s = start();
+  assert.deepEqual(stepCountdown(s, 120 * S, T + 30 * S), { leftMs: 90 * S, done: false });
+  assert.deepEqual(stepCountdown(s, 120 * S, T + 130 * S), { leftMs: 0, done: true });
+});
+
+test("a step's target comes from its minutes, else its duration text", () => {
+  assert.equal(stepTarget({ id: "x", task: "Plank" }, { minutes: 2 }), 2);
+  assert.equal(stepTarget({ id: "x", task: "Review", duration: "15m" }, {}), 15);
+  assert.equal(stepTarget({ id: "x", task: "Read" }, {}), null);
+});
+
+test("discarding restores each exercise's pre-session row", () => {
+  const s = { ...start(), setBaseline: { a: [{ done: true, reps: 5 }], b: null } };
+  assert.deepEqual(discardEdits(s), [
+    { subtaskId: "a", sets: [{ done: true, reps: 5 }] },
+    { subtaskId: "b", sets: null },
+  ]);
+  assert.deepEqual(discardEdits(start()), []);
+});
+
+test("an older build's drafts with a ticked set are handed over once", () => {
+  const s = { ...start(), draftSets: { a: [{ done: true, reps: 5 }], b: [{ done: false }] } };
+  const { state, drafts } = migrateDrafts(s);
+  assert.deepEqual(drafts, [{ subtaskId: "a", sets: [{ done: true, reps: 5 }] }]);
+  assert.deepEqual(state.draftSets, {});
+  const clean = start();
+  assert.equal(migrateDrafts(clean).state, clean);
+});
+
+test("the recap sums today's working sets and compares with last time", () => {
+  let s = start();
+  s = focusReducer(s, { type: "completeStep", now: T + 60 * S });
+  const items = [{ id: "a", task: "Bench press" }, { id: "b", task: "Dips" }, { id: "c", task: "Plank" }];
+  const log = (dateISO, sets) => ({ id: `t1~a~${dateISO}`, taskId: "t1", subtaskId: "a", dateISO, weightUnit: "kg", completedAt: "", sets });
+  const setLogs = [
+    log("2026-11-02", [{ done: true, weight: 67.5, reps: 6 }, { done: true, weight: 67.5, reps: 5 }]),
+    log("2026-11-09", [
+      { done: true, warmup: true, weight: 40, reps: 10 },
+      { done: true, weight: 70, reps: 6 }, { done: true, weight: 70, reps: 6 }, { done: true, weight: 70, reps: 5 },
+      { done: false, weight: 70, reps: 6 },
+    ]),
+  ];
+  const recap = focusRecap({ state: s, now: T + 90 * S, taskId: "t1", items, setLogs });
+  assert.equal(recap.totalMs, 90 * S);
+  assert.equal(recap.stepsDone, 1);
+  assert.equal(recap.stepsTotal, 3);
+  assert.deepEqual(recap.lifts, [
+    { subtaskId: "a", name: "Bench press", sets: 3, reps: 17, topWeight: 70, weightUnit: "kg", prevTopWeight: 67.5, prevReps: 11 },
+  ]);
 });

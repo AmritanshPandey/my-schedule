@@ -41,7 +41,7 @@ const { validateSchedule } = await import("@/lib/scheduleSchema.ts");
 const { migrate } = await import("@/lib/scheduleMigrate.ts");
 const { DAYS } = await import("@/lib/scheduleConstants.ts");
 const {
-  setLogId, setLogFor, previousSetLog, startingSets, upsertSetLog, setLogSummary, trimSetLogsForSync,
+  setLogId, setLogFor, previousSetLog, startingSets, upsertSetLog, setLogSummary, trimSetLogsForSync, lastSessionLabel,
 } = await import("@/lib/setLogs.ts");
 
 const T0 = Date.UTC(2026, 9, 20, 9, 0, 0);
@@ -161,4 +161,14 @@ test("migrate keeps both collections and drops rows it can't identify", () => {
   assert.equal(migrated.progressionSteps.length, 1);
   assert.equal(validateSchedule(migrated).success, true);
   assert.deepEqual(migrate(sched()).setLogs, [], "older schedules get empty collections");
+});
+
+test("last session's best set, for the task page", () => {
+  const log = (sets) => ({ id: "x", taskId: "t", subtaskId: "s", dateISO: "2026-11-02", weightUnit: "kg", completedAt: "", sets });
+  assert.equal(lastSessionLabel(log([{ done: true, weight: 65, reps: 8 }, { done: true, weight: 67.5, reps: 6 }, { done: true, weight: 67.5, reps: 5 }])), "Last 67.5 kg × 6");
+  assert.equal(lastSessionLabel(log([{ done: true, warmup: true, weight: 100, reps: 1 }, { done: true, weight: 60, reps: 5 }])), "Last 60 kg × 5");
+  assert.equal(lastSessionLabel(log([{ done: true, reps: 10 }, { done: true, reps: 12 }])), "Last × 12");
+  assert.equal(lastSessionLabel(log([{ done: true, minutes: 2 }])), "Last 2m");
+  assert.equal(lastSessionLabel(log([{ done: false, weight: 70, reps: 6 }])), null);
+  assert.equal(lastSessionLabel(null), null);
 });
