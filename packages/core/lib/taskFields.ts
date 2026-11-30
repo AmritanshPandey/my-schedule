@@ -317,6 +317,18 @@ export function showsStrengthFields(category: Pick<TaskCategory, "title" | "icon
   return !CARDIO_ICONS.has(category.icon);
 }
 
+/**
+ * A cardio repeat ("6 × 400m"): a fitness category that isn't strength, with
+ * a set count and no weight or reps. Focus shows it as rounds to tick, not a
+ * weight table.
+ */
+export function isRoundsStep(
+  category: Pick<TaskCategory, "title" | "icon" | "fieldKind"> | null | undefined,
+  values: { sets?: number; reps?: number; weight?: number },
+): boolean {
+  return categoryFieldKind(category) === "fitness" && !showsStrengthFields(category) && values.sets != null && values.reps == null && values.weight == null;
+}
+
 /** The template for a task, through its category. */
 export function taskFieldTemplate(
   task: Pick<Task, "categoryId">,
@@ -336,6 +348,12 @@ export function filledFields(template: TaskFieldTemplate, details: TaskDetails |
     if (value === undefined || value === "") return [];
     return [{ def, value }];
   });
+}
+
+/** The filled fields worth seeing while doing the task: no durations or tracker links, at most three. */
+export function focusContextFields(template: TaskFieldTemplate | null, details: TaskDetails | undefined): Array<{ def: TaskFieldDef; value: string | number }> {
+  if (!template) return [];
+  return filledFields(template, details).filter(({ def }) => def.role !== "duration" && def.type !== "tracker").slice(0, 3);
 }
 
 /** Total planned minutes from the template's duration fields, or null when none is set. */

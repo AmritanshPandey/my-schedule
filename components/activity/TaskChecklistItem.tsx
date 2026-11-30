@@ -23,8 +23,8 @@ const DEADLINE_BADGE: Record<DeadlineState, string> = {
 /** Structured detail pieces for a checklist item — info, time, strength
  *  targets, then free-text detail — so the time figure can be styled distinctly.
  *  `values` are the figures that apply today (accepted progression steps). */
-export function getTaskDetailSegments(entry: ScheduleEntry, values?: TargetValues): DetailSegment[] | null {
-  return subtaskDetailSegments(entry, values);
+export function getTaskDetailSegments(entry: ScheduleEntry, values?: TargetValues, rounds = false): DetailSegment[] | null {
+  return subtaskDetailSegments(entry, values, { rounds });
 }
 
 export function getTaskDetailPill(entry: ScheduleEntry): string | null {
@@ -45,6 +45,8 @@ interface TaskChecklistItemProps {
   onLogSets?: () => void;
   /** Today's logged recap, e.g. "3 sets logged · top 62.5 kg". */
   logSummary?: string;
+  /** A cardio repeat: its set count reads as rounds. */
+  rounds?: boolean;
 }
 
 export default function TaskChecklistItem({
@@ -57,8 +59,9 @@ export default function TaskChecklistItem({
   values,
   onLogSets,
   logSummary,
+  rounds = false,
 }: TaskChecklistItemProps) {
-  const detailSegments = getTaskDetailSegments(item, values);
+  const detailSegments = getTaskDetailSegments(item, values, rounds);
   const deadline = item.deadline
     ? {
         label: formatDeadline(item.deadline, item.deadlineScope ?? "day"),

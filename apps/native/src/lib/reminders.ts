@@ -366,8 +366,10 @@ export async function cancelAllReminders(): Promise<void> {
  * a rest timer is no reason to ask for it.
  */
 const REST_ALERT_ID = 'focus-rest';
+/** Same rules as the rest alert: a timed focus step running out. */
+const STEP_ALERT_ID = 'focus-step';
 
-export async function armRestAlert(atMs: number, title: string): Promise<void> {
+async function armFocusAlert(id: string, heading: string, atMs: number, title: string): Promise<void> {
   const lib = kit();
   if (!lib || atMs <= Date.now()) return;
   try {
@@ -377,8 +379,8 @@ export async function armRestAlert(atMs: number, title: string): Promise<void> {
     await ensureSetup(lib);
     await notifee.createTriggerNotification(
       {
-        id: REST_ALERT_ID,
-        title: 'Rest over',
+        id,
+        title: heading,
         body: title,
         android: { channelId: CHANNEL_REMINDERS, pressAction: { id: 'default' }, sound: 'default' },
         ios: { sound: 'default', interruptionLevel: 'timeSensitive' },
@@ -386,19 +388,24 @@ export async function armRestAlert(atMs: number, title: string): Promise<void> {
       buildReminderTrigger(lib, atMs, false),
     );
   } catch (err) {
-    logError('reminders:rest', err);
+    logError(`reminders:${id}`, err);
   }
 }
 
-export async function cancelRestAlert(): Promise<void> {
+async function cancelFocusAlert(id: string): Promise<void> {
   const lib = kit();
   if (!lib) return;
   try {
-    await lib.default.cancelTriggerNotifications([REST_ALERT_ID]);
+    await lib.default.cancelTriggerNotifications([id]);
   } catch (err) {
-    logError('reminders:rest-cancel', err);
+    logError(`reminders:${id}-cancel`, err);
   }
 }
+
+export const armRestAlert = (atMs: number, title: string) => armFocusAlert(REST_ALERT_ID, 'Rest over', atMs, title);
+export const cancelRestAlert = () => cancelFocusAlert(REST_ALERT_ID);
+export const armStepAlert = (atMs: number, title: string) => armFocusAlert(STEP_ALERT_ID, "Time's up", atMs, title);
+export const cancelStepAlert = () => cancelFocusAlert(STEP_ALERT_ID);
 
 // ── Notification actions ──────────────────────────────────────────────────────
 

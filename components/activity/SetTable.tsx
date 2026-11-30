@@ -23,6 +23,8 @@ interface SetTableProps {
   /** Called after a set is ticked — focus mode starts the rest timer. */
   onSetDone?: (index: number) => void;
   readOnly?: boolean;
+  /** Cardio repeats: "Round n" and a tick, no figures. */
+  rounds?: boolean;
 }
 
 const fmt = (n: number | undefined) => (n == null ? "" : String(n));
@@ -43,6 +45,7 @@ export default function SetTable({
   showWeight = true,
   onSetDone,
   readOnly = false,
+  rounds = false,
 }: SetTableProps) {
   const prevWorking = previous?.sets.filter((s) => !s.warmup) ?? [];
 
@@ -66,6 +69,8 @@ export default function SetTable({
     const last = sets[sets.length - 1];
     onChange([...sets, { weight: last?.weight, reps: last?.reps, done: false }]);
   }
+
+  if (rounds) return <RoundsTable sets={sets} onChange={onChange} onSetDone={onSetDone} readOnly={readOnly} />;
 
   const cols = showWeight ? "grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_4rem_2.75rem]" : "grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_2.75rem]";
 
@@ -136,6 +141,66 @@ export default function SetTable({
               type="button"
               onClick={() => onChange(sets.slice(0, -1))}
               aria-label="Remove the last set"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+            >
+              <IconMinus size={18} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Rounds of a cardio repeat: tick each one off; rest starts after each. */
+function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps, "sets" | "onChange" | "onSetDone" | "readOnly">) {
+  function toggle(i: number) {
+    const next = !sets[i].done;
+    onChange(sets.map((s, idx) => (idx === i ? { ...s, done: next } : s)));
+    if (next) onSetDone?.(i);
+  }
+  const done = sets.filter((s) => s.done).length;
+  return (
+    <div>
+      <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400">
+        Rounds · <span className="tabular-nums">{done} of {sets.length}</span>
+      </p>
+      <div className="flex flex-col gap-1.5">
+        {sets.map((set, i) => (
+          <div
+            key={i}
+            className={`flex items-center gap-2 rounded-xl py-1 pl-3 pr-1 transition-colors ${
+              set.done ? "bg-green-600/10 dark:bg-green-500/15" : "bg-neutral-100/70 dark:bg-white/[0.03]"
+            }`}
+          >
+            <span className="flex-1 text-[15px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">Round {i + 1}</span>
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={() => toggle(i)}
+              aria-pressed={set.done}
+              aria-label={set.done ? `Round ${i + 1} done. Mark not done` : `Mark round ${i + 1} done`}
+              className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+                set.done
+                  ? "border-transparent bg-green-600 text-white dark:bg-green-500 dark:text-neutral-950"
+                  : "border-neutral-200 bg-white text-neutral-400 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-500"
+              }`}
+            >
+              <IconCheck size={18} strokeWidth={2.6} />
+            </button>
+          </div>
+        ))}
+      </div>
+      {!readOnly && (
+        <div className="mt-2 flex items-center gap-2">
+          <div className="flex-1">
+            <AddRowButton label="Add round" onClick={() => onChange([...sets, { done: false }])} />
+          </div>
+          {sets.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onChange(sets.slice(0, -1))}
+              aria-label="Remove the last round"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
             >
               <IconMinus size={18} strokeWidth={2.2} />

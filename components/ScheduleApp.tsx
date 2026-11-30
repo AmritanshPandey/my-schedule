@@ -239,7 +239,8 @@ import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
 import { decideProgression, pendingProgressionsForTask } from "@/lib/subtaskProgression";
-import FocusHost, { focusItems } from "@/components/focus/FocusHost";
+import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/FocusHost";
+import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
 import SessionDetailSheet from "@/components/session/SessionDetailSheet";
 import RunPlanSetupSheet from "@/components/session/RunPlanSetupSheet";
 import { actualFor, deletePlanSessions, sessionState } from "@/lib/sessions";
@@ -3983,6 +3984,7 @@ export default function ScheduleApp() {
             onSaveSetLog={(log) => setSchedule((prev) => upsertSetLog(prev, log))}
             suggestions={subtasksRawTask && !!subtasksRef && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksRawTask, todayISO()) : undefined}
             onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
+            focusSession={focus.state && subtasksRawTask && subtasksRef && focus.state.taskId === subtasksRawTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
             onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => focus.start({
               taskId: subtasksRawTask.id,
               day: subtasksRef.day,
@@ -4955,6 +4957,14 @@ export default function ScheduleApp() {
           />
         </div>
       )}
+      {/* Not over a task page: its own button already says "Resume". */}
+      {!showMobileTaskDetailPage && (
+        <FocusResumeDock
+          focus={focus}
+          taskTitle={runningFocusTitle(schedule, focus.state, plansById)}
+          navOffset={activeTab !== 6 ? "calc(max(20px, calc(env(safe-area-inset-bottom) + 8px)) + 80px)" : "max(20px, calc(env(safe-area-inset-bottom) + 8px))"}
+        />
+      )}
 
       {bulkImportOpen && (
         <BulkImportSheet
@@ -5164,6 +5174,7 @@ export default function ScheduleApp() {
           onSaveSetLog={(log) => setSchedule((prev) => upsertSetLog(prev, log))}
           suggestions={subtasksRawTask && !!subtasksRef && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksRawTask, todayISO()) : undefined}
           onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
+          focusSession={focus.state && subtasksRawTask && subtasksRef && focus.state.taskId === subtasksRawTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
           onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => focus.start({
             taskId: subtasksRawTask.id,
             day: subtasksRef.day,

@@ -19,6 +19,8 @@ interface SetTableProps {
   showWeight?: boolean;
   onSetDone?: (index: number) => void;
   readOnly?: boolean;
+  /** Cardio repeats: "Round n" and a tick, no figures. */
+  rounds?: boolean;
 }
 
 const fmt = (n: number | undefined) => (n == null ? '' : String(n));
@@ -31,7 +33,8 @@ function previousLabel(set: LoggedSet | undefined, unit: string, showWeight: boo
   return '–';
 }
 
-export default function SetTable({ sets, onChange, previous, weightUnit, showWeight = true, onSetDone, readOnly = false }: SetTableProps) {
+export default function SetTable({ sets, onChange, previous, weightUnit, showWeight = true, onSetDone, readOnly = false, rounds = false }: SetTableProps) {
+  if (rounds) return <RoundsTable sets={sets} onChange={onChange} onSetDone={onSetDone} readOnly={readOnly} />;
   const prevWorking = previous?.sets.filter((s) => !s.warmup) ?? [];
 
   function update(i: number, patch: Partial<LoggedSet>) {
@@ -125,6 +128,64 @@ export default function SetTable({ sets, onChange, previous, weightUnit, showWei
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Remove the last set"
+              onPress={() => onChange(sets.slice(0, -1))}
+              className="h-11 w-11 items-center justify-center rounded-xl active:bg-neutral-100 dark:active:bg-white/[0.06]"
+            >
+              <Icon icon={IconMinus} size={18} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
+            </Pressable>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Rounds of a cardio repeat: tick each off; rest starts after each. */
+function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps, 'sets' | 'onChange' | 'onSetDone' | 'readOnly'>) {
+  function toggle(i: number) {
+    const next = !sets[i].done;
+    onChange(sets.map((s, idx) => (idx === i ? { ...s, done: next } : s)));
+    if (next) onSetDone?.(i);
+  }
+  const done = sets.filter((s) => s.done).length;
+  return (
+    <View>
+      <Text className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+        Rounds · {done} of {sets.length}
+      </Text>
+      <View className="gap-1.5">
+        {sets.map((set, i) => (
+          <View
+            key={i}
+            className={`flex-row items-center gap-2 rounded-xl py-1 pl-3 pr-1 ${set.done ? 'bg-green-600/10 dark:bg-green-500/15' : 'bg-neutral-100/70 dark:bg-white/[0.03]'}`}
+          >
+            <Text className="flex-1 text-[15px] font-bold text-neutral-700 dark:text-neutral-200" style={{ fontVariant: ['tabular-nums'] }}>
+              Round {i + 1}
+            </Text>
+            <Pressable
+              disabled={readOnly}
+              onPress={() => toggle(i)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: set.done, disabled: readOnly }}
+              accessibilityLabel={`Round ${i + 1} done`}
+              className={`h-11 w-11 items-center justify-center rounded-xl border ${
+                set.done ? 'border-transparent bg-green-600 dark:bg-green-500' : 'border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.04]'
+              }`}
+            >
+              <Icon icon={IconCheck} size={18} strokeWidth={2.6} className={set.done ? 'text-white dark:text-neutral-950' : 'text-neutral-400 dark:text-neutral-500'} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      {!readOnly && (
+        <View className="mt-2 flex-row items-center gap-2">
+          <View className="flex-1">
+            <AddRowButton label="Add round" onClick={() => onChange([...sets, { done: false }])} />
+          </View>
+          {sets.length > 1 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Remove the last round"
               onPress={() => onChange(sets.slice(0, -1))}
               className="h-11 w-11 items-center justify-center rounded-xl active:bg-neutral-100 dark:active:bg-white/[0.06]"
             >

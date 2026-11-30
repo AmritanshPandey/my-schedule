@@ -1,13 +1,17 @@
 "use client";
 
+import { useEffect } from "react";
 import { allStepsDone, doneSubtaskIds, isStepsTask } from "@planr/core/lib/subtaskMode";
 import FocusMode, { type FocusFinish } from "@/components/focus/FocusMode";
+import FocusRecapView from "@/components/focus/FocusRecapView";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
-import type { DayKey, Plan, Schedule } from "@/lib/useScheduleDB";
+import type { DayKey, LoggedSet, Plan, Schedule, Task } from "@/lib/useScheduleDB";
 import type { useFocusSession } from "@/lib/useFocusSession";
-import { upsertSetLog } from "@/lib/setLogs";
+import { discardEdits } from "@/lib/focusSession";
+import { setLogId, upsertSetLog } from "@/lib/setLogs";
 import { currentTargets } from "@/lib/subtaskTargets";
 import { decideProgression, pendingProgression } from "@/lib/subtaskProgression";
+import { focusContextFields, formatFieldValue, taskFieldTemplate } from "@planr/core/lib/taskFields";
 import { todayISO } from "@/lib/dateUtils";
 import { isTrackedTask, resolveTaskState } from "@/lib/taskCompletion";
 
@@ -27,18 +31,68 @@ export function focusItems(task: { subtasks?: ScheduleEntry[]; taskType?: string
   return (task.planId ? plansById.get(task.planId)?.items : undefined) ?? [];
 }
 
+/** Write one subtask's sets for the day (an empty list removes the row). */
+export function saveSets(prev: Schedule, task: Task, items: ScheduleEntry[], subtaskId: string, dateISO: string, sets: LoggedSet[]): Schedule {
+  const entry = items.find((i) => i.id === subtaskId);
+  return upsertSetLog(prev, {
+    id: setLogId(task.id, subtaskId, dateISO),
+    taskId: task.id,
+    subtaskId,
+    dateISO,
+    weightUnit: (entry ? currentTargets(entry, task.id, prev.progressionSteps).weightUnit : undefined) ?? "kg",
+    sets,
+    completedAt: new Date().toISOString(),
+  });
+}
+
+/** The running session's task title, or null when the task is gone, untracked or already done today. */
+export function runningFocusTitle(schedule: Schedule, state: { taskId: string; day: string } | null, plansById: Map<string, Plan>): string | null {
+  if (!state) return null;
+  const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
+  if (!task || !isTrackedTask(task)) return null;
+  return resolveTaskState(task, focusItems(task, plansById).length) === "completed" ? null : task.title;
+}
+
 /**
  * Mounts focus mode for whichever task the session belongs to, and settles
  * the outcome through the shell's own completion handlers — the same guarded
  * paths task detail uses, so history and auto-complete rules stay in one place.
+ * Sets are saved as they change, so leaving, or ticking the task done
+ * elsewhere, can't lose them.
  */
 export default function FocusHost({ focus, schedule, setSchedule, plansById, onToggleSubtask, onToggleComplete }: FocusHostProps) {
-  const { state } = focus;
+  const { state, pendingDrafts, clearPendingDrafts } = focus;
+
+  // A session saved by an older build kept its sets unsaved; save them once.
+  useEffect(() => {
+    if (!pendingDrafts) return;
+    const day = state?.day as DayKey | undefined;
+    const task = day ? schedule.activities[day]?.find((t) => t.id === pendingDrafts.taskId) : undefined;
+    if (task) {
+      const items = focusItems(task, plansById);
+      setSchedule((prev) => pendingDrafts.drafts.reduce((acc, d) => saveSets(acc, task, items, d.subtaskId, pendingDrafts.dateISO, d.sets), prev));
+    }
+    clearPendingDrafts();
+  }, [pendingDrafts, clearPendingDrafts, state?.day, schedule.activities, plansById, setSchedule]);
+
+  // The task was marked done elsewhere (task page, Today row) while the session
+  // sat in the background: its sets are already saved, so just let it go.
+  const hiddenAndDone = !!state && !focus.open && !focus.recap && runningFocusTitle(schedule, state, plansById) == null;
+  useEffect(() => {
+    if (hiddenAndDone) focus.end();
+  }, [hiddenAndDone, focus]);
+
+  if (focus.recap) return <FocusRecapView title={focus.recap.title} recap={focus.recap.recap} onClose={focus.closeRecap} />;
   if (!focus.open || !state) return null;
   const day = state.day as DayKey;
   const task = schedule.activities[day]?.find((t) => t.id === state.taskId);
   if (!task || !isTrackedTask(task)) return null;
   const items = focusItems(task, plansById);
+  const category = task.categoryId ? schedule.categories?.find((c) => c.id === task.categoryId) ?? null : null;
+  const context = focusContextFields(taskFieldTemplate(task, schedule.categories), task.details).map(({ def, value }) => ({
+    label: def.label,
+    value: formatFieldValue(def, value),
+  }));
 
   /** Steps are ticked one by one — completing the block never ticks them, and a
    *  block already done today can still have more steps finished in it. */
@@ -48,10 +102,8 @@ export default function FocusHost({ focus, schedule, setSchedule, plansById, onT
     if (newlyDone.length === 0 && !taskDone && allStepsDone(task)) onToggleComplete(task.id, items.map((i) => i.id), day, state.dateISO);
   }
 
-  function handleFinish({ logs, doneStepIds }: FocusFinish) {
+  function handleFinish({ doneStepIds, recap }: FocusFinish) {
     if (!task || !state) return;
-    if (logs.length > 0) setSchedule((prev) => logs.reduce((acc, log) => upsertSetLog(acc, log), prev));
-
     const alreadyDone = doneSubtaskIds(task);
     const taskDone = resolveTaskState(task, items.length) === "completed";
     if (isStepsTask(task)) {
@@ -65,6 +117,15 @@ export default function FocusHost({ focus, schedule, setSchedule, plansById, onT
         for (const id of doneStepIds) if (!alreadyDone.includes(id)) onToggleSubtask(task.id, id, day, state.dateISO);
       }
     }
+    focus.finish(task.title, recap);
+  }
+
+  function handleDiscard() {
+    if (!task || !state) return;
+    const edits = discardEdits(state);
+    if (edits.length > 0) {
+      setSchedule((prev) => edits.reduce((acc, e) => saveSets(acc, task, items, e.subtaskId, state.dateISO, e.sets ?? []), prev));
+    }
     focus.end();
   }
 
@@ -76,10 +137,14 @@ export default function FocusHost({ focus, schedule, setSchedule, plansById, onT
       items={items}
       valuesFor={(item) => currentTargets(item, task.id, schedule.progressionSteps)}
       setLogs={schedule.setLogs}
+      category={category}
+      context={context}
       suggestionFor={(item) => (state.dateISO === todayISO() ? pendingProgression(schedule, task, item, state.dateISO) : null)}
       onDecide={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
+      onSetsChange={(subtaskId, sets) => setSchedule((prev) => saveSets(prev, task, items, subtaskId, state.dateISO, sets))}
       onHide={focus.hide}
       onFinish={handleFinish}
+      onDiscard={handleDiscard}
     />
   );
 }

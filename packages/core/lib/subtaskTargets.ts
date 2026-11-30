@@ -96,11 +96,11 @@ export function currentTargets(
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
 
 /** "3 × 10 · 60 kg" — the strength part of a label, or "" when there is none. */
-export function formatStrengthTargets(t: SubtaskTargets): string {
+export function formatStrengthTargets(t: SubtaskTargets, opts: { rounds?: boolean } = {}): string {
   const parts: string[] = [];
   if (t.sets != null && t.reps != null) parts.push(`${fmtNum(t.sets)} × ${fmtNum(t.reps)}`);
   else if (t.reps != null) parts.push(`${fmtNum(t.reps)} reps`);
-  else if (t.sets != null) parts.push(`${fmtNum(t.sets)} sets`);
+  else if (t.sets != null) parts.push(`${fmtNum(t.sets)} ${opts.rounds ? "rounds" : "sets"}`);
   if (t.weight != null) parts.push(`${fmtNum(t.weight)} ${t.weightUnit ?? "kg"}`);
   return parts.join(" · ");
 }
@@ -116,7 +116,7 @@ export interface DetailSegment {
  * free-text detail. The form moves figures it recognises out of the free text
  * into `targets` (subtaskDraft.ts), so the two never repeat each other.
  */
-export function subtaskDetailSegments(entry: ScheduleEntry, values: TargetValues = baseTargets(entry)): DetailSegment[] | null {
+export function subtaskDetailSegments(entry: ScheduleEntry, values: TargetValues = baseTargets(entry), opts: { rounds?: boolean } = {}): DetailSegment[] | null {
   const info = entry.info?.trim() || entry.note?.trim();
   const segments: DetailSegment[] = [];
   // An ingredient's or shopping item's amount leads: it's what you read first.
@@ -127,7 +127,7 @@ export function subtaskDetailSegments(entry: ScheduleEntry, values: TargetValues
   }
   if (info) segments.push({ text: info });
   if (values.minutes != null && values.minutes > 0) segments.push({ text: formatMinutes(values.minutes), isTime: true });
-  const strength = formatStrengthTargets(values);
+  const strength = formatStrengthTargets(values, opts);
   if (strength) segments.push({ text: strength });
   const free = entry.duration?.trim();
   if (free) segments.push({ text: free });
@@ -138,7 +138,7 @@ export function subtaskDetailSegments(entry: ScheduleEntry, values: TargetValues
 }
 
 /** The same pieces joined for a single-line pill. */
-export function subtaskDetailLabel(entry: ScheduleEntry, values?: TargetValues): string | null {
-  const segments = subtaskDetailSegments(entry, values);
+export function subtaskDetailLabel(entry: ScheduleEntry, values?: TargetValues, opts: { rounds?: boolean } = {}): string | null {
+  const segments = subtaskDetailSegments(entry, values, opts);
   return segments ? segments.map((s) => s.text).join(" · ") : null;
 }

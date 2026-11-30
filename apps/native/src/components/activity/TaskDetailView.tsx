@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconClockHour4, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
 import type { Plan, ProgressTracker, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
-import { filledFields, formatFieldValue, taskFieldTemplate } from '@planr/core/lib/taskFields';
+import { filledFields, formatFieldValue, isRoundsStep, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
 import { todayISO } from '@planr/core/lib/dateUtils';
 import { compareDeadline } from '@planr/core/lib/subtaskDeadline';
@@ -26,7 +26,9 @@ import ProgressionCard from './ProgressionCard';
 import type { ProgressionSuggestion } from '@planr/core/lib/subtaskProgression';
 import type { ProgressionStep, SetLog } from '@planr/core/lib/scheduleTypes';
 import { currentTargets, hasStrengthTargets } from '@planr/core/lib/subtaskTargets';
-import { setLogFor, setLogSummary } from '@planr/core/lib/setLogs';
+import { lastSessionLabel, previousSetLog, setLogFor, setLogSummary } from '@planr/core/lib/setLogs';
+import { formatClock, totalElapsedMs, type FocusState } from '@planr/core/lib/focusSession';
+import { useNowTick } from '../../lib/useFocusSession';
 
 export interface TaskDetailViewProps {
   task: Task | null;
@@ -59,6 +61,8 @@ export interface TaskDetailViewProps {
   onSaveSetLog?: (log: SetLog) => void;
   /** Open focus mode for this occurrence. Absent = no "Start focus". */
   onStartFocus?: () => void;
+  /** This occurrence's focus session, when one is running: the button says "Resume · 12:40". */
+  focusSession?: FocusState | null;
   /** End a repeating task whose steps are all done. Absent = not offered. */
   onFinishTask?: (taskId: string) => void;
   /** Carry a one-off's remaining steps to another day. Absent = not offered. */
@@ -100,6 +104,7 @@ export default function TaskDetailView({
   progressionSteps,
   onSaveSetLog,
   onStartFocus,
+  focusSession,
   onFinishTask,
   onContinue,
   suggestions,
@@ -163,6 +168,8 @@ export default function TaskDetailView({
   if (!task) return null;
 
   /** "Log sets" on rows with strength targets, plus today's logged recap. */
+  const category = task?.categoryId ? categories?.find((c) => c.id === task.categoryId) ?? null : null;
+
   function logProps(item: ScheduleEntry): { onLogSets?: () => void; logSummary?: string } {
     if (!task) return {};
     const log = setLogFor(setLogs, task.id, item.id, occurrenceISO);
@@ -170,8 +177,10 @@ export default function TaskDetailView({
     const logSummary =
       summary && summary.sets > 0
         ? `${summary.sets} ${summary.sets === 1 ? 'set' : 'sets'} logged${summary.topWeight != null ? ` · top ${summary.topWeight} ${log?.weightUnit ?? 'kg'}` : ''}`
-        : undefined;
-    const canLog = !!onSaveSetLog && !readOnly && (hasStrengthTargets(item.targets) || !!log);
+        : lastSessionLabel(previousSetLog(setLogs, task.id, item.id, occurrenceISO)) ?? undefined;
+    // Cardio rounds are ticked in focus, not logged as sets.
+    const rounds = isRoundsStep(category, currentTargets(item, task.id, progressionSteps));
+    const canLog = !!onSaveSetLog && !readOnly && !rounds && (hasStrengthTargets(item.targets) || !!log);
     return {
       onLogSets: canLog
         ? () => {
@@ -361,6 +370,7 @@ export default function TaskDetailView({
       readOnly={readOnly}
       onToggle={() => onToggleSubtask(task.id, item.id)}
       values={currentTargets(item, task.id, progressionSteps)}
+      rounds={isRoundsStep(category, currentTargets(item, task.id, progressionSteps))}
       {...logProps(item)}
     />
   );
@@ -470,7 +480,7 @@ export default function TaskDetailView({
           onPress={onStartFocus}
           icon={<Icon icon={IconPlayerPlay} size={18} strokeWidth={2.4} className={BUTTON_TEXT.primary} />}
         >
-          Start focus
+          {focusSession ? <FocusResumeLabel state={focusSession} /> : 'Start focus'}
         </Button>
       ) : null}
       {tracked && !done && (
@@ -608,4 +618,10 @@ export default function TaskDetailView({
       {logSheet}
     </View>
   );
+}
+
+/** "Resume · 12:40", ticking while the session runs. */
+function FocusResumeLabel({ state }: { state: FocusState }) {
+  const now = useNowTick(state.runningSince != null);
+  return <>Resume · {formatClock(totalElapsedMs(state, now))}</>;
 }
