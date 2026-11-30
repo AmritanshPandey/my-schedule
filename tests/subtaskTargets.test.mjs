@@ -163,3 +163,9 @@ test("the schema accepts the new subtask fields and rejects bad ones", () => {
   assert.equal(validateSchedule(schedule({ ...good, progression: { ...good.progression, threshold: 0 } })).success, false);
   assert.equal(validateSchedule(schedule({ ...good, targets: { weightUnit: "stone" } })).success, false);
 });
+
+test("a cardio repeat's set count reads as rounds", () => {
+  assert.equal(formatStrengthTargets({ sets: 6 }, { rounds: true }), "6 rounds");
+  assert.equal(formatStrengthTargets({ sets: 6 }), "6 sets");
+  assert.equal(subtaskDetailLabel({ id: "s", task: "6 × 400m", timeMinutes: 20, targets: { sets: 6 } }, undefined, { rounds: true }), "20m · 6 rounds");
+});

@@ -5,10 +5,13 @@ import {
   FOCUS_STORAGE_KEY,
   focusReducer,
   isFocusResumable,
+  migrateDrafts,
   startFocus,
   type FocusAction,
+  type FocusRecap,
   type FocusState,
 } from "@/lib/focusSession";
+import type { LoggedSet } from "@/lib/useScheduleDB";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "@/lib/safeStorage";
 import { todayISO } from "@/lib/dateUtils";
 
@@ -24,6 +27,10 @@ import { todayISO } from "@/lib/dateUtils";
 export function useFocusSession() {
   const [state, setState] = useState<FocusState | null>(null);
   const [open, setOpen] = useState(false);
+  /** The finish screen's figures, shown after the session itself is gone. */
+  const [recap, setRecap] = useState<{ title: string; recap: FocusRecap } | null>(null);
+  /** Sets an older build kept unsaved in the session; the host saves them once. */
+  const [pendingDrafts, setPendingDrafts] = useState<{ taskId: string; dateISO: string; drafts: Array<{ subtaskId: string; sets: LoggedSet[] }> } | null>(null);
 
   // Restored after mount (storage isn't readable during the server render). A
   // restored session opens straight away: the user left mid-workout.
@@ -32,7 +39,12 @@ export function useFocusSession() {
       const raw = safeGetItem(FOCUS_STORAGE_KEY);
       const parsed = raw ? (JSON.parse(raw) as FocusState) : null;
       if (isFocusResumable(parsed, todayISO())) {
-        setState(parsed);
+        const { state: migrated, drafts } = migrateDrafts(parsed);
+        if (drafts.length > 0) {
+          setPendingDrafts({ taskId: migrated.taskId, dateISO: migrated.dateISO, drafts });
+          safeSetItem(FOCUS_STORAGE_KEY, JSON.stringify(migrated));
+        }
+        setState(migrated);
         setOpen(true);
       } else if (raw) {
         safeRemoveItem(FOCUS_STORAGE_KEY);
@@ -73,6 +85,8 @@ export function useFocusSession() {
     [],
   );
 
+  /** Show the running session again. */
+  const reopen = useCallback(() => setOpen(true), []);
   /** Leave the view; the session keeps running and can be resumed. */
   const hide = useCallback(() => setOpen(false), []);
   /** Finish or abandon: forget the session. */
@@ -81,7 +95,16 @@ export function useFocusSession() {
     setOpen(false);
   }, [persist]);
 
-  return { state, open, start, dispatch, hide, end };
+  /** Forget the session and show its recap in its place. */
+  const finish = useCallback((title: string, result: FocusRecap) => {
+    persist(null);
+    setRecap({ title, recap: result });
+    setOpen(false);
+  }, [persist]);
+  const closeRecap = useCallback(() => setRecap(null), []);
+  const clearPendingDrafts = useCallback(() => setPendingDrafts(null), []);
+
+  return { state, open, start, reopen, dispatch, hide, end, finish, recap, closeRecap, pendingDrafts, clearPendingDrafts };
 }
 
 /** Re-render every second while `active`, and at once when the tab returns. */

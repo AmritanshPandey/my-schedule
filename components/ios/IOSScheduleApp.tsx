@@ -136,7 +136,8 @@ import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
 import { decideProgression, pendingProgressionsForTask } from "@/lib/subtaskProgression";
-import FocusHost, { focusItems } from "@/components/focus/FocusHost";
+import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/FocusHost";
+import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
 import SessionRow from "@/components/session/SessionRow";
 import SessionDetailSheet from "@/components/session/SessionDetailSheet";
 import LogRunSheet from "@/components/session/LogRunSheet";
@@ -1586,6 +1587,7 @@ export default function IOSScheduleApp() {
               onSaveSetLog={(log) => setSchedule((prev) => upsertSetLog(prev, log))}
               suggestions={subtasksTask && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksTask, todayISO()) : undefined}
               onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
+              focusSession={focus.state && subtasksTask && subtasksRef && focus.state.taskId === subtasksTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
               onStartFocus={subtasksTask && subtasksRef.dateISO === todayISO() ? () => focus.start({
                 taskId: subtasksTask.id,
                 day: subtasksRef.day,
@@ -2086,6 +2088,14 @@ export default function IOSScheduleApp() {
         <IOSBottomNav
           activeTab={activeTab}
           onTabChange={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+        />
+      )}
+      {/* Not over a task page or the form: the task page's own button says "Resume". */}
+      {!taskSheetOpen && !subtasksRef && (
+        <FocusResumeDock
+          focus={focus}
+          taskTitle={runningFocusTitle(schedule, focus.state, plansById)}
+          navOffset={activeTab !== 6 ? "calc(max(16px, calc(env(safe-area-inset-bottom) + 4px)) + 76px)" : "max(16px, calc(env(safe-area-inset-bottom) + 4px))"}
         />
       )}
 
