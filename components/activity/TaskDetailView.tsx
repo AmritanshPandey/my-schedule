@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { IconArrowBackUp, IconBan, IconCheck, IconChevronDown, IconClockHour4, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { IconArrowBackUp, IconBan, IconCheck, IconChevronDown, IconClockHour4, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
 import TaskChecklistItem from "@/components/activity/TaskChecklistItem";
 import TaskStatusCheckbox from "@/components/task/TaskStatusCheckbox";
@@ -167,6 +167,8 @@ export default function TaskDetailView({
   const duration = task ? formatDuration(task.startTime, task.endTime) : "";
   const barPct = done && items.length === 0 ? 100 : pct;
 
+  // Before the early return: hooks run in the same order every render.
+  const [moreOpen, setMoreOpen] = useState(false);
   if (!task) return null;
 
   const category = task.categoryId ? categories?.find((c) => c.id === task.categoryId) ?? null : null;
@@ -203,20 +205,12 @@ export default function TaskDetailView({
 
   const summary = (
     <>
+      {/* The page's one way to finish is the Done button below. */}
       {presentation === "page" && (
-        <div className="flex items-start gap-3">
-          {tracked && (
-            <TaskStatusCheckbox
-              state={state}
-              readOnly={readOnly}
-              label={done ? "Mark task not done" : "Mark task done"}
-              onClick={() => { completePrimary(); onClose(); }}
-            />
-          )}
-          <div className="min-w-0 pt-0.5">
-            <p className="truncate text-[16px] font-semibold text-neutral-500 dark:text-neutral-400">{eyebrow}</p>
-          </div>
-        </div>
+        <p className="truncate text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
+          {done ? "✓ Done · " : ""}
+          {eyebrow}
+        </p>
       )}
 
       {items.length > 0 && (
@@ -463,23 +457,49 @@ export default function TaskDetailView({
     />
   ) : null;
 
-  const snoozeButton = tracked && !done && onSnooze ? (
-    <Button variant="secondary" size="md" onClick={() => { onSnooze(task.id); onClose(); }} icon={<IconClockHour4 size={16} strokeWidth={2.2} />} className="flex-1">
-      Later today
-    </Button>
-  ) : null;
+  /** Everything rarer than Done, behind one ⋯. */
+  const moreActions: Array<{ label: string; destructive?: boolean; icon: ReactNode; run: () => void }> = [
+    ...(tracked && !done && onSnooze ? [{ label: "Later today", icon: <IconClockHour4 size={16} strokeWidth={2.2} />, run: () => onSnooze(task.id) }] : []),
+    ...(onSkip && canSkip
+      ? [{ label: skipped ? "Restore this day" : "Skip this day", icon: skipped ? <IconArrowBackUp size={16} strokeWidth={2.2} /> : <IconBan size={16} strokeWidth={2.2} />, run: () => onSkip(task.id) }]
+      : []),
+    ...(tracked && !done && onMissed ? [{ label: "Mark as missed", destructive: true, icon: <IconX size={16} strokeWidth={2.2} />, run: () => onMissed(task.id, allIds) }] : []),
+  ];
+
+  const moreMenu = moreActions.length > 0 && (
+    <div className="relative shrink-0">
+      <IconButton label="More actions" variant="secondary" size="lg" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+        <IconDots size={20} strokeWidth={2.2} />
+      </IconButton>
+      {moreOpen && (
+        <>
+          {/* Tapping anywhere else closes the menu. */}
+          <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setMoreOpen(false)} />
+          <div role="menu" className="absolute bottom-full right-0 z-50 mb-2 min-w-[200px] overflow-hidden rounded-2xl border border-neutral-200 bg-white py-1 shadow-xl dark:border-white/[0.10] dark:bg-neutral-900">
+            {moreActions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                role="menuitem"
+                onClick={() => { setMoreOpen(false); action.run(); onClose(); }}
+                className={`flex h-11 w-full items-center gap-2.5 px-4 text-left text-[15px] font-semibold hover:bg-neutral-100 dark:hover:bg-white/[0.06] ${
+                  action.destructive ? "text-rose-600 dark:text-rose-400" : "text-neutral-800 dark:text-neutral-100"
+                }`}
+              >
+                {action.icon}
+                {action.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
 
   /**
-   * One action block for BOTH presentations.
-   *
-   * These used to be two near-identical blocks, which is exactly how "Later
-   * today" ended up rendering in the sheet only: the page variant was handed
-   * `onSnooze` and silently dropped it. Sharing one block means a new action
-   * cannot reach one surface and miss the other.
-   *
-   * Ordered by outcome rather than by prominence: the single positive action,
-   * then the two ways to defer, then the negative one — quiet and last, since
-   * it is the one you least often want and can least easily undo.
+   * One action row for BOTH presentations: Done (Undo done once finished),
+   * focus, and ⋯ for the rarer actions. Done is a toggle, so once the task is
+   * finished it says so ("Undo done") instead of silently un-doing it.
    */
   const actions = readOnly ? (
     skipToggle ? (
@@ -490,55 +510,33 @@ export default function TaskDetailView({
       </p>
     )
   ) : (
-    <div className="mt-1 space-y-2">
-      {/* `onToggleComplete` is a TOGGLE, so an unconditional "Done" reversed a
-          task that was already finished and then closed on top of it — the
-          user watched their work come undone on the way back to Overview.
-          Note the Missed button below already carries a `!done` guard for
-          exactly this reason; the primary never got one.
-
-          Once complete this reports state instead of offering an action: it
-          reads "Completed", is tinted rather than solid (it is no longer a
-          call to action), and only dismisses. Undoing stays on the header
-          checkbox, which is already labelled "Mark task not done". */}
-      {/* Doing the work comes before declaring it done: focus is the ink
-          primary, Done stays the one green call to action. */}
+    <div className="mt-1 flex items-center gap-2.5">
+      {tracked ? (
+        <Button
+          variant={done ? "secondary" : "cta"}
+          className="min-w-0 flex-1"
+          onClick={() => { completePrimary(); onClose(); }}
+          icon={done ? <IconArrowBackUp size={18} strokeWidth={2.4} /> : <IconCheck size={18} strokeWidth={2.6} />}
+        >
+          {done ? "Undo done" : "Done"}
+        </Button>
+      ) : (
+        <div className="flex-1" />
+      )}
       {tracked && !done && onStartFocus && (
-        <Button variant="primary" fullWidth onClick={onStartFocus} icon={<IconPlayerPlay size={18} strokeWidth={2.4} />}>
-          {focusSession ? <FocusResumeLabel state={focusSession} /> : "Start focus"}
-        </Button>
+        // A focus session already under way says so ("Resume · 12:34");
+        // otherwise focus is the quiet ▶ beside Done.
+        focusSession ? (
+          <Button variant="secondary" className="shrink-0" onClick={onStartFocus} icon={<IconPlayerPlay size={18} strokeWidth={2.4} />}>
+            <FocusResumeLabel state={focusSession} />
+          </Button>
+        ) : (
+          <IconButton label="Start focus" variant="secondary" size="lg" onClick={onStartFocus}>
+            <IconPlayerPlay size={20} strokeWidth={2.4} />
+          </IconButton>
+        )
       )}
-      {tracked && !done && (
-        <Button variant="cta" fullWidth onClick={() => { completePrimary(); onClose(); }} icon={<IconCheck size={18} strokeWidth={2.6} />}>
-          Done
-        </Button>
-      )}
-
-      {/* One row for everything secondary. Undone, that is the two deferrals
-          ("not now"), paired so neither reads as an outcome. Done, "Later
-          today" no longer applies and "Completed" is a quiet status rather
-          than a call to action, so it takes the row beside "Skip this day"
-          instead of a full-width row of its own. Each is flex-1, so one alone
-          still fills the width. */}
-      {((tracked && done) || snoozeButton || skipToggle) && (
-        <div className="flex items-center gap-2.5">
-          {tracked && done && (
-            <Button variant="secondary" size="md" onClick={onClose} icon={<IconCheck size={16} strokeWidth={2.6} />} className="flex-1">
-              Completed
-            </Button>
-          )}
-          {snoozeButton}
-          {skipToggle}
-        </div>
-      )}
-
-      {/* `!done` guard retained: Missed on a completed task silently
-          un-completes it and strips today's history events. */}
-      {tracked && !done && onMissed && (
-        <Button variant="ghost" size="md" fullWidth onClick={() => { onMissed(task.id, allIds); onClose(); }} icon={<IconX size={16} strokeWidth={2.2} />}>
-          Mark as missed
-        </Button>
-      )}
+      {moreMenu}
     </div>
   );
 
