@@ -6,6 +6,7 @@
  * the day goes (Your day), and how the week is going (This week). Desktop
  * keeps its own review layout; these are the thumb-first versions.
  */
+import { doneBarColors } from "@/lib/doneBarColors";
 import { stepsLeftLabel } from "@/lib/subtaskModeCopy";
 import {
   IconAlertTriangle,
@@ -161,7 +162,18 @@ export function OverviewHero({
             aria-valuemax={100}
             className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.08]"
           >
-            <div className="h-full rounded-full bg-amber-600 transition-[width] duration-500 motion-reduce:transition-none dark:bg-amber-500" style={{ width: `${pct}%` }} />
+            {/* Amber while there's work left, easing into green as it gets done
+                (lib/doneBarColors.ts); the colours glide with the width. */}
+            <div
+              className="done-bar h-full rounded-full"
+              style={{
+                width: `${pct}%`,
+                ["--bar-a-l" as string]: doneBarColors(pct)[0],
+                ["--bar-b-l" as string]: doneBarColors(pct)[1],
+                ["--bar-a-d" as string]: doneBarColors(pct, true)[0],
+                ["--bar-b-d" as string]: doneBarColors(pct, true)[1],
+              }}
+            />
           </div>
           <span className="shrink-0 text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total}<span className="sr-only"> done</span>
