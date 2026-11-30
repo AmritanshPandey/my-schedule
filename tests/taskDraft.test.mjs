@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { emptyDraft, draftFromTask, draftToSave, groupsFromPerDay, perDayFromGroups } = await import("@/packages/core/lib/taskDraft/index.ts");
+const { emptyDraft, draftFromTask, draftToSave, groupsFromPerDay, perDayFromGroups, endAfterToUntil, planChips, scheduleChips, scheduleSummary, detailChips, subtaskChips, moreChips, validateDraft } = await import("@/packages/core/lib/taskDraft/index.ts");
 
 const TODAY = "2026-11-30"; // a Monday
 const plans = [{ id: "p1", title: "Strength", emoji: "barbell" }];
@@ -186,4 +186,82 @@ test("custom keeps a lone activeFrom, and empty copies fall back to today's week
   assert.equal(s.taskDraft.activeFrom, "2026-12-07");
   assert.equal(s.taskDraft.activeUntil, undefined);
   assert.deepEqual(draftFromTask(base, {}, TODAY).schedule.days, ["monday"]);
+});
+
+test("endAfterToUntil: after N respects interval", () => {
+  assert.equal(endAfterToUntil("2026-12-01", { unit: "week", interval: 2 }, ["tuesday", "thursday"], 3), "2026-12-15");
+});
+
+test("endAfterToUntil: after N daily, weekly interval 1 and monthly clamp", () => {
+  assert.equal(endAfterToUntil("2026-12-01", { unit: "day", interval: 1 }, [], 5), "2026-12-05");
+  assert.equal(endAfterToUntil("2026-12-01", { unit: "day", interval: 3 }, [], 2), "2026-12-04");
+  assert.equal(endAfterToUntil("2026-12-01", { unit: "week", interval: 1 }, ["tuesday", "thursday"], 3), "2026-12-08");
+  assert.equal(endAfterToUntil("2026-01-31", { unit: "month" }, [], 2), "2026-02-28");
+  assert.equal(endAfterToUntil("2026-01-31", { unit: "month" }, [], 3), "2026-03-31");
+  assert.equal(endAfterToUntil("2026-12-01", { unit: "day", interval: 1 }, [], 1), "2026-12-01");
+});
+
+test("repeat saves end on and after as activeUntil", () => {
+  const on = draftToSave(draftWith({ mode: "repeat", dateISO: "2026-12-01", days: ["tuesday"], end: { kind: "on", dateISO: "2027-01-05" }, slots: [slot("06:30 AM", "07:15 AM")] }), ctx);
+  assert.equal(on.taskDraft.activeUntil, "2027-01-05");
+  const after = draftToSave(draftWith({ mode: "repeat", dateISO: "2026-12-01", days: ["tuesday", "thursday"], every: { unit: "week", interval: 2 }, end: { kind: "after", count: 3 }, slots: [slot("06:30 AM", "07:15 AM")] }), ctx);
+  assert.equal(after.taskDraft.activeUntil, "2026-12-15");
+});
+
+const rangeSched = { mode: "range", dateISO: "2026-05-12", untilISO: "2026-06-12", rangeWeekdaysOn: true, days: ["tuesday", "thursday"], slots: [slot("6:30 AM", "7:15 AM"), slot("6:00 PM", "6:30 PM")] };
+
+test("scheduleChips range", () => {
+  assert.deepEqual(
+    scheduleChips(draftWith({ ...rangeSched, slots: [slot("06:30 AM", "07:15 AM")] })).map((c) => c.label),
+    ["12/05/26 – 12/06/26", "1 month", "6:30 AM – 7:15 AM", "45 min"],
+  );
+  assert.deepEqual(
+    scheduleChips(draftWith({ mode: "range", dateISO: "2026-05-12", untilISO: "2026-06-01", slots: [slot("06:30 AM", "07:15 AM")] })).map((c) => c.label)[1],
+    "3 weeks",
+  );
+  assert.equal(scheduleChips(draftWith({ mode: "once", allDay: true })).at(-1).label, "All day");
+});
+
+test("scheduleSummary range", () => {
+  assert.deepEqual(scheduleSummary(draftWith(rangeSched)), { title: "12 May – 12 Jun, 2026", line: "Every Tue, Thu · 2 time slots" });
+});
+
+test("custom summary counts groups", () => {
+  const groups = [
+    { id: "a", days: ["monday"], allDay: false, slots: [slot("06:00 AM", "07:00 AM")] },
+    { id: "b", days: ["friday"], allDay: true, slots: [] },
+  ];
+  assert.equal(scheduleSummary(draftWith({ mode: "custom", groups })).title, "2 schedule groups");
+});
+
+test("plan, subtask, detail and more chips", () => {
+  const d = draftWith({}, { planId: "p1", categoryId: "c1", subtasks: Array.from({ length: 8 }, (_, i) => ({ id: String(i), title: `s${i}` })), reminderLead: 10, streak: true, subtaskMode: "checklist" });
+  d.guessed = new Set(["plan"]);
+  const chips = planChips(d, plans, [{ id: "c1", title: "Fitness", icon: "x", color: "teal" }]);
+  assert.equal(chips[0].label, "Strength");
+  assert.equal(chips[0].guessed, true);
+  assert.deepEqual([chips[1].label, chips[1].tone, chips[1].color], ["Fitness", "category", "teal"]);
+  assert.deepEqual(subtaskChips(d).map((c) => c.label), ["8 subtasks", "Checklist"]);
+  assert.deepEqual(moreChips(d).map((c) => c.label), ["Reminder 10 min before", "Streak"]);
+  const tpl = { kind: "custom", label: "x", listLabel: "", itemLabel: "", itemFields: [], fields: ["a", "b", "c", "d", "e"].map((k) => ({ key: k, label: k.toUpperCase(), type: "text" })) };
+  const dc = detailChips({ ...d, details: { a: "1", b: "2", c: "3", d: "4", e: "5" } }, tpl).map((c) => c.label);
+  assert.equal(dc.length, 4);
+  assert.equal(dc[3], "+2");
+  assert.deepEqual(detailChips(d, null), []);
+});
+
+test("validate needs title", () => {
+  assert.deepEqual(validateDraft(draftWith({ slots: [slot("06:00 AM", "07:00 AM")] }, { title: "  " })), { ok: false, missing: "title" });
+});
+
+test("validate needs a slot unless all day", () => {
+  assert.deepEqual(validateDraft(draftWith({})), { ok: false, missing: "slots" });
+  assert.deepEqual(validateDraft(draftWith({ allDay: true })), { ok: true });
+  assert.deepEqual(validateDraft(draftWith({ mode: "repeat", days: [], slots: [slot("06:00 AM", "07:00 AM")] })), { ok: false, missing: "schedule" });
+  assert.deepEqual(validateDraft(draftWith({ mode: "custom", groups: [] })), { ok: false, missing: "schedule" });
+});
+
+test("validate rejects range end before start", () => {
+  assert.deepEqual(validateDraft(draftWith({ ...rangeSched, untilISO: "2026-05-01" })), { ok: false, missing: "range" });
+  assert.deepEqual(validateDraft(draftWith(rangeSched)), { ok: true });
 });

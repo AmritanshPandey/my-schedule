@@ -11,6 +11,7 @@ import { entryToSubtaskDraft, subtaskDraftToEntry } from "../subtaskDraft";
 import { defaultSubtaskMode, subtaskModeOf } from "../subtaskMode";
 import { getSlots } from "../taskMutations";
 import { inputToDisplayTime } from "../timeUtils";
+import { endAfterToUntil } from "./summary";
 import { groupsFromPerDay, perDayFromGroups } from "./groups";
 import type { DraftSchedule, SaveContext, TaskDraft, TaskSaveData } from "./types";
 
@@ -151,6 +152,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       // Only the week unit is stored for now; day and month arrive with the new recurrence types.
       recurrence = weeklyRule();
       if (s.end.kind === "on") activeUntil = s.end.dateISO;
+      // The day and month units are stored once their recurrence types exist.
+      else if (s.end.kind === "after" && s.every.unit === "week") activeUntil = endAfterToUntil(s.dateISO, s.every, s.days, s.end.count);
       break;
     case "range":
       recurrence = weeklyRule();
