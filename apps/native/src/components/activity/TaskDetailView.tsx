@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ActionSheetIOS, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconClockHour4, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
+import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
 import type { Plan, ProgressTracker, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import { filledFields, formatFieldValue, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
@@ -223,23 +223,13 @@ export default function TaskDetailView({
 
   const summary = (
     <>
+      {/* The page's one way to finish is the Done button below; the plan
+          sits with the time rather than on a row of its own. */}
       {presentation === 'page' && (
-        <View className="flex-row items-start gap-3">
-          {tracked && (
-            <TaskStatusCheckbox
-              state={state}
-              readOnly={readOnly}
-              label={done ? 'Mark task not done' : 'Mark task done'}
-              onClick={() => {
-                completePrimary();
-                onClose();
-              }}
-            />
-          )}
-          <View className="min-w-0 flex-1 pt-0.5">
-            <Text className="truncate text-[16px] font-semibold text-neutral-500 dark:text-neutral-400">{eyebrow}</Text>
-          </View>
-        </View>
+        <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
+          {done ? '✓ Done · ' : ''}
+          {eyebrow}
+        </Text>
       )}
 
       {items.length > 0 && (
@@ -435,21 +425,30 @@ export default function TaskDetailView({
     </>
   );
 
-  const snoozeButton =
-    tracked && !done && onSnooze ? (
-      <Button
-        variant="secondary"
-        size="md"
-        onPress={() => {
-          onSnooze(task.id);
-          onClose();
-        }}
-        icon={<Icon icon={IconClockHour4} size={16} strokeWidth={2.2} className={BUTTON_TEXT.secondary} />}
-        className="flex-1"
-      >
-        Later today
-      </Button>
-    ) : null;
+  /** Everything rarer than Done, behind one ⋯ (iOS's own action sheet). */
+  const moreActions: Array<{ label: string; destructive?: boolean; run: () => void }> = [
+    ...(tracked && !done && onSnooze ? [{ label: 'Later today', run: () => onSnooze(task.id) }] : []),
+    ...(onSkip && canSkip ? [{ label: skipped ? 'Restore this day' : 'Skip this day', run: () => onSkip(task.id) }] : []),
+    ...(tracked && !done && onMissed ? [{ label: 'Mark as missed', destructive: true, run: () => onMissed(task.id, allIds) }] : []),
+  ];
+  function openMore() {
+    const options = [...moreActions.map((a) => a.label), 'Cancel'];
+    const destructive = moreActions.findIndex((a) => a.destructive);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options, cancelButtonIndex: options.length - 1, ...(destructive >= 0 ? { destructiveButtonIndex: destructive } : {}) },
+      (index) => {
+        const action = moreActions[index];
+        if (!action) return;
+        action.run();
+        onClose();
+      },
+    );
+  }
+  const moreButton = moreActions.length ? (
+    <IconButton label="More actions" variant="secondary" size="lg" onPress={openMore}>
+      <Icon icon={IconDots} size={20} strokeWidth={2.2} className={ICON_BUTTON_TONE.secondary} />
+    </IconButton>
+  ) : null;
 
   const actions: ReactNode = readOnly ? (
     skipToggle ? (
@@ -460,68 +459,29 @@ export default function TaskDetailView({
       </View>
     )
   ) : (
-    <View className="mt-1 gap-2">
-      {/* Doing the work comes before declaring it done: focus is the ink
-          primary, Done stays the one green call to action. */}
-      {tracked && !done && onStartFocus ? (
+    // One row: Done (or Undo once done), focus, and ⋯ for the rest.
+    <View className="mt-1 flex-row items-center gap-2.5">
+      {tracked ? (
         <Button
-          variant="primary"
-          fullWidth
-          onPress={onStartFocus}
-          icon={<Icon icon={IconPlayerPlay} size={18} strokeWidth={2.4} className={BUTTON_TEXT.primary} />}
-        >
-          Start focus
-        </Button>
-      ) : null}
-      {tracked && !done && (
-        <Button
-          variant="cta"
-          fullWidth
+          variant={done ? 'secondary' : 'cta'}
+          className="min-w-0 flex-1"
           onPress={() => {
             completePrimary();
             onClose();
           }}
-          icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}
+          icon={<Icon icon={done ? IconArrowBackUp : IconCheck} size={18} strokeWidth={2.6} className={done ? BUTTON_TEXT.secondary : BUTTON_TEXT.cta} />}
         >
-          Done
+          {done ? 'Undo done' : 'Done'}
         </Button>
+      ) : (
+        <View className="flex-1" />
       )}
-
-      {/* One row for everything secondary — the deferrals, and once done the
-          quiet "Completed" status beside "Skip this day" rather than a
-          full-width row of its own. Each is flex-1, so one alone fills it. */}
-      {((tracked && done) || snoozeButton || skipToggle) && (
-        <View className="flex-row items-center gap-2.5">
-          {tracked && done && (
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onPress={onClose}
-              icon={<Icon icon={IconCheck} size={16} strokeWidth={2.6} className={BUTTON_TEXT.secondary} />}
-            >
-              Completed
-            </Button>
-          )}
-          {snoozeButton}
-          {skipToggle}
-        </View>
-      )}
-
-      {tracked && !done && onMissed && (
-        <Button
-          variant="ghost"
-          size="md"
-          fullWidth
-          onPress={() => {
-            onMissed(task.id, allIds);
-            onClose();
-          }}
-          icon={<Icon icon={IconX} size={16} strokeWidth={2.2} className={BUTTON_TEXT.ghost} />}
-        >
-          Mark as missed
-        </Button>
-      )}
+      {tracked && !done && onStartFocus ? (
+        <IconButton label="Start focus" variant="secondary" size="lg" onPress={onStartFocus}>
+          <Icon icon={IconPlayerPlay} size={20} strokeWidth={2.4} className={ICON_BUTTON_TONE.secondary} />
+        </IconButton>
+      ) : null}
+      {moreButton}
     </View>
   );
 
