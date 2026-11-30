@@ -5,6 +5,8 @@
  * components/overview/MobileOverviewCards.tsx — keep the two in step.
  */
 import { stepsLeftLabel } from '@planr/core/lib/subtaskModeCopy';
+import { doneBarColors } from '@planr/core/lib/doneBarColors';
+import { useColorScheme } from 'nativewind';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -155,6 +157,7 @@ export function OverviewHero({
   const total = next.kind === 'empty' ? 0 : next.total;
   const pct = total ? Math.round((done / total) * 100) : 0;
   const minutes = next.kind === 'task' ? taskDurationMinutes(next.task) : 0;
+  const { colorScheme } = useColorScheme();
 
   return (
     <View className={CARD}>
@@ -165,7 +168,8 @@ export function OverviewHero({
 
       {total > 0 && (
         <View className="mt-5 flex-row items-center gap-3">
-          <ProgressBar pct={pct} height={8} className="flex-1" fillClassName="bg-amber-600 dark:bg-amber-500" />
+          {/* Amber while there's work left, easing into green as it gets done. */}
+          <ProgressBar pct={pct} height={8} className="flex-1" fillGradient={doneBarColors(pct, colorScheme === 'dark')} />
           <Text accessibilityLabel={`${done} of ${total} done`} className="text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total}
           </Text>

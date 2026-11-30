@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View, type LayoutChangeEvent } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
 interface ProgressBarProps {
@@ -15,6 +16,8 @@ interface ProgressBarProps {
   trackClassName?: string;
   /** Explicit track color, for a bar on a dark or tinted surface where the default gray track would glare. */
   trackColor?: string;
+  /** A left-to-right gradient for the filled part, in place of a flat fill. */
+  fillGradient?: [string, string];
 }
 
 /**
@@ -38,6 +41,7 @@ export default function ProgressBar({
   className = '',
   trackClassName = '',
   trackColor,
+  fillGradient,
 }: ProgressBarProps) {
   const clamped = Math.max(0, Math.min(100, pct));
   const width = clamped <= 0 ? 0 : minVisible ? Math.max(clamped, 6) : clamped;
@@ -73,7 +77,18 @@ export default function ProgressBar({
           transform: [{ translateX: value.interpolate({ inputRange: [0, 100], outputRange: [-trackWidth, 0] }) }],
         }}
       >
-        <View className={`flex-1 ${rounded} ${fillColor ? '' : fillClassName}`} style={fillColor ? { backgroundColor: fillColor } : undefined} />
+        {fillGradient ? (
+          // The fill is the track's width slid left, so the visible part is its
+          // right-hand `width`%: the gradient runs across just that part.
+          <LinearGradient
+            colors={fillGradient}
+            start={{ x: Math.max(0, 1 - width / 100), y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ flex: 1 }}
+          />
+        ) : (
+          <View className={`flex-1 ${rounded} ${fillColor ? '' : fillClassName}`} style={fillColor ? { backgroundColor: fillColor } : undefined} />
+        )}
       </Animated.View>
     </View>
   );
