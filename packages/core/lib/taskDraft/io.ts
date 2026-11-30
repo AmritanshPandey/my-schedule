@@ -4,7 +4,7 @@
  */
 
 import { DAYS, dayKeyOfISO, type DayKey } from "../scheduleConstants";
-import type { Task, TaskRecurrence, TaskSlot } from "../scheduleTypes";
+import type { Plan, Task, TaskRecurrence, TaskSlot } from "../scheduleTypes";
 import { constrainTaskToPlanWindow } from "../planTaskWindow";
 import { detailsToFormValues, formValuesToDetails, taskFieldTemplate } from "../taskFields";
 import { entryToSubtaskDraft, subtaskDraftToEntry } from "../subtaskDraft";
@@ -50,11 +50,12 @@ const sameSlots = (a: TaskSlot[], b: TaskSlot[]) => JSON.stringify(a) === JSON.s
  * `weekdayCopies` holds the task's copy in each weekday bucket it lives in
  * (they share one id). Copies with differing slots load as Custom groups.
  */
-export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, Task>>, todayISO: string): TaskDraft {
+export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, Task>>, todayISO: string, plans: Plan[] = []): TaskDraft {
   const r = task.recurrence;
-  const copyDays = DAYS.filter((d) => weekdayCopies[d]);
+  const found = DAYS.filter((d) => weekdayCopies[d]);
+  const copyDays = found.length > 0 ? found : [dayKeyOfISO(todayISO)];
   const baseSlots = getSlots(task).map((s) => ({ ...s }));
-  const differs = copyDays.some((d) => !sameSlots(getSlots(weekdayCopies[d]!), baseSlots));
+  const differs = copyDays.some((d) => !sameSlots(getSlots(weekdayCopies[d] ?? task), baseSlots));
 
   const schedule: DraftSchedule = {
     mode: "repeat",
@@ -76,23 +77,26 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
   } else if (differs) {
     schedule.mode = "custom";
     schedule.groups = groupsFromPerDay(
-      Object.fromEntries(copyDays.map((d) => [d, { slots: getSlots(weekdayCopies[d]!).map((s) => ({ ...s })), allDay: false }])),
+      Object.fromEntries(copyDays.map((d) => [d, { slots: getSlots(weekdayCopies[d] ?? task).map((s) => ({ ...s })), allDay: false }])),
     );
-    if (task.activeFrom) schedule.dateISO = task.activeFrom;
-    if (task.activeUntil) schedule.untilISO = task.activeUntil;
+    schedule.startISO = task.activeFrom;
+    schedule.untilISO = task.activeUntil;
   } else if (task.activeFrom) {
     schedule.mode = "range";
     schedule.dateISO = task.activeFrom;
     schedule.untilISO = task.activeUntil;
     schedule.rangeWeekdaysOn = copyDays.length < DAYS.length;
   } else {
-    if (r?.type === "weekly") {
-      schedule.dateISO = r.anchorISO;
-      schedule.every = { unit: "week", interval: r.interval };
-    }
+    if (r?.type === "weekly") schedule.dateISO = r.anchorISO;
     if (task.activeUntil) schedule.end = { kind: "on", dateISO: task.activeUntil };
   }
 
+  if (r?.type === "weekly" && r.interval > 1) {
+    schedule.every = { unit: "week", interval: r.interval };
+    schedule.anchorISO = r.anchorISO;
+  }
+
+  const linkedPlan = plans.find((p) => p.id === task.planId);
   return {
     taskType: task.taskType ?? "task",
     title: task.title,
@@ -100,7 +104,7 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     categoryId: task.categoryId ?? "",
     schedule,
     details: detailsToFormValues(task.details),
-    subtasks: (task.subtasks ?? []).map(entryToSubtaskDraft),
+    subtasks: (task.subtasks ?? linkedPlan?.items ?? []).map(entryToSubtaskDraft),
     subtaskMode: task.subtasks?.length ? subtaskModeOf(task) : null,
     note: task.description ?? "",
     reminderLead: task.reminderLeadMinutes,
@@ -133,6 +137,11 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
   let perDaySlots: Partial<Record<DayKey, TaskSlot[]>> | undefined;
   let perDayAllDay: Partial<Record<DayKey, boolean>> | undefined;
 
+  const weeklyRule = (): TaskRecurrence | undefined =>
+    s.every.unit === "week" && s.every.interval > 1
+      ? { type: "weekly", interval: s.every.interval, anchorISO: s.anchorISO ?? s.dateISO }
+      : undefined;
+
   switch (s.mode) {
     case "once":
       recurrence = { type: "once", dateISO: s.dateISO };
@@ -140,12 +149,11 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       break;
     case "repeat":
       // Only the week unit is stored for now; day and month arrive with the new recurrence types.
-      if (s.every.unit === "week" && s.every.interval > 1) {
-        recurrence = { type: "weekly", interval: s.every.interval, anchorISO: s.dateISO };
-      }
+      recurrence = weeklyRule();
       if (s.end.kind === "on") activeUntil = s.end.dateISO;
       break;
     case "range":
+      recurrence = weeklyRule();
       activeFrom = s.dateISO;
       activeUntil = s.untilISO;
       repeatDays = s.rangeWeekdaysOn ? s.days : [...DAYS];
@@ -162,10 +170,9 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       }
       const first = perDay.days[0];
       baseSlots = first ? perDaySlots[first] ?? [] : [];
-      if (s.untilISO) {
-        activeFrom = s.dateISO;
-        activeUntil = s.untilISO;
-      }
+      recurrence = weeklyRule();
+      activeFrom = s.startISO;
+      activeUntil = s.untilISO;
       if (Object.keys(perDayAllDay).length === 0) perDayAllDay = undefined;
       break;
     }

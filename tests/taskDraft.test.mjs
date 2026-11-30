@@ -152,3 +152,38 @@ test("groupsFromPerDay merges days with equal slots (order Mon to Sun)", () => {
   assert.deepEqual(back.days, ["monday", "friday", "saturday", "sunday"]);
   assert.deepEqual(back.perDayAllDay, { monday: false, friday: false, saturday: true, sunday: false });
 });
+
+test("legacy task without its own subtasks inherits the plan's items on load", () => {
+  const task = { id: "t", title: "Read", planId: "p1", startTime: "09:00 PM", endTime: "10:00 PM" };
+  const items = [{ id: "e1", task: "Warm up" }];
+  const d = draftFromTask(task, { monday: task }, TODAY, [{ id: "p1", title: "P", emoji: "x", items }]);
+  assert.deepEqual(d.subtasks.map((x) => x.title), ["Warm up"]);
+  assert.deepEqual(draftFromTask(task, { monday: task }, TODAY).subtasks, []);
+});
+
+test("every-2-weeks survives range and custom round trips", () => {
+  const base = { id: "t", title: "Gym", planId: "p1", startTime: "06:30 AM", endTime: "07:15 AM", recurrence: { type: "weekly", interval: 2, anchorISO: "2026-11-23" } };
+  const range = { ...base, activeFrom: "2026-12-01", activeUntil: "2026-12-31" };
+  const rd = draftFromTask(range, { monday: range, friday: range }, TODAY);
+  assert.equal(rd.schedule.mode, "range");
+  const rs = draftToSave(rd, { ...ctx, taskId: "t" });
+  assert.deepEqual(rs.recurrence, base.recurrence);
+  assert.equal(rs.taskDraft.activeFrom, "2026-12-01");
+  assert.equal(rs.taskDraft.activeUntil, "2026-12-31");
+  const sat = { ...base, startTime: "08:00 AM", endTime: "09:00 AM" };
+  const cd = draftFromTask(base, { monday: base, saturday: sat }, TODAY);
+  assert.equal(cd.schedule.mode, "custom");
+  const cs = draftToSave(cd, { ...ctx, taskId: "t" });
+  assert.deepEqual(cs.recurrence, base.recurrence);
+  assert.equal(Object.keys(cs.perDaySlots).length, 2);
+});
+
+test("custom keeps a lone activeFrom, and empty copies fall back to today's weekday", () => {
+  const base = { id: "t", title: "Gym", planId: "p1", startTime: "06:30 AM", endTime: "07:15 AM", activeFrom: "2026-12-07" };
+  const sat = { ...base, startTime: "08:00 AM", endTime: "09:00 AM" };
+  const d = draftFromTask(base, { monday: base, saturday: sat }, TODAY);
+  const s = draftToSave(d, { ...ctx, taskId: "t" });
+  assert.equal(s.taskDraft.activeFrom, "2026-12-07");
+  assert.equal(s.taskDraft.activeUntil, undefined);
+  assert.deepEqual(draftFromTask(base, {}, TODAY).schedule.days, ["monday"]);
+});

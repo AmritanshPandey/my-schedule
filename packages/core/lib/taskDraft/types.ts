@@ -38,8 +38,12 @@ export interface DraftSchedule {
   mode: ScheduleMode;
   /** once: the date; repeat/range: the start/anchor. */
   dateISO: string;
-  /** Range end. */
+  /** Range end; custom: end of the active window. */
   untilISO?: string;
+  /** Custom: start of the active window (range uses dateISO). */
+  startISO?: string;
+  /** Anchor of an every-N-weeks rule; falls back to dateISO. Kept apart because a range's dateISO is its start. */
+  anchorISO?: string;
   /** Repeat (week unit) / range weekdays. */
   days: DayKey[];
   /** Range: "Repeat within range". */
