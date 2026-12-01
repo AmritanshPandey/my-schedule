@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { IconCalendarEvent, IconClipboardList, IconCopyPlus, IconDots, IconListCheck, IconListDetails, IconTrash } from "@tabler/icons-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -32,8 +32,6 @@ const SCOPE_OPTIONS = [
 export interface MainPageRows {
   plan: Chip[];
   schedule: Chip[];
-  /** Schedule chips came from the title or a guess. */
-  scheduleGuessed: boolean;
   scheduleSet: boolean;
   /** null when the category has no fields (no Details row). */
   details: Chip[] | null;
@@ -61,8 +59,9 @@ interface MainPageProps {
   /** In "This day only", what a single date can change, in place of the rows. */
   occurrenceFields?: ReactNode;
   rows: MainPageRows;
-  scheduleRowRef: RefObject<HTMLButtonElement | null>;
   onOpen: (page: SubPage) => void;
+  /** The page just popped back from: its row (or button) gets focus again. */
+  returnFocusTo?: SubPage | "addTimes" | null;
   hints?: ReactNode;
   saveLabel: string;
   canSave: boolean;
@@ -75,12 +74,20 @@ interface MainPageProps {
 }
 
 /** The sheet's first page: type, name, and one row per part of the task. */
-const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, ref) {
+export default function MainPage(p: MainPageProps) {
   const isCommitment = p.taskType === "commitment";
   const inOccurrence = p.scope?.value === "occurrence";
+  const rowRefs = useRef<Partial<Record<SubPage | "addTimes", HTMLButtonElement | null>>>({});
+  const bind = (key: SubPage | "addTimes") => (el: HTMLButtonElement | null) => {
+    rowRefs.current[key] = el;
+  };
+
+  // Back from a sub-page: focus returns to the row that opened it (WCAG 2.4.3).
+  useEffect(() => {
+    if (p.returnFocusTo) rowRefs.current[p.returnFocusTo]?.focus({ preventScroll: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div ref={ref}>
       <SheetPage
         title={p.mode === "create" ? "New task" : "Edit task"}
         leading="close"
@@ -109,7 +116,7 @@ const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, 
                 <span className="truncate">{p.saveLabel}</span>
               </Button>
               {p.onAddTimes && (
-                <Button variant="secondary" size="lg" onClick={p.onAddTimes} aria-label="Add days or times" className="w-12 shrink-0 !px-0">
+                <Button ref={bind("addTimes")} variant="secondary" size="lg" onClick={p.onAddTimes} aria-label="Add days or times" className="w-12 shrink-0 !px-0">
                   <IconCopyPlus size={20} strokeWidth={2} />
                 </Button>
               )}
@@ -167,24 +174,28 @@ const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, 
           p.occurrenceFields
         ) : (
           <div className="space-y-3">
+            {/* Commitments carry no plan or category, so no row for them. */}
+            {!isCommitment && (
+              <RowCard
+                ref={bind("plan")}
+                icon={<IconClipboardList size={22} strokeWidth={1.9} />}
+                title="Plan & category"
+                subtitle="Link to a plan and organise"
+                chips={p.rows.plan}
+                onClick={() => p.onOpen("plan")}
+              />
+            )}
             <RowCard
-              icon={<IconClipboardList size={22} strokeWidth={1.9} />}
-              title={isCommitment ? "Plan" : "Plan & category"}
-              subtitle={isCommitment ? "Link to a plan" : "Link to a plan and organise"}
-              chips={p.rows.plan}
-              onClick={() => p.onOpen("plan")}
-            />
-            <RowCard
-              ref={p.scheduleRowRef}
+              ref={bind("schedule")}
               icon={<IconCalendarEvent size={22} strokeWidth={1.9} />}
               title={p.rows.scheduleSet ? "Schedule" : "Day allocation"}
               subtitle="When should this happen"
               chips={p.rows.scheduleSet ? p.rows.schedule : []}
-              guessed={p.rows.scheduleGuessed}
               onClick={() => p.onOpen("schedule")}
             />
             {!isCommitment && p.rows.details && (
               <RowCard
+                ref={bind("details")}
                 icon={<IconListDetails size={22} strokeWidth={1.9} />}
                 title="Details"
                 subtitle="Fill in this category's fields"
@@ -194,6 +205,7 @@ const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, 
             )}
             {!isCommitment && (
               <RowCard
+                ref={bind("subtasks")}
                 icon={<IconListCheck size={22} strokeWidth={1.9} />}
                 title={p.taskType === "session" ? "Steps" : "Subtasks"}
                 subtitle={p.taskType === "session" ? "The steps of this session" : "Break it into smaller steps"}
@@ -202,6 +214,7 @@ const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, 
               />
             )}
             <RowCard
+              ref={bind("more")}
               icon={<IconDots size={22} strokeWidth={1.9} />}
               title="More"
               subtitle="Note, reminder and more"
@@ -213,8 +226,5 @@ const MainPage = forwardRef<HTMLDivElement, MainPageProps>(function MainPage(p, 
 
         {p.hints}
       </SheetPage>
-    </div>
   );
-});
-
-export default MainPage;
+}

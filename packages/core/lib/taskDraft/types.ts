@@ -105,4 +105,6 @@ export interface SaveContext {
   dayStartTime?: string;
   /** "HH:MM", the end of the waking day. */
   dayEndTime?: string;
+  /** Today's date. A repeat starting after it saves that start as `activeFrom`. */
+  todayISO?: string;
 }

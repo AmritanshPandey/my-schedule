@@ -381,3 +381,58 @@ test("non-uniform guess respects touched days; uniform guess on custom derives d
   assert.equal(u.schedule.mode, "repeat");
   assert.deepEqual(u.schedule.days, ["monday", "friday"]);
 });
+
+// ── Fix round 1 ─────────────────────────────────────────────────────────────
+
+test("repeat with a future start saves it as activeFrom; today or earlier never does", () => {
+  const base = { mode: "repeat", days: ["tuesday"], slots: [slot("06:30 AM", "07:15 AM")] };
+  const future = draftToSave(draftWith({ ...base, dateISO: "2026-12-08" }), { ...ctx, todayISO: TODAY });
+  assert.equal(future.taskDraft.activeFrom, "2026-12-08");
+  const today = draftToSave(draftWith({ ...base, dateISO: TODAY }), { ...ctx, todayISO: TODAY });
+  assert.equal(today.taskDraft.activeFrom, undefined);
+  const past = draftToSave(draftWith({ ...base, dateISO: "2026-11-01" }), { ...ctx, todayISO: TODAY });
+  assert.equal(past.taskDraft.activeFrom, undefined);
+  // Without today in the context nothing is written.
+  assert.equal(draftToSave(draftWith({ ...base, dateISO: "2026-12-08" }), ctx).taskDraft.activeFrom, undefined);
+});
+
+test("a future repeat start round-trips, and After N counts from it", () => {
+  const draft = draftWith({ mode: "repeat", dateISO: "2026-12-08", days: ["tuesday", "thursday"], end: { kind: "after", count: 4 }, slots: [slot("06:30 AM", "07:15 AM")] });
+  const save = draftToSave(draft, { ...ctx, todayISO: TODAY });
+  assert.equal(save.taskDraft.activeFrom, "2026-12-08");
+  assert.equal(save.taskDraft.activeUntil, "2026-12-17");
+  const task = { id: "t", ...save.taskDraft, activeUntil: undefined };
+  const back = draftFromTask(task, { tuesday: task, thursday: task }, TODAY, plans);
+  assert.equal(back.schedule.mode, "repeat");
+  assert.equal(back.schedule.dateISO, "2026-12-08");
+  assert.deepEqual(back.schedule.days, ["tuesday", "thursday"]);
+  // A start already passed stays a range, so an edit keeps its window.
+  const old = draftFromTask({ ...task, activeFrom: "2026-11-01" }, { tuesday: task }, TODAY, plans);
+  assert.equal(old.schedule.mode, "range");
+});
+
+test("commitments save no category, but the draft keeps it", () => {
+  const d = draftWith({ mode: "once", slots: [slot("06:30 AM", "07:15 AM")] }, { taskType: "commitment", categoryId: "c1" });
+  const save = draftToSave(d, ctx);
+  assert.equal(save.taskDraft.categoryId, undefined);
+  assert.equal(save.taskDraft.planId, "");
+  assert.equal(d.categoryId, "c1");
+  assert.equal(draftToSave({ ...d, taskType: "task" }, ctx).taskDraft.categoryId, "c1");
+});
+
+test("scheduleChips shows how a repeat ends", () => {
+  const base = { mode: "repeat", days: ["tuesday", "thursday"], slots: [slot("06:30 AM", "07:15 AM")] };
+  assert.deepEqual(scheduleChips(draftWith({ ...base, end: { kind: "after", count: 4 } })).map((c) => c.label), ["Every Tue, Thu", "4 times", "6:30 AM – 7:15 AM", "45 min"]);
+  assert.equal(scheduleChips(draftWith({ ...base, end: { kind: "on", dateISO: "2027-01-12" } }))[1].label, "Until 12 Jan");
+  assert.equal(scheduleChips(draftWith(base)).length, 3);
+});
+
+test("scheduleChips marks only guessed parts, never typed timing", () => {
+  const base = { mode: "repeat", days: ["tuesday"], slots: [slot("06:30 AM", "07:15 AM")] };
+  const typed = applyTiming(draftWith(base), { title: "Run", matched: "6:30am", startTime: "06:30 AM", endTime: "07:00 AM" }, null).draft;
+  assert.ok(scheduleChips(typed).every((c) => !c.guessed));
+  const guessedTime = scheduleChips(draftWith(base, { guessed: new Set(["time"]) }));
+  assert.deepEqual(guessedTime.map((c) => !!c.guessed), [false, true, true]);
+  const guessedDays = scheduleChips(draftWith(base, { guessed: new Set(["days"]) }));
+  assert.deepEqual(guessedDays.map((c) => !!c.guessed), [true, false, false]);
+});

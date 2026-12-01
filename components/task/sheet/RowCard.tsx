@@ -11,14 +11,12 @@ interface RowCardProps {
   /** Shown while nothing is set. */
   subtitle: string;
   chips?: Chip[];
-  /** Marks every chip as a suggestion (a time read from the title). */
-  guessed?: boolean;
   onClick: () => void;
 }
 
 /** One of the main page's rows: what it is, what's set, and a way in. */
 const RowCard = forwardRef<HTMLButtonElement, RowCardProps>(function RowCard(
-  { icon, title, subtitle, chips = [], guessed, onClick },
+  { icon, title, subtitle, chips = [], onClick },
   ref,
 ) {
   return (
@@ -34,7 +32,7 @@ const RowCard = forwardRef<HTMLButtonElement, RowCardProps>(function RowCard(
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold text-neutral-900 dark:text-white">{title}</span>
         {chips.length > 0 ? (
-          <ChipList chips={chips} guessed={guessed} />
+          <ChipList chips={chips} />
         ) : (
           <span className="mt-0.5 block text-[13px] text-neutral-600 dark:text-neutral-400">{subtitle}</span>
         )}

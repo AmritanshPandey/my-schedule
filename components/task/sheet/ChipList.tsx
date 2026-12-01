@@ -11,14 +11,13 @@ import type { Chip } from "@/lib/taskDraft";
  * colour and icon; a guessed value carries a sparkle so it reads as a
  * suggestion, not something the user set.
  */
-export default function ChipList({ chips, guessed = false }: { chips: Chip[]; guessed?: boolean }) {
+export default function ChipList({ chips }: { chips: Chip[] }) {
   if (chips.length === 0) return null;
   return (
     <ul className="mt-1.5 flex flex-wrap gap-1.5">
       {chips.map((chip, i) => {
         const accent = chip.tone === "category" && chip.color ? accentStyles(chip.color) : null;
         const Glyph = chip.tone === "category" && chip.icon ? iconGlyph(chip.icon) : null;
-        const isGuessed = guessed || chip.guessed;
         return (
           <li
             key={`${chip.label}-${i}`}
@@ -30,7 +29,7 @@ export default function ChipList({ chips, guessed = false }: { chips: Chip[]; gu
           >
             {Glyph && <Glyph size={13} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
             <span className="truncate">{chip.label}</span>
-            {isGuessed && (
+            {chip.guessed && (
               <>
                 <IconSparkles size={12} strokeWidth={2} aria-hidden="true" className="shrink-0 text-emerald-700 dark:text-emerald-300" />
                 <span className="sr-only">(suggested)</span>

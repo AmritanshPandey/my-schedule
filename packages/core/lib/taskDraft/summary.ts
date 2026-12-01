@@ -142,7 +142,9 @@ export function scheduleChips(d: TaskDraft): Chip[] {
       chips.push({ label: numericDate(s.dateISO) });
       break;
     case "repeat":
-      chips.push({ label: repeatLabel(d) });
+      chips.push({ label: repeatLabel(d), guessed: d.guessed.has("days") || undefined });
+      if (s.end.kind === "after") chips.push({ label: plural(s.end.count, "time") });
+      else if (s.end.kind === "on") chips.push({ label: `Until ${shortDate(s.end.dateISO)}` });
       break;
     case "range": {
       if (s.untilISO) {
@@ -162,9 +164,11 @@ export function scheduleChips(d: TaskDraft): Chip[] {
   if (s.allDay) {
     chips.push({ label: "All day" });
   } else if (s.slots.length > 0) {
-    chips.push({ label: s.slots.map((t) => `${formatDisplayTime(t.startTime)} – ${formatDisplayTime(t.endTime)}`).join(" · ") });
+    // Only a guess is marked; times typed in the title are the user's own.
+    const guessed = d.guessed.has("time") || undefined;
+    chips.push({ label: s.slots.map((t) => `${formatDisplayTime(t.startTime)} – ${formatDisplayTime(t.endTime)}`).join(" · "), guessed });
     const minutes = slotMinutes(s.slots);
-    if (minutes > 0) chips.push({ label: durationLabel(minutes) });
+    if (minutes > 0) chips.push({ label: durationLabel(minutes), guessed });
   }
   return chips;
 }

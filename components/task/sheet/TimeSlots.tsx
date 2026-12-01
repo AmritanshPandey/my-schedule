@@ -37,21 +37,23 @@ export default function TimeSlots({ slots, onChange, env }: { slots: DraftSlot[]
               <button
                 type="button"
                 onClick={() => setEditing(i)}
+                disabled={editing !== null}
                 aria-label={`Edit time slot ${slotRange(slot)}`}
-                className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-l-full pl-4 text-left text-[14px] font-semibold tabular-nums text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-[#008236] dark:text-neutral-100 dark:focus-visible:ring-[#2FD46E]"
+                className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-full px-4 text-left text-[14px] font-semibold tabular-nums text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-[#008236] dark:text-neutral-100 dark:focus-visible:ring-[#2FD46E]"
               >
                 <IconClock size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">{slotRange(slot)}</span>
                 {minutes !== null && <span className="shrink-0 font-medium text-neutral-600 dark:text-neutral-400">({lengthLabel(minutes)})</span>}
               </button>
-              <button
+              {/* Hidden while the editor is open: it holds a slot's index. */}
+              {editing === null && <button
                 type="button"
                 onClick={() => onChange(slots.filter((_, j) => j !== i))}
                 aria-label={`Remove time slot ${slotRange(slot)}`}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-neutral-700 hover:bg-black/[0.05] dark:text-neutral-300 dark:hover:bg-white/[0.08]"
               >
                 <IconX size={18} strokeWidth={2} />
-              </button>
+              </button>}
             </li>
           );
         })}

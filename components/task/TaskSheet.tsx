@@ -205,7 +205,12 @@ export function TaskSheet({
   const [page, setPage] = useState<Page>("main");
   const [editScope, setEditScope] = useState<"all" | "occurrence">("all");
   const titleRef = useRef<HTMLInputElement>(null);
-  const scheduleRowRef = useRef<HTMLButtonElement>(null);
+  /** The page last opened from the main page, whose row gets focus back on return. */
+  const [returnTo, setReturnTo] = useState<SubPage | "addTimes" | null>(null);
+  const openPage = (next: SubPage | "addTimes") => {
+    setReturnTo(next);
+    setPage(next);
+  };
   const defaultLead = useMemo(() => (isOpen ? getReminderSettings().leadMinutes ?? 0 : 0), [isOpen]);
 
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
@@ -271,6 +276,7 @@ export function TaskSheet({
       setDraft(d);
     }
     setPage("main");
+    setReturnTo(null);
     setEditScope("all");
     setTiming(null);
     setTimingOff(false);
@@ -296,14 +302,14 @@ export function TaskSheet({
       ...d,
       title: src.title,
       note: src.description ?? "",
-      // Per-date overrides cover a single block only.
-      schedule: { ...d.schedule, slots: [{ startTime: src.startTime, endTime: src.endTime }] },
+      // Per-date overrides cover a single block only, so the date's draft is one
+      // plain block: a Custom (per-day) task would otherwise save its groups' times.
+      schedule: { ...d.schedule, mode: "repeat", allDay: false, groups: [], slots: [{ startTime: src.startTime, endTime: src.endTime }] },
     }));
   }
 
   // ── Derived ────────────────────────────────────────────────────────────────
   const s = draft.schedule;
-  const isCommitment = draft.taskType === "commitment";
   const fieldTemplate = useMemo(() => (draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, categories) : null), [draft.categoryId, categories]);
   const showStrength = draft.taskType === "task" && showsStrengthFields(categories.find((c) => c.id === draft.categoryId));
   const selectedPlan = plans.find((p) => p.id === draft.planId) ?? null;
@@ -361,8 +367,8 @@ export function TaskSheet({
       return;
     }
     if (isOccurrenceScope) return;
-    if (!validation.ok || timeError) setPage("schedule");
-    else if (subtaskCheck.error) setPage("subtasks");
+    if (!validation.ok || timeError) openPage("schedule");
+    else if (subtaskCheck.error) openPage("subtasks");
   }
 
   // ── Builder intelligence (lib/intelligence/builderChecks.ts) ───────────────
@@ -584,7 +590,7 @@ export function TaskSheet({
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
-  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime };
+  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, todayISO: todayISOValue };
 
   function handleSave() {
     if (!canSave) return;
@@ -658,9 +664,8 @@ export function TaskSheet({
 
   // ── Rendering ──────────────────────────────────────────────────────────────
   const rows: MainPageRows = {
-    plan: planChips(draft, plans, isCommitment ? [] : categories),
+    plan: planChips(draft, plans, categories),
     schedule: scheduleChips(draft),
-    scheduleGuessed: !!timing || draft.guessed.has("time") || draft.guessed.has("days"),
     scheduleSet: s.touched,
     details: fieldTemplate && fieldTemplate.fields.length > 0 ? detailChips(draft, fieldTemplate) : null,
     subtasks: subtaskChips(draft),
@@ -755,15 +760,15 @@ export function TaskSheet({
             }
             occurrenceFields={occurrenceFields}
             rows={rows}
-            scheduleRowRef={scheduleRowRef}
-            onOpen={setPage}
+            onOpen={openPage}
+            returnFocusTo={returnTo}
             hints={<BuilderHints hints={builderHints} onAction={applyBuilderHint} />}
             saveLabel={mode === "create" ? "Create task" : isOccurrenceScope ? "Save this day" : "Save changes"}
             canSave={canSave}
             saveHint={saveHint}
             onSave={handleSave}
             onFocusMissing={focusMissing}
-            onAddTimes={mode === "edit" && !isOccurrenceScope && (onAddTimes || onMakeCopy) ? () => setPage("addTimes") : undefined}
+            onAddTimes={mode === "edit" && !isOccurrenceScope && (onAddTimes || onMakeCopy) ? () => openPage("addTimes") : undefined}
             onDelete={mode === "edit" && !isOccurrenceScope && onDelete ? () => { haptic("light"); onDelete(); } : undefined}
             onClose={onClose}
           />

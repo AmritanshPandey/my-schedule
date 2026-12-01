@@ -26,18 +26,16 @@ interface PlanCategoryPageProps {
 }
 
 /**
- * Plan dropdown (with "No plan") and the category grid, plus "+ New". A
- * commitment carries no identity, so it gets the plan alone. Works on a
- * local copy until Save.
+ * Plan dropdown (with "No plan") and the category grid, plus "+ New". Works
+ * on a local copy until Save. Commitments carry no identity and never open it.
  */
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
   const [planId, setPlanId] = useState(draft.planId);
   const [categoryId, setCategoryId] = useState(draft.categoryId);
-  const isCommitment = draft.taskType === "commitment";
 
   return (
     <SheetPage
-      title={isCommitment ? "Plan" : "Plan & category"}
+      title="Plan & category"
       leading="back"
       onLeading={onBack}
       presentation={presentation}
@@ -65,8 +63,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
         </div>
       </div>
 
-      {!isCommitment && (
-        <div>
+      <div>
           <PageLabel id="task-category-label">Category</PageLabel>
           <div role="group" aria-labelledby="task-category-label" className="grid grid-cols-3 gap-2.5">
             {categories.map((c) => {
@@ -92,8 +89,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
             </button>
           </div>
           {/* The Type pills under a grouped category arrive with category groups. */}
-        </div>
-      )}
+      </div>
     </SheetPage>
   );
 }

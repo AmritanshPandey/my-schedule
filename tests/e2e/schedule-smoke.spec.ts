@@ -293,21 +293,29 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
     await page.getByText("New task").first().click();
   }
 
-  const title = page.getByLabel("Task title");
+  // The task sheet is a page stack: name and rows on the main page, each row a sub-page.
+  const sheet = page.getByRole("dialog").last();
+  const title = sheet.getByRole("textbox", { name: "Task name" });
   await expect(title).toBeVisible();
   await title.fill("Playwright text input check");
 
-  const note = page.getByLabel("Task note");
+  await sheet.getByRole("button", { name: /^More/ }).click();
+  const note = sheet.getByLabel("Task note");
   await note.fill("Line one");
   await note.press("Enter");
   await note.type("Line two");
   await expect(note).toHaveValue("Line one\nLine two");
+  await sheet.getByRole("button", { name: "Done" }).click();
 
-  // The repeat picker is a SegmentedControl radiogroup.
-  await page.getByRole("radio", { name: "One-off" }).click();
-  await pickDate(page, "One-off task date", 26);
+  // Day allocation: Once / Repeat / Range / Custom is a SegmentedControl radiogroup.
+  await sheet.getByRole("button", { name: /^Day allocation/ }).click();
+  await sheet.getByRole("radio", { name: "Once" }).click();
+  await pickDate(page, "Date", 26);
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: /^Schedule/ })).toBeVisible();
 
-  await page.getByRole("button", { name: /Add subtask|Add step/ }).click();
+  await sheet.getByRole("button", { name: /^Subtasks/ }).click();
+  await sheet.getByRole("button", { name: /Add subtask|Add step/ }).click();
   await page.getByLabel("Subtask name").first().fill("Prepare input states");
   await page.getByLabel("Subtask time (minutes or hours)").first().fill("10m");
   await page.getByLabel("Subtask detail").first().fill("3x10");
@@ -318,6 +326,8 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await expectVisibleControlsInsideViewport(page, isMobile ? undefined : page.getByRole("dialog").last());
   await expectNoBannedVisualEffects(page);
 
+  // Back to the main page, then close the sheet.
+  await sheet.getByRole("button", { name: "Done" }).click();
   if (!isMobile) {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();

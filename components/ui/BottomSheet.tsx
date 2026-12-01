@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { stopTextEditKeyPropagation } from "@/lib/keyboardEvents";
 
 interface BottomSheetProps {
@@ -37,6 +37,7 @@ export default function BottomSheet({
   const [isDesktop, setIsDesktop] = useState(false);
   const [viewportFrame, setViewportFrame] = useState({ height: 0, offsetTop: 0 });
   const panelRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -119,31 +120,33 @@ export default function BottomSheet({
       {open && (
         isDesktop ? (
           /* ── Desktop: centered modal ──────────────────────────────────────── */
+          // Backdrop and panel share one fade, so the panel's content never shows
+          // over the page before its own surface and the scrim do.
           <m.div
             key="desktop-modal"
             className="fixed inset-0 z-50 flex items-center justify-center p-8"
             role="dialog"
             aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.16 }}
           >
             {/* Backdrop — frosted so the modal reads as a floating layer */}
-            <m.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
+            <div
               className={`absolute inset-0 ${backdropClassName ?? "bg-black/35 backdrop-blur-md"}`}
               onClick={onClose}
               aria-hidden="true"
               data-glass
             />
 
-            {/* Modal panel */}
+            {/* Modal panel: opaque throughout; only its scale moves. */}
             <m.div
               ref={panelRef}
               onKeyDown={stopTextEditKeyPropagation}
-              initial={{ opacity: 0, scale: 0.97, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              initial={reduceMotion ? false : { scale: 0.97, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { scale: 0.97, y: 10 }}
               transition={DESKTOP_EASE}
               data-glass
               className={`relative w-full ${desktopWidth} overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-neutral-200/80 bg-white shadow-2xl shadow-black/10 outline-none dark:border-white/[0.08] dark:bg-neutral-900 dark:shadow-black/40 ${className}`}

@@ -82,6 +82,10 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     );
     schedule.startISO = task.activeFrom;
     schedule.untilISO = task.activeUntil;
+  } else if (task.activeFrom && !task.activeUntil && task.activeFrom > todayISO) {
+    // A repeat that starts later (saved from Repeat's "Starts"). A start already
+    // passed stays a range, so saving never drops the window it set.
+    schedule.dateISO = task.activeFrom;
   } else if (task.activeFrom) {
     schedule.mode = "range";
     schedule.dateISO = task.activeFrom;
@@ -151,6 +155,9 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     case "repeat":
       // Only the week unit is stored for now; day and month arrive with the new recurrence types.
       recurrence = weeklyRule();
+      // A start in the future holds the task back until then. Today or earlier
+      // is never written: on an edit it would hide the task's past.
+      if (ctx.todayISO && s.dateISO > ctx.todayISO) activeFrom = s.dateISO;
       if (s.end.kind === "on") activeUntil = s.end.dateISO;
       // The day and month units are stored once their recurrence types exist.
       else if (s.end.kind === "after" && s.every.unit === "week") activeUntil = endAfterToUntil(s.dateISO, s.every, s.days, s.end.count);
@@ -195,7 +202,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     startTime: primary.startTime,
     endTime: primary.endTime,
     slots: baseSlots.length > 1 ? baseSlots : undefined,
-    categoryId: draft.categoryId || undefined,
+    // Commitments carry no identity. The draft keeps its category, so switching back restores it.
+    categoryId: isCommitment ? undefined : draft.categoryId || undefined,
     planId: isCommitment ? "" : selectedPlan?.id ?? draft.planId,
     taskType: draft.taskType,
     // An edit persists an empty list explicitly, so it overrides any plan-template fallback.

@@ -55,12 +55,15 @@ interface SheetPageProps {
 /** One page: a round close/back button, a centred title, the body and a pinned footer. */
 export function SheetPage({ title, leading, onLeading, children, footer, presentation = "sheet" }: SheetPageProps) {
   const headerRef = useRef<HTMLDivElement>(null);
-  // A new page starts at its top, not wherever the last one was scrolled to.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // A new page starts at its top, not wherever the last one was scrolled to,
+  // and a pushed page takes focus on its heading (WCAG 2.4.3).
   useEffect(() => {
     let el = headerRef.current?.parentElement ?? null;
     while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
     el?.scrollTo({ top: 0 });
-  }, []);
+    if (leading === "back") headingRef.current?.focus({ preventScroll: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPage = presentation === "page";
   return (
@@ -80,7 +83,7 @@ export function SheetPage({ title, leading, onLeading, children, footer, present
         >
           {leading === "close" ? <IconX size={20} strokeWidth={2} /> : <IconArrowLeft size={20} strokeWidth={2} />}
         </IconButton>
-        <h2 className="px-14 text-center text-[17px] font-bold text-neutral-900 dark:text-white">{title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="px-14 text-center outline-none text-[17px] font-bold text-neutral-900 dark:text-white">{title}</h2>
       </div>
 
       <div className="mt-3 space-y-6">{children}</div>
