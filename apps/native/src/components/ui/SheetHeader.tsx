@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconArrowLeft, IconX } from '@tabler/icons-react-native';
+import { IconChevronLeft, IconX } from '@tabler/icons-react-native';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import type { ComponentRef, Ref } from 'react';
@@ -29,7 +29,7 @@ interface SheetHeaderProps {
  * 26+ the buttons are liquid glass.
  */
 export default function SheetHeader({ eyebrow, title, onClose, right, className = '', leading = 'close', headingRef }: SheetHeaderProps) {
-  const LeadingIcon = leading === 'back' ? IconArrowLeft : IconX;
+  const LeadingIcon = leading === 'back' ? IconChevronLeft : IconX;
   // Wide enough for the close button, or for right-side actions when there are any.
   const side = right ? 'w-[88px]' : 'w-12';
   const slot = useContext(SheetHeaderSlotContext);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { IconArrowLeft, IconX } from "@tabler/icons-react";
+import { IconChevronLeft, IconX } from "@tabler/icons-react";
 import IconButton from "@/components/ui/IconButton";
 
 /**
@@ -86,7 +86,7 @@ export function SheetPage({ title, leading, onLeading, children, footer, present
           onClick={onLeading}
           className={`absolute ${isPage ? "left-5" : "left-0"}`}
         >
-          {leading === "close" ? <IconX size={20} strokeWidth={2} /> : <IconArrowLeft size={20} strokeWidth={2} />}
+          {leading === "close" ? <IconX size={20} strokeWidth={2} /> : <IconChevronLeft size={22} strokeWidth={2} />}
         </IconButton>
         <h2 ref={headingRef} tabIndex={-1} className="px-14 text-center outline-none text-[17px] font-bold text-neutral-900 dark:text-white">{title}</h2>
       </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
-  IconArrowLeft,
+  IconChevronLeft,
   IconRefresh,
   IconSparkles,
   IconX,
@@ -512,7 +512,7 @@ export default function AIPlanCreatorSheet({
         {/* Header with back arrow */}
         <div className="flex items-center gap-2">
           <IconButton label="Back" variant="ghost" size="sm" onClick={() => setStep("input")}>
-            <IconArrowLeft size={18} strokeWidth={2} />
+            <IconChevronLeft size={20} strokeWidth={2} />
           </IconButton>
           <div className="flex-1">
             <p className={typography.eyebrow}>Review plan</p>
