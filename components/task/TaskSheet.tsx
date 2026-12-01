@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
-import { parseGeneratedSubtasks } from "@/lib/aiActions";
-import AIActionSheet, { type ResultItem } from "@/components/ai/AIActionSheet";
 import { useAIActions } from "@/lib/ai/useAIActions";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useAIEnabled } from "@/lib/ai/useAIEnabled";
@@ -24,14 +22,14 @@ import { mergeCandidates, findMergePartner } from "@/lib/taskMerge";
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO } from "@/lib/scheduleConstants";
 import { localISODate } from "@/lib/dateUtils";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
-import { newTimesForTask, uid } from "@/lib/taskMutations";
+import { newTimesForTask } from "@/lib/taskMutations";
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from "@/lib/timeUtils";
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from "@/lib/taskTiming";
 import { findMatchingBlock, guessTaskDefaults } from "@/lib/taskGuess";
-import { detailsDurationMinutes, formValuesToDetails, showsStrengthFields, taskFieldTemplate } from "@/lib/taskFields";
+import { detailsDurationMinutes, formValuesToDetails, showsStrengthFields, taskFieldTemplate, type TaskFieldTemplate } from "@/lib/taskFields";
 import { resolveOccurrence } from "@/lib/taskOccurrence";
 import { subtaskDraftToEntry, type SubtaskDraft } from "@/lib/subtaskDraft";
-import { defaultSubtaskMode, withoutMark } from "@/lib/subtaskMode";
+import { withoutMark } from "@/lib/subtaskMode";
 import { validateTaskSlots } from "@/lib/scheduleRules";
 import { buildTaskReviewContext, reviewTaskDraft, type BuilderHint } from "@/lib/intelligence/builderChecks";
 import {
@@ -52,15 +50,15 @@ import {
   type TaskDraft,
   type TaskSaveData,
 } from "@/lib/taskDraft";
-import TaskDetailsFields from "./TaskDetailsFields";
 import TimingChip from "./TimingChip";
 import ExistingBlockOffer from "./ExistingBlockOffer";
-import { SheetPage, SheetPager } from "./sheet/SheetPager";
+import { SheetPager } from "./sheet/SheetPager";
 import MainPage, { type MainPageRows, type SubPage } from "./sheet/MainPage";
 import PlanCategoryPage from "./sheet/PlanCategoryPage";
 import DayAllocationPage, { type DayAllocationEnv } from "./sheet/DayAllocationPage";
-import SubtasksPanel, { subtaskTimeCheck } from "./sheet/SubtasksPanel";
-import MorePanel from "./sheet/MorePanel";
+import DetailsPage from "./sheet/DetailsPage";
+import SubtasksPage, { subtaskTimeCheck } from "./sheet/SubtasksPage";
+import MorePage from "./sheet/MorePage";
 import AddTimesPage from "./sheet/AddTimesPage";
 import { nextDateOn, slotMinutes } from "./sheet/slots";
 
@@ -126,11 +124,11 @@ export interface TaskSheetProps {
   /** Dissolve this task's merge pair (both sides). */
   onUnmergeTask?: (taskId: string) => void;
   presentation?: "sheet" | "page";
+  /** Open an edit on this sub-page (the task page's "Add details"). */
+  initialPage?: "details";
 }
 
 type Page = "main" | SubPage | "addTimes";
-
-const SUB_PAGE_TITLE: Record<"details" | "subtasks" | "more", string> = { details: "Details", subtasks: "Subtasks", more: "More" };
 
 /** Free time on today starts from now; any other day, from its start. */
 function slotSearchFrom(dateISO: string) {
@@ -156,6 +154,18 @@ const without = (set: TaskDraft["guessed"], ...fields: Parameters<TaskDraft["gue
   for (const f of fields) next.delete(f);
   return next;
 };
+
+/** A duration field (study, prep + cook…) also sets a one-block task's end from its start. */
+function withDetailsDuration(d: TaskDraft, template: TaskFieldTemplate | null): TaskDraft {
+  if (!template) return d;
+  const total = detailsDurationMinutes(template, formValuesToDetails(template, d.details));
+  const sch = d.schedule;
+  if (!total || sch.mode === "custom" || sch.slots.length !== 1) return d;
+  const start = parseTimeToMinutes(sch.slots[0].startTime);
+  if (start === null) return d;
+  const endTime = inputToDisplayTime(minutesToInputTime((start + total) % 1440));
+  return { ...d, schedule: { ...sch, slots: [{ ...sch.slots[0], endTime }] } };
+}
 
 export function TaskSheet({
   mode,
@@ -186,6 +196,7 @@ export function TaskSheet({
   onMergeTask,
   onUnmergeTask,
   presentation = "sheet",
+  initialPage,
 }: TaskSheetProps) {
   // ── AI ────────────────────────────────────────────────────────────────────
   const ai = useAIActions();
@@ -194,7 +205,6 @@ export function TaskSheet({
   const keepBackdropLight = mode === "create" && (!!initialStartTime || !!initialEndTime);
   // Hidden where the on-device model can't run (iOS Safari / the PWA).
   const canExpand = aiEnabled && !isGuest && ai.available;
-  const [expandSheetOpen, setExpandSheetOpen] = useState(false);
 
   // ── Draft and pages ─────────────────────────────────────────────────────────
   const isCreate = mode === "create";
@@ -216,7 +226,8 @@ export function TaskSheet({
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
   /** Picks a category created from the Plan & category page on that page. */
   const selectNewCategoryRef = useRef<((id: string) => void) | null>(null);
-  const [copySubtaskId, setCopySubtaskId] = useState<string | null>(null);
+  /** The subtask being copied into other tasks (a snapshot: the page it came from may hold unsaved ones). */
+  const [copySubtask, setCopySubtask] = useState<SubtaskDraft | null>(null);
   const [copyTargetIds, setCopyTargetIds] = useState<string[]>([]);
 
   // ── Smart fill (create only): times typed in the title, guesses, the offer ──
@@ -275,8 +286,10 @@ export function TaskSheet({
       if (initialPlanId) touchedRef.current.add("plan");
       setDraft(d);
     }
-    setPage("main");
-    setReturnTo(null);
+    // "Add details" on the task page lands on that page; Back goes to the main page.
+    const startOn = mode === "edit" && initialPage === "details" ? initialPage : null;
+    setPage(startOn ?? "main");
+    setReturnTo(startOn);
     setEditScope("all");
     setTiming(null);
     setTimingOff(false);
@@ -313,7 +326,6 @@ export function TaskSheet({
   const fieldTemplate = useMemo(() => (draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, categories) : null), [draft.categoryId, categories]);
   const showStrength = draft.taskType === "task" && showsStrengthFields(categories.find((c) => c.id === draft.categoryId));
   const selectedPlan = plans.find((p) => p.id === draft.planId) ?? null;
-  const subtaskMode = draft.subtaskMode ?? defaultSubtaskMode(s.mode === "once");
 
   const allottedMinutes = useMemo(() => {
     if (s.mode === "custom" || s.allDay) return null;
@@ -568,25 +580,27 @@ export function TaskSheet({
     setDraft((d) => ({ ...d, taskType }));
   }
 
-  function setSubtasks(subtasks: SubtaskDraft[]) {
-    markTouched("list");
-    setDraft((d) => ({ ...d, subtasks, guessed: without(d.guessed, "list") }));
+  function commitDetails(next: TaskDraft) {
+    const durationChanged =
+      !!fieldTemplate && fieldTemplate.fields.some((f) => f.role === "duration" && (next.details[f.key] ?? "") !== (draft.details[f.key] ?? ""));
+    setDraft(durationChanged ? withDetailsDuration(next, fieldTemplate) : next);
+    setPage("main");
   }
 
-  /** A duration field (study, prep + cook…) also sets a one-block task's end from its start. */
-  function handleDetailChange(key: string, value: string) {
-    setDraft((d) => {
-      const details = { ...d.details, [key]: value };
-      const next = { ...d, details };
-      if (!fieldTemplate?.fields.some((f) => f.key === key && f.role === "duration")) return next;
-      const total = detailsDurationMinutes(fieldTemplate, formValuesToDetails(fieldTemplate, details));
-      const sch = d.schedule;
-      if (!total || sch.mode === "custom" || sch.slots.length !== 1) return next;
-      const start = parseTimeToMinutes(sch.slots[0].startTime);
-      if (start === null) return next;
-      const endTime = inputToDisplayTime(minutesToInputTime((start + total) % 1440));
-      return { ...next, schedule: { ...sch, slots: [{ ...sch.slots[0], endTime }] } };
-    });
+  function commitSubtasks(next: TaskDraft, listChanged: boolean) {
+    if (listChanged) {
+      markTouched("list");
+      setDraft({ ...next, guessed: without(next.guessed, "list") });
+    } else {
+      setDraft(next);
+    }
+    setPage("main");
+  }
+
+  function commitMore(next: TaskDraft) {
+    if (next.note !== draft.note) markTouched("note");
+    setDraft(next);
+    setPage("main");
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
@@ -641,10 +655,9 @@ export function TaskSheet({
   }, [activities, task?.id]);
 
   function confirmCopyToTask() {
-    if (!copySubtaskId || !onCopySubtaskToTasks || copyTargetIds.length === 0) return;
-    const sub = draft.subtasks.find((x) => x.id === copySubtaskId);
-    if (sub && sub.title.trim()) onCopySubtaskToTasks(subtaskDraftToEntry(sub), copyTargetIds);
-    setCopySubtaskId(null);
+    if (!copySubtask || !onCopySubtaskToTasks || copyTargetIds.length === 0) return;
+    if (copySubtask.title.trim()) onCopySubtaskToTasks(subtaskDraftToEntry(copySubtask), copyTargetIds);
+    setCopySubtask(null);
     setCopyTargetIds([]);
   }
 
@@ -707,22 +720,6 @@ export function TaskSheet({
   );
 
   const back = () => setPage("main");
-  const doneFooter = <Button size="lg" fullWidth onClick={back}>Done</Button>;
-
-  // Details, Subtasks and More keep the sheet's existing controls on their own
-  // pages (editing the draft directly) until Task 5 redesigns them.
-  const legacyPage = (key: "details" | "subtasks" | "more", body: React.ReactNode) => (
-    <SheetPage
-      title={key === "subtasks" ? (draft.taskType === "session" ? "Steps" : fieldTemplate?.listLabel ?? "Subtasks") : SUB_PAGE_TITLE[key]}
-      leading="back"
-      onLeading={back}
-      presentation={presentation}
-      footer={doneFooter}
-    >
-      {body}
-    </SheetPage>
-  );
-
   const sheetContent = (
     <>
       <SheetPager pageKey={page} depth={page === "main" ? 0 : 1}>
@@ -785,59 +782,48 @@ export function TaskSheet({
           />
         )}
         {page === "schedule" && <DayAllocationPage draft={draft} env={dayEnv} onCommit={commitSchedule} onBack={back} presentation={presentation} />}
-        {page === "details" &&
-          legacyPage(
-            "details",
-            fieldTemplate && (
-              <TaskDetailsFields
-                template={fieldTemplate}
-                values={draft.details}
-                onChange={handleDetailChange}
-                trackers={trackers.filter((t) => !selectedPlan || t.planId === selectedPlan.id)}
-              />
-            ),
-          )}
-        {page === "subtasks" &&
-          legacyPage(
-            "subtasks",
-            <SubtasksPanel
-              subtasks={draft.subtasks}
-              onChange={setSubtasks}
-              onTouched={() => markTouched("list")}
-              taskType={draft.taskType}
-              fieldTemplate={fieldTemplate}
-              showStrength={showStrength}
-              mode={subtaskMode}
-              onModeChange={(next) => setDraft((d) => ({ ...d, subtaskMode: next }))}
-              stepBuffer={draft.stepBuffer}
-              onStepBufferChange={(stepBuffer) => setDraft((d) => ({ ...d, stepBuffer }))}
-              allottedMinutes={allottedMinutes}
-              onExpand={canExpand && draft.title.trim() ? () => setExpandSheetOpen(true) : undefined}
-              onCopyToTask={onCopySubtaskToTasks && copyCandidates.length > 0 ? (id) => { setCopySubtaskId(id); setCopyTargetIds([]); } : undefined}
-            />,
-          )}
-        {page === "more" &&
-          legacyPage(
-            "more",
-            <MorePanel
-              note={draft.note}
-              onNoteChange={(note) => { markTouched("note"); setDraft((d) => ({ ...d, note })); }}
-              onNoteSubmit={back}
-              reminderLead={draft.reminderLead}
-              defaultLead={defaultLead}
-              onReminderChange={(reminderLead) => setDraft((d) => ({ ...d, reminderLead }))}
-              merge={
-                task && (onMergeTask || onUnmergeTask)
-                  ? {
-                      partner: mergePartner,
-                      candidates: mergeCandidateTasks,
-                      onMerge: onMergeTask ? (partnerId) => onMergeTask(task.id, partnerId) : undefined,
-                      onUnmerge: onUnmergeTask ? () => onUnmergeTask(task.id) : undefined,
-                    }
-                  : undefined
-              }
-            />,
-          )}
+        {page === "details" && fieldTemplate && (
+          <DetailsPage
+            draft={draft}
+            template={fieldTemplate}
+            trackers={trackers.filter((t) => !selectedPlan || t.planId === selectedPlan.id)}
+            onCommit={commitDetails}
+            onBack={back}
+            presentation={presentation}
+          />
+        )}
+        {page === "subtasks" && (
+          <SubtasksPage
+            draft={draft}
+            fieldTemplate={fieldTemplate}
+            showStrength={showStrength}
+            allottedMinutes={allottedMinutes}
+            expand={canExpand && draft.title.trim() ? { contextLabel: draft.title.trim(), stream: subtaskStream } : undefined}
+            onCopyToTask={onCopySubtaskToTasks && copyCandidates.length > 0 ? (sub) => { setCopySubtask(sub); setCopyTargetIds([]); } : undefined}
+            onCommit={commitSubtasks}
+            onBack={back}
+            presentation={presentation}
+          />
+        )}
+        {page === "more" && (
+          <MorePage
+            draft={draft}
+            defaultLead={defaultLead}
+            merge={
+              task && (onMergeTask || onUnmergeTask)
+                ? {
+                    partner: mergePartner,
+                    candidates: mergeCandidateTasks,
+                    onMerge: onMergeTask ? (partnerId) => onMergeTask(task.id, partnerId) : undefined,
+                    onUnmerge: onUnmergeTask ? () => onUnmergeTask(task.id) : undefined,
+                  }
+                : undefined
+            }
+            onCommit={commitMore}
+            onBack={back}
+            presentation={presentation}
+          />
+        )}
         {page === "addTimes" && (
           <AddTimesPage
             taskName={draft.title.trim()}
@@ -850,22 +836,6 @@ export function TaskSheet({
         )}
       </SheetPager>
 
-      {canExpand && (
-        <AIActionSheet
-          open={expandSheetOpen}
-          onClose={() => setExpandSheetOpen(false)}
-          title="Expand task"
-          contextLabel={draft.title.trim() || undefined}
-          inputPlaceholder="Any specific focus? e.g. beginner-friendly, step-by-step breakdown…"
-          quickPicks={["Step-by-step", "Be specific", "Include timing", "Keep it simple", "Practical steps"]}
-          ctaLabel="Build steps"
-          resultSingular="step"
-          resultPlural="steps"
-          onGenerate={subtaskStream}
-          onParseResults={(raw: string): ResultItem[] => parseGeneratedSubtasks(raw).map((x, i) => ({ id: String(i), label: x }))}
-          onAdd={(items: ResultItem[]) => setSubtasks([...draftRef.current.subtasks, ...items.map((r) => ({ id: uid(), title: r.label, info: "", duration: "" }))])}
-        />
-      )}
     </>
   );
 
@@ -886,9 +856,9 @@ export function TaskSheet({
 
   // Copy-a-subtask-into-other-tasks picker, layered over the form.
   const copySubtaskSheet = (
-    <BottomSheet open={copySubtaskId !== null} onClose={() => setCopySubtaskId(null)}>
+    <BottomSheet open={copySubtask !== null} onClose={() => setCopySubtask(null)}>
       <div className="flex flex-col px-5 pb-6 pt-4">
-        <SheetHeader eyebrow="Copy subtask" title="Add to other tasks" onClose={() => setCopySubtaskId(null)} />
+        <SheetHeader eyebrow="Copy subtask" title="Add to other tasks" onClose={() => setCopySubtask(null)} />
         <p className="mb-3 mt-3 text-[13px] text-neutral-600 dark:text-neutral-400">Pick the tasks that should also get this subtask.</p>
         <div className="mb-5 max-h-[46vh] space-y-2 overflow-y-auto">
           {copyCandidates.length === 0 ? (

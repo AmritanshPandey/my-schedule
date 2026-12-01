@@ -305,7 +305,7 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await note.press("Enter");
   await note.type("Line two");
   await expect(note).toHaveValue("Line one\nLine two");
-  await sheet.getByRole("button", { name: "Done" }).click();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
 
   // Day allocation: Once / Repeat / Range / Custom is a SegmentedControl radiogroup.
   await sheet.getByRole("button", { name: /^Day allocation/ }).click();
@@ -326,8 +326,8 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await expectVisibleControlsInsideViewport(page, isMobile ? undefined : page.getByRole("dialog").last());
   await expectNoBannedVisualEffects(page);
 
-  // Back to the main page, then close the sheet.
-  await sheet.getByRole("button", { name: "Done" }).click();
+  // Save the page to go back to the main page, then close the sheet.
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
   if (!isMobile) {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();

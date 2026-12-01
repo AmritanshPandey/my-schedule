@@ -15,9 +15,14 @@ export function SheetPager({ pageKey, depth, children }: { pageKey: string; dept
   const reduce = useReducedMotion();
   const lastDepth = useRef(depth);
   const direction = depth >= lastDepth.current ? 1 : -1;
+  // The first page is simply there when the sheet opens: only later pages animate in.
+  const opening = useRef(true);
   useEffect(() => {
     lastDepth.current = depth;
   }, [depth]);
+  useEffect(() => {
+    opening.current = false;
+  }, []);
 
   const offset = reduce ? 0 : 32;
   return (
@@ -30,7 +35,7 @@ export function SheetPager({ pageKey, depth, children }: { pageKey: string; dept
           center: { opacity: 1, x: 0 },
           exit: (dir: number) => ({ opacity: reduce ? 1 : 0, x: -dir * offset }),
         }}
-        initial="enter"
+        initial={opening.current ? false : "enter"}
         animate="center"
         exit="exit"
         transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }}

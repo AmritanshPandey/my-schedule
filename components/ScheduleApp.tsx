@@ -909,6 +909,7 @@ export default function ScheduleApp() {
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   // The specific date the edit sheet was opened on (enables "this day only").
   const [taskSheetDateISO, setTaskSheetDateISO] = useState<string>("");
+  const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
@@ -1483,7 +1484,7 @@ export default function ScheduleApp() {
   }, [iosSafeMode]); // handlers read all live values through refs
 
   // Stable identity (setters are stable) so the memoized TimelineTaskBlock holds.
-  const openEditSheet = useCallback((task: Task, dateISO?: string) => {
+  const openEditSheet = useCallback((task: Task, dateISO?: string, initialPage?: "details") => {
     // The caller may pass a *resolved* occurrence (timeline); always edit the
     // underlying weekday template so "All days" starts from template values.
     const template =
@@ -1494,6 +1495,7 @@ export default function ScheduleApp() {
     setTaskSheetTask(template);
     setTaskSheetPlanId(template.planId);
     setTaskSheetDateISO(dateISO ?? activeDateISORef.current);
+    setTaskSheetInitialPage(initialPage);
     setTaskSheetMode("edit");
     setTaskSheetOpen(true);
   }, []);
@@ -1506,6 +1508,7 @@ export default function ScheduleApp() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
+    setTaskSheetInitialPage(undefined);
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
   }
@@ -3976,7 +3979,7 @@ export default function ScheduleApp() {
               setMissedSheet({ task: subtasksRawTask, plan: subtasksLinkedPlan, dateISO: subtasksRef.dateISO, daysAgo: Math.max(0, daysBetween(subtasksRef.dateISO, todayISO()) ?? 0), stepsLeft: stepsLeft(subtasksRawTask) });
               setSubtasksRef(null);
             } : undefined}
-            onEdit={subtasksRawTask ? () => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO); setSubtasksRef(null); } : undefined}
+            onEdit={subtasksRawTask ? (opts) => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO, opts?.initialPage); setSubtasksRef(null); } : undefined}
             presentation="page"
             dateISO={subtasksRef?.dateISO}
             setLogs={schedule.setLogs}
@@ -4999,6 +5002,7 @@ export default function ScheduleApp() {
           initialStartTime={taskSheetInitialStartTime}
           initialEndTime={taskSheetInitialEndTime}
           occurrenceDateISO={taskSheetDateISO}
+          initialPage={taskSheetMode === "edit" ? taskSheetInitialPage : undefined}
           canEditOccurrence={taskSheetMode === "edit" && !!taskSheetDateISO && taskSheetDateISO >= todayISO()}
           onResetOccurrence={
             taskSheetTask && taskSheetDateISO
@@ -5167,7 +5171,7 @@ export default function ScheduleApp() {
               setMissedSheet({ task: subtasksRawTask, plan: subtasksLinkedPlan, dateISO: subtasksRef.dateISO, daysAgo: Math.max(0, daysBetween(subtasksRef.dateISO, todayISO()) ?? 0), stepsLeft: stepsLeft(subtasksRawTask) });
               setSubtasksRef(null);
             } : undefined}
-          onEdit={subtasksRawTask ? () => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO); setSubtasksRef(null); } : undefined}
+          onEdit={subtasksRawTask ? (opts) => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO, opts?.initialPage); setSubtasksRef(null); } : undefined}
           dateISO={subtasksRef?.dateISO}
           setLogs={schedule.setLogs}
           progressionSteps={schedule.progressionSteps}

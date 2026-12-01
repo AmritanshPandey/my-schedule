@@ -39,6 +39,7 @@ registerHooks({
 const { emptyDraft, draftFromTask, draftToSave, groupsFromPerDay, perDayFromGroups, endAfterToUntil, planChips, scheduleChips, scheduleSummary, detailChips, subtaskChips, moreChips, validateDraft, applyTiming, applyGuess, undoFill } = await import("@/packages/core/lib/taskDraft/index.ts");
 
 const TODAY = "2026-11-30"; // a Monday
+const DAYS_ALL = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const plans = [{ id: "p1", title: "Strength", emoji: "barbell" }];
 const ctx = { plans };
 const draftWith = (schedule, over = {}) => {
@@ -409,6 +410,29 @@ test("a future repeat start round-trips, and After N counts from it", () => {
   // A start already passed stays a range, so an edit keeps its window.
   const old = draftFromTask({ ...task, activeFrom: "2026-11-01" }, { tuesday: task }, TODAY, plans);
   assert.equal(old.schedule.mode, "range");
+});
+
+test("a future-start repeat with an end is stored the same as a range, so it reloads as a range and saves unchanged", () => {
+  // Nothing in the stored task tells Repeat (start + "After N" / "On date") from Range
+  // (+ "Repeat within range"): both are activeFrom, activeUntil and the weekdays. So the
+  // load stays a Range, and the round trip is lossless.
+  const repeat = draftWith({ mode: "repeat", dateISO: "2026-12-08", days: ["tuesday", "thursday"], end: { kind: "on", dateISO: "2026-12-31" }, slots: [slot("06:30 AM", "07:15 AM")] });
+  const first = draftToSave(repeat, { ...ctx, todayISO: TODAY });
+  const task = { id: "t", ...first.taskDraft };
+  const back = draftFromTask(task, { tuesday: task, thursday: task }, TODAY, plans);
+  assert.equal(back.schedule.mode, "range");
+  assert.equal(back.schedule.dateISO, "2026-12-08");
+  assert.equal(back.schedule.untilISO, "2026-12-31");
+  assert.equal(back.schedule.rangeWeekdaysOn, true);
+  assert.deepEqual(back.schedule.days, ["tuesday", "thursday"]);
+  const second = draftToSave(back, { ...ctx, todayISO: TODAY });
+  assert.deepEqual(second.taskDraft, first.taskDraft);
+  assert.deepEqual(second.repeatDays, first.repeatDays);
+  // A range over every day keeps "Repeat within range" off.
+  const all = { ...task, activeFrom: "2026-12-08", activeUntil: "2026-12-31" };
+  const everyDay = draftFromTask(all, Object.fromEntries(DAYS_ALL.map((d) => [d, all])), TODAY, plans);
+  assert.equal(everyDay.schedule.mode, "range");
+  assert.equal(everyDay.schedule.rangeWeekdaysOn, false);
 });
 
 test("commitments save no category, but the draft keeps it", () => {

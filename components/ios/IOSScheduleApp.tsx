@@ -481,6 +481,7 @@ export default function IOSScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState("");
+  const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>("task");
   const [addingPlan, setAddingPlan] = useState(false);
   const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
@@ -809,11 +810,12 @@ export default function IOSScheduleApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  const openEditSheet = useCallback((task: Task, dateISO?: string) => {
+  const openEditSheet = useCallback((task: Task, dateISO?: string, initialPage?: "details") => {
     const template = DAYS.flatMap((day) => scheduleRef.current.activities[day] ?? []).find((item) => item.id === task.id) ?? task;
     setTaskSheetTask(template);
     setTaskSheetPlanId(template.planId);
     setTaskSheetDateISO(dateISO ?? activeDateISO);
+    setTaskSheetInitialPage(initialPage);
     setTaskSheetInitialType(template.taskType ?? "task");
     setTaskSheetMode("edit");
     setTaskSheetOpen(true);
@@ -824,6 +826,7 @@ export default function IOSScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetDateISO("");
+    setTaskSheetInitialPage(undefined);
   }
 
   function handleTaskSheetSave(data: TaskSaveData) {
@@ -1579,7 +1582,7 @@ export default function IOSScheduleApp() {
                 });
                 setSubtasksRef(null);
               } : undefined}
-              onEdit={subtasksTask ? () => { openEditSheet(subtasksTask, subtasksRef.dateISO); setSubtasksRef(null); } : undefined}
+              onEdit={subtasksTask ? (opts) => { openEditSheet(subtasksTask, subtasksRef.dateISO, opts?.initialPage); setSubtasksRef(null); } : undefined}
               presentation="page"
               dateISO={subtasksRef.dateISO}
               setLogs={schedule.setLogs}
@@ -2152,6 +2155,7 @@ export default function IOSScheduleApp() {
             initialPlanId={taskSheetPlanId}
             initialTaskType={taskSheetInitialType}
             occurrenceDateISO={taskSheetDateISO}
+            initialPage={taskSheetMode === "edit" ? taskSheetInitialPage : undefined}
             canEditOccurrence={!!taskSheetDateISO && taskSheetDateISO >= todayISO()}
             presentation={taskSheetMode === "create" ? "sheet" : "page"}
             onClose={closeTaskSheet}

@@ -169,21 +169,21 @@ export default function BottomSheet({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.22 }}
               className={`absolute inset-0 ${backdropClassName ?? "bg-black/35 backdrop-blur-sm"}`}
               onClick={onClose}
               aria-hidden="true"
               data-glass
             />
 
-            {/* Panel */}
+            {/* Panel: opaque from its first frame; only its position moves (the scrim is what fades). */}
             <m.div
               ref={panelRef}
               onKeyDown={stopTextEditKeyPropagation}
-              initial={{ y: "100%" }}
+              initial={reduceMotion ? false : { y: "100%" }}
               animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={MOBILE_SPRING}
+              exit={reduceMotion ? undefined : { y: "100%" }}
+              transition={reduceMotion ? { duration: 0 } : MOBILE_SPRING}
               style={{ maxHeight, willChange: "transform" }}
               className={`relative w-full max-w-lg overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-2xl border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] outline-none dark:border-white/[0.08] dark:bg-neutral-900 ${className}`}
             >
