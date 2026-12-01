@@ -84,7 +84,7 @@ export default function BottomSheet(props: BottomSheetProps) {
  * it — never the sheet content it was rendered from (which would re-render
  * the panel, which would update the store, and so on).
  */
-function createOverlayStore() {
+export function createOverlayStore() {
   const panels = new Map<symbol, ReactNode>();
   const listeners = new Set<() => void>();
   let snapshot: ReactNode[] = [];
@@ -103,7 +103,7 @@ function createOverlayStore() {
     get: () => snapshot,
   };
 }
-type OverlayStore = ReturnType<typeof createOverlayStore>;
+export type OverlayStore = ReturnType<typeof createOverlayStore>;
 
 let nextPanelKey = 0;
 

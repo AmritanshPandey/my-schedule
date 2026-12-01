@@ -23,6 +23,8 @@ interface DateInputProps {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  /** The spoken name when there is no visible `label` ('Range start'). */
+  ariaLabel?: string;
   placeholder?: string;
   min?: string;
   max?: string;
@@ -51,6 +53,7 @@ export default function DateInput({
   value,
   onChange,
   label,
+  ariaLabel,
   placeholder = 'Select date',
   min,
   max,
@@ -107,7 +110,7 @@ export default function DateInput({
       {label && <Text className={FORM_LABEL}>{label}</Text>}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label ?? 'Date'}
+        accessibilityLabel={label ?? ariaLabel ?? 'Date'}
         accessibilityHint={value ? display(value) : placeholder}
         onPress={openPicker}
         className={field}

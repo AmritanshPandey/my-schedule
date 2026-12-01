@@ -1,0 +1,215 @@
+/**
+ * @format
+ */
+
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import { emptyDraft } from '@planr/core/lib/taskDraft/index';
+import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
+import { switchMode } from '../src/components/task/sheet/DayAllocationPage';
+
+// The row-based sheet: a main page of rows, each opening a sub-page that works
+// on a copy until Save. Rendered as the full-page editor, which draws its own
+// footer (the iOS sheet hands it to the native one, which Jest doesn't have).
+
+jest.useFakeTimers();
+
+const plan = { id: 'p1', title: 'Fitness', emoji: '🏃', color: 'emerald', items: [] } as unknown as Plan;
+const plain: TaskCategory = { id: 'c-plain', title: 'Plain', icon: 'star', color: 'emerald', fieldKind: 'none' };
+const custom: TaskCategory = {
+  id: 'c-custom',
+  title: 'Reading',
+  icon: 'book',
+  color: 'blue',
+  fieldKind: 'custom',
+  customFields: [{ key: 'pages', label: 'Pages', type: 'number' }],
+};
+
+function props(over: Partial<TaskSheetProps> = {}): TaskSheetProps {
+  return {
+    mode: 'create',
+    plans: [plan],
+    categories: [plain, custom],
+    onCreateCategory: () => 'c1',
+    activeDay: 'monday',
+    isOpen: true,
+    presentation: 'page',
+    onClose: () => {},
+    onSave: () => {},
+    ...over,
+  };
+}
+
+const metrics = { frame: { x: 0, y: 0, width: 440, height: 956 }, insets: { top: 62, left: 0, right: 0, bottom: 34 } };
+const inApp = (element: React.ReactElement) => <SafeAreaProvider initialMetrics={metrics}>{element}</SafeAreaProvider>;
+
+type Root = ReactTestRenderer.ReactTestRenderer;
+let mounted: Root | null = null;
+afterEach(() => {
+  ReactTestRenderer.act(() => mounted?.unmount());
+  mounted = null;
+  ReactTestRenderer.act(() => {
+    jest.advanceTimersByTime(5000);
+  });
+});
+
+function render(element: React.ReactElement): Root {
+  let root!: Root;
+  ReactTestRenderer.act(() => {
+    root = ReactTestRenderer.create(inApp(element));
+  });
+  mounted = root;
+  ReactTestRenderer.act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  return root;
+}
+
+const settle = () =>
+  ReactTestRenderer.act(() => {
+    jest.advanceTimersByTime(600);
+  });
+
+type Node = ReactTestRenderer.ReactTestInstance;
+const textOf = (node: Node): string => node.children.map((c) => (typeof c === 'string' ? c : textOf(c))).join('');
+const byLabel = (root: Root, label: string) => root.root.findAll((n) => n.props.accessibilityLabel === label);
+const byTestId = (root: Root, id: string) => root.root.findAll((n) => n.props.testID === id);
+const pressable = (nodes: Node[]) => nodes.find((n) => typeof n.props.onPress === 'function');
+const press = (root: Root, label: string) => {
+  const node = pressable(byLabel(root, label)) ?? pressable(byTestId(root, label));
+  if (!node) throw new Error(`nothing to press labelled "${label}"`);
+  ReactTestRenderer.act(() => node.props.onPress());
+  settle();
+};
+const pressText = (root: Root, text: string) => {
+  const node = root.root.findAll((n) => typeof n.props.onPress === 'function' && textOf(n).includes(text))[0];
+  if (!node) throw new Error(`nothing to press with text "${text}"`);
+  ReactTestRenderer.act(() => node.props.onPress());
+  settle();
+};
+const hasRow = (root: Root, label: string) => byLabel(root, label).length > 0;
+const rowValue = (root: Root, label: string) => byLabel(root, label).find((n) => n.props.accessibilityValue)?.props.accessibilityValue?.text as string | undefined;
+const typeTitle = (root: Root, text: string) => {
+  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task title' && typeof n.props.onChangeText === 'function');
+  ReactTestRenderer.act(() => input.props.onChangeText(text));
+  settle();
+};
+const saveButton = (root: Root) => byTestId(root, 'task-save').find((n) => typeof n.props.onPress === 'function')!;
+
+test('create button disabled until title', () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(true);
+  expect(textOf(saveButton(root))).toBe('Create task');
+
+  // A tap on it while it is not ready saves nothing.
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave).not.toHaveBeenCalled();
+
+  typeTitle(root, 'Evening run');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave.mock.calls[0][0].taskDraft.title).toBe('Evening run');
+});
+
+test('opening Day allocation and saving Once shows Schedule chips', () => {
+  const root = render(<TaskSheet {...props({ preferences: {} as TaskSheetProps['preferences'] })} />);
+  expect(hasRow(root, 'Day allocation')).toBe(true);
+  expect(hasRow(root, 'Schedule')).toBe(false);
+
+  press(root, 'row-schedule');
+  expect(hasRow(root, 'Add new time slot')).toBe(true);
+  press(root, 'Add new time slot');
+  // A free window suggested for the date picks the start: the slot is 30 minutes from it.
+  const free = root.root.findAll((n) => typeof n.props.onPress === 'function' && /AM|PM/.test(textOf(n)) && /–/.test(textOf(n)))[0];
+  ReactTestRenderer.act(() => free.props.onPress());
+  settle();
+  press(root, 'slot-save');
+  press(root, 'page-save');
+
+  expect(hasRow(root, 'Day allocation')).toBe(false);
+  const chips = rowValue(root, 'Schedule');
+  expect(chips).toBeDefined();
+  expect(chips).toMatch(/AM|PM/);
+  expect(chips).toContain('30 min');
+});
+
+test('back discards sub-page changes', () => {
+  const root = render(<TaskSheet {...props()} />);
+  const typeNote = (text: string) => {
+    const note = root.root.find((n) => n.props.accessibilityLabel === 'Task note' && typeof n.props.onChangeText === 'function');
+    ReactTestRenderer.act(() => note.props.onChangeText(text));
+    settle();
+  };
+
+  press(root, 'row-more');
+  typeNote('Bring water');
+  press(root, 'Back');
+  expect(hasRow(root, 'More')).toBe(true);
+  expect(rowValue(root, 'More')).toBeUndefined();
+
+  // Opening it again starts from the draft, not from what was thrown away.
+  press(root, 'row-more');
+  const reopened = root.root.find((n) => n.props.accessibilityLabel === 'Task note' && typeof n.props.onChangeText === 'function');
+  expect(reopened.props.value).toBe('');
+
+  // Save commits.
+  typeNote('Bring water');
+  press(root, 'page-save');
+  expect(rowValue(root, 'More')).toContain('Note');
+});
+
+test('commitment hides category and subtasks rows', () => {
+  const root = render(<TaskSheet {...props()} />);
+  // A task has them.
+  expect(hasRow(root, 'Plan & category')).toBe(true);
+  expect(hasRow(root, 'Subtasks')).toBe(true);
+
+  pressText(root, 'Commitment');
+  expect(hasRow(root, 'Plan & category')).toBe(false);
+  expect(hasRow(root, 'Subtasks')).toBe(false);
+  expect(hasRow(root, 'Details')).toBe(false);
+  expect(hasRow(root, 'Day allocation')).toBe(true);
+  expect(hasRow(root, 'More')).toBe(true);
+});
+
+test('details row appears only for a category with fields', () => {
+  const root = render(<TaskSheet {...props()} />);
+  expect(hasRow(root, 'Details')).toBe(false);
+
+  press(root, 'row-plan');
+  press(root, 'Plain');
+  press(root, 'page-save');
+  expect(hasRow(root, 'Details')).toBe(false);
+
+  press(root, 'row-plan');
+  press(root, 'Reading');
+  press(root, 'page-save');
+  expect(hasRow(root, 'Details')).toBe(true);
+});
+
+test('occurrence scope saves the edited time as a single block', () => {
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const task = { id: 't1', planId: 'p1', title: 'Long run', startTime: '07:00 AM', endTime: '08:00 AM', slots: [{ startTime: '07:00 AM', endTime: '08:00 AM' }] } as unknown as TaskSheetProps['task'];
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ mode: 'edit', task, occurrenceDateISO: iso, canEditOccurrence: true, onSave })} />);
+  pressText(root, 'This day only');
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  const data = onSave.mock.calls[0][0];
+  expect(data.scope).toBe('occurrence');
+  expect(data.taskDraft.startTime).toBe('07:00 AM');
+});
+
+test('switching Custom to Range carries the window start into the date, and back', () => {
+  const base = emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' }).schedule;
+  const custom = { ...base, mode: 'custom' as const, startISO: '2026-12-14', groups: [{ id: 'g1', days: ['monday' as const], allDay: false, slots: [] }] };
+  const range = switchMode(custom, 'range');
+  expect(range.dateISO).toBe('2026-12-14');
+  expect(range.groups).toEqual([]);
+  expect(switchMode(range, 'custom').startISO).toBe('2026-12-14');
+});

@@ -57,3 +57,31 @@ test('a checklist keeps its plain count and order', () => {
   expect(out).toContain('1/3');
   expect(out).not.toContain('Done (');
 });
+
+const reading: import('@planr/core/lib/scheduleTypes').TaskCategory = {
+  id: 'c-reading',
+  title: 'Reading',
+  icon: 'book',
+  color: 'blue',
+  fieldKind: 'custom',
+  customFields: [{ key: 'pages', label: 'Pages', type: 'number' }],
+};
+
+test('the Details card lists filled fields, and "Add details" opens the sheet on that page', () => {
+  const filled = { ...steps(0), categoryId: 'c-reading', details: { pages: 30 } };
+  const card = render(filled, { categories: [reading] });
+  expect(has(card, 'task-details')).toBe(true);
+  expect(json(card)).toContain('Details');
+  expect(json(card)).toContain('Pages');
+  expect(json(card)).not.toContain('Add details');
+
+  const onEdit = jest.fn();
+  const onClose = jest.fn();
+  const empty = { ...steps(0), categoryId: 'c-reading' };
+  const root = render(empty, { categories: [reading], onEdit, onClose });
+  expect(has(root, 'task-details')).toBe(false);
+  const add = root.root.find((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && JSON.stringify(n.props.children ?? '').includes('Add details'));
+  ReactTestRenderer.act(() => add.props.onPress());
+  expect(onEdit).toHaveBeenCalledWith({ initialPage: 'details' });
+  expect(onClose).toHaveBeenCalled();
+});
