@@ -213,3 +213,14 @@ test('switching Custom to Range carries the window start into the date, and back
   expect(range.groups).toEqual([]);
   expect(switchMode(range, 'custom').startISO).toBe('2026-12-14');
 });
+
+test('the title is kept when a sub-page is opened and left', () => {
+  const root = render(<TaskSheet {...props()} />);
+  typeTitle(root, 'Evening run');
+  press(root, 'row-more');
+  press(root, 'Back');
+  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task title' && typeof n.props.onChangeText === 'function');
+  // Uncontrolled: the remounted field is handed the typed text as its default, never a `value`.
+  expect(input.props.defaultValue).toBe('Evening run');
+  expect(input.props.value).toBeUndefined();
+});

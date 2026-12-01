@@ -45,7 +45,7 @@ export default function EndRepeat({ value, startISO, onChange }: { value: Repeat
       </View>
       {value.kind === 'on' ? (
         <View className="mt-3">
-          <DateInput value={value.dateISO} min={startISO} onChange={(v) => v && onChange({ kind: 'on', dateISO: v })} />
+          <DateInput ariaLabel="End repeat on" value={value.dateISO} min={startISO} onChange={(v) => v && onChange({ kind: 'on', dateISO: v })} />
         </View>
       ) : null}
       {value.kind === 'after' ? (

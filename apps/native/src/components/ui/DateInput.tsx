@@ -31,6 +31,8 @@ interface DateInputProps {
   /** Show an × that clears the value back to "". */
   clearable?: boolean;
   disabled?: boolean;
+  /** For a half-width field: no weekday ("2 Nov 2026"), tighter padding, text that shrinks to fit. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -43,10 +45,10 @@ function parseISO(value: string): Date | null {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
-function display(value: string): string {
+function display(value: string, compact = false): string {
   const d = parseISO(value);
   if (!d) return '';
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(undefined, compact ? { month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export default function DateInput({
@@ -59,6 +61,7 @@ export default function DateInput({
   max,
   clearable = false,
   disabled = false,
+  compact = false,
   className = '',
 }: DateInputProps) {
   const [open, setOpen] = useState(false);
@@ -87,14 +90,19 @@ export default function DateInput({
     DateTimePickerAndroid.open({ value: current, mode: 'date', onChange: handle, minimumDate, maximumDate });
   }
 
-  const field = `h-11 w-full flex-row items-center gap-2 rounded-xl border bg-neutral-50 px-4 dark:bg-white/[0.04] ${
+  const field = `h-11 w-full flex-row items-center gap-2 rounded-xl border bg-neutral-50 ${compact ? 'gap-1.5 px-3' : 'px-4'} dark:bg-white/[0.04] ${
     open ? 'border-emerald-600/60 dark:border-emerald-400/50' : 'border-neutral-200 dark:border-white/10'
   } ${disabled ? 'opacity-60' : ''} ${className}`;
   const contents = (
     <>
       <Icon icon={IconCalendar} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-      <Text className={`flex-1 text-[16px] font-medium ${value ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
-        {value ? display(value) : placeholder}
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit={compact}
+        minimumFontScale={0.8}
+        className={`flex-1 ${compact ? 'text-[15px]' : 'text-[16px]'} font-medium ${value ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}
+      >
+        {value ? display(value, compact) : placeholder}
       </Text>
     </>
   );
