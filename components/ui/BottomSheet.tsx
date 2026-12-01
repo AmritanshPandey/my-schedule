@@ -16,6 +16,8 @@ interface BottomSheetProps {
   desktopWidth?: string;
   /** Override the backdrop classes for the modal/sheet overlay. */
   backdropClassName?: string;
+  /** Viewport width (px) from which it shows as a centred dialog. Default 1024. */
+  desktopMinWidth?: number;
 }
 
 const MOBILE_SPRING = { type: "spring", stiffness: 380, damping: 30, mass: 0.9 } as const;
@@ -29,6 +31,7 @@ export default function BottomSheet({
   className = "",
   desktopWidth = "max-w-[640px]",
   backdropClassName,
+  desktopMinWidth = 1024,
 }: BottomSheetProps) {
   const [mounted, setMounted] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -46,12 +49,12 @@ export default function BottomSheet({
 
   // Track breakpoint once mounted (SSR-safe)
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia(`(min-width: ${desktopMinWidth}px)`);
     setIsDesktop(mq.matches);
     const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-  }, []);
+  }, [desktopMinWidth]);
 
   // Mobile-only: track visual viewport for keyboard avoidance
   useEffect(() => {
