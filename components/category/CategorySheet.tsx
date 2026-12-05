@@ -321,7 +321,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
             variant="primary"
             className="w-full"
             disabled={!canSave}
-            onClick={() => { if (canSave) onSave({ title: trimmed, icon, color, kind, parentId: parentId && parentOptions.some((c) => c.id === parentId) ? parentId : undefined, fieldKind: fieldKind === "auto" ? undefined : fieldKind, customFields: (() => { const f = fromFieldDrafts(customFields); return f.length > 0 ? f : undefined; })() }); }}
+            onClick={() => { if (canSave) onSave({ title: trimmed, icon, color, kind, parentId: parentId && parentOptions.some((c) => c.id === parentId) ? parentId : undefined, fieldKind: fieldKind === "auto" ? undefined : fieldKind, subtaskFields, customFields: (() => { const f = fromFieldDrafts(customFields); return f.length > 0 ? f : undefined; })() }); }}
           >
             {category ? "Save category" : "Create category"}
           </Button>

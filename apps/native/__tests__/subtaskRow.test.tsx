@@ -68,13 +68,16 @@ test('a strength row shows sets, reps, weight and rest, with progression collaps
 });
 
 test('+ Add field adds a deadline to one row', () => {
+  const dateInputs = (root: Root) => root.root.findAll((n) => n.props.accessibilityHint === 'Deadline' && typeof n.type === 'string');
   const root = render(draft(), ['time']);
-  expect(JSON.stringify(root.toJSON())).not.toContain('Deadline');
+  expect(dateInputs(root)).toHaveLength(0);
   press(root, 'Add field');
+  expect(dateInputs(root)).toHaveLength(0); // the menu chip is not the field
   pressText(root, 'Deadline');
-  expect(JSON.stringify(root.toJSON())).toContain('Deadline');
-  // Time is already shown, so it is not offered again.
-  expect(JSON.stringify(root.toJSON())).toContain('Add field');
+  expect(dateInputs(root).length).toBeGreaterThan(0);
+  // The menu closed and Deadline is no longer offered.
+  expect(labelled(root, 'Add a field')).toHaveLength(0);
+  expect(labelled(root, 'Add field').length).toBeGreaterThan(0);
 });
 
 test('a filled deadline shows even when the category hides it', () => {

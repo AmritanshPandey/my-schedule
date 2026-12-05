@@ -12,10 +12,8 @@ import { haptic } from "@/lib/haptics";
 import ConfirmSheet from "@/components/ui/ConfirmSheet";
 import { buildDeleteConfirmationCopy } from "@/lib/deleteConfirm";
 import DateInput from "@/components/ui/DateInput";
-
 import type { SubtaskDraft } from "@/lib/subtaskDraft";
 import type { SubtaskTargets } from "@planr/core/lib/scheduleEntry";
-import { hasStrengthTargets } from "@/lib/subtaskTargets";
 import { DEFAULT_PROGRESSION_THRESHOLD } from "@/lib/subtaskProgression";
 import type { SubtaskProgression } from "@planr/core/lib/scheduleEntry";
 import { ChoiceChip } from "@/components/ui/FormChips";
