@@ -35,6 +35,10 @@ export interface CategoryDraft {
   subtaskFields?: SubtaskFieldKey[];
 }
 
+// Six equal, square tiles per row: each row's tiles share its width, so no measuring and no stray wrap.
+const ICON_COLUMNS = 6;
+const ICON_ROWS = Array.from({ length: Math.ceil(SECTION_ICONS.length / ICON_COLUMNS) }, (_, i) => SECTION_ICONS.slice(i * ICON_COLUMNS, (i + 1) * ICON_COLUMNS));
+
 const KIND_OPTIONS: Array<{ value: CategoryKind; label: string; hint: string }> = [
   { value: 'active', label: 'Active', hint: 'Work, training, errands — effort that fills your day.' },
   { value: 'rest', label: 'Rest', hint: 'Deliberate recovery. Counts as time spent, never as work.' },
@@ -65,9 +69,6 @@ export default function CategorySheet({
   const [parentId, setParentId] = useState('');
   // 'auto' = follow what the title/icon suggest; stored as no fieldKind.
   const [fieldKind, setFieldKind] = useState<TaskFieldKind | 'none' | 'custom' | 'auto'>('auto');
-  // Six equal tiles that exactly fill the row (5 gaps of 8).
-  const [gridWidth, setGridWidth] = useState(0);
-  const tileWidth = gridWidth > 0 ? Math.floor(((gridWidth - 5 * 8) / 6) * 100) / 100 : undefined;
   const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
   // Undefined until a toggle is changed: the list then follows the defaults for the title and icon.
   const [subtaskFields, setSubtaskFields] = useState<SubtaskFieldKey[] | undefined>(undefined);
@@ -149,23 +150,30 @@ export default function CategorySheet({
 
           <View>
             <Text className={`mb-2 ${typography.eyebrow}`}>Icon</Text>
-            <View className="flex-row flex-wrap gap-2" onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
-              {SECTION_ICONS.map(({ name, label, icon: glyph }) => {
-                const cls = iconPickerClass(icon === name);
-                return (
-                  <Pressable
-                    key={name}
-                    accessibilityRole="button"
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected: icon === name }}
-                    onPress={() => handleSelectIcon(name)}
-                    className={cls.box}
-                    style={{ width: tileWidth, aspectRatio: 1, minHeight: 44 }}
-                  >
-                    <Icon icon={glyph} size={18} strokeWidth={1.9} className={cls.icon} />
-                  </Pressable>
-                );
-              })}
+            <View className="gap-2">
+              {ICON_ROWS.map((row, r) => (
+                <View key={r} className="flex-row gap-2">
+                  {Array.from({ length: ICON_COLUMNS }, (_, c) => {
+                    const entry = row[c];
+                    if (!entry) return <View key={c} className="flex-1" />;
+                    const { name, label, icon: glyph } = entry;
+                    const cls = iconPickerClass(icon === name);
+                    return (
+                      <Pressable
+                        key={name}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityState={{ selected: icon === name }}
+                        onPress={() => handleSelectIcon(name)}
+                        className={`${cls.box} flex-1`}
+                        style={{ aspectRatio: 1, minHeight: 44 }}
+                      >
+                        <Icon icon={glyph} size={18} strokeWidth={1.9} className={cls.icon} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
           </View>
 
