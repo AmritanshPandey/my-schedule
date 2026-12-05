@@ -783,6 +783,9 @@ export interface VacationRange {
  */
 export type CategoryKind = "active" | "rest" | "sleep";
 
+/** A building block a category can put on its subtask rows. */
+export type SubtaskFieldKey = "time" | "setsReps" | "weight" | "rest" | "progression" | "quantity" | "cost" | "detail" | "info" | "deadline";
+
 export interface TaskCategory {
   id: string;
   title: string;
@@ -792,6 +795,8 @@ export interface TaskCategory {
   sortOrder?: number;
   /** Group this category is filed under. One level only; unset = top level. */
   parentId?: string;
+  /** Which fields its subtask rows show (lib/taskFields.ts). Unset = the defaults for its kind. */
+  subtaskFields?: SubtaskFieldKey[];
   /** See CategoryKind. Unset = "active". */
   kind?: CategoryKind;
   /**

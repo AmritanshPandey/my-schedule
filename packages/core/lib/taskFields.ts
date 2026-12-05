@@ -18,7 +18,8 @@
  *  - a Finance task's amount logs to a chosen tracker on each day it's
  *    completed (`reconcileFinanceEntries`).
  */
-import type { CustomTaskField, CustomTaskFieldType, MetricEntry, Schedule, Task, TaskCategory, TaskDetails, TaskFieldKind } from "./scheduleTypes";
+import type { ScheduleEntry } from "./scheduleEntry";
+import type { CustomTaskField, CustomTaskFieldType, MetricEntry, Schedule, Task, SubtaskFieldKey, TaskCategory, TaskDetails, TaskFieldKind } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
 
@@ -521,4 +522,76 @@ export function formValuesToDetails(template: TaskFieldTemplate | null, values: 
     }
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+
+// ── Subtask fields per category ──────────────────────────────────────────────
+
+/** The menu a category picks its subtask fields from, in display order. */
+export const SUBTASK_FIELDS: ReadonlyArray<{ key: SubtaskFieldKey; label: string }> = [
+  { key: "time", label: "Time" },
+  { key: "setsReps", label: "Sets & reps" },
+  { key: "weight", label: "Weight" },
+  { key: "rest", label: "Rest" },
+  { key: "progression", label: "Increase over time" },
+  { key: "quantity", label: "Quantity" },
+  { key: "cost", label: "Cost" },
+  { key: "detail", label: "Detail" },
+  { key: "info", label: "Info" },
+  { key: "deadline", label: "Deadline" },
+];
+const SUBTASK_KEYS = new Set<string>(SUBTASK_FIELDS.map((f) => f.key));
+
+type SubtaskFieldCategory = Pick<TaskCategory, "title" | "icon" | "fieldKind" | "customFields">;
+
+/** Fields in menu order, no repeats. */
+function inMenuOrder(keys: Iterable<SubtaskFieldKey>): SubtaskFieldKey[] {
+  const set = new Set(keys);
+  return SUBTASK_FIELDS.map((f) => f.key).filter((k) => set.has(k));
+}
+
+/** What a category's subtask rows show until the person chooses otherwise. */
+export function defaultSubtaskFields(category: SubtaskFieldCategory | null | undefined): SubtaskFieldKey[] {
+  if (showsStrengthFields(category)) return ["time", "setsReps", "weight", "rest", "progression"];
+  const kind = categoryFieldKind(category);
+  const items = kind ? TASK_FIELD_TEMPLATES[kind].itemFields : [];
+  return items.length > 0 ? inMenuOrder(items) : ["time"];
+}
+
+/** The category's stored subtask fields, else its defaults. */
+export function subtaskFieldsFor(category: (SubtaskFieldCategory & Pick<TaskCategory, "subtaskFields">) | null | undefined): SubtaskFieldKey[] {
+  return category?.subtaskFields ? [...category.subtaskFields] : defaultSubtaskFields(category);
+}
+
+/** Which blocks already hold a value on this subtask. */
+export function filledSubtaskFields(entry: ScheduleEntry): SubtaskFieldKey[] {
+  const t = entry.targets;
+  const filled = new Set<SubtaskFieldKey>();
+  if (entry.timeMinutes != null) filled.add("time");
+  if (t?.sets != null || t?.reps != null) filled.add("setsReps");
+  if (t?.weight != null) filled.add("weight");
+  if (entry.restSeconds != null) filled.add("rest");
+  if (entry.progression) filled.add("progression");
+  if (entry.quantity?.trim()) filled.add("quantity");
+  if (entry.cost != null) filled.add("cost");
+  if (entry.duration?.trim()) filled.add("detail");
+  if (entry.info?.trim()) filled.add("info");
+  if (entry.deadline) filled.add("deadline");
+  return [...filled];
+}
+
+/** The category's fields, any the subtask already fills, and any added by hand. */
+export function visibleSubtaskFields(
+  categoryFields: readonly SubtaskFieldKey[],
+  entry: ScheduleEntry,
+  added: readonly SubtaskFieldKey[] = [],
+): SubtaskFieldKey[] {
+  return inMenuOrder([...categoryFields, ...filledSubtaskFields(entry), ...added]);
+}
+
+/** Clean a stored list: no repeats, no unknown keys, no progression without sets & reps. Undefined when not a list. */
+export function normalizeSubtaskFields(raw: unknown): SubtaskFieldKey[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const keys = inMenuOrder(raw.filter((k): k is SubtaskFieldKey => typeof k === "string" && SUBTASK_KEYS.has(k)));
+  return keys.includes("setsReps") ? keys : keys.filter((k) => k !== "progression");
 }

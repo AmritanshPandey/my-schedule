@@ -10,7 +10,7 @@
  * `safeMigrate` (web's lib/errorLog.ts, native's equivalent).
  */
 
-import { normalizeCustomFields, TASK_FIELD_TEMPLATES } from "./taskFields";
+import { normalizeCustomFields, normalizeSubtaskFields, TASK_FIELD_TEMPLATES } from "./taskFields";
 import type {
   CategoryKind,
   DayActivities,
@@ -550,6 +550,10 @@ function normalizeCategories(value: unknown): TaskCategory[] {
       color: resolveAccentColor(typeof c.color === "string" ? c.color : undefined, icon),
       ...(typeof c.sortOrder === "number" ? { sortOrder: c.sortOrder } : {}),
       ...(typeof c.parentId === "string" && c.parentId ? { parentId: c.parentId } : {}),
+      ...(() => {
+        const subtaskFields = normalizeSubtaskFields(c.subtaskFields);
+        return subtaskFields ? { subtaskFields } : {};
+      })(),
       kind: resolveCategoryKind(c.kind, icon),
       ...(c.fieldKind === "none" || c.fieldKind === "custom" || (typeof c.fieldKind === "string" && c.fieldKind in TASK_FIELD_TEMPLATES)
         ? { fieldKind: c.fieldKind as TaskCategory["fieldKind"] }
