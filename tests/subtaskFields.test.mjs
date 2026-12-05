@@ -83,6 +83,15 @@ test("normalize drops progression without setsReps and unknown keys", () => {
   assert.deepEqual(normalizeSubtaskFields(["progression", "setsReps"]), ["setsReps", "progression"]);
   assert.equal(normalizeSubtaskFields("x"), undefined);
 });
+test("normalize falls back to defaults when nothing valid survives, keeps a raw []", () => {
+  assert.equal(normalizeSubtaskFields(["bogus"]), undefined);
+  assert.equal(normalizeSubtaskFields(["progression"]), undefined);
+  assert.deepEqual(normalizeSubtaskFields([]), []);
+});
+test("an empty category list still shows filled fields", () => {
+  const entry = { id: "a", task: "x", timeMinutes: 10, info: "note", deadline: "2026-12-10" };
+  assert.deepEqual(visibleSubtaskFields([], entry), ["time", "info", "deadline"]);
+});
 test("migrate keeps subtaskFields", () => {
   const cats = migrate({ plans: [], activities: {}, progressTrackers: [], metricEntries: [], categories: [
     { id: "c1", title: "Gym", icon: "barbell", color: "orange", subtaskFields: ["time", "info", "nope"] },

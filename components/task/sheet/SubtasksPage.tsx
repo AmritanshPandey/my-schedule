@@ -16,6 +16,7 @@ import type { SubtaskDraft } from "@/lib/subtaskDraft";
 import { defaultSubtaskMode, type SubtaskMode } from "@/lib/subtaskMode";
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from "@/lib/subtaskModeCopy";
 import type { TaskFieldTemplate } from "@/lib/taskFields";
+import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import type { TaskTypeValue } from "@/lib/useScheduleDB";
 import type { TaskDraft } from "@/lib/taskDraft";
 import { parseGeneratedSubtasks } from "@/lib/aiActions";
@@ -55,7 +56,8 @@ export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeVal
 interface SubtasksPageProps {
   draft: TaskDraft;
   fieldTemplate: TaskFieldTemplate | null;
-  showStrength: boolean;
+  /** The task's category's subtask fields (subtaskFieldsFor); a session's steps keep Time only. */
+  categoryFields: readonly SubtaskFieldKey[];
   allottedMinutes: number | null;
   /** The title as the AI reads it; the Expand button shows only when set. */
   expand?: { contextLabel: string; stream: (goal: string, picks: string[]) => AsyncGenerator<string> };
@@ -67,10 +69,12 @@ interface SubtasksPageProps {
   presentation?: "sheet" | "page";
 }
 
+const STEP_FIELDS: readonly SubtaskFieldKey[] = ["time"];
+
 const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The subtask / step list, drag to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, showStrength, allottedMinutes, expand, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, allottedMinutes, expand, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
@@ -181,8 +185,7 @@ export default function SubtasksPage({ draft, fieldTemplate, showStrength, allot
                   draft={s}
                   autoFocus={focusNew && i === subtasks.length - 1}
                   showDeadline={taskType === "task"}
-                  itemFields={taskType === "task" ? fieldTemplate?.itemFields : undefined}
-                  showStrength={showStrength}
+                  fields={taskType === "task" ? categoryFields : STEP_FIELDS}
                   onChange={update}
                   onDelete={remove}
                   onDuplicate={duplicate}

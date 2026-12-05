@@ -7,6 +7,7 @@ import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { defaultSubtaskMode, type SubtaskMode } from '@planr/core/lib/subtaskMode';
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from '@planr/core/lib/subtaskModeCopy';
 import type { TaskFieldTemplate } from '@planr/core/lib/taskFields';
+import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import type { TaskTypeValue } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { haptic } from '../../../lib/haptics';
@@ -56,7 +57,8 @@ const MODE_OPTIONS = [
 interface SubtasksPageProps {
   draft: TaskDraft;
   fieldTemplate: TaskFieldTemplate | null;
-  showStrength: boolean;
+  /** The task's category's subtask fields (subtaskFieldsFor); a session's steps keep Time only. */
+  categoryFields: readonly SubtaskFieldKey[];
   allottedMinutes: number | null;
   /** Copy a subtask into other existing tasks; it acts at once, outside Save. */
   onCopyToTask?: (subtask: SubtaskDraft) => void;
@@ -67,8 +69,10 @@ interface SubtasksPageProps {
 
 const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) === JSON.stringify(b);
 
+const STEP_FIELDS: readonly SubtaskFieldKey[] = ['time'];
+
 /** The subtask / step list, move up/down to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, showStrength, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
@@ -170,8 +174,7 @@ export default function SubtasksPage({ draft, fieldTemplate, showStrength, allot
             draft={s}
             autoFocus={focusNew && i === subtasks.length - 1}
             showDeadline={taskType === 'task'}
-            itemFields={taskType === 'task' ? fieldTemplate?.itemFields : undefined}
-            showStrength={showStrength}
+            fields={taskType === 'task' ? categoryFields : STEP_FIELDS}
             onChange={update}
             onDelete={remove}
             onDuplicate={duplicate}

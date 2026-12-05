@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { CategoryKind, CustomTaskField, TaskCategory, TaskFieldKind } from "@/lib/useScheduleDB";
-import { customFieldsFrom, inferFieldKind, TASK_FIELD_KINDS, TASK_FIELD_TEMPLATES } from "@/lib/taskFields";
+import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
+import { customFieldsFrom, inferFieldKind, subtaskFieldsFor, SUBTASK_FIELDS, TASK_FIELD_KINDS, TASK_FIELD_TEMPLATES } from "@/lib/taskFields";
 import CustomFieldsEditor, { fromFieldDrafts, toFieldDrafts, type CustomFieldDraft } from "@/components/category/CustomFieldsEditor";
 import { IconChevronDown } from "@tabler/icons-react";
 import { colorFromIcon, type AccentColor } from "@/lib/colorSystem";
@@ -28,6 +29,8 @@ export interface CategoryDraft {
   customFields?: CustomTaskField[];
   /** The group this is filed under; undefined = top level. Always present so an edit can clear it. */
   parentId?: string;
+  /** The subtask blocks its rows show; undefined = the defaults. Always present so an edit can leave it untouched. */
+  subtaskFields?: SubtaskFieldKey[];
 }
 
 /**
@@ -74,6 +77,8 @@ export default function CategorySheet({ open, category, categories, onClose, onS
   // "auto" = follow what the title/icon suggest; stored as no fieldKind.
   const [fieldKind, setFieldKind] = useState<TaskFieldKind | "none" | "custom" | "auto">("auto");
   const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
+  // Undefined until a toggle is changed: the list then follows the defaults for the title and icon.
+  const [subtaskFields, setSubtaskFields] = useState<SubtaskFieldKey[] | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -85,6 +90,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
       setParentId(category.parentId ?? "");
       setFieldKind(category.fieldKind ?? "auto");
       setCustomFields(toFieldDrafts(category.customFields));
+      setSubtaskFields(category.subtaskFields ? [...category.subtaskFields] : undefined);
       setColorTouched(true);
       setTitleTouched(true);
     } else {
@@ -95,6 +101,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
       setParentId("");
       setFieldKind("auto");
       setCustomFields([]);
+      setSubtaskFields(undefined);
       setColorTouched(false);
       setTitleTouched(false);
     }
@@ -121,6 +128,19 @@ export default function CategorySheet({ open, category, categories, onClose, onS
   const suggested = inferFieldKind({ title: trimmed, icon });
   const effectiveKind = fieldKind === "auto" ? suggested : fieldKind === "none" || fieldKind === "custom" ? null : fieldKind;
   const effectiveTemplate = effectiveKind ? TASK_FIELD_TEMPLATES[effectiveKind] : null;
+
+  const shownSubtaskFields = subtaskFields ?? subtaskFieldsFor({ title: trimmed, icon, fieldKind: fieldKind === "auto" ? undefined : fieldKind, subtaskFields, customFields: undefined });
+  function toggleSubtaskField(key: SubtaskFieldKey) {
+    const on = new Set(shownSubtaskFields);
+    if (on.has(key)) {
+      on.delete(key);
+      // Progression raises sets & reps, so it can't outlive them.
+      if (key === "setsReps") on.delete("progression");
+    } else {
+      on.add(key);
+    }
+    setSubtaskFields(SUBTASK_FIELDS.map((f) => f.key).filter((k) => on.has(k)));
+  }
 
   function handleFieldKindChange(next: TaskFieldKind | "none" | "custom" | "auto") {
     // Going custom for the first time starts from the set already showing, so
@@ -259,6 +279,42 @@ export default function CategorySheet({ open, category, categories, onClose, onS
                 : "Tasks here have no extra fields."}
             </p>
             )}
+          </div>
+
+          <div>
+            <p className={`mb-1 ${typography.eyebrow}`}>Subtask fields</p>
+            <p className="mb-2 text-[12px] text-neutral-500 dark:text-neutral-400">
+              What a subtask row asks for here. Any subtask can still add the rest.
+            </p>
+            <div role="group" aria-label="Subtask fields" className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 dark:divide-white/[0.08] dark:border-white/10">
+              {SUBTASK_FIELDS.map(({ key, label }) => {
+                const on = shownSubtaskFields.includes(key);
+                const blocked = key === "progression" && !shownSubtaskFields.includes("setsReps");
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="switch"
+                    aria-checked={on && !blocked}
+                    aria-disabled={blocked || undefined}
+                    disabled={blocked}
+                    onClick={() => toggleSubtaskField(key)}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left disabled:cursor-not-allowed"
+                  >
+                    <span className="min-w-0">
+                      <span className={`block text-[14px] font-semibold ${blocked ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-white"}`}>{label}</span>
+                      {blocked && <span className="block text-[12px] text-neutral-500 dark:text-neutral-400">Needs Sets &amp; reps</span>}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on && !blocked ? "bg-emerald-600 dark:bg-emerald-500" : "bg-neutral-300 dark:bg-white/20"} ${blocked ? "opacity-50" : ""}`}
+                    >
+                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${on && !blocked ? "left-[18px]" : "left-0.5"}`} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <Button

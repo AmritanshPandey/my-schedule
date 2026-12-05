@@ -12,7 +12,7 @@ import { newTimesForTask } from '@planr/core/lib/taskMutations';
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from '@planr/core/lib/taskTiming';
 import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess';
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
-import { detailsDurationMinutes, formValuesToDetails, showsStrengthFields, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
+import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { subtaskDraftToEntry, type SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { withoutMark } from '@planr/core/lib/subtaskMode';
@@ -342,7 +342,7 @@ export function TaskSheet({
   // ── Derived ────────────────────────────────────────────────────────────────
   const s = draft.schedule;
   const fieldTemplate = useMemo(() => (draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, categories) : null), [draft.categoryId, categories]);
-  const showStrength = draft.taskType === 'task' && showsStrengthFields(categories.find((c) => c.id === draft.categoryId));
+  const categorySubtaskFields = useMemo(() => subtaskFieldsFor(categories.find((c) => c.id === draft.categoryId)), [categories, draft.categoryId]);
   const selectedPlan = plans.find((p) => p.id === draft.planId) ?? null;
 
   const allottedMinutes = useMemo(() => {
@@ -820,7 +820,7 @@ export function TaskSheet({
         <SubtasksPage
           draft={draft}
           fieldTemplate={fieldTemplate}
-          showStrength={showStrength}
+          categoryFields={categorySubtaskFields}
           allottedMinutes={allottedMinutes}
           onCopyToTask={
             onCopySubtaskToTasks && copyCandidates.length > 0

@@ -1,12 +1,13 @@
 import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconArrowDown, IconArrowUp, IconBarbell, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconTrash } from '@tabler/icons-react-native';
+import { IconArrowDown, IconArrowUp, IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconTrash } from '@tabler/icons-react-native';
 import type { DeadlineScope } from '@planr/core/lib/subtaskDeadline';
 import { parseDurationMinutes, formatMinutes } from '@planr/core/lib/timeUtils';
 import { buildDeleteConfirmationCopy } from '@planr/core/lib/deleteConfirm';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import type { SubtaskTargets } from '@planr/core/lib/scheduleEntry';
-import { hasStrengthTargets } from '@planr/core/lib/subtaskTargets';
+import { SUBTASK_FIELDS, filledSubtaskFields, visibleSubtaskFields } from '@planr/core/lib/taskFields';
+import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import { DEFAULT_PROGRESSION_THRESHOLD } from '@planr/core/lib/subtaskProgression';
 import type { SubtaskProgression } from '@planr/core/lib/scheduleEntry';
 import { todayISO } from '@planr/core/lib/dateUtils';
@@ -27,7 +28,7 @@ const ROW_INPUT = `${FORM_CONTROL_BASE} bg-white px-3 text-[16px] focus:bg-white
 
 /**
  * Native port of components/task/SubtaskDraftRow.tsx — one editable subtask
- * (name, time budget, detail, info, optional deadline). The web reorders by
+ * (name plus the blocks its category brings, and "Add field" for the rest). The web reorders by
  * dragging a grip; here the same reorder is two move buttons, since the web's
  * drag library has no native counterpart in this app.
  */
@@ -42,8 +43,7 @@ function SubtaskDraftRow({
   canMoveDown = false,
   autoFocus,
   showDeadline,
-  itemFields = [],
-  showStrength = false,
+  fields,
 }: {
   draft: SubtaskDraft;
   onChange: (id: string, updated: SubtaskDraft) => void;
@@ -54,11 +54,13 @@ function SubtaskDraftRow({
   canMoveUp?: boolean;
   canMoveDown?: boolean;
   autoFocus?: boolean;
+  /** May a deadline be added from "Add field"? (A session's steps have none.) */
   showDeadline?: boolean;
-  /** Per-item figures the task's category uses — quantity for ingredients, quantity and cost for shopping (lib/taskFields.ts). */
-  itemFields?: ReadonlyArray<'quantity' | 'cost'>;
-  /** Show sets / reps / weight / rest without asking — a strength task's exercises (lib/taskFields.ts showsStrengthFields). */
-  showStrength?: boolean;
+  /**
+   * The blocks this task's category brings (lib/taskFields.ts subtaskFieldsFor). The row also
+   * shows any block this subtask already holds a value for, and any added by hand.
+   */
+  fields: readonly SubtaskFieldKey[];
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteCopy = buildDeleteConfirmationCopy('subtask', {
@@ -74,12 +76,22 @@ function SubtaskDraftRow({
     onChange(draft.id, { ...draft, timeMinutes: mins != null && mins > 0 ? mins : undefined });
   }
 
-  // Sets / reps / weight / rest stay tucked away until asked for — most
-  // subtasks are not lifts — but open on their own once any is set, and
-  // always for a strength task's exercises (showStrength).
-  const [strengthOpen, setStrengthOpen] = useState(() => hasStrengthTargets(draft.targets) || draft.restSeconds != null);
+  // The name plus the category's blocks. Blocks already holding a value when the row
+  // opens, and blocks added by hand, are remembered, so clearing one doesn't make the
+  // field vanish under the cursor.
+  const [added, setAdded] = useState<SubtaskFieldKey[]>(() => filledSubtaskFields({ ...draft, task: draft.title }));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const visible = visibleSubtaskFields(fields, { ...draft, task: draft.title }, added);
+  const has = (key: SubtaskFieldKey) => visible.includes(key);
+  const hiddenFields = SUBTASK_FIELDS.filter(
+    (f) => !has(f.key) && (f.key !== 'deadline' || showDeadline) && (f.key !== 'progression' || has('setsReps')),
+  );
+  function addField(key: SubtaskFieldKey) {
+    haptic('light');
+    setAdded((a) => [...a, key]);
+    setMenuOpen(false);
+  }
   function setTarget(key: keyof SubtaskTargets, value: SubtaskTargets[keyof SubtaskTargets]) {
-    setStrengthOpen(true); // stays in view if the task then moves to another category
     onChange(draft.id, { ...draft, targets: { ...draft.targets, [key]: value } });
   }
   const weightUnit = draft.targets?.weightUnit ?? 'kg';
@@ -91,8 +103,6 @@ function SubtaskDraftRow({
     onChange(draft.id, { ...draft, cost: raw.trim() === '' || !Number.isFinite(n) || n < 0 ? undefined : n });
   }
 
-  // A strength task's exercise leads with its sets and weight, so its time
-  // moves down beside the details; everything else keeps its time by the name.
   // The time counts toward the task's allotted-time budget.
   const timeField = (
     <View className="relative h-10 w-[112px] shrink-0 justify-center">
@@ -112,40 +122,47 @@ function SubtaskDraftRow({
     </View>
   );
   const timeError = timeInvalid && <Text className="text-[11px] font-semibold text-rose-500 dark:text-rose-400">Use a time like 15min, 1h, or 1h30m.</Text>;
-  const strengthFields = (
+  const hasFigures = has('setsReps') || has('weight') || has('rest');
+  const figureFields = hasFigures && (
     <View className="flex-row flex-wrap gap-2">
-      <StrengthField label="Sets" value={draft.targets?.sets} placeholder="3" decimal={false} onChange={(n) => setTarget('sets', n)} />
-      <StrengthField label="Reps" value={draft.targets?.reps} placeholder="10" decimal={false} onChange={(n) => setTarget('reps', n)} />
-      <StrengthField
-        label="Weight"
-        value={draft.targets?.weight}
-        placeholder="0"
-        decimal
-        onChange={(n) => setTarget('weight', n)}
-        suffix={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Weight unit: ${weightUnit}. Switch to ${weightUnit === 'kg' ? 'lb' : 'kg'}`}
-            onPress={() => setTarget('weightUnit', weightUnit === 'kg' ? 'lb' : 'kg')}
-            className="h-11 min-w-11 items-center justify-center px-2"
-          >
-            <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>
-          </Pressable>
-        }
-      />
-      <StrengthField
-        label="Rest"
-        value={draft.restSeconds}
-        placeholder="90"
-        decimal={false}
-        onChange={(n) => { setStrengthOpen(true); onChange(draft.id, { ...draft, restSeconds: n }); }}
-        suffix={<Text className="pr-3 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">s</Text>}
-      />
-      <View className="w-full">
-        <ProgressionFields value={draft.progression} onChange={(progression) => onChange(draft.id, { ...draft, progression })} />
-      </View>
+      {has('setsReps') && (
+        <>
+          <StrengthField label="Sets" value={draft.targets?.sets} placeholder="3" decimal={false} onChange={(n) => setTarget('sets', n)} />
+          <StrengthField label="Reps" value={draft.targets?.reps} placeholder="10" decimal={false} onChange={(n) => setTarget('reps', n)} />
+        </>
+      )}
+      {has('weight') && (
+        <StrengthField
+          label="Weight"
+          value={draft.targets?.weight}
+          placeholder="0"
+          decimal
+          onChange={(n) => setTarget('weight', n)}
+          suffix={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Weight unit: ${weightUnit}. Switch to ${weightUnit === 'kg' ? 'lb' : 'kg'}`}
+              onPress={() => setTarget('weightUnit', weightUnit === 'kg' ? 'lb' : 'kg')}
+              className="h-11 min-w-11 items-center justify-center px-2"
+            >
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>
+            </Pressable>
+          }
+        />
+      )}
+      {has('rest') && (
+        <StrengthField
+          label="Rest"
+          value={draft.restSeconds}
+          placeholder="90"
+          decimal={false}
+          onChange={(n) => onChange(draft.id, { ...draft, restSeconds: n })}
+          suffix={<Text className="pr-3 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">s</Text>}
+        />
+      )}
     </View>
   );
+  const hasTextFields = has('detail') || has('info');
 
   return (
     <View className="rounded-2xl border border-neutral-200 bg-neutral-50/60 p-2.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
@@ -172,7 +189,7 @@ function SubtaskDraftRow({
               autoComplete="off"
               className={`h-10 min-w-[150px] flex-1 font-semibold ${ROW_INPUT}`}
             />
-            {itemFields.includes('quantity') && (
+            {has('quantity') && (
               <TextInput
                 value={draft.quantity ?? ''}
                 onChangeText={(v) => onChange(draft.id, { ...draft, quantity: v })}
@@ -182,7 +199,7 @@ function SubtaskDraftRow({
                 className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
               />
             )}
-            {itemFields.includes('cost') && (
+            {has('cost') && (
               <TextInput
                 value={costText}
                 onChangeText={handleCostChange}
@@ -194,38 +211,42 @@ function SubtaskDraftRow({
                 style={{ fontVariant: ['tabular-nums'] }}
               />
             )}
-            {!showStrength && timeField}
+            {has('time') && timeField}
           </View>
 
-          {!showStrength && timeError}
+          {has('time') && timeError}
 
-          {showStrength && strengthFields}
+          {figureFields}
 
-          <View className="flex-row flex-wrap items-center gap-2">
-            {showStrength && timeField}
-            <TextInput
-              value={draft.duration ?? ''}
-              onChangeText={(v) => onChange(draft.id, { ...draft, duration: v })}
-              placeholder="Detail · optional"
-              accessibilityLabel="Subtask detail"
-              autoComplete="off"
-              className={`h-10 min-w-[120px] flex-1 font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-            />
-            <TextInput
-              value={draft.info ?? ''}
-              onChangeText={(v) => onChange(draft.id, { ...draft, info: v })}
-              placeholder="Info"
-              accessibilityLabel="Subtask info"
-              autoComplete="off"
-              className={`h-10 min-w-[120px] flex-1 text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-            />
-          </View>
-          {showStrength && timeError}
-          {showDeadline && (
+          {hasTextFields && (
+            <View className="flex-row flex-wrap items-center gap-2">
+              {has('detail') && (
+                <TextInput
+                  value={draft.duration ?? ''}
+                  onChangeText={(v) => onChange(draft.id, { ...draft, duration: v })}
+                  placeholder="Detail"
+                  accessibilityLabel="Subtask detail"
+                  autoComplete="off"
+                  className={`h-10 min-w-[120px] flex-1 font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
+                />
+              )}
+              {has('info') && (
+                <TextInput
+                  value={draft.info ?? ''}
+                  onChangeText={(v) => onChange(draft.id, { ...draft, info: v })}
+                  placeholder="Info"
+                  accessibilityLabel="Subtask info"
+                  autoComplete="off"
+                  className={`h-10 min-w-[120px] flex-1 text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
+                />
+              )}
+            </View>
+          )}
+          {has('deadline') && (
             <View className="gap-1.5">
               <DateInput
                 value={draft.deadline ?? ''}
-                placeholder="Deadline · optional"
+                placeholder="Deadline"
                 clearable
                 onChange={(v) =>
                   onChange(draft.id, {
@@ -256,18 +277,38 @@ function SubtaskDraftRow({
             </View>
           )}
 
-          {showStrength ? null : strengthOpen ? (
-            strengthFields
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setStrengthOpen(true)}
-              className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
-            >
-              <Icon icon={IconBarbell} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-              <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">Sets & weight</Text>
-            </Pressable>
+          {has('progression') && (
+            <ProgressionFields value={draft.progression} onChange={(progression) => onChange(draft.id, { ...draft, progression })} />
           )}
+
+          {hiddenFields.length > 0 &&
+            (menuOpen ? (
+              <View accessibilityLabel="Add a field" className="flex-row flex-wrap items-center gap-1.5">
+                {hiddenFields.map((f) => (
+                  <Pressable
+                    key={f.key}
+                    accessibilityRole="button"
+                    onPress={() => addField(f.key)}
+                    className="h-11 justify-center rounded-full border border-neutral-200 px-3 active:bg-neutral-100 dark:border-white/10 dark:active:bg-white/[0.06]"
+                  >
+                    <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">{f.label}</Text>
+                  </Pressable>
+                ))}
+                <Pressable accessibilityRole="button" onPress={() => setMenuOpen(false)} className="h-11 justify-center rounded-full px-3">
+                  <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Cancel</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add field"
+                onPress={() => setMenuOpen(true)}
+                className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
+              >
+                <Icon icon={IconPlus} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
+                <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
+              </Pressable>
+            ))}
         </View>
 
         <View className="shrink-0 items-center gap-0.5">

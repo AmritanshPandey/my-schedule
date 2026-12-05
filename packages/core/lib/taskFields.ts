@@ -589,9 +589,14 @@ export function visibleSubtaskFields(
   return inMenuOrder([...categoryFields, ...filledSubtaskFields(entry), ...added]);
 }
 
-/** Clean a stored list: no repeats, no unknown keys, no progression without sets & reps. Undefined when not a list. */
+/**
+ * Clean a stored list: no repeats, no unknown keys, no progression without sets & reps.
+ * Undefined (use the defaults) when it isn't a list, or when it had entries but none survive
+ * (keys from a newer app); only a stored [] stays [].
+ */
 export function normalizeSubtaskFields(raw: unknown): SubtaskFieldKey[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const keys = inMenuOrder(raw.filter((k): k is SubtaskFieldKey => typeof k === "string" && SUBTASK_KEYS.has(k)));
-  return keys.includes("setsReps") ? keys : keys.filter((k) => k !== "progression");
+  const clean = keys.includes("setsReps") ? keys : keys.filter((k) => k !== "progression");
+  return clean.length === 0 && raw.length > 0 ? undefined : clean;
 }

@@ -26,7 +26,7 @@ import { newTimesForTask } from "@/lib/taskMutations";
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from "@/lib/timeUtils";
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from "@/lib/taskTiming";
 import { findMatchingBlock, guessTaskDefaults } from "@/lib/taskGuess";
-import { detailsDurationMinutes, formValuesToDetails, showsStrengthFields, taskFieldTemplate, type TaskFieldTemplate } from "@/lib/taskFields";
+import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from "@/lib/taskFields";
 import { resolveOccurrence } from "@/lib/taskOccurrence";
 import { subtaskDraftToEntry, type SubtaskDraft } from "@/lib/subtaskDraft";
 import { withoutMark } from "@/lib/subtaskMode";
@@ -324,7 +324,7 @@ export function TaskSheet({
   // ── Derived ────────────────────────────────────────────────────────────────
   const s = draft.schedule;
   const fieldTemplate = useMemo(() => (draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, categories) : null), [draft.categoryId, categories]);
-  const showStrength = draft.taskType === "task" && showsStrengthFields(categories.find((c) => c.id === draft.categoryId));
+  const categorySubtaskFields = useMemo(() => subtaskFieldsFor(categories.find((c) => c.id === draft.categoryId)), [categories, draft.categoryId]);
   const selectedPlan = plans.find((p) => p.id === draft.planId) ?? null;
 
   const allottedMinutes = useMemo(() => {
@@ -796,7 +796,7 @@ export function TaskSheet({
           <SubtasksPage
             draft={draft}
             fieldTemplate={fieldTemplate}
-            showStrength={showStrength}
+            categoryFields={categorySubtaskFields}
             allottedMinutes={allottedMinutes}
             expand={canExpand && draft.title.trim() ? { contextLabel: draft.title.trim(), stream: subtaskStream } : undefined}
             onCopyToTask={onCopySubtaskToTasks && copyCandidates.length > 0 ? (sub) => { setCopySubtask(sub); setCopyTargetIds([]); } : undefined}

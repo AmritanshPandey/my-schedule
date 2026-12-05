@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type { CategoryKind, CustomTaskField, TaskCategory, TaskFieldKind } from '@planr/core/lib/scheduleTypes';
-import { customFieldsFrom, inferFieldKind, TASK_FIELD_KINDS, TASK_FIELD_TEMPLATES } from '@planr/core/lib/taskFields';
+import type { CategoryKind, CustomTaskField, SubtaskFieldKey, TaskCategory, TaskFieldKind } from '@planr/core/lib/scheduleTypes';
+import { customFieldsFrom, inferFieldKind, subtaskFieldsFor, SUBTASK_FIELDS, TASK_FIELD_KINDS, TASK_FIELD_TEMPLATES } from '@planr/core/lib/taskFields';
 import CustomFieldsEditor, { fromFieldDrafts, toFieldDrafts, type CustomFieldDraft } from './CustomFieldsEditor';
 import Select from '../ui/Select';
 import { IconChevronDown } from '@tabler/icons-react-native';
@@ -31,6 +31,8 @@ export interface CategoryDraft {
   customFields?: CustomTaskField[];
   /** The group this is filed under; undefined = top level. Always present so an edit can clear it. */
   parentId?: string;
+  /** The subtask blocks its rows show; undefined = the defaults. Always present so an edit leaves it untouched. */
+  subtaskFields?: SubtaskFieldKey[];
 }
 
 const KIND_OPTIONS: Array<{ value: CategoryKind; label: string; hint: string }> = [
@@ -63,11 +65,13 @@ export default function CategorySheet({
   const [parentId, setParentId] = useState('');
   // 'auto' = follow what the title/icon suggest; stored as no fieldKind.
   const [fieldKind, setFieldKind] = useState<TaskFieldKind | 'none' | 'custom' | 'auto'>('auto');
-  const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
-
   // Six equal tiles that exactly fill the row (5 gaps of 8).
   const [gridWidth, setGridWidth] = useState(0);
   const tileWidth = gridWidth > 0 ? Math.floor(((gridWidth - 5 * 8) / 6) * 100) / 100 : undefined;
+  const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
+  // Undefined until a toggle is changed: the list then follows the defaults for the title and icon.
+  const [subtaskFields, setSubtaskFields] = useState<SubtaskFieldKey[] | undefined>(undefined);
+
   useEffect(() => {
     if (!open) return;
     if (category) {
@@ -78,6 +82,7 @@ export default function CategorySheet({
       setParentId(category.parentId ?? '');
       setFieldKind(category.fieldKind ?? 'auto');
       setCustomFields(toFieldDrafts(category.customFields));
+      setSubtaskFields(category.subtaskFields ? [...category.subtaskFields] : undefined);
       setColorTouched(true);
       setTitleTouched(true);
     } else {
@@ -88,6 +93,7 @@ export default function CategorySheet({
       setParentId('');
       setFieldKind('auto');
       setCustomFields([]);
+      setSubtaskFields(undefined);
       setColorTouched(false);
       setTitleTouched(false);
     }
@@ -107,6 +113,19 @@ export default function CategorySheet({
 
   const trimmed = title.trim();
   const canSave = trimmed.length > 0;
+
+  const shownSubtaskFields = subtaskFields ?? subtaskFieldsFor({ title: trimmed, icon, fieldKind: fieldKind === 'auto' ? undefined : fieldKind, customFields: undefined });
+  function toggleSubtaskField(key: SubtaskFieldKey) {
+    const on = new Set(shownSubtaskFields);
+    if (on.has(key)) {
+      on.delete(key);
+      // Progression raises sets & reps, so it can't outlive them.
+      if (key === 'setsReps') on.delete('progression');
+    } else {
+      on.add(key);
+    }
+    setSubtaskFields(SUBTASK_FIELDS.map((f) => f.key).filter((k) => on.has(k)));
+  }
 
   return (
     <BottomSheet open={open} onClose={onClose}>
@@ -235,6 +254,39 @@ export default function CategorySheet({
             );
           })()}
 
+          <View>
+            <Text className={`mb-1 ${typography.eyebrow}`}>Subtask fields</Text>
+            <Text className="mb-2 text-[12px] text-neutral-500 dark:text-neutral-400">What a subtask row asks for here. Any subtask can still add the rest.</Text>
+            <View accessibilityLabel="Subtask fields" className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10">
+              {SUBTASK_FIELDS.map(({ key, label }, i) => {
+                const on = shownSubtaskFields.includes(key);
+                const blocked = key === 'progression' && !shownSubtaskFields.includes('setsReps');
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="switch"
+                    accessibilityLabel={label}
+                    accessibilityHint={blocked ? 'Needs Sets & reps' : undefined}
+                    accessibilityState={{ checked: on && !blocked, disabled: blocked }}
+                    disabled={blocked}
+                    onPress={() => toggleSubtaskField(key)}
+                    className={`min-h-11 flex-row items-center justify-between gap-3 px-3 py-2 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}
+                  >
+                    <View className="min-w-0 flex-1">
+                      <Text className={`text-[14px] font-semibold ${blocked ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>{label}</Text>
+                      {blocked ? <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">Needs Sets & reps</Text> : null}
+                    </View>
+                    <View
+                      className={`relative h-[26px] w-[44px] shrink-0 rounded-full ${blocked ? 'opacity-40' : ''} ${on && !blocked ? 'bg-[#00A63E]' : 'bg-neutral-200 dark:bg-white/[0.12]'}`}
+                    >
+                      <View className={`absolute top-[3px] h-5 w-5 rounded-full bg-white ${on && !blocked ? 'left-[21px]' : 'left-[3px]'}`} />
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           <Button
             variant="primary"
             className="w-full"
@@ -242,7 +294,7 @@ export default function CategorySheet({
             onPress={() => {
               if (!canSave) return;
               const saved = fromFieldDrafts(customFields);
-              onSave({ title: trimmed, icon, color, kind, parentId: parentId && parentOptions.some((c) => c.id === parentId) ? parentId : undefined, fieldKind: fieldKind === 'auto' ? undefined : fieldKind, customFields: saved.length > 0 ? saved : undefined });
+              onSave({ title: trimmed, icon, color, kind, parentId: parentId && parentOptions.some((c) => c.id === parentId) ? parentId : undefined, fieldKind: fieldKind === 'auto' ? undefined : fieldKind, subtaskFields, customFields: saved.length > 0 ? saved : undefined });
             }}
           >
             {category ? 'Save category' : 'Create category'}
