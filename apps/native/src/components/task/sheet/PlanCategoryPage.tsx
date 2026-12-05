@@ -4,6 +4,7 @@ import { IconChevronDown, IconPlus } from '@tabler/icons-react-native';
 import { accentStyles } from '@planr/core/lib/colorSystem';
 import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
+import { childrenOf, groupOf, topLevelCategories } from '@planr/core/lib/taskCategories';
 import { iconGlyph } from '../../SectionIcons';
 import Button from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -13,6 +14,7 @@ import { PageLabel, SheetPage } from './SheetPager';
 
 const TILE = 'min-h-[76px] items-center justify-center gap-1.5 rounded-2xl border px-2 py-3';
 const TILE_OFF = 'border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-white/[0.04]';
+const PILL = 'min-h-11 flex-row items-center gap-2 rounded-full border px-4';
 const TILE_ON = 'border-neutral-900 bg-white dark:border-white dark:bg-white/[0.08]';
 
 interface PlanCategoryPageProps {
@@ -32,6 +34,11 @@ interface PlanCategoryPageProps {
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack }: PlanCategoryPageProps) {
   const [planId, setPlanId] = useState(draft.planId);
   const [categoryId, setCategoryId] = useState(draft.categoryId);
+  // The stored id is the type when one is picked, else the group; the page shows both.
+  const resolved = categoryId ? groupOf(categories, categoryId) : null;
+  const groupId = resolved?.group.id ?? '';
+  const typeId = resolved?.type?.id ?? '';
+  const types = groupId ? childrenOf(categories, groupId) : [];
   const planOptions = [{ value: '', label: 'No plan' }, ...plans.map((p) => ({ value: p.id, label: p.title }))];
 
   return (
@@ -53,8 +60,8 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
       <View>
         <PageLabel>Category</PageLabel>
         <View accessibilityRole="radiogroup" accessibilityLabel="Category" className="-mx-1 flex-row flex-wrap">
-          {categories.map((c) => {
-            const active = c.id === categoryId;
+          {topLevelCategories(categories).map((c) => {
+            const active = c.id === groupId;
             return (
               <View key={c.id} className="w-1/3 p-1">
                 <Pressable
@@ -85,6 +92,30 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
             </Pressable>
           </View>
         </View>
+        {resolved && types.length > 0 ? (
+          <View className="mt-5">
+            <PageLabel>{`Type (${resolved.group.title})`}</PageLabel>
+            <View accessibilityRole="radiogroup" accessibilityLabel={`Type (${resolved.group.title})`} className="flex-row flex-wrap gap-2">
+              {types.map((t) => {
+                const on = t.id === typeId;
+                return (
+                  <Pressable
+                    key={t.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.title}
+                    accessibilityState={{ selected: on }}
+                    // Tapping the chosen type again falls back to the group itself.
+                    onPress={() => setCategoryId(on ? groupId : t.id)}
+                    className={`${PILL} ${on ? TILE_ON : TILE_OFF}`}
+                  >
+                    <Icon icon={iconGlyph(t.icon)} size={18} strokeWidth={1.9} className={accentStyles(t.color).icon} />
+                    <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </View>
     </SheetPage>
   );

@@ -869,6 +869,7 @@ export function TaskSheet({
     <CategorySheet
       open={categorySheetOpen}
       category={null}
+      categories={categories}
       onClose={() => {
         setCategorySheetOpen(false);
         selectNewCategoryRef.current = null;

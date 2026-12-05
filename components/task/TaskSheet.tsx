@@ -844,6 +844,7 @@ export function TaskSheet({
     <CategorySheet
       open={categorySheetOpen}
       category={null}
+      categories={categories}
       onClose={() => { setCategorySheetOpen(false); selectNewCategoryRef.current = null; }}
       onSave={(catDraft) => {
         const id = onCreateCategory(catDraft);

@@ -224,3 +224,43 @@ test('the title is kept when a sub-page is opened and left', () => {
   expect(input.props.defaultValue).toBe('Evening run');
   expect(input.props.value).toBeUndefined();
 });
+
+test('type pills appear for a group with children', () => {
+  const health: TaskCategory = { id: 'c-health', title: 'Health', icon: 'heart', color: 'rose', fieldKind: 'none' };
+  const cardio: TaskCategory = { id: 'c-cardio', title: 'Cardio', icon: 'run', color: 'orange', fieldKind: 'none', parentId: 'c-health' };
+  const yoga: TaskCategory = { id: 'c-yoga', title: 'Yoga', icon: 'yoga', color: 'violet', fieldKind: 'none', parentId: 'c-health' };
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ categories: [plain, health, cardio, yoga], onSave, initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+  typeTitle(root, 'Evening run');
+
+  press(root, 'row-plan');
+  // Only top-level categories are tiles; a group with no children shows no pills.
+  expect(hasRow(root, 'Cardio')).toBe(false);
+  press(root, 'Plain');
+  expect(hasRow(root, 'Type (Health)')).toBe(false);
+
+  press(root, 'Health');
+  expect(hasRow(root, 'Type (Health)')).toBe(true);
+  expect(hasRow(root, 'Cardio')).toBe(true);
+  expect(hasRow(root, 'Yoga')).toBe(true);
+
+  // Picking a type stores it; tapping it again falls back to the group.
+  press(root, 'Cardio');
+  press(root, 'Cardio');
+  press(root, 'Yoga');
+  press(root, 'page-save');
+  expect(rowValue(root, 'Plan & category')).toContain('Yoga');
+
+  // Re-opening shows the group selected with its type; another group clears it.
+  press(root, 'row-plan');
+  expect(byLabel(root, 'Yoga')[0].props.accessibilityState.selected).toBe(true);
+  press(root, 'Plain');
+  expect(hasRow(root, 'Type (Health)')).toBe(false);
+  press(root, 'Health');
+  expect(byLabel(root, 'Yoga')[0].props.accessibilityState.selected).toBe(false);
+  press(root, 'Yoga');
+  press(root, 'page-save');
+
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave.mock.calls[0][0].taskDraft.categoryId).toBe('c-yoga');
+});

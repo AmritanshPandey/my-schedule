@@ -6,7 +6,7 @@ import { customFieldsFrom, inferFieldKind, TASK_FIELD_KINDS, TASK_FIELD_TEMPLATE
 import CustomFieldsEditor, { fromFieldDrafts, toFieldDrafts, type CustomFieldDraft } from "@/components/category/CustomFieldsEditor";
 import { IconChevronDown } from "@tabler/icons-react";
 import { colorFromIcon, type AccentColor } from "@/lib/colorSystem";
-import { defaultCategoryTitle } from "@/lib/taskCategories";
+import { canBeParent, childrenOf, defaultCategoryTitle } from "@/lib/taskCategories";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
@@ -26,6 +26,8 @@ export interface CategoryDraft {
   fieldKind?: TaskFieldKind | "none" | "custom";
   /** The person's own fields; kept even while a built-in set is chosen. */
   customFields?: CustomTaskField[];
+  /** The group this is filed under; undefined = top level. Always present so an edit can clear it. */
+  parentId?: string;
 }
 
 /**
@@ -46,6 +48,8 @@ interface CategorySheetProps {
   open: boolean;
   /** The category being edited, or null to create a new one. */
   category: TaskCategory | null;
+  /** Every category, for the "Group under" picker. Omit to hide the picker. */
+  categories?: readonly TaskCategory[];
   onClose: () => void;
   onSave: (draft: CategoryDraft) => void;
 }
@@ -57,7 +61,7 @@ interface CategorySheetProps {
  * where it made every block's colour a per-task decision. Moving it here is what
  * makes colour mean "what kind of work this is".
  */
-export default function CategorySheet({ open, category, onClose, onSave }: CategorySheetProps) {
+export default function CategorySheet({ open, category, categories, onClose, onSave }: CategorySheetProps) {
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("star");
   const [color, setColor] = useState<AccentColor>("cyan");
@@ -66,6 +70,7 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
   const [colorTouched, setColorTouched] = useState(false);
   const [titleTouched, setTitleTouched] = useState(false);
   const [kind, setKind] = useState<CategoryKind>("active");
+  const [parentId, setParentId] = useState("");
   // "auto" = follow what the title/icon suggest; stored as no fieldKind.
   const [fieldKind, setFieldKind] = useState<TaskFieldKind | "none" | "custom" | "auto">("auto");
   const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
@@ -77,6 +82,7 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
       setIcon(category.icon);
       setColor(category.color);
       setKind(category.kind ?? "active");
+      setParentId(category.parentId ?? "");
       setFieldKind(category.fieldKind ?? "auto");
       setCustomFields(toFieldDrafts(category.customFields));
       setColorTouched(true);
@@ -86,6 +92,7 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
       setIcon("star");
       setColor(colorFromIcon("star"));
       setKind("active");
+      setParentId("");
       setFieldKind("auto");
       setCustomFields([]);
       setColorTouched(false);
@@ -103,6 +110,11 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
     // save just works — but anything the user typed is never overwritten.
     if (!titleTouched) setTitle(defaultCategoryTitle(name));
   }
+
+  // One level only: a category with types under it is itself a group, and a
+  // group can't be a type; candidates are the top-level categories otherwise.
+  const hasTypes = category ? childrenOf(categories ?? [], category.id).length > 0 : false;
+  const parentOptions = (categories ?? []).filter((c) => canBeParent(categories ?? [], c.id, category?.id ?? ""));
 
   const trimmed = title.trim();
   const canSave = trimmed.length > 0;
@@ -167,6 +179,30 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
 
           <PlanColorPicker value={color} onChange={(next) => { setColor(next); setColorTouched(true); }} />
 
+          {categories && (
+            <div>
+              <p className={`mb-2 ${typography.eyebrow}`}>Group under</p>
+              {hasTypes ? (
+                <p className="text-[12px] text-neutral-500 dark:text-neutral-400">Has types under it, so it can't go under another group.</p>
+              ) : (
+                <div className="relative">
+                  <select
+                    aria-label="Group under"
+                    value={parentOptions.some((c) => c.id === parentId) ? parentId : ""}
+                    onChange={(e) => setParentId(e.target.value)}
+                    className="h-11 w-full appearance-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 pr-9 text-[16px] font-semibold text-neutral-700 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-200 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
+                  >
+                    <option value="">None</option>
+                    {parentOptions.map((c) => (
+                      <option key={c.id} value={c.id}>{c.title}</option>
+                    ))}
+                  </select>
+                  <IconChevronDown size={14} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <p className={`mb-2 ${typography.eyebrow}`}>
               Counts as
@@ -229,7 +265,7 @@ export default function CategorySheet({ open, category, onClose, onSave }: Categ
             variant="primary"
             className="w-full"
             disabled={!canSave}
-            onClick={() => { if (canSave) onSave({ title: trimmed, icon, color, kind, fieldKind: fieldKind === "auto" ? undefined : fieldKind, customFields: (() => { const f = fromFieldDrafts(customFields); return f.length > 0 ? f : undefined; })() }); }}
+            onClick={() => { if (canSave) onSave({ title: trimmed, icon, color, kind, parentId: parentId && parentOptions.some((c) => c.id === parentId) ? parentId : undefined, fieldKind: fieldKind === "auto" ? undefined : fieldKind, customFields: (() => { const f = fromFieldDrafts(customFields); return f.length > 0 ? f : undefined; })() }); }}
           >
             {category ? "Save category" : "Create category"}
           </Button>

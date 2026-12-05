@@ -6,12 +6,14 @@ import Button from "@/components/ui/Button";
 import { FORM_CONTROL_CHROME } from "@/components/ui/Input";
 import { accentStyles } from "@/lib/colorSystem";
 import { iconGlyph } from "@/components/SectionIcons";
+import { childrenOf, groupOf, topLevelCategories } from "@/lib/taskCategories";
 import type { Plan, TaskCategory } from "@/lib/useScheduleDB";
 import type { TaskDraft } from "@/lib/taskDraft";
 import { PageLabel, SheetPage } from "./SheetPager";
 
 const TILE = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
 const TILE_OFF = "border-neutral-200/70 bg-neutral-50 text-neutral-800 hover:border-neutral-300 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-neutral-100 dark:hover:border-white/20";
+const PILL = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
 const TILE_ON = "border-neutral-900 bg-white text-neutral-900 ring-1 ring-neutral-900 dark:border-white dark:bg-white/[0.08] dark:text-white dark:ring-white";
 
 interface PlanCategoryPageProps {
@@ -32,6 +34,11 @@ interface PlanCategoryPageProps {
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
   const [planId, setPlanId] = useState(draft.planId);
   const [categoryId, setCategoryId] = useState(draft.categoryId);
+  // The stored id is the type when one is picked, else the group; the page shows both.
+  const resolved = categoryId ? groupOf(categories, categoryId) : null;
+  const groupId = resolved?.group.id ?? "";
+  const typeId = resolved?.type?.id ?? "";
+  const types = groupId ? childrenOf(categories, groupId) : [];
 
   return (
     <SheetPage
@@ -66,9 +73,9 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
       <div>
           <PageLabel id="task-category-label">Category</PageLabel>
           <div role="group" aria-labelledby="task-category-label" className="grid grid-cols-3 gap-2.5">
-            {categories.map((c) => {
+            {topLevelCategories(categories).map((c) => {
               const Glyph = iconGlyph(c.icon);
-              const active = c.id === categoryId;
+              const active = c.id === groupId;
               return (
                 <button
                   key={c.id}
@@ -88,7 +95,30 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
               New
             </button>
           </div>
-          {/* The Type pills under a grouped category arrive with category groups. */}
+          {resolved && types.length > 0 && (
+            <div className="mt-5">
+              <PageLabel id="task-type-label">{`Type (${resolved.group.title})`}</PageLabel>
+              <div role="group" aria-labelledby="task-type-label" className="flex flex-wrap gap-2">
+                {types.map((t) => {
+                  const Glyph = iconGlyph(t.icon);
+                  const on = t.id === typeId;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={on}
+                      // Tapping the chosen type again falls back to the group itself.
+                      onClick={() => setCategoryId(on ? groupId : t.id)}
+                      className={`${PILL} ${on ? TILE_ON : TILE_OFF}`}
+                    >
+                      <Glyph size={18} strokeWidth={1.9} aria-hidden="true" className={accentStyles(t.color).icon} />
+                      {t.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
       </div>
     </SheetPage>
   );
