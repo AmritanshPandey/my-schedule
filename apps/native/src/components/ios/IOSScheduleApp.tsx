@@ -28,7 +28,7 @@ import type { DayKey, MetricEntry, Milestone, Note, Plan, ProgressTracker, Ritua
 import { DAYS, DAY_FULL_LABELS, DAY_LABELS, dayKeyOfISO } from '@planr/core/lib/scheduleConstants';
 import { resetStaleCompletions } from '@planr/core/lib/scheduleNormalize';
 import { categoryHex, resolveAccentColor } from '@planr/core/lib/colorSystem';
-import { canDeleteCategory, categoryUsageCounts, ensureCategoryIn } from '@planr/core/lib/taskCategories';
+import { canDeleteCategory, removeCategoryLiftingChildren, categoryUsageCounts, ensureCategoryIn } from '@planr/core/lib/taskCategories';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { constrainTaskToPlanWindow } from '@planr/core/lib/planTaskWindow';
 import { daysBetween, formatDate, formatDayNoteLabel, localISODate, todayISO } from '@planr/core/lib/dateUtils';
@@ -836,7 +836,7 @@ export default function IOSScheduleApp() {
     (id: string) => {
       setSchedule((prev) => {
         if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-        return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
+        return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
       });
     },
     [setSchedule],

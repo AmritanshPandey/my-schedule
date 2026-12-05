@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { IconListCheck, IconTrash } from "@tabler/icons-react";
 import type { Schedule, TaskCategory } from "@/lib/useScheduleDB";
-import { canDeleteCategory, categoryUsageCounts } from "@/lib/taskCategories";
+import { canDeleteCategory, categoryUsageCounts, removeCategoryLiftingChildren } from "@/lib/taskCategories";
 import { accentStyles } from "@/lib/colorSystem";
 import { iconGlyph } from "@/components/SectionIcons";
 import { haptic } from "@/lib/haptics";
@@ -57,7 +57,7 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
   function handleDelete(category: TaskCategory) {
     if (!canDeleteCategory(category.id, usageById)) return;
     haptic("light");
-    setSchedule((prev) => ({ ...prev, categories: prev.categories.filter((c) => c.id !== category.id) }));
+    setSchedule((prev) => ({ ...prev, categories: removeCategoryLiftingChildren(prev.categories, category.id) }));
   }
 
   return (

@@ -102,7 +102,7 @@ import {
   type AccentColor,
 } from "@/lib/colorSystem";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
-import { canDeleteCategory, categoryForIcon, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
+import { canDeleteCategory, removeCategoryLiftingChildren, categoryForIcon, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import {
@@ -3344,7 +3344,7 @@ export default function ScheduleApp() {
   const handleDeleteCategory = useCallback((id: string) => {
     setSchedule((prev) => {
       if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-      return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
+      return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
     });
   }, [setSchedule]);
 

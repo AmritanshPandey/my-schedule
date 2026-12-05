@@ -67,7 +67,7 @@ import { markActivated } from "@/lib/activation";
 import EmptyState from "@/components/ui/EmptyState";
 import { useScheduleDB } from "@/lib/useScheduleDB";
 import { accentStyles, categoryHex, resolveAccentColor } from "@/lib/colorSystem";
-import { canDeleteCategory, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
+import { canDeleteCategory, removeCategoryLiftingChildren, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
 import { SECTION_ICONS } from "@/components/SectionIcons";
@@ -695,7 +695,7 @@ export default function IOSScheduleApp() {
   const handleDeleteCategory = useCallback((id: string) => {
     setSchedule((prev) => {
       if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-      return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
+      return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
     });
   }, [setSchedule]);
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { IconListCheck, IconTrash } from '@tabler/icons-react-native';
 import type { Schedule, TaskCategory } from '@planr/core/lib/scheduleTypes';
-import { canDeleteCategory, categoryUsageCounts } from '@planr/core/lib/taskCategories';
+import { canDeleteCategory, categoryUsageCounts, removeCategoryLiftingChildren } from '@planr/core/lib/taskCategories';
 import { accentStyles } from '@planr/core/lib/colorSystem';
 import { haptic } from '../../lib/haptics';
 import { iconGlyph } from '../SectionIcons';
@@ -56,7 +56,7 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
   function handleDelete(category: TaskCategory) {
     if (!canDeleteCategory(category.id, usageById)) return;
     haptic('light');
-    setSchedule((prev) => ({ ...prev, categories: prev.categories.filter((c) => c.id !== category.id) }));
+    setSchedule((prev) => ({ ...prev, categories: removeCategoryLiftingChildren(prev.categories, category.id) }));
   }
 
   return (

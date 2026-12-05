@@ -790,6 +790,8 @@ export interface TaskCategory {
   icon: string;
   color: AccentColor;
   sortOrder?: number;
+  /** Group this category is filed under. One level only; unset = top level. */
+  parentId?: string;
   /** See CategoryKind. Unset = "active". */
   kind?: CategoryKind;
   /**
