@@ -403,3 +403,84 @@ export function removeCategoryLiftingChildren(all: TaskCategory[], id: string): 
 - [ ] Browser, at 375 and desktop, light and dark: every mockup state (1–8), plus edit round-trips, Details, the all-day strip, category groups and monthly. Check contrast with the dev tools' contrast check on chips and disabled buttons.
 - [ ] Simulator: the same flows on iPhone 18 Pro, plus reduced motion (Settings → Accessibility) swapping pages with no slide.
 - [ ] Leave the branch unpushed and report.
+
+---
+
+## Addendum: subtask fields per category (user request, 2026-12-05; see the spec addendum)
+
+### Task 7c: Core — subtask building blocks per category
+
+**Files:**
+- Modify `packages/core/lib/scheduleTypes.ts`: `TaskCategory.subtaskFields?: SubtaskFieldKey[]`.
+- Modify `packages/core/lib/taskFields.ts`.
+- Modify the category normalizer in `scheduleMigrate.ts` and the whitelist in `scheduleSchema.ts`, next to `parentId`.
+- Test: `tests/subtaskFields.test.mjs`.
+
+**Interfaces:**
+```ts
+export type SubtaskFieldKey = "time" | "setsReps" | "weight" | "rest" | "progression" | "quantity" | "cost" | "detail" | "info" | "deadline";
+export const SUBTASK_FIELDS: ReadonlyArray<{ key: SubtaskFieldKey; label: string }>; // labels: Time, Sets & reps, Weight, Rest, Increase over time, Quantity, Cost, Detail, Info, Deadline
+export function defaultSubtaskFields(category: Pick<TaskCategory,"title"|"icon"|"fieldKind"|"customFields"> | null | undefined): SubtaskFieldKey[];
+export function subtaskFieldsFor(category: … | null | undefined): SubtaskFieldKey[];      // stored list when present, else defaults
+export function filledSubtaskFields(entry: ScheduleEntry): SubtaskFieldKey[];             // which blocks hold a value
+export function visibleSubtaskFields(categoryFields: readonly SubtaskFieldKey[], entry: ScheduleEntry, added?: readonly SubtaskFieldKey[]): SubtaskFieldKey[]; // union, in SUBTASK_FIELDS order
+export function normalizeSubtaskFields(raw: unknown): SubtaskFieldKey[] | undefined;     // dedupe, drop unknown keys, drop "progression" without "setsReps"
+```
+- **Which entry fields each block fills:**
+  - time → `timeMinutes`;
+  - setsReps → `targets.sets` / `targets.reps`;
+  - weight → `targets.weight`;
+  - rest → `restSeconds`;
+  - progression → `progression`;
+  - quantity → `quantity`;
+  - cost → `cost`;
+  - detail → `duration` (the free-text detail);
+  - info → `info`;
+  - deadline → `deadline`.
+- Check `SubtaskTargets` in `subtaskTargets.ts` for the real field names.
+
+- [ ] **Step 1: Failing tests:**
+  - `strength defaults include sets, weight, rest, progression`;
+  - `cardio defaults to time only`;
+  - `cooking defaults to quantity`;
+  - `shopping defaults to quantity and cost`;
+  - `stored list wins over defaults`;
+  - `filled fields always visible` (an entry with a deadline under a Time-only category → time and deadline visible);
+  - `added fields visible`;
+  - `normalize drops progression without setsReps and unknown keys`;
+  - `migrate keeps subtaskFields`.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement. `TaskFieldTemplate.itemFields` stays for back-compat. `defaultSubtaskFields` derives quantity and cost from it.
+- [ ] **Step 4:** Run tests and both typechecks → PASS.
+- [ ] **Step 5:** Commit: `feat(core): subtask fields per category`.
+
+### Task 7d: UI — subtask row shows the category's fields, "+ Add field", Settings toggles
+
+**Files:**
+- Modify both `SubtaskDraftRow.tsx`, web (`components/task/`) and native (`apps/native/src/components/task/`):
+  - replace the `itemFields`/`showStrength` props with `fields: SubtaskFieldKey[]` (the category's list, from `subtaskFieldsFor`);
+  - render the name plus `visibleSubtaskFields(fields, entry, added)`;
+  - the "Increase over time" block shows only when `progression` is visible, and stays collapsed until turned on;
+  - a compact "+ Add field" opens a small menu of the blocks not shown, and adding one puts it into that row's local `added`;
+  - removing a value from an added field doesn't hide it until the page re-opens.
+- Modify both `sheet/SubtasksPage.tsx` to pass `fields` (`taskType === "task"`; sessions keep Time for steps).
+- Modify both `CategorySheet.tsx`: a "Subtask fields" section of toggles (`SUBTASK_FIELDS`).
+  - It starts from `subtaskFieldsFor(category)` and stores the list only once the user changes a toggle.
+  - "Increase over time" is disabled with the hint "Needs Sets & reps" until Sets & reps is on.
+- Anything else reading `showStrength`/`itemFields` for subtask rows (grep both apps) moves to the new API. The Focus rest timer and progression stay keyed on the entry's own data, not the category list.
+- Test: Jest, in `apps/native/__tests__/taskSheetPages.test.tsx` or a new `subtaskRow.test.tsx`.
+
+- [ ] **Step 1: Failing Jest tests:**
+  - `a Time-only category row shows name and time only` (no Sets, Detail, Info or Deadline);
+  - `a strength row shows sets, reps, weight and rest`;
+  - `+ Add field adds a deadline to one row`;
+  - `a filled deadline shows even when the category hides it`.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement web and native.
+- [ ] **Step 4:** Jest, `npm test` and both typechecks → PASS.
+- [ ] **Step 5:** Browser and simulator:
+  - a Workout task row shows strength fields;
+  - a Study task row shows only name and time;
+  - "+ Add field" → Deadline works;
+  - Settings toggles change what new rows show.
+- [ ] **Step 6:** Commit: `feat: subtask rows show their category's fields`.

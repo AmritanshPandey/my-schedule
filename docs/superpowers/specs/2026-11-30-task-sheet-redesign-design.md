@@ -124,3 +124,39 @@ You have new mockups for "add new task": a calm, row-based sheet with three summ
 - `applyTiming(draft, parsed)` and `applyGuess(draft, guess)` wrap `taskTiming` and `taskGuess`, with undo snapshots.
 - `endAfterToUntil(rule, count)`, `groupsFromPerDay`, `perDayFromGroups`, and `slotFromDuration(start, minutes)`.
 
+
+## Addendum (2026-12-05): subtask fields per category
+
+**Why:** the subtask row shows every field at once: time, Detail, Info, Deadline, sets, reps, weight, rest and "Increase over time". The user called it "a bad UX for creating subtask". Each category should bring its own subtask fields.
+
+**What the user decided:**
+- **Building blocks.** A category picks its subtask fields from a fixed menu:
+  - Time;
+  - Sets & reps;
+  - Weight;
+  - Rest;
+  - Increase over time;
+  - Quantity;
+  - Cost;
+  - Detail;
+  - Info;
+  - Deadline.
+
+  Fully custom subtask fields were rejected. Building blocks keep Focus's rest countdown and automatic progression working.
+- **Unused fields are hidden.** A row shows the name plus the category's fields only.
+  - A small "+ Add field" reveals any other block for that one subtask.
+  - A field that already holds a value always shows, so no data is hidden.
+
+**Defaults** (used when a category has no explicit list):
+- Strength categories (`showsStrengthFields`): Time, Sets & reps, Weight, Rest, Increase over time.
+- Cooking: Quantity.
+- Shopping: Quantity, Cost.
+- Everything else, including cardio and custom categories: Time.
+
+**Rules:**
+- "Increase over time" needs "Sets & reps", since progression raises those targets.
+- Weight and Rest can stand alone (Rest alone is a timed hold).
+
+**Settings → Categories** gets a "Subtask fields" section of toggles. It shows the current defaults until the person changes one, and from then on the list is stored on the category.
+
+**Out of scope:** per-plan overrides; new building blocks.
