@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AccentColor } from '@planr/core/lib/colorSystem';
 import { todayISO } from '@planr/core/lib/dateUtils';
@@ -56,10 +57,14 @@ export function iconPickerClass(selected: boolean): { box: string; icon: string 
 }
 
 export function PlanColorPicker({ value, onChange }: { value: AccentColor; onChange: (color: AccentColor) => void }) {
+  // 44pt swatches spread so each row fills the width: as many as fit, the slack shared between them.
+  const [width, setWidth] = useState(0);
+  const cols = width > 0 ? Math.max(1, Math.floor((width + 4) / 48)) : 0;
+  const gap = cols > 1 ? (width - cols * 44) / (cols - 1) : 4;
   return (
     <View>
       <Text className={`mb-2 ${typography.eyebrow}`}>Color</Text>
-      <View className="flex-row flex-wrap gap-1">
+      <View className="flex-row flex-wrap" style={{ columnGap: gap, rowGap: 4 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {PLAN_COLOR_SWATCHES.map(({ color, bg }) => {
           const sel = value === color;
           return (

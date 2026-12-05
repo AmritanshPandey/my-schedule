@@ -65,6 +65,9 @@ export default function CategorySheet({
   const [fieldKind, setFieldKind] = useState<TaskFieldKind | 'none' | 'custom' | 'auto'>('auto');
   const [customFields, setCustomFields] = useState<CustomFieldDraft[]>([]);
 
+  // Six equal tiles that exactly fill the row (5 gaps of 8).
+  const [gridWidth, setGridWidth] = useState(0);
+  const tileWidth = gridWidth > 0 ? Math.floor(((gridWidth - 5 * 8) / 6) * 100) / 100 : undefined;
   useEffect(() => {
     if (!open) return;
     if (category) {
@@ -127,7 +130,7 @@ export default function CategorySheet({
 
           <View>
             <Text className={`mb-2 ${typography.eyebrow}`}>Icon</Text>
-            <View className="flex-row flex-wrap gap-2">
+            <View className="flex-row flex-wrap gap-2" onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
               {SECTION_ICONS.map(({ name, label, icon: glyph }) => {
                 const cls = iconPickerClass(icon === name);
                 return (
@@ -137,7 +140,8 @@ export default function CategorySheet({
                     accessibilityLabel={label}
                     accessibilityState={{ selected: icon === name }}
                     onPress={() => handleSelectIcon(name)}
-                    className={`${cls.box} w-[15%]`}
+                    className={cls.box}
+                    style={{ width: tileWidth, aspectRatio: 1, minHeight: 44 }}
                   >
                     <Icon icon={glyph} size={18} strokeWidth={1.9} className={cls.icon} />
                   </Pressable>
