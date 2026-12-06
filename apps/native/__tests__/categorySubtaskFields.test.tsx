@@ -8,6 +8,19 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { TaskCategory } from '@planr/core/lib/scheduleTypes';
 import CategorySheet, { type CategoryDraft } from '../src/components/category/CategorySheet';
 
+// Press the control showing `text`: find the host Text with exactly that text
+// and walk up to its nearest pressable parent. Searching children by text
+// instead breaks when styled wrappers nest the same text at several levels.
+const pressableWithText = (root: ReactTestRenderer.ReactTestRenderer, text: string) => {
+  const texts = root.root.findAll(
+    (n) => (n.type as unknown) === 'Text' && ([] as unknown[]).concat(n.props.children).join('') === text,
+  );
+  let node: ReactTestRenderer.ReactTestInstance | null = texts[texts.length - 1] ?? null;
+  while (node && typeof node.props.onPress !== 'function') node = node.parent;
+  if (!node) throw new Error(`No pressable showing "${text}"`);
+  return node;
+};
+
 jest.useFakeTimers();
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
@@ -40,7 +53,7 @@ const checked = (root: Root, label: string) => sw(root, label).props.accessibili
 const press = (root: Root, label: string) => ReactTestRenderer.act(() => sw(root, label).props.onPress());
 const save = (root: Root) =>
   ReactTestRenderer.act(() => {
-    root.root.findAll((n) => typeof n.props.onPress === 'function' && JSON.stringify(n.props.children ?? null).includes('Save category')).slice(-1)[0].props.onPress();
+    pressableWithText(root, 'Save category').props.onPress();
   });
 
 test('toggles start from the defaults and nothing is stored until one changes', () => {

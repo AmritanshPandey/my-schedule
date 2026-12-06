@@ -8,6 +8,19 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Task } from '@planr/core/lib/scheduleTypes';
 import TaskDetailView from '../src/components/activity/TaskDetailView';
 
+// Press the control showing `text`: find the host Text with exactly that text
+// and walk up to its nearest pressable parent. Searching children by text
+// instead breaks when styled wrappers nest the same text at several levels.
+const pressableWithText = (root: ReactTestRenderer.ReactTestRenderer, text: string) => {
+  const texts = root.root.findAll(
+    (n) => (n.type as unknown) === 'Text' && ([] as unknown[]).concat(n.props.children).join('') === text,
+  );
+  let node: ReactTestRenderer.ReactTestInstance | null = texts[texts.length - 1] ?? null;
+  while (node && typeof node.props.onPress !== 'function') node = node.parent;
+  if (!node) throw new Error(`No pressable showing "${text}"`);
+  return node;
+};
+
 const MARK = { done: true, at: '2026-11-24T09:30:00.000Z' };
 const steps = (done: number): Task => ({
   id: 't', title: 'Portfolio', planId: 'p', startTime: '9:00 AM', endTime: '10:00 AM', subtaskMode: 'steps',
@@ -80,7 +93,7 @@ test('the Details card lists filled fields, and "Add details" opens the sheet on
   const empty = { ...steps(0), categoryId: 'c-reading' };
   const root = render(empty, { categories: [reading], onEdit, onClose });
   expect(has(root, 'task-details')).toBe(false);
-  const add = root.root.find((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && JSON.stringify(n.props.children ?? '').includes('Add details'));
+  const add = pressableWithText(root, 'Add details');
   ReactTestRenderer.act(() => add.props.onPress());
   expect(onEdit).toHaveBeenCalledWith({ initialPage: 'details' });
   expect(onClose).toHaveBeenCalled();

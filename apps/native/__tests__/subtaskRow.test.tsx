@@ -9,6 +9,19 @@ import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import SubtaskDraftRow from '../src/components/task/SubtaskDraftRow';
 
+// Press the control showing `text`: find the host Text with exactly that text
+// and walk up to its nearest pressable parent. Searching children by text
+// instead breaks when styled wrappers nest the same text at several levels.
+const pressableWithText = (root: ReactTestRenderer.ReactTestRenderer, text: string) => {
+  const texts = root.root.findAll(
+    (n) => (n.type as unknown) === 'Text' && ([] as unknown[]).concat(n.props.children).join('') === text,
+  );
+  let node: ReactTestRenderer.ReactTestInstance | null = texts[texts.length - 1] ?? null;
+  while (node && typeof node.props.onPress !== 'function') node = node.parent;
+  if (!node) throw new Error(`No pressable showing "${text}"`);
+  return node;
+};
+
 jest.useFakeTimers();
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
@@ -45,8 +58,7 @@ const press = (root: Root, label: string) =>
   });
 const pressText = (root: Root, text: string) =>
   ReactTestRenderer.act(() => {
-    const node = root.root.findAll((n) => typeof n.props.onPress === 'function' && JSON.stringify(n.props.children ?? null).includes(text));
-    node[node.length - 1].props.onPress();
+    pressableWithText(root, text).props.onPress();
   });
 const draft = (over: Partial<SubtaskDraft> = {}): SubtaskDraft => ({ id: 's1', title: 'Squat', ...over });
 
