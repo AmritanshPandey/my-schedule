@@ -460,3 +460,17 @@ test("scheduleChips marks only guessed parts, never typed timing", () => {
   const guessedDays = scheduleChips(draftWith(base, { guessed: new Set(["days"]) }));
   assert.deepEqual(guessedDays.map((c) => !!c.guessed), [true, false, false]);
 });
+
+test("the Repeat every dropdown lists its units and shows a loaded unusual interval", async () => {
+  const { everyOptions, everyValue, everyFromValue, monthDayLabel } = await import("@/packages/core/lib/taskDraft/index.ts");
+  const labels = (e) => everyOptions(e).map((o) => o.label);
+  assert.deepEqual(labels({ unit: "week", interval: 1 }), ["Day", "Week", "2 weeks", "3 weeks", "4 weeks", "Month"]);
+  assert.deepEqual(labels({ unit: "week", interval: 6 }), ["Day", "Week", "2 weeks", "3 weeks", "4 weeks", "6 weeks", "Month"]);
+  assert.deepEqual(labels({ unit: "day", interval: 2 }), ["Day", "2 days", "Week", "2 weeks", "3 weeks", "4 weeks", "Month"]);
+  for (const e of [{ unit: "day", interval: 1 }, { unit: "day", interval: 2 }, { unit: "week", interval: 3 }, { unit: "week", interval: 6 }, { unit: "month" }]) {
+    assert.deepEqual(everyFromValue(everyValue(e)), e);
+    assert.ok(everyOptions(e).some((o) => o.value === everyValue(e)), "the current value is always an option");
+  }
+  assert.equal(monthDayLabel("2026-12-31"), "Day 31 of the month");
+  assert.equal(monthDayLabel("2026-12-05"), "Day 5 of the month");
+});

@@ -746,6 +746,9 @@ export function duplicateDay(
         next = { ...next, activities };
         continue;
       }
+      // Daily and monthly tasks already live in all seven buckets; copying a
+      // weekday would only stack a second slot at the same time.
+      if (task.recurrence?.type === "daily" || task.recurrence?.type === "monthly") continue;
       const slots = getSlots(task);
       next = addTimesToTask(task.id, Object.fromEntries([...targetSet].map((d) => [d, slots])))(next);
     }

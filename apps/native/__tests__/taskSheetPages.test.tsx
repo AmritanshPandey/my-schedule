@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import { emptyDraft } from '@planr/core/lib/taskDraft/index';
 import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
-import { switchMode } from '../src/components/task/sheet/DayAllocationPage';
+import DayAllocationPage, { switchMode } from '../src/components/task/sheet/DayAllocationPage';
 
 // The row-based sheet: a main page of rows, each opening a sub-page that works
 // on a copy until Save. Rendered as the full-page editor, which draws its own
@@ -321,4 +321,30 @@ test("a Custom group's All day sets perDayAllDay for that group's days only", ()
   expect(data.perDayAllDay).toEqual({ tuesday: true });
   expect(Object.keys(data.perDaySlots)).toEqual(['monday', 'tuesday']);
   expect(data.perDaySlots.monday).toHaveLength(1);
+});
+
+test('month repeat shows day of month and hides weekdays', () => {
+  const base = emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' });
+  const draft = { ...base, schedule: { ...base.schedule, mode: 'repeat' as const, dateISO: '2026-12-31', every: { unit: 'month' as const } } };
+  const env = { todayISO: '2026-12-07', freeSlotsOn: () => undefined };
+  const root = render(<DayAllocationPage draft={draft} env={env} onCommit={() => {}} onBack={() => {}} />);
+
+  expect(hasRow(root, 'Repeat every, Month')).toBe(true);
+  expect(root.root.findAll((n) => typeof n.props.children === 'string' && n.props.children === 'Day 31 of the month').length).toBeGreaterThan(0);
+  expect(byLabel(root, 'Monday').length).toBe(0);
+
+  // Week units bring the weekday circles back.
+  const week = { ...draft, schedule: { ...draft.schedule, every: { unit: 'week' as const, interval: 6 } } };
+  ReactTestRenderer.act(() => root.unmount());
+  const weekly = render(<DayAllocationPage draft={week} env={env} onCommit={() => {}} onBack={() => {}} />);
+  expect(hasRow(weekly, 'Repeat every, 6 weeks')).toBe(true);
+  expect(byLabel(weekly, 'Monday').length).toBeGreaterThan(0);
+  expect(textOf(weekly.root)).not.toContain('of the month');
+});
+
+test('switching to Custom drops a day or month rule back to weeks', () => {
+  const base = emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' }).schedule;
+  const month = { ...base, mode: 'repeat' as const, every: { unit: 'month' as const } };
+  expect(switchMode(month, 'custom').every).toEqual({ unit: 'week', interval: 1 });
+  expect(switchMode({ ...month, every: { unit: 'day', interval: 2 } }, 'range').every).toEqual({ unit: 'day', interval: 2 });
 });

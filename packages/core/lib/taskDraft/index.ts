@@ -4,3 +4,4 @@ export * from "./io";
 export * from "./summary";
 export * from "./validate";
 export * from "./smartFill";
+export * from "./repeatEvery";

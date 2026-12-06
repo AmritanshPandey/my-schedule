@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { IconArrowRight, IconCalendar, IconChevronDown } from '@tabler/icons-react-native';
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from '@planr/core/lib/scheduleConstants';
 import { uid } from '@planr/core/lib/id';
-import { scheduleSummary, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from '@planr/core/lib/taskDraft/index';
+import { everyFromValue, everyOptions, everyValue, monthDayLabel, scheduleSummary, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from '@planr/core/lib/taskDraft/index';
 import AddRowButton from '../../ui/AddRowButton';
 import Button from '../../ui/Button';
 import DateInput from '../../ui/DateInput';
@@ -27,14 +27,6 @@ const MODE_OPTIONS = [
   { value: 'range', label: 'Range' },
   { value: 'custom', label: 'Custom' },
 ] as const satisfies readonly { value: ScheduleMode; label: string }[];
-
-// Week units only until the day and month recurrences exist (Task 10).
-const EVERY_OPTIONS = [
-  { value: '1', label: 'Week' },
-  { value: '2', label: '2 weeks' },
-  { value: '3', label: '3 weeks' },
-  { value: '4', label: '4 weeks' },
-];
 
 export interface DayAllocationEnv {
   todayISO: string;
@@ -71,6 +63,8 @@ export function switchMode(s: DraftSchedule, mode: ScheduleMode): DraftSchedule 
   }
   if (mode === 'once') next.days = [dayKeyOfISO(next.dateISO)];
   if (mode === 'custom') {
+    // Per-weekday groups don't combine with a day or month rule.
+    if (next.every.unit !== 'week') next.every = { unit: 'week', interval: 1 };
     next.groups = [{ id: uid(), days: next.days.length > 0 ? [...next.days] : [dayKeyOfISO(next.dateISO)], allDay: next.allDay, slots: next.slots.map((x) => ({ ...x })) }];
     next.startISO = s.mode === 'range' ? s.dateISO : s.startISO;
   }
@@ -147,22 +141,23 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
             <View className="w-40">
               <Select
                 label="Repeat every"
-                value={String(s.every.unit === 'week' ? s.every.interval : 1)}
-                options={EVERY_OPTIONS}
-                onChange={(v) => patch({ every: { unit: 'week', interval: Number(v) } })}
+                value={everyValue(s.every)}
+                options={everyOptions(s.every)}
+                onChange={(v) => patch({ every: everyFromValue(v) })}
                 icon={IconChevronDown}
                 className="h-11 pl-4"
               />
             </View>
           </View>
-          <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} />
+          {s.every.unit === 'week' ? <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} /> : null}
           <View>
             <PageLabel>Starts</PageLabel>
-            {/* A new start re-anchors an every-N-weeks rule on it. */}
+            {/* A new start re-anchors an every-N rule on it, and sets a month's day. */}
             <DateInput ariaLabel="Starts" value={s.dateISO} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} />
+            {s.every.unit === 'month' ? <Text className="mt-1.5 text-[13px] text-neutral-600 dark:text-neutral-400">{monthDayLabel(s.dateISO)}</Text> : null}
           </View>
           <SectionRule />
-          {slotsBlock(nextDateOn(s.days, later(s.dateISO)))}
+          {slotsBlock(s.every.unit === 'week' ? nextDateOn(s.days, later(s.dateISO)) : later(s.dateISO))}
           <EndRepeat value={s.end} startISO={s.dateISO} onChange={(end) => patch({ end })} />
         </>
       ) : null}
