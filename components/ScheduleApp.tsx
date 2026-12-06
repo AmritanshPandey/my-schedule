@@ -96,6 +96,7 @@ import {
 } from "@/lib/useScheduleDB";
 import { useReminders } from "@/lib/useReminders";
 import RitualOverlayLayer from "@/components/timeline/RitualOverlayLayer";
+import AllDayStrip, { type AllDayStripItem } from "@/components/timeline/AllDayStrip";
 import RitualLegend from "@/components/timeline/RitualLegend";
 import {
   resolveAccentColor,
@@ -2927,14 +2928,15 @@ export default function ScheduleApp() {
     return (schedule.activities[prevDay] ?? [])
       .filter((t) => isTaskScheduledOn(t, prevISO, true, schedule.preferences?.startDate))
       .map((t) => resolveOccurrence(t, prevISO))
-      .filter((t) => taskContinuations(t).length > 0);
+      .filter((t) => !t.allDay && taskContinuations(t).length > 0);
   }, [schedule.activities, activeDay, activeDateISO, schedule.preferences?.startDate]);
 
   const timelineStartMinutes = useMemo(
     () =>
       getTimelineDisplayStartMinutes({
         dayStartTime: schedule.preferences?.dayStartTime,
-        tasks: dayTasksView,
+        // All-day tasks leave the hours for the strip above them.
+        tasks: dayTasksView.filter((t) => !t.allDay),
         // A continuation opens at the handover, earlier than the window would
         // otherwise start — without this floor it is clipped off the top.
         mustShowFromMinutes: carryInTasks.length > 0 ? SCHEDULE_DAY_HANDOVER_MINUTES : undefined,
@@ -3371,6 +3373,22 @@ export default function ScheduleApp() {
     [handleToggleTaskComplete, handleToggleSlot, taskEffectiveItemIds, activeDay, activeDateISO]
   );
 
+  // All-day tasks sit in a strip above the hours rather than on the grid.
+  const allDayItems = useMemo<AllDayStripItem[]>(
+    () =>
+      dayTasksView
+        .filter((t) => t.allDay)
+        .map((task) => {
+          const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
+          return {
+            task,
+            category: taskIdentity(task, categoryMap).category,
+            state: resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount),
+          };
+        }),
+    [dayTasksView, plansById, categoryMap]
+  );
+
   const timelineTaskLayouts = useMemo<TimelineTaskLayout[]>(() => {
     // One interval per SLOT, not per task — a multi-slot task occupies several
     // separate blocks on the day (mirrors WeekGrid.buildDayLayout on desktop).
@@ -3383,7 +3401,7 @@ export default function ScheduleApp() {
       laneCount: 1,
     });
 
-    const own = dayTasksView.flatMap((task) => {
+    const own = dayTasksView.filter((t) => !t.allDay).flatMap((task) => {
       const slots = getSlots(task);
       const isMultiSlot = slots.length > 1;
       return slots.map((slot, slotIndex) => {
@@ -4429,6 +4447,11 @@ export default function ScheduleApp() {
                     {/* Premium execution timeline */}
                     <ErrorBoundary section name="Timeline">
                     <div className="-mx-4">
+                      <AllDayStrip
+                        items={allDayItems}
+                        onOpen={(task) => setSubtasksRef({ id: task.id, day: activeDay, dateISO: activeDateISO })}
+                        className="px-4 pb-2"
+                      />
                       <div
                         ref={timelineScrollRef}
                         onScroll={() => {

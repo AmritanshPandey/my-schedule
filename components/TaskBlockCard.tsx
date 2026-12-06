@@ -172,7 +172,7 @@ export function TaskBlockCard({
   // Grid blocks show only the slot being positioned; list cards show every slot.
   const displaySlots = slotOverride ? [slotOverride] : getSlots(task);
   const isMultiSlotList =
-    tracked && isList && !slotOverride && !missed && !!slotCompletions && slotCompletions.length === displaySlots.length && displaySlots.length > 1;
+    tracked && isList && !slotOverride && !missed && !!slotCompletions && slotCompletions.length === displaySlots.length && displaySlots.length > 1 && !task.allDay;
   const showEyebrow = !!plan && !narrow && !minimal;
   // "1/2" phase badge — the only thing that told two blocks of a repeated-
   // same-day task apart used to be their time, so two back-to-back blocks
@@ -314,7 +314,7 @@ export function TaskBlockCard({
     </div>
   );
 
-  const hasTime = displaySlots.some((s) => s.startTime || s.endTime);
+  const hasTime = task.allDay === true || displaySlots.some((s) => s.startTime || s.endTime);
 
   // Multi-slot list card: each phase is its own row with its own checkbox —
   // "N things to check off today" — instead of one combined time line.
@@ -358,7 +358,9 @@ export function TaskBlockCard({
       <span
         className={`whitespace-nowrap font-extrabold tabular-nums ${isList ? styles.time : "text-neutral-600 dark:text-neutral-400"} ${isList ? "text-[14px]" : compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        {displaySlots
+        {task.allDay
+          ? "All day"
+          : displaySlots
           .map((s) => `${formatDisplayTime(s.startTime)}${s.endTime ? ` – ${formatDisplayTime(s.endTime)}` : ""}`)
           .join("  ·  ")}
       </span>

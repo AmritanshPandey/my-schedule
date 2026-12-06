@@ -164,7 +164,7 @@ export default function TaskDetailView({
     else onToggleComplete(task.id, allIds);
   };
   const done = state === 'completed';
-  const duration = task ? formatDuration(task.startTime, task.endTime) : '';
+  const duration = task && !task.allDay ? formatDuration(task.startTime, task.endTime) : '';
   const barPct = done && items.length === 0 ? 100 : pct;
 
   if (!task) return null;
@@ -253,7 +253,9 @@ export default function TaskDetailView({
       )}
 
       <View className="flex-row items-center gap-3">
-        {(task.startTime || task.endTime) && !phases.isMultiPhase ? (
+        {task.allDay ? (
+          <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</Text>
+        ) : (task.startTime || task.endTime) && !phases.isMultiPhase ? (
           <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}
             {task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}

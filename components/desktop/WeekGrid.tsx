@@ -116,6 +116,11 @@ function buildDayLayout(
   type ParsedEntry = { kind: BlockLayout["kind"]; task: Task; slot: TaskSlot; slotIndex: number; s: number; e: number; partner?: MergedPartner };
   let parsed: ParsedEntry[] = [];
   for (const t of tasks) {
+    // An all-day task holds the day: it sits in the band above the hours.
+    if (t.allDay) {
+      untimed.push(t);
+      continue;
+    }
     const slots = getSlots(t);
     let anyTimed = false;
     slots.forEach((slot, slotIndex) => {
@@ -550,7 +555,7 @@ export function WeekGrid({
   const hasCarryIn = days.some((d) => d.carryIn.some((t) => taskContinuations(t).length > 0));
   const startMin = getTimelineDisplayStartMinutes({
     dayStartTime: schedule.preferences?.dayStartTime,
-    tasks: days.flatMap((day) => day.tasks),
+    tasks: days.flatMap((day) => day.tasks.filter((t) => !t.allDay)),
     // A continuation begins at the handover, which is earlier than the window
     // would otherwise open — without this it would be clipped off the top.
     mustShowFromMinutes: hasCarryIn ? SCHEDULE_DAY_HANDOVER_MINUTES : undefined,
@@ -690,7 +695,7 @@ export function WeekGrid({
   const cols = Math.max(1, weekDates.length);
   const gridTemplate = `${RAIL_W}px repeat(${cols}, minmax(${DAY_MIN_W}px, 1fr))`;
   const minGridWidth = RAIL_W + cols * DAY_MIN_W;
-  const hasUntimed = days.some((d) => d.tasks.some((t) => parseTimeToMinutes(t.startTime) == null));
+  const hasUntimed = days.some((d) => d.tasks.some((t) => t.allDay || parseTimeToMinutes(t.startTime) == null));
 
   function handleDayPointerDown(day: DayKey, e: ReactPointerEvent<HTMLDivElement>) {
     if (!isEditingSchedule) return;
@@ -1236,7 +1241,7 @@ export function WeekGrid({
               <span className="text-[9px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">All day</span>
             </div>
             {days.map(({ day, tasks, dayIsToday, dateISO }) => {
-              const untimed = tasks.filter((t) => parseTimeToMinutes(t.startTime) == null);
+              const untimed = tasks.filter((t) => t.allDay || parseTimeToMinutes(t.startTime) == null);
               return (
                 <div key={day} className="flex flex-col gap-1 border-r border-neutral-100 p-1.5 last:border-r-0 dark:border-white/[0.06]">
                   {untimed.map((task) => {
@@ -1250,7 +1255,7 @@ export function WeekGrid({
                         key={task.id}
                         type="button"
                         onClick={() => onEditTask(task, dateISO)}
-                        className={`flex items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done ? "opacity-60" : ""}`}
+                        className={`flex min-h-11 items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done ? "opacity-60" : ""}`}
                       >
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex }} />
                         <span className={`truncate text-[11px] font-semibold ${done ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-800 dark:text-neutral-200"}`}>

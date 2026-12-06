@@ -68,6 +68,7 @@ import {
   getTaskSubtaskSummary,
   isTaskCompleted,
   isTrackedTask,
+  resolveTaskState,
   snoozeTaskLater,
 } from '@planr/core/lib/taskCompletion';
 import { diffException, isTaskScheduledOn, occurrenceNote, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
@@ -118,6 +119,7 @@ import { useMilestoneAutoComplete } from '../../lib/useMilestoneAutoComplete';
 import IOSBottomNav from './IOSBottomNav';
 import IOSMenu, { type MenuDestination } from './IOSMenu';
 import PlanrWordmark from './PlanrWordmark';
+import IOSAllDayStrip from './IOSAllDayStrip';
 import IOSTimelineRow from './IOSTimelineRow';
 import IOSMergedTimelineRow from './IOSMergedTimelineRow';
 import SignInPrompt from '../auth/SignInPrompt';
@@ -561,7 +563,7 @@ export default function IOSScheduleApp() {
       const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
       const stepId = currentStepId(state);
       const item = task && stepId ? focusItems(task, plansById).find((i) => i.id === stepId) : undefined;
-      const minutes = task && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
+      const minutes = task && !task.allDay && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
       return minutes != null ? minutes * 60_000 : null;
     },
   );
@@ -1479,6 +1481,14 @@ export default function IOSScheduleApp() {
   }, [detailRitualId, subtasksRef, selectedPlanId, activeTab, focusShowing, focus]);
 
   const renderTaskList = (tasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
+    // All-day tasks hold the day: they leave the rows for a strip above them.
+    const allDayItems = tasks
+      .filter((t) => t.allDay)
+      .map((task) => {
+        const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
+        return { task, category: taskIdentity(task, categoryMap).category, state: resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount) };
+      });
+    tasks = tasks.filter((t) => !t.allDay);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows, ordered chronologically.
     const rows = tasks
@@ -1559,7 +1569,8 @@ export default function IOSScheduleApp() {
 
     return (
       <View>
-        {entries.length === 0 ? (
+        <IOSAllDayStrip items={allDayItems} onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
+        {entries.length === 0 && allDayItems.length > 0 ? null : entries.length === 0 ? (
           <EmptyState
             icon={IconCalendar}
             title="Nothing scheduled"

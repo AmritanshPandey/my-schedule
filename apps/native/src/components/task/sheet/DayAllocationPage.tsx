@@ -13,6 +13,7 @@ import SegmentedControl from '../../ui/SegmentedControl';
 import { Text } from '../../ui/Text';
 import Toggle from '../../ui/Toggle';
 import WeekdayPicker from '../../ui/WeekdayPicker';
+import AllDayRow from './AllDayRow';
 import DayGroupCard from './DayGroupCard';
 import EndRepeat from './EndRepeat';
 import TimeSlots, { type SlotEnv } from './TimeSlots';
@@ -98,8 +99,12 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
   }
 
   const summary = scheduleSummary({ ...draft, schedule: s });
-  // All day arrives with Task 8; the toggle stays hidden until then.
-  const slotsBlock = (dateISO: string) => <TimeSlots slots={s.slots} onChange={(slots) => patch({ slots })} env={envOn(dateISO)} />;
+  const slotsBlock = (dateISO: string) => (
+    <>
+      <AllDayRow on={s.allDay} onChange={(allDay) => patch({ allDay })} />
+      {!s.allDay ? <TimeSlots slots={s.slots} onChange={(slots) => patch({ slots })} env={envOn(dateISO)} /> : null}
+    </>
+  );
 
   function updateGroup(id: string, group: DayGroup) {
     patch({ groups: s.groups.map((g) => (g.id === id ? group : g)) });

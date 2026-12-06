@@ -264,3 +264,27 @@ test('type pills appear for a group with children', () => {
   ReactTestRenderer.act(() => saveButton(root).props.onPress());
   expect(onSave.mock.calls[0][0].taskDraft.categoryId).toBe('c-yoga');
 });
+
+test('all day toggle hides time slots and enables Create', () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave })} />);
+  typeTitle(root, 'Conference');
+  // No time yet: a timed task cannot be created.
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(true);
+
+  press(root, 'row-schedule');
+  expect(hasRow(root, 'Add new time slot')).toBe(true);
+  const toggle = () => byLabel(root, 'All day').find((n) => n.props.accessibilityRole === 'switch')!;
+  expect(toggle().props.accessibilityState.checked).toBe(false);
+  ReactTestRenderer.act(() => toggle().props.onPress());
+  settle();
+  expect(toggle().props.accessibilityState.checked).toBe(true);
+  expect(hasRow(root, 'Add new time slot')).toBe(false);
+
+  press(root, 'page-save');
+  expect(rowValue(root, 'Schedule')).toContain('All day');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave.mock.calls[0][0].taskDraft.allDay).toBe(true);
+});

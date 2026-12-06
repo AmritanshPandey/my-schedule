@@ -905,10 +905,10 @@ export default function PlanDetailView({
   // ─────────────────────────────────────────────────────────────────────────
 
   function renderLinkedTaskRow(task: Task, activeDays: DayKey[]) {
-    const duration = formatDuration(task.startTime, task.endTime);
+    const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
     const subtaskCount = getTaskCheckableItems(task, plan).length;
     const isRoutine = task.taskType === "session";
-    const hasTime = task.startTime || task.endTime;
+    const hasTime = task.allDay || task.startTime || task.endTime;
 
     return (
       <button
@@ -926,7 +926,7 @@ export default function PlanDetailView({
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {hasTime && (
               <p className="text-[13px] font-medium shrink-0 text-neutral-500 dark:text-neutral-400">
-                {formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}
+                {task.allDay ? "All day" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
                 {duration && ` · ${duration}`}
               </p>
             )}
@@ -2750,7 +2750,7 @@ export default function PlanDetailView({
       <BottomSheet open={!!viewingTask} onClose={() => setViewingTask(null)} maxHeight="85vh">
         {viewingTask && (() => {
           const { task, activeDays: taskDays, sourceDay } = viewingTask;
-          const duration = formatDuration(task.startTime, task.endTime);
+          const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
           const slots = getSlots(task);
           const taskItems = getTaskCheckableItems(task, plan);
           const subtaskCount = taskItems.length;
@@ -2775,11 +2775,11 @@ export default function PlanDetailView({
 
               {/* Meta info */}
               <div className="space-y-3 mb-6">
-                {(task.startTime || task.endTime) && (
+                {(task.allDay || task.startTime || task.endTime) && (
                   <div className="flex items-center gap-3">
                     <IconClock size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
                     <span className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
-                      {formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}
+                      {task.allDay ? "All day" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
                       {duration && (
                         <span className="ml-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">· {duration}</span>
                       )}

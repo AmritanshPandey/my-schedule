@@ -8,6 +8,7 @@ import IconButton, { ICON_BUTTON_TONE } from '../../ui/IconButton';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
 import WeekdayPicker from '../../ui/WeekdayPicker';
+import AllDayRow from './AllDayRow';
 import TimeSlots, { type SlotEnv } from './TimeSlots';
 import { inWeekOrder, slotRange } from './slots';
 
@@ -79,8 +80,8 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
 
       <View className="h-px bg-neutral-200 dark:bg-white/[0.08]" />
 
-      {/* All day arrives with Task 8; until then a group is always timed. */}
-      <TimeSlots slots={group.slots} onChange={(slots) => onChange({ ...group, slots })} env={slotEnv} />
+      <AllDayRow on={group.allDay} onChange={(allDay) => onChange({ ...group, allDay })} />
+      {!group.allDay ? <TimeSlots slots={group.slots} onChange={(slots) => onChange({ ...group, slots })} env={slotEnv} /> : null}
     </View>
   );
 }

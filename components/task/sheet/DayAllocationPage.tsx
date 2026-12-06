@@ -12,6 +12,7 @@ import { FORM_CONTROL_CHROME } from "@/components/ui/Input";
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from "@/lib/scheduleConstants";
 import { uid } from "@/lib/taskMutations";
 import { scheduleSummary, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from "@/lib/taskDraft";
+import AllDayRow from "./AllDayRow";
 import DayGroupCard from "./DayGroupCard";
 import EndRepeat from "./EndRepeat";
 import TimeSlots, { type SlotEnv } from "./TimeSlots";
@@ -100,8 +101,10 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
 
   const summary = scheduleSummary({ ...draft, schedule: s });
   const slotsBlock = (dateISO: string) => (
-    // All day arrives with Task 8; the toggle stays hidden until then.
-    <TimeSlots slots={s.slots} onChange={(slots) => patch({ slots })} env={envOn(dateISO)} />
+    <>
+      <AllDayRow on={s.allDay} onChange={(allDay) => patch({ allDay })} />
+      {!s.allDay && <TimeSlots slots={s.slots} onChange={(slots) => patch({ slots })} env={envOn(dateISO)} />}
+    </>
   );
 
   function updateGroup(id: string, group: DayGroup) {

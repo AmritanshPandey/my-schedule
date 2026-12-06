@@ -166,7 +166,7 @@ export default function TaskDetailView({
     else onToggleComplete(task.id, allIds);
   };
   const done = state === "completed";
-  const duration = task ? formatDuration(task.startTime, task.endTime) : "";
+  const duration = task && !task.allDay ? formatDuration(task.startTime, task.endTime) : "";
   const barPct = done && items.length === 0 ? 100 : pct;
 
   // Before the early return: hooks run in the same order every render.
@@ -227,7 +227,9 @@ export default function TaskDetailView({
             EARLIEST block — so the later blocks were invisible here, and the
             Done buttons below completed all of them at once. Phases now get
             their own row and their own checkbox (rendered under this header). */}
-        {(task.startTime || task.endTime) && !phases.isMultiPhase && (
+        {task.allDay ? (
+          <span className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</span>
+        ) : (task.startTime || task.endTime) && !phases.isMultiPhase && (
           <span className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}{task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ""}
           </span>
