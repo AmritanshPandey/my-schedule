@@ -52,6 +52,7 @@ const OPTIONAL_TASK_FIELDS = [
   "mergeGroupId",
   "reminderLeadMinutes",
   "details",
+  "allDay",
 ] as const;
 
 /** Exposed for the round-trip test that guards against silent field loss. */
@@ -74,6 +75,8 @@ function keepField(key: (typeof OPTIONAL_TASK_FIELDS)[number], value: unknown): 
     case "recurrence":
     case "details":
       return isPlainObject(value);
+    case "allDay":
+      return value === true;
     case "subtaskMode":
       return value === "checklist" || value === "steps";
     case "stepBufferMinutes":

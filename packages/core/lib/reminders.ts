@@ -15,6 +15,8 @@ import { isOnVacation } from "./vacation";
 import { isRitualDayComplete } from "./consistency/ritualDayStatus";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { headline, sessionsForDate } from "./sessions";
+import { getConfiguredDayStartMinutes } from "./timeline/displayWindow";
+import { resolveWakingWindow } from "./timeline/sleepWindow";
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -109,6 +111,16 @@ export function collectRemindersFor(
       if (taskIsDone(task)) continue;
       if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
       const occ = resolveOccurrence(task, todayISO);
+      if (occ.allDay) {
+        // Holds the day: one reminder as the day starts, whatever the lead.
+        const prefs = schedule.preferences;
+        const dayStart = getConfiguredDayStartMinutes(prefs?.dayStartTime) ?? resolveWakingWindow(prefs?.dayStartTime, prefs?.sleepHours).startMinutes;
+        const atMs = msAt(todayISO, dayStart);
+        if (atMs > earliestMs) {
+          out.push({ atMs, tag: `planr-task-${task.id}-${todayISO}-0`, title: occ.title, body: "All day" });
+        }
+        continue;
+      }
       const lead = taskLeadMinutes(occ, settings);
       // One reminder per phase — a multi-slot task fires at each start time.
       getSlots(occ).forEach((slot, index) => {

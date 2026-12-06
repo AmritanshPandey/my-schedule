@@ -248,6 +248,13 @@ export interface Task {
    *  (lib/reminders.ts). 0 = at the start. */
   reminderLeadMinutes?: number;
   /**
+   * Takes the whole day rather than a block of it. `startTime`/`endTime` still
+   * hold the day bounds (for older readers), but they are not a duration: an
+   * all-day task adds no planned minutes and never blocks free time. Only ever
+   * `true`; absent means timed.
+   */
+  allDay?: true;
+  /**
    * The category-specific fields (subject, servings, amount…), keyed by the
    * field's key in its category's template (lib/taskFields.ts). Only filled
    * fields are stored.

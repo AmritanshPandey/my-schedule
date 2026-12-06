@@ -85,6 +85,7 @@ export function buildWeeklyHeatmap(
     for (const task of activities[day] ?? []) {
       if (!isTaskScheduledOn(task, dateISO, true)) continue;
       const occ = resolveOccurrence(task, dateISO);
+      if (occ.allDay) continue;
       for (const slot of getSlots(occ)) {
         addSlotToBands(grid[di], slot.startTime, slot.endTime);
       }

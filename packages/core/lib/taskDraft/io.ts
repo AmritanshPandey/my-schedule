@@ -55,8 +55,14 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
   const r = task.recurrence;
   const found = DAYS.filter((d) => weekdayCopies[d]);
   const copyDays = found.length > 0 ? found : [dayKeyOfISO(todayISO)];
-  const baseSlots = getSlots(task).map((s) => ({ ...s }));
-  const differs = copyDays.some((d) => !sameSlots(getSlots(weekdayCopies[d] ?? task), baseSlots));
+  const baseAllDay = task.allDay === true;
+  // An all-day copy keeps day bounds in its slots for older readers; the draft holds none.
+  const draftSlotsOf = (t: Task): TaskSlot[] => (t.allDay ? [] : getSlots(t).map((s) => ({ ...s })));
+  const baseSlots = draftSlotsOf(task);
+  const differs = copyDays.some((d) => {
+    const copy = weekdayCopies[d] ?? task;
+    return (copy.allDay === true) !== baseAllDay || !sameSlots(draftSlotsOf(copy), baseSlots);
+  });
 
   const schedule: DraftSchedule = {
     mode: "repeat",
@@ -65,7 +71,7 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     rangeWeekdaysOn: false,
     every: { unit: "week", interval: 1 },
     end: { kind: "never" },
-    allDay: false,
+    allDay: baseAllDay,
     slots: baseSlots,
     groups: [],
     touched: true,
@@ -78,7 +84,10 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
   } else if (differs) {
     schedule.mode = "custom";
     schedule.groups = groupsFromPerDay(
-      Object.fromEntries(copyDays.map((d) => [d, { slots: getSlots(weekdayCopies[d] ?? task).map((s) => ({ ...s })), allDay: false }])),
+      Object.fromEntries(copyDays.map((d) => {
+        const copy = weekdayCopies[d] ?? task;
+        return [d, { slots: draftSlotsOf(copy), allDay: copy.allDay === true }];
+      })),
     );
     schedule.startISO = task.activeFrom;
     schedule.untilISO = task.activeUntil;
@@ -141,6 +150,7 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
   let baseSlots = slotsFor(s.allDay, s.slots);
   let perDaySlots: Partial<Record<DayKey, TaskSlot[]>> | undefined;
   let perDayAllDay: Partial<Record<DayKey, boolean>> | undefined;
+  let taskAllDay = s.mode !== "custom" && s.allDay;
 
   const weeklyRule = (): TaskRecurrence | undefined =>
     s.every.unit === "week" && s.every.interval > 1
@@ -180,6 +190,7 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       }
       const first = perDay.days[0];
       baseSlots = first ? perDaySlots[first] ?? [] : [];
+      taskAllDay = first ? perDayAllDay[first] === true : false;
       recurrence = weeklyRule();
       activeFrom = s.startISO;
       activeUntil = s.untilISO;
@@ -214,6 +225,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     activeUntil: taskWindow.activeUntil,
     stepBufferMinutes: draft.taskType === "session" && draft.stepBuffer ? draft.stepBuffer : undefined,
     reminderLeadMinutes: draft.reminderLead,
+    // Always present, so editing an all-day task into a timed one clears the flag.
+    allDay: taskAllDay ? true : undefined,
     streakEnabled: draft.streak ? true : undefined,
   };
 

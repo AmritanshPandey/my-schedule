@@ -109,7 +109,8 @@ function slotLength(startTime: string, endTime: string): number {
   return end >= start ? end - start : end + 24 * 60 - start;
 }
 
-export function taskDurationMinutes(task: Pick<Task, "startTime" | "endTime" | "slots">): number {
+export function taskDurationMinutes(task: Pick<Task, "startTime" | "endTime" | "slots" | "allDay">): number {
+  if (task.allDay) return 0;
   return getSlots(task).reduce((sum, slot) => sum + slotLength(slot.startTime, slot.endTime), 0);
 }
 

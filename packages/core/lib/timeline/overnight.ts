@@ -73,6 +73,7 @@ export function taskContinuations(
   timelineEndMinutes: number = TIMELINE_END_MINUTES,
 ): TaskContinuation[] {
   const out: TaskContinuation[] = [];
+  if (task.allDay) return out;
   getSlots(task).forEach((slot, slotIndex) => {
     const rawStart = parseTimeToMinutes(slot.startTime);
     const rawEnd = parseTimeToMinutes(slot.endTime);

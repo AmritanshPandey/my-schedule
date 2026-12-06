@@ -38,6 +38,8 @@ export interface CombinedGroup {
 }
 
 function combinable(task: Task): boolean {
+  // An all-day task holds the day; folding it into a timed one would lose that.
+  if (task.allDay) return false;
   const r = task.recurrence;
   return !r || (r.type === "weekly" && r.interval <= 1);
 }

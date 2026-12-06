@@ -502,7 +502,9 @@ export function updateTaskPerDay(
   updates: Omit<Task, "id">,
   perDaySlots: Partial<Record<DayKey, TaskSlot[]>>,
   targetDays: DayKey[],
-  planItems: PlanItemsUpdate | null
+  planItems: PlanItemsUpdate | null,
+  /** Weekdays whose copy is all-day. Given: it decides every copy. Absent: `updates.allDay` applies to all. */
+  perDayAllDay?: Partial<Record<DayKey, boolean>>
 ): (prev: Schedule) => Schedule {
   const days = new Set(targetDays.length > 0 ? targetDays : ["monday" as DayKey]);
 
@@ -522,7 +524,9 @@ export function updateTaskPerDay(
           return [day, existingTasks.filter((t) => t.id !== taskId)];
         }
 
-        const dayUpdates: Omit<Task, "id"> = { ...updates, slots: perDaySlots[day] ?? updates.slots };
+        // The key is always written so an edit from all-day to timed clears the flag.
+        const allDay = perDayAllDay ? perDayAllDay[day] === true : updates.allDay === true;
+        const dayUpdates: Omit<Task, "id"> = { ...updates, slots: perDaySlots[day] ?? updates.slots, allDay: allDay ? true : undefined };
 
         const updatedTasks = hasTask
           ? existingTasks.map((t) => (t.id === taskId ? reconcileEditedTask(t, dayUpdates) : t))
