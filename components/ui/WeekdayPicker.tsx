@@ -35,6 +35,8 @@ interface WeekdayPickerProps {
    * where an empty selection is how you back out of the whole action.
    */
   allowEmpty?: boolean;
+  /** Days that can't be picked here (a custom schedule's day already in another group). */
+  disabledDays?: DayKey[];
   className?: string;
 }
 
@@ -48,6 +50,7 @@ export default function WeekdayPicker({
   allDaysOption = false,
   fallbackDay,
   allowEmpty = false,
+  disabledDays,
   className = "",
 }: WeekdayPickerProps) {
   const allSelected = selected.length === DAYS.length;
@@ -76,14 +79,16 @@ export default function WeekdayPicker({
       <div className="grid max-w-[392px] grid-cols-7 gap-1.5">
         {DAYS.map((day) => {
           const active = allDaysOption ? !allSelected && selected.includes(day) : selected.includes(day);
+          const disabled = !active && !!disabledDays?.includes(day);
           return (
             <button
               key={day}
               type="button"
               aria-pressed={active}
               aria-label={DAY_FULL_LABELS[day]}
+              disabled={disabled}
               onClick={() => toggleDay(day)}
-              className={`${DAY} ${choiceChipTone(active)}`}
+              className={`${DAY} ${choiceChipTone(active)} disabled:cursor-not-allowed disabled:border-dashed disabled:text-neutral-400 disabled:hover:border-neutral-200 dark:disabled:text-neutral-500 dark:disabled:hover:border-white/10`}
             >
               {DAY_LABELS[day]}
             </button>

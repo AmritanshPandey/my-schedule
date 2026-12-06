@@ -59,7 +59,7 @@ function render(element: React.ReactElement) {
 }
 
 const titleInput = (root: ReactTestRenderer.ReactTestRenderer) =>
-  root.root.find((node) => node.props.accessibilityLabel === 'Task title' && typeof node.props.onChangeText === 'function');
+  root.root.find((node) => node.props.accessibilityLabel === 'Task name' && typeof node.props.onChangeText === 'function');
 
 test('the title field is uncontrolled while typing', () => {
   const root = render(<TaskSheet {...props()} />);

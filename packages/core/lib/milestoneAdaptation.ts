@@ -177,6 +177,7 @@ function recoverableMisses(
 
 /** The task's own start time, in minutes, for replaying a missed occurrence. */
 function startMinutesOf(task: Task): number {
+  if (task.allDay) return 9 * 60; // its stored start is the day start, not a habit
   const slot = getSlots(task)[0];
   return parseTimeToMinutes(slot?.startTime ?? "") ?? 9 * 60;
 }

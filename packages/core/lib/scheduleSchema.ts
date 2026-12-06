@@ -66,6 +66,8 @@ const taskException = z.object({
 }).passthrough();
 const recurrence = z.discriminatedUnion("type", [
   z.object({ type: z.literal("weekly"), interval: z.number().int().positive(), anchorISO: isoDate }).passthrough(),
+  z.object({ type: z.literal("daily"), interval: z.number().int().positive(), anchorISO: isoDate }).passthrough(),
+  z.object({ type: z.literal("monthly"), dayOfMonth: z.number().int().min(1).max(31), anchorISO: isoDate }).passthrough(),
   z.object({ type: z.literal("once"), dateISO: isoDate }).passthrough(),
 ]);
 const completionEvent = z.object({
@@ -413,7 +415,7 @@ export const ScheduleSchema = z.object({
   // connections existed has no such key, and must still validate.
   goalConnections: z.array(GoalConnectionSchema).optional(),
   plans: z.array(PlanSchema),
-  categories: z.array(z.object({ id: nonEmptyId, title: z.string(), icon: z.string(), color: accentColor, sortOrder: z.number().finite().optional(), kind: z.enum(["active", "rest", "sleep"]).optional(), fieldKind: z.enum(["fitness", "study", "work", "cooking", "chores", "finance", "shopping", "travel", "wellness", "creative", "none", "custom"]).optional(), customFields: z.array(z.object({ key: z.string(), label: z.string(), type: z.enum(["text", "longtext", "number", "minutes", "date", "select", "money", "percent"]), options: z.array(z.string()).optional(), role: z.literal("duration").optional() }).passthrough()).optional() }).passthrough()),
+  categories: z.array(z.object({ id: nonEmptyId, title: z.string(), icon: z.string(), color: accentColor, sortOrder: z.number().finite().optional(), parentId: z.string().optional(), subtaskFields: z.array(z.string()).optional(), kind: z.enum(["active", "rest", "sleep"]).optional(), fieldKind: z.enum(["fitness", "study", "work", "cooking", "chores", "finance", "shopping", "travel", "wellness", "creative", "none", "custom"]).optional(), customFields: z.array(z.object({ key: z.string(), label: z.string(), type: z.enum(["text", "longtext", "number", "minutes", "date", "select", "money", "percent"]), options: z.array(z.string()).optional(), role: z.literal("duration").optional() }).passthrough()).optional() }).passthrough()),
   activities: z.object(Object.fromEntries(DAYS.map((day) => [day, z.array(TaskSchema)])) as Record<string, z.ZodType>).passthrough(),
   progressTrackers: z.array(ProgressTrackerSchema),
   metricEntries: z.array(MetricEntrySchema),

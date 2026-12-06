@@ -215,7 +215,7 @@ export function weeklyLoadMinutes(schedule: Schedule, goalId: string): number {
   let total = 0;
   for (const day of DAYS) {
     for (const task of schedule.activities[day] ?? ([] as Task[])) {
-      if (!planIds.has(task.planId) || !isTrackedTask(task)) continue;
+      if (!planIds.has(task.planId) || !isTrackedTask(task) || task.allDay) continue;
       for (const slot of getSlots(task)) {
         const start = parseTimeToMinutes(slot.startTime);
         const end = parseTimeToMinutes(slot.endTime);

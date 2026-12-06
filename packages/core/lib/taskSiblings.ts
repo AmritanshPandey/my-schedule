@@ -42,7 +42,12 @@ import { setLogId } from "./setLogs";
  */
 function recurrenceKey(r: TaskRecurrence | undefined): string {
   if (!r) return "weekly";
-  return r.type === "once" ? `once:${r.dateISO}` : `weekly:${r.interval}:${r.anchorISO}`;
+  switch (r.type) {
+    case "once": return `once:${r.dateISO}`;
+    case "daily": return `daily:${r.interval}:${r.anchorISO}`;
+    case "monthly": return `monthly:${r.dayOfMonth}:${r.anchorISO}`;
+    default: return `weekly:${r.interval}:${r.anchorISO}`;
+  }
 }
 
 /**

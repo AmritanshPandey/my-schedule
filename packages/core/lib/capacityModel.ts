@@ -122,6 +122,8 @@ function slotMinutes(slot: { startTime: string; endTime: string }): number {
 
 /** Whole-task duration: every slot summed. */
 function taskMinutes(task: Task): number {
+  // All-day holds the day, not a stretch of work: its stored bounds are not a duration.
+  if (task.allDay) return 0;
   return getSlots(task).reduce((sum, slot) => sum + slotMinutes(slot), 0);
 }
 

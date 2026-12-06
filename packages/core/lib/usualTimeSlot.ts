@@ -66,6 +66,7 @@ export function computeUsualTimeSlot(
         : task.planId === key.planId;
       if (!matches) continue;
       seen.add(task.id);
+      if (task.allDay) continue; // no time of day to learn from
 
       const slot = getSlots(task)[0];
       if (!slot) continue;

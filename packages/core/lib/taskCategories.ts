@@ -50,6 +50,53 @@ export function canDeleteCategory(categoryId: string, usage: ReadonlyMap<string,
   return (usage.get(categoryId) ?? 0) === 0;
 }
 
+/** Categories that are not filed under a group. */
+export function topLevelCategories(all: readonly TaskCategory[]): TaskCategory[] {
+  return all.filter((c) => !c.parentId);
+}
+
+/** The types filed under a group, in stored order. */
+export function childrenOf(all: readonly TaskCategory[], parentId: string): TaskCategory[] {
+  return all.filter((c) => c.parentId === parentId);
+}
+
+/**
+ * Resolve a category into its group and type. A top-level category is its own
+ * group with no type; a child has its parent as group. Null when unknown.
+ */
+export function groupOf(
+  all: readonly TaskCategory[],
+  categoryId: string,
+): { group: TaskCategory; type: TaskCategory | null } | null {
+  const cat = all.find((c) => c.id === categoryId);
+  if (!cat) return null;
+  const parent = cat.parentId ? all.find((c) => c.id === cat.parentId) : undefined;
+  return parent ? { group: parent, type: cat } : { group: cat, type: null };
+}
+
+/**
+ * Whether `id` may become the parent of `childId`. Groups are one level deep:
+ * the parent must exist and be top-level, and the child must not itself be a
+ * group (have children) or be the parent.
+ */
+export function canBeParent(all: readonly TaskCategory[], id: string, childId: string): boolean {
+  if (id === childId) return false;
+  const parent = all.find((c) => c.id === id);
+  if (!parent || parent.parentId) return false;
+  return !all.some((c) => c.parentId === childId);
+}
+
+/** Remove a category; its children move up to the top level. Tasks are untouched. */
+export function removeCategoryLiftingChildren(all: TaskCategory[], id: string): TaskCategory[] {
+  return all
+    .filter((c) => c.id !== id)
+    .map((c) => {
+      if (c.parentId !== id) return c;
+      const { parentId: _drop, ...rest } = c;
+      return rest;
+    });
+}
+
 /**
  * Default category title for each icon name. Shared with `SECTION_ICONS`
  * (components/SectionIcons.tsx), which renders these as its picker labels —

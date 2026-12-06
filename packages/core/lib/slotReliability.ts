@@ -157,7 +157,7 @@ export function computeSlotReliability(
     const weekday = DAYS[(new Date(`${dateISO}T12:00:00`).getDay() + 6) % 7] as DayKey;
 
     for (const task of byDay.get(weekday) ?? []) {
-      if (!isTrackedTask(task)) continue;
+      if (!isTrackedTask(task) || task.allDay) continue; // all-day has no time band
       if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
       if (!isTaskScheduledOn(task, dateISO, true, trackingStart)) continue;
 
@@ -242,9 +242,9 @@ export function weakestBand(model: SlotReliability): BandReading | null {
  */
 export function suggestBetterBand(
   model: SlotReliability,
-  task: Pick<Task, "startTime" | "slots">,
+  task: Pick<Task, "startTime" | "slots" | "allDay">,
 ): { from: BandReading; to: BandReading } | null {
-  if (!model.hasEnoughData) return null;
+  if (!model.hasEnoughData || task.allDay) return null;
   const startMinutes = parseTimeToMinutes(getSlots(task as Task)[0]?.startTime ?? "");
   if (startMinutes === null) return null;
 

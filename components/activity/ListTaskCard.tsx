@@ -229,8 +229,8 @@ function ListTaskCardInner({
   const done = taskState === "completed";
 
   const duration = useMemo(
-    () => formatSlotsDuration(getSlots(task)),
-    [task.startTime, task.endTime, task.slots]
+    () => (task.allDay ? null : formatSlotsDuration(getSlots(task))),
+    [task.startTime, task.endTime, task.slots, task.allDay]
   );
 
   const hasEffectiveItems = effectiveItems.length > 0;

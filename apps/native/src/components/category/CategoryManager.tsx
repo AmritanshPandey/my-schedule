@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { IconListCheck, IconTrash } from '@tabler/icons-react-native';
 import type { Schedule, TaskCategory } from '@planr/core/lib/scheduleTypes';
-import { canDeleteCategory, categoryUsageCounts } from '@planr/core/lib/taskCategories';
+import { canDeleteCategory, categoryUsageCounts, childrenOf, removeCategoryLiftingChildren } from '@planr/core/lib/taskCategories';
 import { accentStyles } from '@planr/core/lib/colorSystem';
 import { haptic } from '../../lib/haptics';
 import { iconGlyph } from '../SectionIcons';
@@ -34,10 +34,17 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
 
   const usageById = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
 
-  const categories = useMemo(
-    () => [...schedule.categories].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.title.localeCompare(b.title)),
-    [schedule.categories],
-  );
+  // Each group's types follow it, indented; a type whose group is gone reads as top level.
+  const categories = useMemo(() => {
+    const byOrder = (a: TaskCategory, b: TaskCategory) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.title.localeCompare(b.title);
+    const all = schedule.categories;
+    const ids = new Set(all.map((c) => c.id));
+    const tops = all.filter((c) => !c.parentId || !ids.has(c.parentId)).sort(byOrder);
+    return tops.flatMap((top) => [
+      { category: top, nested: false },
+      ...childrenOf(all, top.id).sort(byOrder).map((category) => ({ category, nested: true })),
+    ]);
+  }, [schedule.categories]);
 
   function handleSave(draft: CategoryDraft) {
     setSchedule((prev) => {
@@ -56,7 +63,7 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
   function handleDelete(category: TaskCategory) {
     if (!canDeleteCategory(category.id, usageById)) return;
     haptic('light');
-    setSchedule((prev) => ({ ...prev, categories: prev.categories.filter((c) => c.id !== category.id) }));
+    setSchedule((prev) => ({ ...prev, categories: removeCategoryLiftingChildren(prev.categories, category.id) }));
   }
 
   return (
@@ -68,11 +75,11 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
         </View>
       ) : (
         <View>
-          {categories.map((category, i) => {
+          {categories.map(({ category, nested }, i) => {
             const accent = accentStyles(category.color);
             const inUse = usageById.get(category.id) ?? 0;
             return (
-              <View key={category.id} className={`flex-row items-center gap-3 py-2.5 ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}>
+              <View key={category.id} className={`flex-row items-center gap-3 py-2.5 ${nested ? 'ml-6 border-l border-neutral-100 pl-3 dark:border-white/[0.06]' : ''} ${i > 0 && !nested ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${category.title}`}
@@ -127,6 +134,7 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
       <CategorySheet
         open={sheetOpen}
         category={editing}
+        categories={schedule.categories}
         onClose={() => {
           setSheetOpen(false);
           setEditing(null);

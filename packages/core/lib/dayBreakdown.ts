@@ -116,6 +116,7 @@ export function taskDayMinutes(task: Task, dayStartMinutes = DEFAULT_TIMELINE_ST
   const windowEnd = dayStartMinutes + 24 * 60;
   let sameDay = 0;
   let overflow = 0;
+  if (task.allDay) return { sameDay, overflow };
   for (const slot of getSlots(task)) {
     const rawStart = parseTimeToMinutes(slot.startTime);
     const rawEnd = parseTimeToMinutes(slot.endTime);
@@ -153,6 +154,7 @@ export function taskIntervals(
 ): Array<{ start: number; end: number }> {
   const windowEnd = dayStartMinutes + 24 * 60;
   const out: Array<{ start: number; end: number }> = [];
+  if (task.allDay) return out;
   for (const slot of getSlots(task)) {
     const rawStart = parseTimeToMinutes(slot.startTime);
     const rawEnd = parseTimeToMinutes(slot.endTime);

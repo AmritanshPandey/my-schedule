@@ -116,7 +116,7 @@ function TodayTaskRow({
   // One derivation, so the checkbox, the strikethrough, the label and the
   // header count can never disagree about what state this row is in.
   const slots = getSlots(task);
-  const isMultiSlot = slots.length > 1;
+  const isMultiSlot = slots.length > 1 && !task.allDay;
   const isSlotRow = isMultiSlot && slotIndex !== undefined;
   const state: TaskState = isSlotRow
     ? task.missed
@@ -165,7 +165,7 @@ function TodayTaskRow({
         >
           {task.title}
         </p>
-        {(task.startTime || plan) && (
+        {(task.startTime || task.allDay || plan) && (
           <p className="mt-0.5 truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {/* Times are a set, so they join with a comma; the middot then
                 separates the times from the plan without reading as one more
@@ -175,9 +175,11 @@ function TodayTaskRow({
                 ? formatTaskTime(displaySlot?.startTime)
                 : isMultiSlot
                 ? slots.map((slot) => formatTaskTime(slot.startTime)).join(", ")
+                : task.allDay
+                ? "All day"
                 : task.startTime && formatTaskTime(task.startTime)}
             </span>
-            {task.startTime && plan && " · "}
+            {(task.startTime || task.allDay) && plan && " · "}
             {plan && plan.title}
           </p>
         )}

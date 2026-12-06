@@ -20,6 +20,7 @@ import Pill from '../ui/Pill';
 import ProgressBar from '../ui/ProgressBar';
 import { Icon } from '../ui/Icon';
 import { Text, TextInput } from '../ui/Text';
+import AddRowButton from '../ui/AddRowButton';
 import Button, { BUTTON_TEXT } from '../ui/Button';
 import LogSetsSheet from './LogSetsSheet';
 import ProgressionCard from './ProgressionCard';
@@ -46,7 +47,8 @@ export interface TaskDetailViewProps {
   dayNote?: string;
   onSaveDayNote?: (taskId: string, note: string) => void;
   dayLabel?: string;
-  onEdit?: () => void;
+  /** Open the edit sheet; `initialPage: 'details'` lands on the category fields ("Add details"). */
+  onEdit?: (opts?: { initialPage?: 'details' }) => void;
   presentation?: 'sheet' | 'page';
   /** ISO date of the occurrence shown — where logged sets are filed. Defaults to today. */
   dateISO?: string;
@@ -162,7 +164,7 @@ export default function TaskDetailView({
     else onToggleComplete(task.id, allIds);
   };
   const done = state === 'completed';
-  const duration = task ? formatDuration(task.startTime, task.endTime) : '';
+  const duration = task && !task.allDay ? formatDuration(task.startTime, task.endTime) : '';
   const barPct = done && items.length === 0 ? 100 : pct;
 
   if (!task) return null;
@@ -251,7 +253,9 @@ export default function TaskDetailView({
       )}
 
       <View className="flex-row items-center gap-3">
-        {(task.startTime || task.endTime) && !phases.isMultiPhase ? (
+        {task.allDay ? (
+          <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</Text>
+        ) : (task.startTime || task.endTime) && !phases.isMultiPhase ? (
           <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}
             {task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
@@ -369,18 +373,33 @@ export default function TaskDetailView({
     <>
       {task.description ? <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{task.description}</Text> : null}
       {dayNoteBlock}
-      {/* The category's own fields — only the ones filled in. */}
+      {/* The category's own fields: a Details card of the ones filled in; empty ones stay hidden. */}
       {detailRows.length > 0 && (
-        <View testID="task-details" className="gap-2 rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-          {detailRows.map(({ def, value }) => (
-            <View key={def.key} accessible className="flex-row gap-4">
-              <Text className="w-28 shrink-0 text-[13px] font-medium leading-5 text-neutral-500 dark:text-neutral-400">{def.label}</Text>
-              <Text className="min-w-0 flex-1 text-[14px] font-semibold leading-5 text-neutral-900 dark:text-white">
-                {formatFieldValue(def, value, (id) => trackers?.find((t) => t.id === id)?.title)}
-              </Text>
-            </View>
-          ))}
+        <View testID="task-details" className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+          <Text accessibilityRole="header" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+            Details
+          </Text>
+          <View className="gap-2">
+            {detailRows.map(({ def, value }) => (
+              <View key={def.key} accessible className="flex-row gap-4">
+                <Text className="w-28 shrink-0 text-[13px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">{def.label}</Text>
+                <Text className="min-w-0 flex-1 text-[14px] font-semibold leading-5 text-neutral-900 dark:text-white">
+                  {formatFieldValue(def, value, (id) => trackers?.find((t) => t.id === id)?.title)}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
+      )}
+      {detailRows.length === 0 && fieldTemplate && fieldTemplate.fields.length > 0 && onEdit && !readOnly && (
+        <AddRowButton
+          label="Add details"
+          align="start"
+          onClick={() => {
+            onEdit({ initialPage: 'details' });
+            onClose();
+          }}
+        />
       )}
       {!readOnly && onDecideProgression
         ? suggestions?.map((suggestion) => {

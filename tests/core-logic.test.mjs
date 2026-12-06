@@ -46,6 +46,7 @@ const {
 const {
   applyTaskDelete,
   clearDay,
+  duplicateDay,
   summarizeDayClear,
   createTaskDeleteSnapshot,
   updateTaskDays,
@@ -533,6 +534,23 @@ function milestoneWith(linkedActivities) {
     sortOrder: 0,
   };
 }
+
+test("duplicateDay skips daily and monthly tasks, which already sit on every weekday", () => {
+  const schedule = emptySchedule();
+  const tuesdayTimes = { startTime: "2:00 PM", endTime: "3:00 PM" };
+  for (const [id, recurrence] of [
+    ["daily", { type: "daily", interval: 2, anchorISO: "2026-11-30" }],
+    ["monthly", { type: "monthly", dayOfMonth: 31, anchorISO: "2026-12-31" }],
+  ]) {
+    for (const d of DAYS) schedule.activities[d].push({ ...baseTask(id), recurrence });
+    // Tuesday's copy has other times, so a copy from Monday would add a slot there.
+    schedule.activities.tuesday[schedule.activities.tuesday.length - 1] = { ...baseTask(id), recurrence, ...tuesdayTimes };
+  }
+
+  const result = duplicateDay("monday", ["tuesday", "friday"])(schedule);
+
+  assert.deepEqual(result.activities, schedule.activities, "no weekday gains a slot or a task");
+});
 
 test("clearDay empties one weekday and leaves the others alone", () => {
   const schedule = emptySchedule();

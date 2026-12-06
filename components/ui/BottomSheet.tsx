@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { stopTextEditKeyPropagation } from "@/lib/keyboardEvents";
 
 interface BottomSheetProps {
@@ -16,6 +16,8 @@ interface BottomSheetProps {
   desktopWidth?: string;
   /** Override the backdrop classes for the modal/sheet overlay. */
   backdropClassName?: string;
+  /** Viewport width (px) from which it shows as a centred dialog. Default 1024. */
+  desktopMinWidth?: number;
 }
 
 const MOBILE_SPRING = { type: "spring", stiffness: 380, damping: 30, mass: 0.9 } as const;
@@ -29,11 +31,13 @@ export default function BottomSheet({
   className = "",
   desktopWidth = "max-w-[640px]",
   backdropClassName,
+  desktopMinWidth = 1024,
 }: BottomSheetProps) {
   const [mounted, setMounted] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const [viewportFrame, setViewportFrame] = useState({ height: 0, offsetTop: 0 });
   const panelRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -46,12 +50,12 @@ export default function BottomSheet({
 
   // Track breakpoint once mounted (SSR-safe)
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia(`(min-width: ${desktopMinWidth}px)`);
     setIsDesktop(mq.matches);
     const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-  }, []);
+  }, [desktopMinWidth]);
 
   // Mobile-only: track visual viewport for keyboard avoidance
   useEffect(() => {
@@ -116,31 +120,33 @@ export default function BottomSheet({
       {open && (
         isDesktop ? (
           /* ── Desktop: centered modal ──────────────────────────────────────── */
+          // Backdrop and panel share one fade, so the panel's content never shows
+          // over the page before its own surface and the scrim do.
           <m.div
             key="desktop-modal"
             className="fixed inset-0 z-50 flex items-center justify-center p-8"
             role="dialog"
             aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.16 }}
           >
             {/* Backdrop — frosted so the modal reads as a floating layer */}
-            <m.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
+            <div
               className={`absolute inset-0 ${backdropClassName ?? "bg-black/35 backdrop-blur-md"}`}
               onClick={onClose}
               aria-hidden="true"
               data-glass
             />
 
-            {/* Modal panel */}
+            {/* Modal panel: opaque throughout; only its scale moves. */}
             <m.div
               ref={panelRef}
               onKeyDown={stopTextEditKeyPropagation}
-              initial={{ opacity: 0, scale: 0.97, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              initial={reduceMotion ? false : { scale: 0.97, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { scale: 0.97, y: 10 }}
               transition={DESKTOP_EASE}
               data-glass
               className={`relative w-full ${desktopWidth} overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-neutral-200/80 bg-white shadow-2xl shadow-black/10 outline-none dark:border-white/[0.08] dark:bg-neutral-900 dark:shadow-black/40 ${className}`}
@@ -163,21 +169,21 @@ export default function BottomSheet({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.22 }}
               className={`absolute inset-0 ${backdropClassName ?? "bg-black/35 backdrop-blur-sm"}`}
               onClick={onClose}
               aria-hidden="true"
               data-glass
             />
 
-            {/* Panel */}
+            {/* Panel: opaque from its first frame; only its position moves (the scrim is what fades). */}
             <m.div
               ref={panelRef}
               onKeyDown={stopTextEditKeyPropagation}
-              initial={{ y: "100%" }}
+              initial={reduceMotion ? false : { y: "100%" }}
               animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={MOBILE_SPRING}
+              exit={reduceMotion ? undefined : { y: "100%" }}
+              transition={reduceMotion ? { duration: 0 } : MOBILE_SPRING}
               style={{ maxHeight, willChange: "transform" }}
               className={`relative w-full max-w-lg overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-2xl border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] outline-none dark:border-white/[0.08] dark:bg-neutral-900 ${className}`}
             >

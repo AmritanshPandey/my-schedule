@@ -55,26 +55,39 @@ export function iconPickerClass(selected: boolean): { box: string; icon: string 
       };
 }
 
+const SWATCHES_PER_ROW = 7;
+const SWATCH_ROWS = Array.from({ length: Math.ceil(PLAN_COLOR_SWATCHES.length / SWATCHES_PER_ROW) }, (_, i) =>
+  PLAN_COLOR_SWATCHES.slice(i * SWATCHES_PER_ROW, (i + 1) * SWATCHES_PER_ROW),
+);
+
 export function PlanColorPicker({ value, onChange }: { value: AccentColor; onChange: (color: AccentColor) => void }) {
+  // Fixed rows of seven 44pt swatches spread edge to edge; a short last row keeps the same columns.
   return (
     <View>
       <Text className={`mb-2 ${typography.eyebrow}`}>Color</Text>
-      <View className="flex-row flex-wrap gap-1">
-        {PLAN_COLOR_SWATCHES.map(({ color, bg }) => {
-          const sel = value === color;
-          return (
-            <Pressable
-              key={color}
-              accessibilityRole="button"
-              accessibilityLabel={color}
-              accessibilityState={{ selected: sel }}
-              onPress={() => onChange(color)}
-              className={`h-11 w-11 items-center justify-center rounded-full border-2 ${sel ? 'border-neutral-900 dark:border-white' : 'border-transparent'}`}
-            >
-              <View className={`h-8 w-8 rounded-full ${bg}`} />
-            </Pressable>
-          );
-        })}
+      <View className="gap-1">
+        {SWATCH_ROWS.map((row, r) => (
+          <View key={r} className="flex-row justify-between">
+            {Array.from({ length: SWATCHES_PER_ROW }, (_, c) => {
+              const entry = row[c];
+              if (!entry) return <View key={c} className="h-11 w-11" />;
+              const { color, bg } = entry;
+              const sel = value === color;
+              return (
+                <Pressable
+                  key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={color}
+                  accessibilityState={{ selected: sel }}
+                  onPress={() => onChange(color)}
+                  className={`h-11 w-11 items-center justify-center rounded-full border-2 ${sel ? 'border-neutral-900 dark:border-white' : 'border-transparent'}`}
+                >
+                  <View className={`h-8 w-8 rounded-full ${bg}`} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
     </View>
   );

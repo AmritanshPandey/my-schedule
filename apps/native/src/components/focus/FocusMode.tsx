@@ -88,7 +88,8 @@ export default function FocusMode({
   const suggestion = item && suggestionFor ? suggestionFor(item) : null;
   const restLeft = restRemainingSeconds(focus, now);
   const stepMs = stepElapsedMs(focus, now);
-  const targetMin = item ? stepTarget(item, values) : null;
+  // An all-day task has no planned length, so its clock counts up.
+  const targetMin = item && !task.allDay ? stepTarget(item, values) : null;
   const countdown = targetMin != null ? stepCountdown(focus, targetMin * 60_000, now) : null;
   const everyDone = allStepsDone(focus);
   const stepDone = !!stepId && focus.doneStepIds.includes(stepId);

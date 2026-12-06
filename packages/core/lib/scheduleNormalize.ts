@@ -52,6 +52,7 @@ const OPTIONAL_TASK_FIELDS = [
   "mergeGroupId",
   "reminderLeadMinutes",
   "details",
+  "allDay",
 ] as const;
 
 /** Exposed for the round-trip test that guards against silent field loss. */
@@ -59,6 +60,20 @@ export const NORMALIZED_OPTIONAL_TASK_FIELDS: readonly string[] = OPTIONAL_TASK_
 
 function isPlainObject(value: unknown): boolean {
   return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A plain object, and for the day/month rules a well-formed one: a malformed rule is dropped, so the task falls back to plain weekly. */
+function isValidRecurrence(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  const r = value as Record<string, unknown>;
+  const anchored = typeof r.anchorISO === "string" && ISO_DATE.test(r.anchorISO);
+  if (r.type === "daily") return anchored && Number.isInteger(r.interval) && (r.interval as number) >= 1;
+  if (r.type === "monthly") {
+    return anchored && Number.isInteger(r.dayOfMonth) && (r.dayOfMonth as number) >= 1 && (r.dayOfMonth as number) <= 31;
+  }
+  return true;
 }
 
 /** Per-field survival rules. Anything not listed simply must be `!== undefined`. */
@@ -70,10 +85,13 @@ function keepField(key: (typeof OPTIONAL_TASK_FIELDS)[number], value: unknown): 
     case "missedSlotIndices":
     case "subtasks":
       return Array.isArray(value);
-    case "exceptions":
     case "recurrence":
+      return isValidRecurrence(value);
+    case "exceptions":
     case "details":
       return isPlainObject(value);
+    case "allDay":
+      return value === true;
     case "subtaskMode":
       return value === "checklist" || value === "steps";
     case "stepBufferMinutes":

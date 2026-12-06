@@ -10,7 +10,7 @@
  * `safeMigrate` (web's lib/errorLog.ts, native's equivalent).
  */
 
-import { normalizeCustomFields, TASK_FIELD_TEMPLATES } from "./taskFields";
+import { normalizeCustomFields, normalizeSubtaskFields, TASK_FIELD_TEMPLATES } from "./taskFields";
 import type {
   CategoryKind,
   DayActivities,
@@ -519,10 +519,24 @@ function resolveCategoryKind(stored: unknown, icon: string): CategoryKind {
 }
 
 /** Keep only well-formed stored categories; anything malformed is dropped. */
+function enforceCategoryGroups(cats: TaskCategory[]): TaskCategory[] {
+  // One level only: a parentId must name an existing top-level category that
+  // is not the category itself; a category that is a parent can't have one.
+  const ids = new Set(cats.map((c) => c.id));
+  const parentOf = new Map(cats.map((c) => [c.id, c.parentId]));
+  return cats.map((c) => {
+    if (c.parentId === undefined) return c;
+    const ok = c.parentId !== c.id && ids.has(c.parentId) && !parentOf.get(c.parentId);
+    if (ok) return c;
+    const { parentId: _drop, ...rest } = c;
+    return rest;
+  });
+}
+
 function normalizeCategories(value: unknown): TaskCategory[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value.flatMap((item) => {
+  return enforceCategoryGroups(value.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const c = item as Record<string, unknown>;
     if (typeof c.id !== "string" || !c.id || seen.has(c.id)) return [];
@@ -535,6 +549,11 @@ function normalizeCategories(value: unknown): TaskCategory[] {
       icon,
       color: resolveAccentColor(typeof c.color === "string" ? c.color : undefined, icon),
       ...(typeof c.sortOrder === "number" ? { sortOrder: c.sortOrder } : {}),
+      ...(typeof c.parentId === "string" && c.parentId ? { parentId: c.parentId } : {}),
+      ...(() => {
+        const subtaskFields = normalizeSubtaskFields(c.subtaskFields);
+        return subtaskFields ? { subtaskFields } : {};
+      })(),
       kind: resolveCategoryKind(c.kind, icon),
       ...(c.fieldKind === "none" || c.fieldKind === "custom" || (typeof c.fieldKind === "string" && c.fieldKind in TASK_FIELD_TEMPLATES)
         ? { fieldKind: c.fieldKind as TaskCategory["fieldKind"] }
@@ -544,7 +563,7 @@ function normalizeCategories(value: unknown): TaskCategory[] {
         return fields.length > 0 ? { customFields: fields } : {};
       })(),
     }];
-  });
+  }));
 }
 
 /** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */

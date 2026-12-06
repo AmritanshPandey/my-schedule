@@ -12,7 +12,7 @@ test("dark-mode / busy", async ({ page }) => {
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await page.waitForTimeout(400);
   await page.getByRole("button", { name: "Add task" }).first().click();
-  await page.getByRole("textbox", { name: "Task title" }).fill("Call mum 6-7pm");
+  await page.getByRole("textbox", { name: "Task name" }).fill("Call mum 6-7pm");
   await page.waitForTimeout(500);
   await c.shot("Task form", "The form in dark.");
   await page.keyboard.press("Escape");

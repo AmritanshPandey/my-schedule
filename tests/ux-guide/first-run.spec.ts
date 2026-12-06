@@ -16,9 +16,9 @@ test("first-run / fresh", async ({ page }) => {
   await tab(page, "Today").click();
   await c.shot("Empty Today", "Nothing scheduled yet; the add button is the next step.");
   await page.getByRole("button", { name: "Add task" }).first().click();
-  await page.getByRole("textbox", { name: "Task title" }).fill("Morning run 7-8am");
+  await page.getByRole("textbox", { name: "Task name" }).fill("Morning run 7-8am");
   await c.shot("First task", "Typing a time in the title fills in the time; the plan defaults to the one just made.");
-  await page.getByRole("button", { name: "Add task" }).last().click();
+  await sheet(page).getByRole("button", { name: "Create task" }).click();
   await page.waitForTimeout(800);
   await c.shot("First task on Today", "The day now has its first block.");
 });

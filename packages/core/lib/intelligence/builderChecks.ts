@@ -311,7 +311,7 @@ export function findDraftClashes(draft: TaskDraft, schedule: Schedule, todayISO:
   for (const day of draft.days) {
     const dates = draft.dateISO ? [draft.dateISO] : upcomingDates(day, todayISO, CLASH_WEEKS);
     for (const other of schedule.activities[day] ?? []) {
-      if (other.id === draft.taskId) continue;
+      if (other.id === draft.taskId || other.allDay) continue;
       if (editing?.mergeGroupId && other.mergeGroupId === editing.mergeGroupId) continue;
       if (!dates.some((d) => isTaskScheduledOn(other, d, true, schedule.preferences?.startDate))) continue;
       // On a known date, that date's own times (a moved occurrence) count.
@@ -337,7 +337,7 @@ function nextFreeStart(draft: TaskDraft, schedule: Schedule, todayISO: string, d
   for (const day of draft.days) {
     const dates = draft.dateISO ? [draft.dateISO] : upcomingDates(day, todayISO, CLASH_WEEKS);
     for (const other of schedule.activities[day] ?? []) {
-      if (other.id === draft.taskId) continue;
+      if (other.id === draft.taskId || other.allDay) continue;
       if (!dates.some((d) => isTaskScheduledOn(other, d, true, schedule.preferences?.startDate))) continue;
       for (const slot of getSlots(draft.dateISO ? resolveOccurrence(other, draft.dateISO) : other)) {
         const o = slotSpan(slot.startTime, slot.endTime);

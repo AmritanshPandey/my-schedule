@@ -32,6 +32,21 @@ export function weeksBetween(anchorISO: string, dateISO: string): number {
   return Math.round(ms / (7 * 24 * 60 * 60 * 1000));
 }
 
+/** Whole days from `fromISO` to `toISO`, signed (UTC arithmetic, so DST never shifts a day). */
+export function daysBetween(fromISO: string, toISO: string): number {
+  const ms = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(toISO) - ms(fromISO)) / 86_400_000);
+}
+
+/** The day of the month a monthly rule lands on in `dateISO`'s month: `dayOfMonth`, or the month's last day when shorter. */
+function monthlyDayIn(dateISO: string, dayOfMonth: number): number {
+  const [y, m] = dateISO.split("-").map(Number);
+  return Math.min(dayOfMonth, new Date(Date.UTC(y, m, 0)).getUTCDate());
+}
+
 /**
  * Whether the task should appear on a given date.
  *
@@ -39,7 +54,10 @@ export function weeksBetween(anchorISO: string, dateISO: string): number {
  * (the caller already knows this — it read the bucket). Honors per-date skips
  * and the recurrence rule: a `once` task is due only on its date; a `weekly`
  * task with interval > 1 is due only on weeks that are a multiple of the
- * interval from its anchor. Absent recurrence = every matching weekday.
+ * interval from its anchor; a `daily` task every `interval` days from its anchor
+ * (inclusive); a `monthly` task on its day of the month (the last day when the
+ * month is shorter), never before its anchor. Absent recurrence = every
+ * matching weekday.
  *
  * `trackingStart` is Settings → Tracking → "Tracking starts"
  * (`schedule.preferences?.startDate`) — a schedule-wide floor, distinct from
@@ -64,6 +82,14 @@ export function isTaskScheduledOn(task: Task, dateISO: string, weekdayHasTask: b
     if (r.type === "weekly" && r.interval > 1) {
       const weeks = weeksBetween(r.anchorISO, dateISO);
       if (weeks < 0 || weeks % r.interval !== 0) return false;
+    }
+    if (r.type === "daily") {
+      const days = daysBetween(r.anchorISO, dateISO);
+      if (days < 0 || days % Math.max(1, r.interval) !== 0) return false;
+    }
+    if (r.type === "monthly") {
+      if (dateISO < r.anchorISO) return false;
+      if (Number(dateISO.slice(8, 10)) !== monthlyDayIn(dateISO, r.dayOfMonth)) return false;
     }
   }
   return true;

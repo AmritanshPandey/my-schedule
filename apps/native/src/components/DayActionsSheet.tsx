@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconArrowLeft, IconArrowsExchange, IconCopy, IconTrash } from '@tabler/icons-react-native';
+import { IconArrowsExchange, IconChevronLeft, IconCopy, IconTrash } from '@tabler/icons-react-native';
 import { DAYS, DAY_LABELS, DAY_FULL_LABELS, type DayKey } from '@planr/core/lib/scheduleConstants';
 import { haptic } from '../lib/haptics';
 import BottomSheet from './ui/BottomSheet';
@@ -107,7 +107,7 @@ export default function DayActionsSheet({ open, sourceDay, onClose, onSwap, onDu
     return (
       <View className="mb-5 flex-row items-center gap-3">
         <IconButton label="Back" variant="secondary" size="md" onPress={() => setStep('menu')}>
-          <Icon icon={IconArrowLeft} size={18} strokeWidth={2} className={ICON_BUTTON_TONE.secondary} />
+          <Icon icon={IconChevronLeft} size={20} strokeWidth={2} className={ICON_BUTTON_TONE.secondary} />
         </IconButton>
         <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">{title}</Text>
       </View>

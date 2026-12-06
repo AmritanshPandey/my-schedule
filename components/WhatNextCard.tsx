@@ -21,8 +21,9 @@ export default function WhatNextCard({
   onMarkDone,
   onDismissDay,
 }: WhatNextCardProps) {
-  const timeLabel =
-    task.startTime && task.endTime
+  const timeLabel = task.allDay
+    ? "All day"
+    : task.startTime && task.endTime
       ? `${formatDisplayTime(task.startTime)} – ${formatDisplayTime(task.endTime)}`
       : task.startTime
         ? formatDisplayTime(task.startTime)

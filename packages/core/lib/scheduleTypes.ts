@@ -144,6 +144,10 @@ export interface TaskException {
  */
 export type TaskRecurrence =
   | { type: "weekly"; interval: number; anchorISO: string }
+  /** Every `interval` days, counting the anchor date as day one. Lives in all 7 weekday buckets. */
+  | { type: "daily"; interval: number; anchorISO: string }
+  /** Day `dayOfMonth` of each month (a short month falls back to its last day), never before the anchor. Lives in all 7 weekday buckets. */
+  | { type: "monthly"; dayOfMonth: number; anchorISO: string }
   | { type: "once"; dateISO: string };
 
 /**
@@ -247,6 +251,13 @@ export interface Task {
   /** Minutes before this task starts to remind; absent = the Settings default
    *  (lib/reminders.ts). 0 = at the start. */
   reminderLeadMinutes?: number;
+  /**
+   * Takes the whole day rather than a block of it. `startTime`/`endTime` still
+   * hold the day bounds (for older readers), but they are not a duration: an
+   * all-day task adds no planned minutes and never blocks free time. Only ever
+   * `true`; absent means timed.
+   */
+  allDay?: true;
   /**
    * The category-specific fields (subject, servings, amount…), keyed by the
    * field's key in its category's template (lib/taskFields.ts). Only filled
@@ -783,6 +794,9 @@ export interface VacationRange {
  */
 export type CategoryKind = "active" | "rest" | "sleep";
 
+/** A building block a category can put on its subtask rows. */
+export type SubtaskFieldKey = "time" | "setsReps" | "weight" | "rest" | "progression" | "quantity" | "cost" | "detail" | "info" | "deadline";
+
 export interface TaskCategory {
   id: string;
   title: string;
@@ -790,6 +804,10 @@ export interface TaskCategory {
   icon: string;
   color: AccentColor;
   sortOrder?: number;
+  /** Group this category is filed under. One level only; unset = top level. */
+  parentId?: string;
+  /** Which fields its subtask rows show (lib/taskFields.ts). Unset = the defaults for its kind. */
+  subtaskFields?: SubtaskFieldKey[];
   /** See CategoryKind. Unset = "active". */
   kind?: CategoryKind;
   /**

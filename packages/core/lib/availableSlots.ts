@@ -65,6 +65,7 @@ export function findAvailableSlots(
   for (const task of tasks) {
     if (!isTaskScheduledOn(task, dateISO, true, preferences?.startDate)) continue;
     const occurrence = resolveOccurrence(task, dateISO);
+    if (occurrence.allDay) continue; // holds the day, blocks no time
     for (const slot of getSlots(occurrence)) {
       const rawStart = parseTimeToMinutes(slot.startTime);
       const rawEnd = parseTimeToMinutes(slot.endTime);

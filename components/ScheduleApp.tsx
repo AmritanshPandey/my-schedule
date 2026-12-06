@@ -17,7 +17,7 @@ import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { TaskBlockCard } from "@/components/TaskBlockCard";
 import MergedTaskBlockCard from "@/components/MergedTaskBlockCard";
 import Skeleton from "@/components/ui/Skeleton";
-import type { TaskSaveData } from "@/components/task/TaskSheet";
+import type { TaskSaveData } from "@/lib/taskDraft";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import type { CreateTaskFromNoteInput } from "@/components/notes/NotesView";
 import { PlanCard } from "@/components/plan/PlanCard";
@@ -96,13 +96,15 @@ import {
 } from "@/lib/useScheduleDB";
 import { useReminders } from "@/lib/useReminders";
 import RitualOverlayLayer from "@/components/timeline/RitualOverlayLayer";
+import AllDayStrip from "@/components/timeline/AllDayStrip";
+import { splitAllDay } from "@/lib/allDayItems";
 import RitualLegend from "@/components/timeline/RitualLegend";
 import {
   resolveAccentColor,
   type AccentColor,
 } from "@/lib/colorSystem";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
-import { canDeleteCategory, categoryForIcon, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
+import { categoryForIcon, ensureCategoryIn } from "@/lib/taskCategories";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import {
@@ -909,6 +911,7 @@ export default function ScheduleApp() {
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   // The specific date the edit sheet was opened on (enables "this day only").
   const [taskSheetDateISO, setTaskSheetDateISO] = useState<string>("");
+  const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
@@ -1483,7 +1486,7 @@ export default function ScheduleApp() {
   }, [iosSafeMode]); // handlers read all live values through refs
 
   // Stable identity (setters are stable) so the memoized TimelineTaskBlock holds.
-  const openEditSheet = useCallback((task: Task, dateISO?: string) => {
+  const openEditSheet = useCallback((task: Task, dateISO?: string, initialPage?: "details") => {
     // The caller may pass a *resolved* occurrence (timeline); always edit the
     // underlying weekday template so "All days" starts from template values.
     const template =
@@ -1494,6 +1497,7 @@ export default function ScheduleApp() {
     setTaskSheetTask(template);
     setTaskSheetPlanId(template.planId);
     setTaskSheetDateISO(dateISO ?? activeDateISORef.current);
+    setTaskSheetInitialPage(initialPage);
     setTaskSheetMode("edit");
     setTaskSheetOpen(true);
   }, []);
@@ -1506,6 +1510,7 @@ export default function ScheduleApp() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
+    setTaskSheetInitialPage(undefined);
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
   }
@@ -1539,7 +1544,7 @@ export default function ScheduleApp() {
     if (data.taskId) {
       // Edit mode — custom-per-day writes each weekday its own slots.
       if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, taskDraft, data.perDaySlots, data.repeatDays, data.planItems));
+        setSchedule(updateTaskPerDay(data.taskId, taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
       } else {
         setSchedule(updateTaskDays(data.taskId, taskDraft, data.repeatDays, data.planItems));
       }
@@ -2924,14 +2929,15 @@ export default function ScheduleApp() {
     return (schedule.activities[prevDay] ?? [])
       .filter((t) => isTaskScheduledOn(t, prevISO, true, schedule.preferences?.startDate))
       .map((t) => resolveOccurrence(t, prevISO))
-      .filter((t) => taskContinuations(t).length > 0);
+      .filter((t) => !t.allDay && taskContinuations(t).length > 0);
   }, [schedule.activities, activeDay, activeDateISO, schedule.preferences?.startDate]);
 
   const timelineStartMinutes = useMemo(
     () =>
       getTimelineDisplayStartMinutes({
         dayStartTime: schedule.preferences?.dayStartTime,
-        tasks: dayTasksView,
+        // All-day tasks leave the hours for the strip above them.
+        tasks: dayTasksView.filter((t) => !t.allDay),
         // A continuation opens at the handover, earlier than the window would
         // otherwise start — without this floor it is clipped off the top.
         mustShowFromMinutes: carryInTasks.length > 0 ? SCHEDULE_DAY_HANDOVER_MINUTES : undefined,
@@ -3055,6 +3061,12 @@ export default function ScheduleApp() {
 
   // Same idea for categories, which now own every task's icon and colour.
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
+
+  // All-day tasks sit in a strip above the hours rather than on the grid.
+  const { allDay: allDayItems, timed: timedDayTasks } = useMemo(
+    () => splitAllDay(dayTasksView, plansById, categoryMap),
+    [dayTasksView, plansById, categoryMap]
+  );
 
   const taskEffectiveItemCount = useCallback(
     (task: Task) => {
@@ -3328,23 +3340,6 @@ export default function ScheduleApp() {
     return id;
   }, [setSchedule]);
 
-  const categoryUsage = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
-  const handleUpdateCategory = useCallback((id: string, draft: CategoryDraft) => {
-    setSchedule((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) => (c.id === id ? { ...c, ...draft } : c)),
-    }));
-  }, [setSchedule]);
-
-  // Refuses when the category is still in use — the picker disables the button
-  // for the same reason, this is the guard behind it.
-  const handleDeleteCategory = useCallback((id: string) => {
-    setSchedule((prev) => {
-      if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-      return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
-    });
-  }, [setSchedule]);
-
   function getTaskPresentation(task: Task) {
     const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
     // Identity belongs to the task's category. Held time and uncategorised
@@ -3380,7 +3375,7 @@ export default function ScheduleApp() {
       laneCount: 1,
     });
 
-    const own = dayTasksView.flatMap((task) => {
+    const own = timedDayTasks.flatMap((task) => {
       const slots = getSlots(task);
       const isMultiSlot = slots.length > 1;
       return slots.map((slot, slotIndex) => {
@@ -3494,7 +3489,7 @@ export default function ScheduleApp() {
     });
     if (cluster.length > 0) finishCluster();
     return layouts;
-  }, [dayTasksView, carryInTasks, timelineEndMinutes, timelineStartMinutes]);
+  }, [timedDayTasks, carryInTasks, timelineEndMinutes, timelineStartMinutes]);
 
 
   // ─── Loading ───────────────────────────────────────────────────────────────
@@ -3976,7 +3971,7 @@ export default function ScheduleApp() {
               setMissedSheet({ task: subtasksRawTask, plan: subtasksLinkedPlan, dateISO: subtasksRef.dateISO, daysAgo: Math.max(0, daysBetween(subtasksRef.dateISO, todayISO()) ?? 0), stepsLeft: stepsLeft(subtasksRawTask) });
               setSubtasksRef(null);
             } : undefined}
-            onEdit={subtasksRawTask ? () => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO); setSubtasksRef(null); } : undefined}
+            onEdit={subtasksRawTask ? (opts) => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO, opts?.initialPage); setSubtasksRef(null); } : undefined}
             presentation="page"
             dateISO={subtasksRef?.dateISO}
             setLogs={schedule.setLogs}
@@ -4425,14 +4420,20 @@ export default function ScheduleApp() {
                     />
                     {/* Premium execution timeline */}
                     <ErrorBoundary section name="Timeline">
-                    <div className="-mx-4">
+                    <div className="-mx-4 flex h-[calc(100dvh-280px)] flex-col lg:block lg:h-auto">
+                      {/* Capped so many all-day tasks scroll here instead of squeezing the hours. */}
+                      <AllDayStrip
+                        items={allDayItems}
+                        onOpen={(task) => setSubtasksRef({ id: task.id, day: activeDay, dateISO: activeDateISO })}
+                        className="max-h-[104px] shrink-0 overflow-y-auto px-4 pb-2"
+                      />
                       <div
                         ref={timelineScrollRef}
                         onScroll={() => {
                           if (isAutoScrollingRef.current) return;
                           hasUserScrolledTimelineRef.current = true;
                         }}
-                        className="calendar-scrollbar-none relative flex h-[calc(100dvh-280px)] overflow-y-auto overflow-x-hidden bg-transparent lg:h-auto lg:min-h-0 lg:flex-1"
+                        className="calendar-scrollbar-none relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-transparent lg:h-auto lg:min-h-0 lg:flex-1"
                       >
                       {/* Time column */}
                       <div
@@ -4986,9 +4987,6 @@ export default function ScheduleApp() {
           categories={schedule.categories}
           trackers={schedule.progressTrackers}
           onCreateCategory={handleCreateCategory}
-          onUpdateCategory={handleUpdateCategory}
-          onDeleteCategory={handleDeleteCategory}
-          categoryUsage={categoryUsage}
           activeDay={activeDay}
           activeDays={taskSheetActiveDays}
           activities={schedule.activities}
@@ -4999,6 +4997,7 @@ export default function ScheduleApp() {
           initialStartTime={taskSheetInitialStartTime}
           initialEndTime={taskSheetInitialEndTime}
           occurrenceDateISO={taskSheetDateISO}
+          initialPage={taskSheetMode === "edit" ? taskSheetInitialPage : undefined}
           canEditOccurrence={taskSheetMode === "edit" && !!taskSheetDateISO && taskSheetDateISO >= todayISO()}
           onResetOccurrence={
             taskSheetTask && taskSheetDateISO
@@ -5032,13 +5031,18 @@ export default function ScheduleApp() {
             const newId = uid();
             const newTask: Task = { ...data.taskDraft, id: newId };
             const days = data.repeatDays.length > 0 ? data.repeatDays : [activeDay];
-            setSchedule((prev) => ({
-              ...prev,
-              activities: days.reduce(
-                (acc, day) => ({ ...acc, [day]: [...acc[day], newTask] }),
-                { ...prev.activities }
-              ),
-            }));
+            // A Custom (per-day) schedule keeps each day's own times.
+            if (data.perDaySlots) {
+              setSchedule(updateTaskPerDay(newId, data.taskDraft, data.perDaySlots, days, null, data.perDayAllDay));
+            } else {
+              setSchedule((prev) => ({
+                ...prev,
+                activities: days.reduce(
+                  (acc, day) => ({ ...acc, [day]: [...acc[day], newTask] }),
+                  { ...prev.activities }
+                ),
+              }));
+            }
             closeTaskSheet();
             setToastMessage("Task duplicated");
             setTimeout(() => openEditSheet(newTask), 350);
@@ -5167,7 +5171,7 @@ export default function ScheduleApp() {
               setMissedSheet({ task: subtasksRawTask, plan: subtasksLinkedPlan, dateISO: subtasksRef.dateISO, daysAgo: Math.max(0, daysBetween(subtasksRef.dateISO, todayISO()) ?? 0), stepsLeft: stepsLeft(subtasksRawTask) });
               setSubtasksRef(null);
             } : undefined}
-          onEdit={subtasksRawTask ? () => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO); setSubtasksRef(null); } : undefined}
+          onEdit={subtasksRawTask ? (opts) => { openEditSheet(subtasksRawTask, subtasksRef?.dateISO, opts?.initialPage); setSubtasksRef(null); } : undefined}
           dateISO={subtasksRef?.dateISO}
           setLogs={schedule.setLogs}
           progressionSteps={schedule.progressionSteps}

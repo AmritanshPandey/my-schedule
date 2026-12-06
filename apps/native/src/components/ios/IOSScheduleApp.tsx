@@ -1,4 +1,5 @@
 import LaunchOverlay from '../ui/LaunchOverlay';
+import { splitAllDay } from '@planr/core/lib/allDayItems';
 import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
@@ -28,7 +29,7 @@ import type { DayKey, MetricEntry, Milestone, Note, Plan, ProgressTracker, Ritua
 import { DAYS, DAY_FULL_LABELS, DAY_LABELS, dayKeyOfISO } from '@planr/core/lib/scheduleConstants';
 import { resetStaleCompletions } from '@planr/core/lib/scheduleNormalize';
 import { categoryHex, resolveAccentColor } from '@planr/core/lib/colorSystem';
-import { canDeleteCategory, categoryUsageCounts, ensureCategoryIn } from '@planr/core/lib/taskCategories';
+import { ensureCategoryIn } from '@planr/core/lib/taskCategories';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { constrainTaskToPlanWindow } from '@planr/core/lib/planTaskWindow';
 import { daysBetween, formatDate, formatDayNoteLabel, localISODate, todayISO } from '@planr/core/lib/dateUtils';
@@ -118,6 +119,7 @@ import { useMilestoneAutoComplete } from '../../lib/useMilestoneAutoComplete';
 import IOSBottomNav from './IOSBottomNav';
 import IOSMenu, { type MenuDestination } from './IOSMenu';
 import PlanrWordmark from './PlanrWordmark';
+import IOSAllDayStrip from './IOSAllDayStrip';
 import IOSTimelineRow from './IOSTimelineRow';
 import IOSMergedTimelineRow from './IOSMergedTimelineRow';
 import SignInPrompt from '../auth/SignInPrompt';
@@ -125,7 +127,8 @@ import DayActionsSheet from '../DayActionsSheet';
 import IOSOverview from './IOSOverview';
 import MissedTaskSheet from '../MissedTaskSheet';
 import QuickRetimeSheet, { type QuickRetimeTarget } from '../QuickRetimeSheet';
-import { TaskSheet, type TaskSaveData } from '../task/TaskSheet';
+import { TaskSheet } from '../task/TaskSheet';
+import type { TaskSaveData } from '@planr/core/lib/taskDraft/index';
 import type { MilestoneSaveData } from '../plan/MilestoneSheet';
 import type { CategoryDraft } from '../category/CategorySheet';
 import AddPlanSheet from '../plan/AddPlanSheet';
@@ -532,6 +535,7 @@ export default function IOSScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState('');
+  const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<'details' | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>('task');
   const [addingPlan, setAddingPlan] = useState(false);
   const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
@@ -559,7 +563,7 @@ export default function IOSScheduleApp() {
       const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
       const stepId = currentStepId(state);
       const item = task && stepId ? focusItems(task, plansById).find((i) => i.id === stepId) : undefined;
-      const minutes = task && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
+      const minutes = task && !task.allDay && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
       return minutes != null ? minutes * 60_000 : null;
     },
   );
@@ -817,29 +821,6 @@ export default function IOSScheduleApp() {
     [setSchedule],
   );
 
-  const categoryUsage = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
-  const handleUpdateCategory = useCallback(
-    (id: string, draft: CategoryDraft) => {
-      setSchedule((prev) => ({
-        ...prev,
-        categories: prev.categories.map((c) => (c.id === id ? { ...c, ...draft } : c)),
-      }));
-    },
-    [setSchedule],
-  );
-
-  // Refuses when the category is still in use — the picker disables the button
-  // for the same reason, this is the guard behind it.
-  const handleDeleteCategory = useCallback(
-    (id: string) => {
-      setSchedule((prev) => {
-        if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-        return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
-      });
-    },
-    [setSchedule],
-  );
-
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
 
   const taskEffectiveItemCount = useCallback(
@@ -918,11 +899,12 @@ export default function IOSScheduleApp() {
   }
 
   const openEditSheet = useCallback(
-    (task: Task, dateISO?: string) => {
+    (task: Task, dateISO?: string, initialPage?: 'details') => {
       const template = DAYS.flatMap((day) => scheduleRef.current.activities[day] ?? []).find((item) => item.id === task.id) ?? task;
       setTaskSheetTask(template);
       setTaskSheetPlanId(template.planId);
       setTaskSheetDateISO(dateISO ?? activeDateISO);
+      setTaskSheetInitialPage(initialPage);
       setTaskSheetInitialType(template.taskType ?? 'task');
       setTaskSheetMode('edit');
       setTaskSheetOpen(true);
@@ -935,6 +917,7 @@ export default function IOSScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetDateISO('');
+    setTaskSheetInitialPage(undefined);
   }
 
   function handleTaskSheetSave(data: TaskSaveData) {
@@ -951,7 +934,7 @@ export default function IOSScheduleApp() {
     }
     if (data.taskId) {
       if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems));
+        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
       } else {
         setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
       }
@@ -1474,7 +1457,9 @@ export default function IOSScheduleApp() {
     return () => sub.remove();
   }, [detailRitualId, subtasksRef, selectedPlanId, activeTab, focusShowing, focus]);
 
-  const renderTaskList = (tasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
+  const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
+    // All-day tasks hold the day: they leave the rows for a strip above them.
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows, ordered chronologically.
     const rows = tasks
@@ -1553,9 +1538,12 @@ export default function IOSScheduleApp() {
       }),
     ].sort((a, b) => a.at - b.at);
 
+    const showEmpty = entries.length === 0 && allDayItems.length === 0;
+
     return (
       <View>
-        {entries.length === 0 ? (
+        <IOSAllDayStrip items={allDayItems} onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
+        {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
             title="Nothing scheduled"
@@ -1676,8 +1664,8 @@ export default function IOSScheduleApp() {
             dayLabel={formatDayNoteLabel(subtasksRef.dateISO)}
             onEdit={
               subtasksTask
-                ? () => {
-                    openEditSheet(subtasksTask, subtasksRef.dateISO);
+                ? (opts) => {
+                    openEditSheet(subtasksTask, subtasksRef.dateISO, opts?.initialPage);
                     setSubtasksRef(null);
                   }
                 : undefined
@@ -2327,9 +2315,6 @@ export default function IOSScheduleApp() {
         categories={schedule.categories}
         trackers={schedule.progressTrackers}
         onCreateCategory={handleCreateCategory}
-        onUpdateCategory={handleUpdateCategory}
-        onDeleteCategory={handleDeleteCategory}
-        categoryUsage={categoryUsage}
         activeDay={activeDay}
         activeDays={taskSheetActiveDays}
         activities={schedule.activities}
@@ -2338,6 +2323,7 @@ export default function IOSScheduleApp() {
         initialPlanId={taskSheetPlanId}
         initialTaskType={taskSheetInitialType}
         occurrenceDateISO={taskSheetDateISO}
+        initialPage={taskSheetMode === 'edit' ? taskSheetInitialPage : undefined}
         canEditOccurrence={!!taskSheetDateISO && taskSheetDateISO >= todayISO()}
         presentation={taskSheetMode === 'create' ? 'sheet' : 'page'}
         overlay={toastElement}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { IconArrowLeft, IconArrowsExchange, IconCopy, IconTrash } from "@tabler/icons-react";
+import { IconArrowsExchange, IconChevronLeft, IconCopy, IconTrash } from "@tabler/icons-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -152,7 +152,7 @@ export default function DayActionsSheet({
             >
               <div className="mb-5 flex items-center gap-3">
                 <IconButton label="Back" variant="secondary" size="md" onClick={() => setStep("menu")}>
-                  <IconArrowLeft size={18} strokeWidth={2} />
+                  <IconChevronLeft size={20} strokeWidth={2} />
                 </IconButton>
                 <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Swap {DAY_FULL_LABELS[sourceDay]} with</p>
               </div>
@@ -181,7 +181,7 @@ export default function DayActionsSheet({
             >
               <div className="mb-5 flex items-center gap-3">
                 <IconButton label="Back" variant="secondary" size="md" onClick={() => setStep("menu")}>
-                  <IconArrowLeft size={18} strokeWidth={2} />
+                  <IconChevronLeft size={20} strokeWidth={2} />
                 </IconButton>
                 <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Copy {DAY_FULL_LABELS[sourceDay]} to</p>
               </div>
