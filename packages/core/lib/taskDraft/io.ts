@@ -10,13 +10,11 @@ import { detailsToFormValues, formValuesToDetails, taskFieldTemplate } from "../
 import { entryToSubtaskDraft, subtaskDraftToEntry } from "../subtaskDraft";
 import { defaultSubtaskMode, subtaskModeOf } from "../subtaskMode";
 import { getSlots } from "../taskMutations";
-import { inputToDisplayTime } from "../timeUtils";
+import { inputToDisplayTime, minutesToInputTime } from "../timeUtils";
+import { resolveWakingWindow } from "../timeline/sleepWindow";
 import { endAfterToUntil } from "./summary";
 import { groupsFromPerDay, perDayFromGroups } from "./groups";
 import type { DraftSchedule, SaveContext, TaskDraft, TaskSaveData } from "./types";
-
-const DEFAULT_DAY_START = "06:00";
-const DEFAULT_DAY_END = "23:00";
 
 export function emptyDraft(opts: { activeDay: DayKey; todayISO: string; planId?: string }): TaskDraft {
   return {
@@ -137,9 +135,11 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     .filter((d) => d.title.trim().length > 0)
     .map((d) => subtaskDraftToEntry(d));
 
+  // The waking day, the same window reminders and free-slot search use.
+  const waking = resolveWakingWindow(ctx.dayStartTime, ctx.sleepHours);
   const dayWindow: TaskSlot = {
-    startTime: inputToDisplayTime(ctx.dayStartTime ?? DEFAULT_DAY_START),
-    endTime: inputToDisplayTime(ctx.dayEndTime ?? DEFAULT_DAY_END),
+    startTime: inputToDisplayTime(minutesToInputTime(waking.startMinutes)),
+    endTime: inputToDisplayTime(minutesToInputTime(waking.endMinutes)),
   };
   const slotsFor = (allDay: boolean, slots: TaskSlot[]): TaskSlot[] => (allDay ? [dayWindow] : slots);
 

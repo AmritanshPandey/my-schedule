@@ -619,7 +619,7 @@ export function TaskSheet({
 
   // ── Save ───────────────────────────────────────────────────────────────────
   // `todayISO`: a repeat that starts after today persists its start as `activeFrom`.
-  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, todayISO: todayISOValue };
+  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue };
 
   function handleSave() {
     if (!canSave) return;

@@ -1542,7 +1542,7 @@ export default function ScheduleApp() {
     if (data.taskId) {
       // Edit mode — custom-per-day writes each weekday its own slots.
       if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, taskDraft, data.perDaySlots, data.repeatDays, data.planItems));
+        setSchedule(updateTaskPerDay(data.taskId, taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
       } else {
         setSchedule(updateTaskDays(data.taskId, taskDraft, data.repeatDays, data.planItems));
       }

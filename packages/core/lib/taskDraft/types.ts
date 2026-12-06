@@ -103,8 +103,8 @@ export interface SaveContext {
   categories?: TaskCategory[];
   /** "HH:MM", the configured day start. */
   dayStartTime?: string;
-  /** "HH:MM", the end of the waking day. */
-  dayEndTime?: string;
+  /** Hours of sleep; with `dayStartTime` it sets where the waking day ends. */
+  sleepHours?: number;
   /** Today's date. A repeat starting after it saves that start as `activeFrom`. */
   todayISO?: string;
 }

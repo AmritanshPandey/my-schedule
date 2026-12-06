@@ -71,12 +71,14 @@ export function rescheduleMissedTaskOnce(
   const startDisp = inputToDisplayTime(minutesToInputTime(startMinutes));
   const endDisp = inputToDisplayTime(minutesToInputTime(startMinutes + duration));
 
+  // An all-day task stays all-day on the new date, with its own day bounds.
+  const timing = task.allDay
+    ? { startTime: task.startTime, endTime: task.endTime, slots: task.slots }
+    : { startTime: startDisp, endTime: endDisp, slots: [{ startTime: startDisp, endTime: endDisp }] };
   const clone: Task = {
     ...task,
     id: uid(),
-    startTime: startDisp,
-    endTime: endDisp,
-    slots: [{ startTime: startDisp, endTime: endDisp }],
+    ...timing,
     recurrence: { type: "once", dateISO: targetDateISO },
     // A one-off defaults to Steps, so a moved gym session has to say it's still
     // a checklist. Steps keep what's finished, and stay the original's steps.

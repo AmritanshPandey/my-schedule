@@ -94,7 +94,7 @@ test("range with weekdays off saves all 7 days and the window", () => {
 });
 
 test("all day saves the day window", () => {
-  const save = draftToSave(draftWith({ mode: "repeat", days: ["monday"], allDay: true }), { ...ctx, dayStartTime: "05:00", dayEndTime: "22:00" });
+  const save = draftToSave(draftWith({ mode: "repeat", days: ["monday"], allDay: true }), { ...ctx, dayStartTime: "05:00", sleepHours: 7 });
   assert.equal(save.taskDraft.startTime, "05:00 AM");
   assert.equal(save.taskDraft.endTime, "10:00 PM");
 });

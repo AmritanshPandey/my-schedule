@@ -40,10 +40,12 @@ registerHooks({
 const { plannedWeeklyMinutes } = await import("@/packages/core/lib/capacityModel.ts");
 const { findAvailableSlots } = await import("@/packages/core/lib/availableSlots.ts");
 const { collectRemindersFor } = await import("@/packages/core/lib/reminders.ts");
-const { updateTaskPerDay } = await import("@/packages/core/lib/taskMutations.ts");
+const { updateTaskPerDay, updateTaskDays } = await import("@/packages/core/lib/taskMutations.ts");
 const { combineDuplicateTasks } = await import("@/packages/core/lib/combineDuplicates.ts");
 const { taskDurationMinutes } = await import("@/packages/core/lib/intelligence/taskStats.ts");
 const { taskDayMinutes } = await import("@/packages/core/lib/dayBreakdown.ts");
+const { rescheduleMissedTaskOnce } = await import("@/packages/core/lib/missedRecovery.ts");
+const { computeUsualTimeSlot } = await import("@/packages/core/lib/usualTimeSlot.ts");
 const { normalizeTasks } = await import("@/packages/core/lib/scheduleNormalize.ts");
 const { emptyDraft, draftFromTask, draftToSave } = await import("@/packages/core/lib/taskDraft/index.ts");
 
@@ -103,7 +105,7 @@ test("updateTaskPerDay sets allDay per weekday", () => {
 test("draft all day saves day bounds and flag, and loads back", () => {
   const d = emptyDraft({ activeDay: "monday", todayISO: MONDAY, planId: "p1" });
   const draft = { ...d, title: "Trip", schedule: { ...d.schedule, touched: true, mode: "once", dateISO: MONDAY, allDay: true } };
-  const save = draftToSave(draft, { plans: [], dayStartTime: "07:00", dayEndTime: "22:00" });
+  const save = draftToSave(draft, { plans: [], dayStartTime: "07:00", sleepHours: 9 });
   assert.equal(save.taskDraft.allDay, true);
   assert.equal(save.taskDraft.startTime, "07:00 AM");
   assert.equal(save.taskDraft.endTime, "10:00 PM");
@@ -149,4 +151,50 @@ test("normalizeTasks keeps allDay only when true", () => {
   const [a, b] = normalizeTasks([{ ...task({ id: "a" }), allDay: true }, { ...task({ id: "b" }), allDay: false }], "p1");
   assert.equal(a.allDay, true);
   assert.equal(b.allDay, undefined);
+});
+
+test("draftToSave then updateTaskPerDay: Mon all-day, Tue timed leaves Tue without allDay", () => {
+  const d = emptyDraft({ activeDay: "monday", todayISO: MONDAY, planId: "p1" });
+  const draft = {
+    ...d, title: "Trip",
+    schedule: {
+      ...d.schedule, touched: true, mode: "custom",
+      groups: [
+        { id: "g1", days: ["monday"], allDay: true, slots: [] },
+        { id: "g2", days: ["tuesday"], allDay: false, slots: [{ startTime: "9:00 AM", endTime: "10:00 AM" }] },
+      ],
+    },
+  };
+  const data = draftToSave(draft, { plans: [] });
+  const next = updateTaskPerDay("t1", data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay)(schedule({}));
+  assert.equal(next.activities.monday[0].allDay, true);
+  assert.equal(next.activities.tuesday[0].allDay, undefined);
+  assert.equal(next.activities.tuesday[0].startTime, "9:00 AM");
+});
+
+test("updateTaskDays with a draft-built update clears a previously-true allDay", () => {
+  const d = emptyDraft({ activeDay: "monday", todayISO: MONDAY, planId: "p1" });
+  const draft = { ...d, title: "Trip", schedule: { ...d.schedule, touched: true, mode: "repeat", days: ["monday"], allDay: false, slots: [{ startTime: "9:00 AM", endTime: "10:00 AM" }] } };
+  const data = draftToSave(draft, { plans: [] });
+  const before = schedule({ monday: [task({ allDay: true })] });
+  const after = updateTaskDays("t1", data.taskDraft, data.repeatDays, null)(before);
+  assert.equal(after.activities.monday[0].allDay, undefined);
+});
+
+test("rescheduling a missed all-day task keeps it all-day with its day bounds", () => {
+  const missed = task({ allDay: true, recurrence: { type: "once", dateISO: MONDAY } });
+  const s = schedule({ monday: [missed] });
+  const out = rescheduleMissedTaskOnce(s, missed, MONDAY, "2026-12-09", 14 * 60);
+  const clone = out.activities.wednesday.find((t) => t.id !== "t1");
+  assert.equal(clone.allDay, true);
+  assert.equal(clone.startTime, "6:00 AM");
+  assert.equal(clone.endTime, "11:00 PM");
+});
+
+test("computeUsualTimeSlot ignores all-day tasks", () => {
+  const timed = (id, start, end) => task({ id, startTime: start, endTime: end });
+  const activities = { monday: [timed("a", "9:00 AM", "10:00 AM"), timed("b", "9:00 AM", "10:00 AM"), task({ id: "c", allDay: true })] };
+  const slot = computeUsualTimeSlot(activities, { planId: "p1" }, undefined);
+  assert.equal(slot.sampleSize, 2);
+  assert.equal(slot.startMinutes, 9 * 60);
 });

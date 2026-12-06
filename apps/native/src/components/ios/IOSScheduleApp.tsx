@@ -955,7 +955,7 @@ export default function IOSScheduleApp() {
     }
     if (data.taskId) {
       if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems));
+        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
       } else {
         setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
       }

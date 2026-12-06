@@ -604,7 +604,7 @@ export function TaskSheet({
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
-  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, todayISO: todayISOValue };
+  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue };
 
   function handleSave() {
     if (!canSave) return;
