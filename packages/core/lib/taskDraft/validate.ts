@@ -2,12 +2,14 @@
 
 import type { TaskDraft } from "./types";
 
-export type Missing = "title" | "schedule" | "slots" | "range" | "end";
+export type Missing = "title" | "schedule" | "plan" | "slots" | "range" | "end";
 export type Validation = { ok: true } | { ok: false; missing: Missing };
 
 export function validateDraft(d: TaskDraft): Validation {
   const s = d.schedule;
   if (!d.title.trim()) return { ok: false, missing: "title" };
+  // A task or session belongs to a plan; a commitment has none.
+  if (d.taskType !== "commitment" && !d.planId) return { ok: false, missing: "plan" };
 
   if (s.mode === "custom") {
     if (s.groups.length === 0 || s.groups.some((g) => g.days.length === 0)) return { ok: false, missing: "schedule" };
