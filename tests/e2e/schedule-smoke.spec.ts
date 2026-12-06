@@ -315,11 +315,20 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await expect(sheet.getByRole("button", { name: /^Schedule/ })).toBeVisible();
 
   await sheet.getByRole("button", { name: /^Subtasks/ }).click();
-  await sheet.getByRole("button", { name: /Add subtask|Add step/ }).click();
+  await sheet.getByRole("button", { name: /^Add (subtask|step|exercise|item|ingredient)$/ }).click();
   await page.getByLabel("Subtask name").first().fill("Prepare input states");
   await page.getByLabel("Subtask time (minutes or hours)").first().fill("10m");
+  // A subtask row shows only its category's fields; the rest come from "+ Add field".
+  const ensureField = async (name: string, label: string) => {
+    if ((await page.getByLabel(label).count()) > 0) return;
+    await sheet.getByRole("button", { name: "Add field" }).first().click();
+    await sheet.getByRole("group", { name: "Add a field" }).first().getByRole("button", { name, exact: true }).click();
+  };
+  await ensureField("Detail", "Subtask detail");
   await page.getByLabel("Subtask detail").first().fill("3x10");
+  await ensureField("Info", "Subtask info");
   await page.getByLabel("Subtask info").first().fill("No overflow on mobile");
+  await ensureField("Deadline", "Subtask deadline date");
   await pickDate(page, "Subtask deadline date", 27);
 
   await expectNoDocumentOverflow(page);
