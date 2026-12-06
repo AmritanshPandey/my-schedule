@@ -29,7 +29,7 @@ import type { DayKey, MetricEntry, Milestone, Note, Plan, ProgressTracker, Ritua
 import { DAYS, DAY_FULL_LABELS, DAY_LABELS, dayKeyOfISO } from '@planr/core/lib/scheduleConstants';
 import { resetStaleCompletions } from '@planr/core/lib/scheduleNormalize';
 import { categoryHex, resolveAccentColor } from '@planr/core/lib/colorSystem';
-import { canDeleteCategory, removeCategoryLiftingChildren, categoryUsageCounts, ensureCategoryIn } from '@planr/core/lib/taskCategories';
+import { ensureCategoryIn } from '@planr/core/lib/taskCategories';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { constrainTaskToPlanWindow } from '@planr/core/lib/planTaskWindow';
 import { daysBetween, formatDate, formatDayNoteLabel, localISODate, todayISO } from '@planr/core/lib/dateUtils';
@@ -817,29 +817,6 @@ export default function IOSScheduleApp() {
       const id = `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
       setSchedule((prev) => ({ ...prev, categories: [...prev.categories, { id, ...draft }] }));
       return id;
-    },
-    [setSchedule],
-  );
-
-  const categoryUsage = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
-  const handleUpdateCategory = useCallback(
-    (id: string, draft: CategoryDraft) => {
-      setSchedule((prev) => ({
-        ...prev,
-        categories: prev.categories.map((c) => (c.id === id ? { ...c, ...draft } : c)),
-      }));
-    },
-    [setSchedule],
-  );
-
-  // Refuses when the category is still in use — the picker disables the button
-  // for the same reason, this is the guard behind it.
-  const handleDeleteCategory = useCallback(
-    (id: string) => {
-      setSchedule((prev) => {
-        if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-        return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
-      });
     },
     [setSchedule],
   );
@@ -2338,9 +2315,6 @@ export default function IOSScheduleApp() {
         categories={schedule.categories}
         trackers={schedule.progressTrackers}
         onCreateCategory={handleCreateCategory}
-        onUpdateCategory={handleUpdateCategory}
-        onDeleteCategory={handleDeleteCategory}
-        categoryUsage={categoryUsage}
         activeDay={activeDay}
         activeDays={taskSheetActiveDays}
         activities={schedule.activities}

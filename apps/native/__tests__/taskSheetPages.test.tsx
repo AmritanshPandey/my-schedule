@@ -6,9 +6,9 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
-import { emptyDraft } from '@planr/core/lib/taskDraft/index';
+import { emptyDraft, switchMode } from '@planr/core/lib/taskDraft/index';
 import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
-import DayAllocationPage, { switchMode } from '../src/components/task/sheet/DayAllocationPage';
+import DayAllocationPage from '../src/components/task/sheet/DayAllocationPage';
 
 // The row-based sheet: a main page of rows, each opening a sub-page that works
 // on a copy until Save. Rendered as the full-page editor, which draws its own
@@ -92,7 +92,7 @@ const pressText = (root: Root, text: string) => {
 const hasRow = (root: Root, label: string) => byLabel(root, label).length > 0;
 const rowValue = (root: Root, label: string) => byLabel(root, label).find((n) => n.props.accessibilityValue)?.props.accessibilityValue?.text as string | undefined;
 const typeTitle = (root: Root, text: string) => {
-  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task title' && typeof n.props.onChangeText === 'function');
+  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task name' && typeof n.props.onChangeText === 'function');
   ReactTestRenderer.act(() => input.props.onChangeText(text));
   settle();
 };
@@ -169,7 +169,9 @@ test('commitment hides category and subtasks rows', () => {
   expect(hasRow(root, 'Subtasks')).toBe(true);
 
   pressText(root, 'Commitment');
+  // Its one row is the category alone.
   expect(hasRow(root, 'Plan & category')).toBe(false);
+  expect(hasRow(root, 'Category')).toBe(true);
   expect(hasRow(root, 'Subtasks')).toBe(false);
   expect(hasRow(root, 'Details')).toBe(false);
   expect(hasRow(root, 'Day allocation')).toBe(true);
@@ -219,7 +221,7 @@ test('the title is kept when a sub-page is opened and left', () => {
   typeTitle(root, 'Evening run');
   press(root, 'row-more');
   press(root, 'Back');
-  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task title' && typeof n.props.onChangeText === 'function');
+  const input = root.root.find((n) => n.props.accessibilityLabel === 'Task name' && typeof n.props.onChangeText === 'function');
   // Uncontrolled: the remounted field is handed the typed text as its default, never a `value`.
   expect(input.props.defaultValue).toBe('Evening run');
   expect(input.props.value).toBeUndefined();
@@ -347,4 +349,56 @@ test('switching to Custom drops a day or month rule back to weeks', () => {
   const month = { ...base, mode: 'repeat' as const, every: { unit: 'month' as const } };
   expect(switchMode(month, 'custom').every).toEqual({ unit: 'week', interval: 1 });
   expect(switchMode({ ...month, every: { unit: 'day', interval: 2 } }, 'range').every).toEqual({ unit: 'day', interval: 2 });
+});
+
+test('a commitment keeps its category when edited, and picks it on a plan-less page', () => {
+  const task = { id: 't1', title: 'Lunch', startTime: '12:00 PM', endTime: '1:00 PM', planId: '', taskType: 'commitment', categoryId: 'c-plain', recurrence: { type: 'once', dateISO: '2026-12-09' } } as unknown as TaskSheetProps['task'];
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ mode: 'edit', task, onSave })} />);
+  expect(hasRow(root, 'Category')).toBe(true);
+  // The main page's label says Edit, not Add.
+  expect(root.root.findAll((n) => n.props.accessibilityHint === 'Edit').length).toBeGreaterThan(0);
+
+  press(root, 'row-plan');
+  expect(byLabel(root, 'Plan').length).toBe(0);
+  press(root, 'page-save');
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave.mock.calls[0][0].taskDraft.categoryId).toBe('c-plain');
+  expect(onSave.mock.calls[0][0].taskDraft.planId).toBe('');
+});
+
+test('a task cannot be saved without a plan', () => {
+  const root = render(<TaskSheet {...props({ plans: [], initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+  typeTitle(root, 'Evening run');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(true);
+  // A commitment needs none.
+  pressText(root, 'Commitment');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+});
+
+test('"This day only" on an all-day task stays all-day, with no slot and its stored bounds untouched', () => {
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const task = { id: 't1', planId: 'p1', title: 'Errand', startTime: '05:00 AM', endTime: '09:00 PM', allDay: true } as unknown as TaskSheetProps['task'];
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ mode: 'edit', task, occurrenceDateISO: iso, canEditOccurrence: true, onSave })} />);
+  pressText(root, 'This day only');
+  expect(root.root.findAll((n) => n.props.accessibilityLabel === 'All day' && n.props.accessibilityState?.checked === true).length).toBeGreaterThan(0);
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  const data = onSave.mock.calls[0][0];
+  expect(data.scope).toBe('occurrence');
+  expect([data.taskDraft.startTime, data.taskDraft.endTime]).toEqual(['05:00 AM', '09:00 PM']);
+});
+
+test('a range with a day or month rule has no weekday toggle', () => {
+  const base = emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' });
+  const range = { ...base.schedule, mode: 'range' as const, untilISO: '2027-01-31' };
+  const env = { todayISO: '2026-12-07', freeSlotsOn: () => undefined };
+  const weekly = render(<DayAllocationPage draft={{ ...base, schedule: range }} env={env} onCommit={() => {}} onBack={() => {}} />);
+  expect(textOf(weekly.root)).toContain('Repeat within range');
+  ReactTestRenderer.act(() => weekly.unmount());
+  const monthly = render(<DayAllocationPage draft={{ ...base, schedule: { ...range, every: { unit: 'month' as const } } }} env={env} onCommit={() => {}} onBack={() => {}} />);
+  expect(textOf(monthly.root)).not.toContain('Repeat within range');
 });

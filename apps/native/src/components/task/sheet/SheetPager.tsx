@@ -53,10 +53,12 @@ interface SheetPageProps {
   children: ReactNode;
   /** Pinned under the page (the sheet's footer). */
   footer?: ReactNode;
+  /** The main page's small label: "Add" while creating, "Edit" while editing. */
+  eyebrow?: string;
 }
 
 /** One page: a round close/back button, a centred title, the body, and the pinned footer. */
-export function SheetPage({ title, leading, onLeading, children, footer }: SheetPageProps) {
+export function SheetPage({ title, eyebrow, leading, onLeading, children, footer }: SheetPageProps) {
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   // A pushed page takes screen-reader focus on its heading (WCAG 2.4.3). A beat
   // after mount: the header is drawn by the sheet's fixed header, a render later.
@@ -72,7 +74,7 @@ export function SheetPage({ title, leading, onLeading, children, footer }: Sheet
   return (
     <View>
       <View className="px-5">
-        <SheetHeader eyebrow={leading === 'back' ? 'Task' : 'Add'} title={title} onClose={onLeading} leading={leading} headingRef={headingRef} />
+        <SheetHeader eyebrow={leading === 'back' ? 'Task' : (eyebrow ?? 'Add')} title={title} onClose={onLeading} leading={leading} headingRef={headingRef} />
       </View>
       <View className="gap-6 px-5 pb-6 pt-2">{children}</View>
       {footer ? <PageFooter>{footer}</PageFooter> : null}

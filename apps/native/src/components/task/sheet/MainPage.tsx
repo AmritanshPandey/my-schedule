@@ -130,7 +130,7 @@ export default function MainPage(p: MainPageProps) {
   );
 
   return (
-    <SheetPage title={p.mode === 'create' ? 'New task' : 'Edit task'} leading="close" onLeading={p.onClose} footer={footer}>
+    <SheetPage title={p.mode === 'create' ? 'New task' : 'Edit task'} eyebrow={p.mode === 'create' ? 'Add' : 'Edit'} leading="close" onLeading={p.onClose} footer={footer}>
       {p.scope ? (
         <View>
           <SegmentedControl ariaLabel="Apply changes to" options={SCOPE_OPTIONS} value={p.scope.value} onChange={p.scope.onChange} />
@@ -157,7 +157,7 @@ export default function MainPage(p: MainPageProps) {
           placeholder="What are you working on?"
           autoComplete="off"
           returnKeyType="done"
-          accessibilityLabel="Task title"
+          accessibilityLabel="Task name"
           className="h-12"
         />
         {p.titleExtras}
@@ -169,18 +169,16 @@ export default function MainPage(p: MainPageProps) {
         p.occurrenceFields
       ) : (
         <View className="gap-3">
-          {/* Commitments carry no plan or category, so no row for them. */}
-          {!isCommitment ? (
-            <RowCard
-              ref={bind('plan')}
-              testID="row-plan"
-              icon={<Icon icon={IconClipboardList} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-              title="Plan & category"
-              subtitle="Link to a plan and organise"
-              chips={p.rows.plan}
-              onPress={() => p.onOpen('plan')}
-            />
-          ) : null}
+          {/* A commitment has no plan: its row is the category alone. */}
+          <RowCard
+            ref={bind('plan')}
+            testID="row-plan"
+            icon={<Icon icon={IconClipboardList} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
+            title={isCommitment ? 'Category' : 'Plan & category'}
+            subtitle={isCommitment ? 'Organise this block' : 'Link to a plan and organise'}
+            chips={p.rows.plan}
+            onPress={() => p.onOpen('plan')}
+          />
           <RowCard
             ref={bind('schedule')}
             testID="row-schedule"

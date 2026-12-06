@@ -28,34 +28,38 @@ interface PlanCategoryPageProps {
 }
 
 /**
- * Plan dropdown (with "No plan") and the category grid, plus "+ New". Works
- * on a local copy until Save. Commitments carry no identity and never open it.
+ * Plan dropdown and the category grid, plus "+ New". Works on a local copy
+ * until Save. A commitment has no plan, so it gets the category grid alone.
  */
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack }: PlanCategoryPageProps) {
-  const [planId, setPlanId] = useState(draft.planId);
+  const categoryOnly = draft.taskType === 'commitment';
+  // A task always belongs to a plan; one that has none yet starts on the first.
+  const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : (plans[0]?.id ?? ''));
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   // The stored id is the type when one is picked, else the group; the page shows both.
   const resolved = categoryId ? groupOf(categories, categoryId) : null;
   const groupId = resolved?.group.id ?? '';
   const typeId = resolved?.type?.id ?? '';
   const types = groupId ? childrenOf(categories, groupId) : [];
-  const planOptions = [{ value: '', label: 'No plan' }, ...plans.map((p) => ({ value: p.id, label: p.title }))];
+  const planOptions = plans.map((p) => ({ value: p.id, label: p.title }));
 
   return (
     <SheetPage
-      title="Plan & category"
+      title={categoryOnly ? 'Category' : 'Plan & category'}
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, planId, categoryId })}>
+        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId })}>
           Save
         </Button>
       }
     >
-      <View>
-        <PageLabel>Plan</PageLabel>
-        <Select label="Plan" value={plans.some((p) => p.id === planId) ? planId : ''} options={planOptions} onChange={setPlanId} icon={IconChevronDown} className="h-12 pl-4" />
-      </View>
+      {!categoryOnly ? (
+        <View>
+          <PageLabel>Plan</PageLabel>
+          <Select label="Plan" value={planId} options={planOptions} onChange={setPlanId} icon={IconChevronDown} className="h-12 pl-4" />
+        </View>
+      ) : null}
 
       <View>
         <PageLabel>Category</PageLabel>

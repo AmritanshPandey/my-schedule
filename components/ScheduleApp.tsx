@@ -104,7 +104,7 @@ import {
   type AccentColor,
 } from "@/lib/colorSystem";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
-import { canDeleteCategory, removeCategoryLiftingChildren, categoryForIcon, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
+import { categoryForIcon, ensureCategoryIn } from "@/lib/taskCategories";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import {
@@ -3340,23 +3340,6 @@ export default function ScheduleApp() {
     return id;
   }, [setSchedule]);
 
-  const categoryUsage = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
-  const handleUpdateCategory = useCallback((id: string, draft: CategoryDraft) => {
-    setSchedule((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) => (c.id === id ? { ...c, ...draft } : c)),
-    }));
-  }, [setSchedule]);
-
-  // Refuses when the category is still in use — the picker disables the button
-  // for the same reason, this is the guard behind it.
-  const handleDeleteCategory = useCallback((id: string) => {
-    setSchedule((prev) => {
-      if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-      return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
-    });
-  }, [setSchedule]);
-
   function getTaskPresentation(task: Task) {
     const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
     // Identity belongs to the task's category. Held time and uncategorised
@@ -5004,9 +4987,6 @@ export default function ScheduleApp() {
           categories={schedule.categories}
           trackers={schedule.progressTrackers}
           onCreateCategory={handleCreateCategory}
-          onUpdateCategory={handleUpdateCategory}
-          onDeleteCategory={handleDeleteCategory}
-          categoryUsage={categoryUsage}
           activeDay={activeDay}
           activeDays={taskSheetActiveDays}
           activities={schedule.activities}
@@ -5051,13 +5031,18 @@ export default function ScheduleApp() {
             const newId = uid();
             const newTask: Task = { ...data.taskDraft, id: newId };
             const days = data.repeatDays.length > 0 ? data.repeatDays : [activeDay];
-            setSchedule((prev) => ({
-              ...prev,
-              activities: days.reduce(
-                (acc, day) => ({ ...acc, [day]: [...acc[day], newTask] }),
-                { ...prev.activities }
-              ),
-            }));
+            // A Custom (per-day) schedule keeps each day's own times.
+            if (data.perDaySlots) {
+              setSchedule(updateTaskPerDay(newId, data.taskDraft, data.perDaySlots, days, null, data.perDayAllDay));
+            } else {
+              setSchedule((prev) => ({
+                ...prev,
+                activities: days.reduce(
+                  (acc, day) => ({ ...acc, [day]: [...acc[day], newTask] }),
+                  { ...prev.activities }
+                ),
+              }));
+            }
             closeTaskSheet();
             setToastMessage("Task duplicated");
             setTimeout(() => openEditSheet(newTask), 350);

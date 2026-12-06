@@ -54,6 +54,7 @@ import { SheetPager } from './sheet/SheetPager';
 import { FooterHost, HeaderBar, SheetFooterContext, createOverlayStore } from './sheet/SheetSlots';
 import MainPage, { type MainPageRows, type SubPage } from './sheet/MainPage';
 import PlanCategoryPage from './sheet/PlanCategoryPage';
+import AllDayRow from './sheet/AllDayRow';
 import DayAllocationPage, { type DayAllocationEnv } from './sheet/DayAllocationPage';
 import DetailsPage from './sheet/DetailsPage';
 import SubtasksPage, { subtaskTimeCheck } from './sheet/SubtasksPage';
@@ -71,10 +72,6 @@ export interface TaskSheetProps {
   /** Trackers, for a Finance task's "Log amount to". */
   trackers?: ProgressTracker[];
   onCreateCategory: (draft: CategoryDraft) => string;
-  /** Categories are managed in Settings; kept for callers. */
-  onUpdateCategory?: (id: string, draft: CategoryDraft) => void;
-  onDeleteCategory?: (id: string) => void;
-  categoryUsage?: ReadonlyMap<string, number>;
   activeDay: DayKey;
   activeDays?: DayKey[];
   activities?: Partial<Record<DayKey, Task[]>>;
@@ -266,7 +263,8 @@ export function TaskSheet({
   function loadFromTask(t: Task): TaskDraft {
     const days = activeDays && activeDays.length > 0 ? activeDays : [activeDay];
     const copies = Object.fromEntries(days.map((d) => [d, activities?.[d]?.find((x) => x.id === t.id) ?? t])) as Partial<Record<DayKey, Task>>;
-    return draftFromTask(t, copies, occurrenceDateISO || todayISOValue, plans);
+    // The real today: a start that only looks "in the future" because the sheet was opened from a later date would hide the task's past.
+    return draftFromTask(t, copies, todayISOValue, plans);
   }
 
   // ── Initialise on open ─────────────────────────────────────────────────────
@@ -334,7 +332,8 @@ export function TaskSheet({
       note: src.description ?? '',
       // Per-date overrides cover a single block only, so the date's draft is one
       // plain block: a Custom (per-day) task would otherwise save its groups' times.
-      schedule: { ...d.schedule, mode: 'repeat', allDay: false, groups: [], slots: [{ startTime: src.startTime, endTime: src.endTime }] },
+      // An all-day task stays all-day on its day: no slot, whatever day bounds it stores.
+      schedule: { ...d.schedule, mode: 'repeat', allDay: task.allDay === true, groups: [], slots: task.allDay ? [] : [{ startTime: src.startTime, endTime: src.endTime }] },
     });
     resetTitle(src.title);
   }
@@ -364,7 +363,7 @@ export function TaskSheet({
   }, [s.mode, s.groups, s.allDay, s.slots, draft.title, activeDay]);
 
   const occurrenceSlot = s.slots[0];
-  const occurrenceOk = !!occurrenceSlot && parseTimeToMinutes(occurrenceSlot.startTime) !== null && parseTimeToMinutes(occurrenceSlot.endTime) !== null;
+  const occurrenceOk = s.allDay || (!!occurrenceSlot && parseTimeToMinutes(occurrenceSlot.startTime) !== null && parseTimeToMinutes(occurrenceSlot.endTime) !== null);
   const canSave = isOccurrenceScope ? draft.title.trim().length > 0 && occurrenceOk : validation.ok && !timeError && !subtaskCheck.error;
 
   // Why the button is off, said next to it; a tap goes to what's missing.
@@ -377,9 +376,13 @@ export function TaskSheet({
         : !validation.ok
           ? validation.missing === 'schedule'
             ? 'Pick at least one day to save.'
-            : validation.missing === 'range'
+            : validation.missing === 'plan'
+              ? 'Pick a plan to save.'
+              : validation.missing === 'range'
               ? 'The range has to end after it starts.'
-              : 'Add a time slot to save.'
+              : validation.missing === 'end'
+                ? 'The repeat has to end after it starts.'
+                : 'Add a time slot to save.'
           : timeError
             ? timeError.message
             : subtaskCheck.error
@@ -392,7 +395,8 @@ export function TaskSheet({
       return;
     }
     if (isOccurrenceScope) return;
-    if (!validation.ok || timeError) openPage('schedule');
+    if (!validation.ok && validation.missing === 'plan') openPage('plan');
+    else if (!validation.ok || timeError) openPage('schedule');
     else if (subtaskCheck.error) openPage('subtasks');
   }
 
@@ -591,7 +595,9 @@ export function TaskSheet({
 
   function setType(taskType: TaskTypeValue) {
     markTouched('type');
-    put({ ...draftRef.current, taskType });
+    const d = draftRef.current;
+    // A held block has no plan; becoming a task or session gives it the first, as a new one gets.
+    put({ ...d, taskType, planId: taskType !== 'commitment' && !d.planId ? (plans[0]?.id ?? '') : d.planId });
   }
 
   function commitDetails(next: TaskDraft) {
@@ -626,6 +632,11 @@ export function TaskSheet({
     // The time typed in the title leaves it only now.
     const title = timing ? timing.parsed.title : draft.title.trim();
     const data = draftToSave({ ...draft, title }, { ...saveCtx, taskId: mode === 'edit' ? task?.id : undefined });
+    if (isOccurrenceScope && task?.allDay && occurrenceDateISO) {
+      // The day bounds an all-day task stores are not an edit: send them back as they were.
+      const src = resolveOccurrence(task, occurrenceDateISO);
+      return onSave({ ...data, taskDraft: { ...data.taskDraft, startTime: src.startTime, endTime: src.endTime }, scope: 'occurrence' });
+    }
     onSave(isOccurrenceScope ? { ...data, scope: 'occurrence' } : data);
   }
 
@@ -653,6 +664,9 @@ export function TaskSheet({
       taskId: undefined,
       repeatDays: days.length > 0 ? days : data.repeatDays,
       planItems: null,
+      // Picked days replace the schedule's own, so per-day times only carry over when the days are the schedule's.
+      perDaySlots: days.length > 0 ? undefined : data.perDaySlots,
+      perDayAllDay: days.length > 0 ? undefined : data.perDayAllDay,
     });
     showMain();
   }
@@ -685,7 +699,8 @@ export function TaskSheet({
 
   // ── Rendering ──────────────────────────────────────────────────────────────
   const rows: MainPageRows = {
-    plan: planChips(draft, plans, categories),
+    // A commitment has no plan, so its row shows the category alone.
+    plan: planChips(draft, draft.taskType === 'commitment' ? [] : plans, categories),
     schedule: scheduleChips(draft),
     scheduleSet: s.touched,
     details: fieldTemplate && fieldTemplate.fields.length > 0 ? detailChips(draft, fieldTemplate) : null,
@@ -715,6 +730,9 @@ export function TaskSheet({
 
   const occurrenceFields = (
     <View className="gap-7">
+      {s.allDay ? (
+        <AllDayRow on onChange={() => {}} readOnly />
+      ) : (
       <TimeSlotPicker
         slots={toInputSlots(s.slots.slice(0, 1))}
         onSlotsChange={(next) =>
@@ -726,6 +744,7 @@ export function TaskSheet({
           })
         }
       />
+      )}
       <Textarea
         label="Note (optional)"
         value={draft.note}

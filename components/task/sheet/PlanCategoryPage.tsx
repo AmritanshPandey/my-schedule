@@ -28,11 +28,13 @@ interface PlanCategoryPageProps {
 }
 
 /**
- * Plan dropdown (with "No plan") and the category grid, plus "+ New". Works
- * on a local copy until Save. Commitments carry no identity and never open it.
+ * Plan dropdown and the category grid, plus "+ New". Works on a local copy
+ * until Save. A commitment has no plan, so it gets the category grid alone.
  */
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
-  const [planId, setPlanId] = useState(draft.planId);
+  const categoryOnly = draft.taskType === "commitment";
+  // A task always belongs to a plan; one that has none yet starts on the first.
+  const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : plans[0]?.id ?? "");
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   // The stored id is the type when one is picked, else the group; the page shows both.
   const resolved = categoryId ? groupOf(categories, categoryId) : null;
@@ -42,26 +44,26 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
 
   return (
     <SheetPage
-      title="Plan & category"
+      title={categoryOnly ? "Category" : "Plan & category"}
       leading="back"
       onLeading={onBack}
       presentation={presentation}
       footer={
-        <Button size="lg" fullWidth onClick={() => onCommit({ ...draft, planId, categoryId })}>
+        <Button size="lg" fullWidth onClick={() => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId })}>
           Save
         </Button>
       }
     >
+      {!categoryOnly && (
       <div>
         <PageLabel htmlFor="task-plan">Plan</PageLabel>
         <div className="relative">
           <select
             id="task-plan"
-            value={plans.some((p) => p.id === planId) ? planId : ""}
+            value={planId}
             onChange={(e) => setPlanId(e.target.value)}
             className={`${FORM_CONTROL_CHROME} h-12 w-full appearance-none pl-4 pr-10 text-[16px] font-medium`}
           >
-            <option value="">No plan</option>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
@@ -69,6 +71,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
           <IconChevronDown size={18} strokeWidth={2} aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-700 dark:text-neutral-300" />
         </div>
       </div>
+      )}
 
       <div>
           <PageLabel id="task-category-label">Category</PageLabel>

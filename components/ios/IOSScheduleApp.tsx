@@ -69,7 +69,7 @@ import { markActivated } from "@/lib/activation";
 import EmptyState from "@/components/ui/EmptyState";
 import { useScheduleDB } from "@/lib/useScheduleDB";
 import { accentStyles, categoryHex, resolveAccentColor } from "@/lib/colorSystem";
-import { canDeleteCategory, removeCategoryLiftingChildren, categoryUsageCounts, ensureCategoryIn } from "@/lib/taskCategories";
+import { ensureCategoryIn } from "@/lib/taskCategories";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
 import { SECTION_ICONS } from "@/components/SectionIcons";
@@ -682,23 +682,6 @@ export default function IOSScheduleApp() {
     const id = `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     setSchedule((prev) => ({ ...prev, categories: [...prev.categories, { id, ...draft }] }));
     return id;
-  }, [setSchedule]);
-
-  const categoryUsage = useMemo(() => categoryUsageCounts(schedule.activities), [schedule.activities]);
-  const handleUpdateCategory = useCallback((id: string, draft: CategoryDraft) => {
-    setSchedule((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) => (c.id === id ? { ...c, ...draft } : c)),
-    }));
-  }, [setSchedule]);
-
-  // Refuses when the category is still in use — the picker disables the button
-  // for the same reason, this is the guard behind it.
-  const handleDeleteCategory = useCallback((id: string) => {
-    setSchedule((prev) => {
-      if (!canDeleteCategory(id, categoryUsageCounts(prev.activities))) return prev;
-      return { ...prev, categories: removeCategoryLiftingChildren(prev.categories, id) };
-    });
   }, [setSchedule]);
 
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
@@ -2151,9 +2134,6 @@ export default function IOSScheduleApp() {
           categories={schedule.categories}
           trackers={schedule.progressTrackers}
           onCreateCategory={handleCreateCategory}
-          onUpdateCategory={handleUpdateCategory}
-          onDeleteCategory={handleDeleteCategory}
-          categoryUsage={categoryUsage}
             activeDay={activeDay}
             activeDays={taskSheetActiveDays}
             activities={schedule.activities}

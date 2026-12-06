@@ -11,7 +11,7 @@ import AddRowButton from "@/components/ui/AddRowButton";
 import { FORM_CONTROL_CHROME } from "@/components/ui/Input";
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from "@/lib/scheduleConstants";
 import { uid } from "@/lib/taskMutations";
-import { everyFromValue, everyOptions, everyValue, monthDayLabel, scheduleSummary, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from "@/lib/taskDraft";
+import { cloneSchedule, everyFromValue, everyOptions, everyValue, monthDayLabel, scheduleSummary, switchMode, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from "@/lib/taskDraft";
 import AllDayRow from "./AllDayRow";
 import DayGroupCard from "./DayGroupCard";
 import EndRepeat from "./EndRepeat";
@@ -33,42 +33,6 @@ export interface DayAllocationEnv {
   freeSlotsOn: (dateISO: string) => FreeSlotsFor | undefined;
   /** A length set by the category's fields. */
   defaultMinutes?: number;
-}
-
-const cloneSchedule = (s: DraftSchedule): DraftSchedule => ({
-  ...s,
-  days: [...s.days],
-  every: { ...s.every },
-  end: { ...s.end },
-  slots: s.slots.map((x) => ({ ...x })),
-  groups: s.groups.map((g) => ({ ...g, days: [...g.days], slots: g.slots.map((x) => ({ ...x })) })),
-});
-
-/** Weekdays of a schedule, whatever its mode. */
-const daysOf = (s: DraftSchedule): DayKey[] =>
-  s.mode === "custom" ? DAYS.filter((d) => s.groups.some((g) => g.days.includes(d))) : s.days;
-
-/** Switching modes keeps what carries over: the days, the times, and the window's start. */
-function switchMode(s: DraftSchedule, mode: ScheduleMode): DraftSchedule {
-  if (mode === s.mode) return s;
-  const next = cloneSchedule(s);
-  next.mode = mode;
-  if (s.mode === "custom") {
-    next.days = daysOf(s).length > 0 ? daysOf(s) : [dayKeyOfISO(s.dateISO)];
-    next.slots = s.groups[0]?.slots.map((x) => ({ ...x })) ?? [];
-    next.allDay = s.groups[0]?.allDay ?? false;
-    next.groups = [];
-    // Custom's window starts at startISO; the other modes keep it in dateISO.
-    if (s.startISO) next.dateISO = s.startISO;
-  }
-  if (mode === "once") next.days = [dayKeyOfISO(next.dateISO)];
-  if (mode === "custom") {
-    // Per-weekday groups don't combine with a day or month rule.
-    if (next.every.unit !== "week") next.every = { unit: "week", interval: 1 };
-    next.groups = [{ id: uid(), days: next.days.length > 0 ? [...next.days] : [dayKeyOfISO(next.dateISO)], allDay: next.allDay, slots: next.slots.map((x) => ({ ...x })) }];
-    next.startISO = s.mode === "range" ? s.dateISO : s.startISO;
-  }
-  return next;
 }
 
 interface DayAllocationPageProps {
@@ -181,13 +145,18 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat within range</p>
-            <Toggle on={s.rangeWeekdaysOn} onChange={(on) => patch({ rangeWeekdaysOn: on })} label="Repeat within range" />
-          </div>
-          {s.rangeWeekdaysOn && <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} />}
+          {/* A day or month rule sets its own dates, so weekdays have no say in it. */}
+          {s.every.unit === "week" && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat within range</p>
+                <Toggle on={s.rangeWeekdaysOn} onChange={(on) => patch({ rangeWeekdaysOn: on })} label="Repeat within range" />
+              </div>
+              {s.rangeWeekdaysOn && <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} />}
+            </>
+          )}
           <SectionRule />
-          {slotsBlock(nextDateOn(s.rangeWeekdaysOn ? s.days : [...DAYS], later(s.dateISO)))}
+          {slotsBlock(nextDateOn(s.every.unit === "week" && s.rangeWeekdaysOn ? s.days : [...DAYS], later(s.dateISO)))}
         </>
       )}
 

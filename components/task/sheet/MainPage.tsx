@@ -174,17 +174,15 @@ export default function MainPage(p: MainPageProps) {
           p.occurrenceFields
         ) : (
           <div className="space-y-3">
-            {/* Commitments carry no plan or category, so no row for them. */}
-            {!isCommitment && (
-              <RowCard
-                ref={bind("plan")}
-                icon={<IconClipboardList size={22} strokeWidth={1.9} />}
-                title="Plan & category"
-                subtitle="Link to a plan and organise"
-                chips={p.rows.plan}
-                onClick={() => p.onOpen("plan")}
-              />
-            )}
+            {/* A commitment has no plan: its row is the category alone. */}
+            <RowCard
+              ref={bind("plan")}
+              icon={<IconClipboardList size={22} strokeWidth={1.9} />}
+              title={isCommitment ? "Category" : "Plan & category"}
+              subtitle={isCommitment ? "Organise this block" : "Link to a plan and organise"}
+              chips={p.rows.plan}
+              onClick={() => p.onOpen("plan")}
+            />
             <RowCard
               ref={bind("schedule")}
               icon={<IconCalendarEvent size={22} strokeWidth={1.9} />}
