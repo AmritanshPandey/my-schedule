@@ -116,9 +116,9 @@ const durationLabel = (minutes: number) => (minutes < 60 ? `${minutes} min` : fo
 function repeatLabel(d: TaskDraft): string {
   const s = d.schedule;
   const e = s.every;
-  if (s.mode === "range" && !s.rangeWeekdaysOn) return "Every day";
   if (e.unit === "day") return e.interval > 1 ? `Every ${e.interval} days` : "Every day";
   if (e.unit === "month") return "Every month";
+  if (s.mode === "range" && !s.rangeWeekdaysOn) return e.interval > 1 ? `Every ${e.interval} weeks` : "Every day";
   const days = sortedDays(s.days);
   const list = days.length === 0 || days.length === DAYS.length ? null : days.map(shortDay).join(", ");
   if (e.interval > 1) return list ? `Every ${e.interval} weeks on ${list}` : `Every ${e.interval} weeks`;

@@ -56,6 +56,16 @@ export interface DraftSchedule {
   groups: DayGroup[];
   /** The row shows "Schedule" chips once true. */
   touched: boolean;
+  /**
+   * Set when the draft was loaded from a saved task: the start it loaded with. A
+   * saved start that differs means the user edited "Starts"; until then the stored
+   * rule (month day, anchor) and window are kept as they were.
+   */
+  loadedDateISO?: string;
+  /** The loaded task already held a start date of its own (not one clamped in from its plan). */
+  hadActiveFrom?: boolean;
+  /** A loaded monthly rule's day of the month, kept while the start is unedited. */
+  monthDay?: number;
 }
 
 export interface TaskDraft {

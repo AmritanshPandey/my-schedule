@@ -63,6 +63,13 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     return (copy.allDay === true) !== baseAllDay || !sameSlots(draftSlotsOf(copy), baseSlots);
   });
 
+  // A window that only comes from the plan (the hosts clamp every plan task to it) is not the
+  // task's own, so it must not turn a plain repeat into a range.
+  const plan = plans.find((p) => p.id === task.planId);
+  const planOnlyWindow = !!plan && !!task.activeFrom && task.activeFrom === plan.startDate && (!task.activeUntil || task.activeUntil === plan.endDate);
+  const activeFrom = planOnlyWindow ? undefined : task.activeFrom;
+  const activeUntil = planOnlyWindow ? undefined : task.activeUntil;
+
   const schedule: DraftSchedule = {
     mode: "repeat",
     dateISO: todayISO,
@@ -88,20 +95,20 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
         return [d, { slots: draftSlotsOf(copy), allDay: copy.allDay === true }];
       })),
     );
-    schedule.startISO = task.activeFrom;
-    schedule.untilISO = task.activeUntil;
-  } else if (task.activeFrom && !task.activeUntil && task.activeFrom > todayISO) {
+    schedule.startISO = activeFrom;
+    schedule.untilISO = activeUntil;
+  } else if (activeFrom && !activeUntil && activeFrom > todayISO) {
     // A repeat that starts later (saved from Repeat's "Starts"). A start already
     // passed stays a range, so saving never drops the window it set.
-    schedule.dateISO = task.activeFrom;
-  } else if (task.activeFrom) {
+    schedule.dateISO = activeFrom;
+  } else if (activeFrom) {
     schedule.mode = "range";
-    schedule.dateISO = task.activeFrom;
-    schedule.untilISO = task.activeUntil;
+    schedule.dateISO = activeFrom;
+    schedule.untilISO = activeUntil;
     schedule.rangeWeekdaysOn = copyDays.length < DAYS.length;
   } else {
     if (r?.type === "weekly") schedule.dateISO = r.anchorISO;
-    if (task.activeUntil) schedule.end = { kind: "on", dateISO: task.activeUntil };
+    if (activeUntil) schedule.end = { kind: "on", dateISO: activeUntil };
   }
 
   if (r?.type === "weekly" && r.interval > 1) {
@@ -112,11 +119,15 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     schedule.anchorISO = r.anchorISO;
   } else if (r?.type === "monthly") {
     schedule.every = { unit: "month" };
+    schedule.anchorISO = r.anchorISO;
+    schedule.monthDay = r.dayOfMonth;
   }
   // The start the rule counts from: a monthly rule's day of the month comes from it on save.
   if ((r?.type === "daily" || r?.type === "monthly") && (schedule.mode === "repeat" || schedule.mode === "custom")) {
     schedule.dateISO = r.anchorISO;
   }
+  schedule.loadedDateISO = schedule.dateISO;
+  schedule.hadActiveFrom = !!activeFrom;
 
   const linkedPlan = plans.find((p) => p.id === task.planId);
   return {
@@ -162,12 +173,17 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
   let perDayAllDay: Partial<Record<DayKey, boolean>> | undefined;
   let taskAllDay = s.mode !== "custom" && s.allDay;
 
+  const startEdited = s.loadedDateISO !== undefined && s.dateISO !== s.loadedDateISO;
   const dayOrMonth = s.every.unit === "day" || s.every.unit === "month";
   const repeatRule = (): TaskRecurrence | undefined => {
     const anchorISO = s.anchorISO ?? s.dateISO;
     if (s.every.unit === "day") return { type: "daily", interval: Math.max(1, s.every.interval), anchorISO };
     // The day of the month is the start date's; a month shorter than it falls back to its last day.
-    if (s.every.unit === "month") return { type: "monthly", dayOfMonth: Number(s.dateISO.slice(8, 10)), anchorISO: s.dateISO };
+    if (s.every.unit === "month") {
+      // A loaded rule keeps its own day and anchor until the user edits the start.
+      if (s.monthDay !== undefined && !startEdited) return { type: "monthly", dayOfMonth: s.monthDay, anchorISO };
+      return { type: "monthly", dayOfMonth: Number(s.dateISO.slice(8, 10)), anchorISO: s.dateISO };
+    }
     return s.every.interval > 1 ? { type: "weekly", interval: s.every.interval, anchorISO } : undefined;
   };
   // The first date a repeat actually lands on, for counting "after N" from.
@@ -188,8 +204,9 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       // Daily and monthly tasks live in every weekday bucket; the rule filters the dates.
       if (dayOrMonth) repeatDays = [...DAYS];
       // A start in the future holds the task back until then. Today or earlier
-      // is never written: on an edit it would hide the task's past.
-      if (ctx.todayISO && s.dateISO > ctx.todayISO) activeFrom = s.dateISO;
+      // is never written: on an edit it would hide the task's past. An edit only
+      // writes it when the task already had one or the user moved "Starts".
+      if (ctx.todayISO && s.dateISO > ctx.todayISO && (s.loadedDateISO === undefined || s.hadActiveFrom || startEdited)) activeFrom = s.dateISO;
       if (s.end.kind === "on") activeUntil = s.end.dateISO;
       else if (s.end.kind === "after") activeUntil = endAfterToUntil(firstOccurrence(), s.every, s.days, s.end.count);
       break;
@@ -234,8 +251,7 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     startTime: primary.startTime,
     endTime: primary.endTime,
     slots: baseSlots.length > 1 ? baseSlots : undefined,
-    // Commitments carry no identity. The draft keeps its category, so switching back restores it.
-    categoryId: isCommitment ? undefined : draft.categoryId || undefined,
+    categoryId: draft.categoryId || undefined,
     planId: isCommitment ? "" : selectedPlan?.id ?? draft.planId,
     taskType: draft.taskType,
     // An edit persists an empty list explicitly, so it overrides any plan-template fallback.

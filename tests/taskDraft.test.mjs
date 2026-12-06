@@ -435,13 +435,11 @@ test("a future-start repeat with an end is stored the same as a range, so it rel
   assert.equal(everyDay.schedule.rangeWeekdaysOn, false);
 });
 
-test("commitments save no category, but the draft keeps it", () => {
+test("commitments keep their category, and no plan", () => {
   const d = draftWith({ mode: "once", slots: [slot("06:30 AM", "07:15 AM")] }, { taskType: "commitment", categoryId: "c1" });
   const save = draftToSave(d, ctx);
-  assert.equal(save.taskDraft.categoryId, undefined);
+  assert.equal(save.taskDraft.categoryId, "c1");
   assert.equal(save.taskDraft.planId, "");
-  assert.equal(d.categoryId, "c1");
-  assert.equal(draftToSave({ ...d, taskType: "task" }, ctx).taskDraft.categoryId, "c1");
 });
 
 test("scheduleChips shows how a repeat ends", () => {
