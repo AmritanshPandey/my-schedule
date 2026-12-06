@@ -66,6 +66,8 @@ const taskException = z.object({
 }).passthrough();
 const recurrence = z.discriminatedUnion("type", [
   z.object({ type: z.literal("weekly"), interval: z.number().int().positive(), anchorISO: isoDate }).passthrough(),
+  z.object({ type: z.literal("daily"), interval: z.number().int().positive(), anchorISO: isoDate }).passthrough(),
+  z.object({ type: z.literal("monthly"), dayOfMonth: z.number().int().min(1).max(31), anchorISO: isoDate }).passthrough(),
   z.object({ type: z.literal("once"), dateISO: isoDate }).passthrough(),
 ]);
 const completionEvent = z.object({

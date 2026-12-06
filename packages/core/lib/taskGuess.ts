@@ -40,7 +40,8 @@ export function normalizeTitle(title: string): string {
 function isOpenWeeklyBlock(task: Task, todayISO: string): boolean {
   if (task.taskType === "commitment") return false;
   const r = task.recurrence;
-  if (r && (r.type === "once" || (r.type === "weekly" && r.interval > 1))) return false;
+  // Only plain weekly blocks: a once, every-N-weeks, daily or monthly rule is not a block a new task joins.
+  if (r && !(r.type === "weekly" && r.interval <= 1)) return false;
   if (task.activeUntil && task.activeUntil < todayISO) return false;
   if (task.activeFrom && task.activeFrom > todayISO) return false;
   return true;

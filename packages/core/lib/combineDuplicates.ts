@@ -41,6 +41,7 @@ function combinable(task: Task): boolean {
   // An all-day task holds the day; folding it into a timed one would lose that.
   if (task.allDay) return false;
   const r = task.recurrence;
+  // Daily and monthly tasks sit in all 7 buckets under one id and are filtered by date; folding them is never right.
   return !r || (r.type === "weekly" && r.interval <= 1);
 }
 

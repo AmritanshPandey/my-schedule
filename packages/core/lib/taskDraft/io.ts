@@ -12,7 +12,8 @@ import { defaultSubtaskMode, subtaskModeOf } from "../subtaskMode";
 import { getSlots } from "../taskMutations";
 import { inputToDisplayTime, minutesToInputTime } from "../timeUtils";
 import { resolveWakingWindow } from "../timeline/sleepWindow";
-import { endAfterToUntil } from "./summary";
+import { daysBetween } from "../taskOccurrence";
+import { addDays, endAfterToUntil } from "./summary";
 import { groupsFromPerDay, perDayFromGroups } from "./groups";
 import type { DraftSchedule, SaveContext, TaskDraft, TaskSaveData } from "./types";
 
@@ -106,6 +107,15 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
   if (r?.type === "weekly" && r.interval > 1) {
     schedule.every = { unit: "week", interval: r.interval };
     schedule.anchorISO = r.anchorISO;
+  } else if (r?.type === "daily") {
+    schedule.every = { unit: "day", interval: r.interval };
+    schedule.anchorISO = r.anchorISO;
+  } else if (r?.type === "monthly") {
+    schedule.every = { unit: "month" };
+  }
+  // The start the rule counts from: a monthly rule's day of the month comes from it on save.
+  if ((r?.type === "daily" || r?.type === "monthly") && (schedule.mode === "repeat" || schedule.mode === "custom")) {
+    schedule.dateISO = r.anchorISO;
   }
 
   const linkedPlan = plans.find((p) => p.id === task.planId);
@@ -152,10 +162,21 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
   let perDayAllDay: Partial<Record<DayKey, boolean>> | undefined;
   let taskAllDay = s.mode !== "custom" && s.allDay;
 
-  const weeklyRule = (): TaskRecurrence | undefined =>
-    s.every.unit === "week" && s.every.interval > 1
-      ? { type: "weekly", interval: s.every.interval, anchorISO: s.anchorISO ?? s.dateISO }
-      : undefined;
+  const dayOrMonth = s.every.unit === "day" || s.every.unit === "month";
+  const repeatRule = (): TaskRecurrence | undefined => {
+    const anchorISO = s.anchorISO ?? s.dateISO;
+    if (s.every.unit === "day") return { type: "daily", interval: Math.max(1, s.every.interval), anchorISO };
+    // The day of the month is the start date's; a month shorter than it falls back to its last day.
+    if (s.every.unit === "month") return { type: "monthly", dayOfMonth: Number(s.dateISO.slice(8, 10)), anchorISO: s.dateISO };
+    return s.every.interval > 1 ? { type: "weekly", interval: s.every.interval, anchorISO } : undefined;
+  };
+  // The first date a repeat actually lands on, for counting "after N" from.
+  const firstOccurrence = (): string => {
+    if (s.every.unit !== "day" || !s.anchorISO) return s.dateISO;
+    const behind = daysBetween(s.anchorISO, s.dateISO);
+    const step = Math.max(1, s.every.interval);
+    return behind <= 0 ? s.anchorISO : addDays(s.anchorISO, Math.ceil(behind / step) * step);
+  };
 
   switch (s.mode) {
     case "once":
@@ -163,20 +184,20 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       repeatDays = [dayKeyOfISO(s.dateISO)];
       break;
     case "repeat":
-      // Only the week unit is stored for now; day and month arrive with the new recurrence types.
-      recurrence = weeklyRule();
+      recurrence = repeatRule();
+      // Daily and monthly tasks live in every weekday bucket; the rule filters the dates.
+      if (dayOrMonth) repeatDays = [...DAYS];
       // A start in the future holds the task back until then. Today or earlier
       // is never written: on an edit it would hide the task's past.
       if (ctx.todayISO && s.dateISO > ctx.todayISO) activeFrom = s.dateISO;
       if (s.end.kind === "on") activeUntil = s.end.dateISO;
-      // The day and month units are stored once their recurrence types exist.
-      else if (s.end.kind === "after" && s.every.unit === "week") activeUntil = endAfterToUntil(s.dateISO, s.every, s.days, s.end.count);
+      else if (s.end.kind === "after") activeUntil = endAfterToUntil(firstOccurrence(), s.every, s.days, s.end.count);
       break;
     case "range":
-      recurrence = weeklyRule();
+      recurrence = repeatRule();
       activeFrom = s.dateISO;
       activeUntil = s.untilISO;
-      repeatDays = s.rangeWeekdaysOn ? s.days : [...DAYS];
+      repeatDays = s.rangeWeekdaysOn && !dayOrMonth ? s.days : [...DAYS];
       break;
     case "custom": {
       const perDay = perDayFromGroups(s.groups);
@@ -191,7 +212,7 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       const first = perDay.days[0];
       baseSlots = first ? perDaySlots[first] ?? [] : [];
       taskAllDay = first ? perDayAllDay[first] === true : false;
-      recurrence = weeklyRule();
+      recurrence = repeatRule();
       activeFrom = s.startISO;
       activeUntil = s.untilISO;
       if (Object.keys(perDayAllDay).length === 0) perDayAllDay = undefined;

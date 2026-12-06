@@ -144,6 +144,10 @@ export interface TaskException {
  */
 export type TaskRecurrence =
   | { type: "weekly"; interval: number; anchorISO: string }
+  /** Every `interval` days, counting the anchor date as day one. Lives in all 7 weekday buckets. */
+  | { type: "daily"; interval: number; anchorISO: string }
+  /** Day `dayOfMonth` of each month (a short month falls back to its last day), never before the anchor. Lives in all 7 weekday buckets. */
+  | { type: "monthly"; dayOfMonth: number; anchorISO: string }
   | { type: "once"; dateISO: string };
 
 /**

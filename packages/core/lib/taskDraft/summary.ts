@@ -27,7 +27,7 @@ const toMs = (iso: string) => {
 };
 const fromMs = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const DAY_MS = 86_400_000;
-const addDays = (iso: string, n: number) => fromMs(toMs(iso) + n * DAY_MS);
+export const addDays = (iso: string, n: number) => fromMs(toMs(iso) + n * DAY_MS);
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** `count` calendar months after `iso` on the same day-of-month, or the month's last day when shorter. */
