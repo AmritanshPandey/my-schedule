@@ -1,16 +1,12 @@
 "use client";
 
 import { IconCheck, IconX } from "@tabler/icons-react";
-import type { Task, TaskCategory } from "@/lib/useScheduleDB";
-import type { TaskState } from "@/lib/taskCompletion";
+import type { Task } from "@/lib/useScheduleDB";
+import type { AllDayItem } from "@/lib/allDayItems";
 import { isTrackedTask } from "@/lib/taskCompletion";
 import { timelineCardStyles, TIMELINE_NEUTRAL_CARD } from "@/lib/colorSystem";
 
-export interface AllDayStripItem {
-  task: Task;
-  category: TaskCategory | null;
-  state: TaskState;
-}
+export type AllDayStripItem = AllDayItem;
 
 interface AllDayStripProps {
   items: AllDayStripItem[];

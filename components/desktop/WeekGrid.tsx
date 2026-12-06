@@ -3,7 +3,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { IconBeach, IconChevronLeft, IconChevronRight, IconDotsVertical, IconClockX, IconAlertTriangle, IconTrash, IconEdit, IconCheck, IconRun } from "@tabler/icons-react";
+import { IconBeach, IconChevronLeft, IconChevronRight, IconDotsVertical, IconClockX, IconAlertTriangle, IconTrash, IconEdit, IconCheck, IconRun, IconX } from "@tabler/icons-react";
 import { headline, sessionsForDate } from "@/lib/sessions";
 import type { DayKey, Plan, Ritual, RitualCompletion, Schedule, Task, TaskSlot } from "@/lib/useScheduleDB";
 import { DAYS } from "@/lib/useScheduleDB";
@@ -1250,15 +1250,16 @@ export function WeekGrid({
                     const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
                     const state = resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount);
                     const done = state === "completed";
+                    const missed = state === "missed";
                     return (
                       <button
                         key={task.id}
                         type="button"
                         onClick={() => onEditTask(task, dateISO)}
-                        className={`flex min-h-11 items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done ? "opacity-60" : ""}`}
+                        className={`flex min-h-11 items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done || missed ? "opacity-60" : ""}`}
                       >
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex }} />
-                        <span className={`truncate text-[11px] font-semibold ${done ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-800 dark:text-neutral-200"}`}>
+                        {missed ? <IconX size={11} strokeWidth={3} aria-hidden="true" className="shrink-0 text-rose-600 dark:text-rose-400" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex }} />}
+                        <span className={`truncate text-[11px] font-semibold ${done ? "text-neutral-400 line-through dark:text-neutral-500" : missed ? "text-neutral-400 line-through decoration-rose-400 dark:text-neutral-500" : "text-neutral-800 dark:text-neutral-200"}`}>
                           {task.title}
                         </span>
                       </button>

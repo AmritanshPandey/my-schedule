@@ -1,4 +1,5 @@
 import LaunchOverlay from '../ui/LaunchOverlay';
+import { splitAllDay } from '@planr/core/lib/allDayItems';
 import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
@@ -68,7 +69,6 @@ import {
   getTaskSubtaskSummary,
   isTaskCompleted,
   isTrackedTask,
-  resolveTaskState,
   snoozeTaskLater,
 } from '@planr/core/lib/taskCompletion';
 import { diffException, isTaskScheduledOn, occurrenceNote, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
@@ -1480,15 +1480,9 @@ export default function IOSScheduleApp() {
     return () => sub.remove();
   }, [detailRitualId, subtasksRef, selectedPlanId, activeTab, focusShowing, focus]);
 
-  const renderTaskList = (tasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
+  const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
-    const allDayItems = tasks
-      .filter((t) => t.allDay)
-      .map((task) => {
-        const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
-        return { task, category: taskIdentity(task, categoryMap).category, state: resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount) };
-      });
-    tasks = tasks.filter((t) => !t.allDay);
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows, ordered chronologically.
     const rows = tasks
@@ -1567,10 +1561,12 @@ export default function IOSScheduleApp() {
       }),
     ].sort((a, b) => a.at - b.at);
 
+    const showEmpty = entries.length === 0 && allDayItems.length === 0;
+
     return (
       <View>
         <IOSAllDayStrip items={allDayItems} onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
-        {entries.length === 0 && allDayItems.length > 0 ? null : entries.length === 0 ? (
+        {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
             title="Nothing scheduled"

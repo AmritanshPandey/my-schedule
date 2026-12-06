@@ -1,17 +1,14 @@
 import { Pressable, View } from 'react-native';
 import { IconCheck, IconX } from '@tabler/icons-react-native';
-import type { Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import type { Task } from '@planr/core/lib/scheduleTypes';
+import type { AllDayItem } from '@planr/core/lib/allDayItems';
 import { categoryHex } from '@planr/core/lib/colorSystem';
-import { isTrackedTask, type TaskState } from '@planr/core/lib/taskCompletion';
+import { isTrackedTask } from '@planr/core/lib/taskCompletion';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
-export interface IOSAllDayStripItem {
-  task: Task;
-  category: TaskCategory | null;
-  state: TaskState;
-}
+export type IOSAllDayStripItem = AllDayItem;
 
 interface IOSAllDayStripProps {
   items: IOSAllDayStripItem[];

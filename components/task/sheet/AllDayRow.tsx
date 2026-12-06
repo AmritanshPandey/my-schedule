@@ -1,21 +1,34 @@
 "use client";
 
-import Toggle from "@/components/ui/Toggle";
+import { haptic } from "@/lib/haptics";
 
 interface AllDayRowProps {
   on: boolean;
   onChange: (on: boolean) => void;
 }
 
-/** "All day" switch: the task lasts the whole day, so no time slots. */
+/** "All day" switch: the task lasts the whole day, so no time slots. The whole
+ *  row is the switch (a ≥44px target); the track inside is purely visual. */
 export default function AllDayRow({ on, onChange }: AllDayRowProps) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">All day</p>
-        <p className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">The task lasts the whole day.</p>
-      </div>
-      <Toggle on={on} onChange={onChange} label="All day" />
-    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="All day"
+      onClick={() => { haptic("light"); onChange(!on); }}
+      className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+    >
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold text-neutral-900 dark:text-white">All day</span>
+        <span className="mt-0.5 block text-[13px] text-neutral-600 dark:text-neutral-400">The task lasts the whole day.</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-[#00A63E]" : "bg-neutral-200 dark:bg-white/[0.12]"}`}
+      >
+        <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-[left] duration-200 ${on ? "left-[21px]" : "left-[3px]"}`} />
+      </span>
+    </button>
   );
 }

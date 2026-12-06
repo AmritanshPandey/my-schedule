@@ -288,3 +288,37 @@ test('all day toggle hides time slots and enables Create', () => {
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(onSave.mock.calls[0][0].taskDraft.allDay).toBe(true);
 });
+
+test("a Custom group's All day sets perDayAllDay for that group's days only", () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, preferences: {} as TaskSheetProps['preferences'] })} />);
+  typeTitle(root, 'Mixed week');
+  press(root, 'row-schedule');
+  pressText(root, 'Custom');
+
+  // Group one (Monday) stays timed, with one slot.
+  press(root, 'Add new time slot');
+  const free = root.root.findAll((n) => typeof n.props.onPress === 'function' && /AM|PM/.test(textOf(n)) && /–/.test(textOf(n)))[0];
+  ReactTestRenderer.act(() => free.props.onPress());
+  settle();
+  press(root, 'slot-save');
+
+  // Group two (Tuesday) is all day.
+  pressText(root, 'Add group');
+  const tuesday = byLabel(root, 'Tuesday').filter((n) => typeof n.props.onPress === 'function');
+  ReactTestRenderer.act(() => tuesday[tuesday.length - 1].props.onPress());
+  settle();
+  // Wrapper layers repeat the props; count each switch once, outermost first.
+  const switches = byLabel(root, 'All day').filter((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && n.parent?.props.accessibilityLabel !== 'All day');
+  expect(switches).toHaveLength(2);
+  ReactTestRenderer.act(() => switches[1].props.onPress());
+  settle();
+
+  press(root, 'page-save');
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave).toHaveBeenCalledTimes(1);
+  const data = onSave.mock.calls[0][0];
+  expect(data.perDayAllDay).toEqual({ tuesday: true });
+  expect(Object.keys(data.perDaySlots)).toEqual(['monday', 'tuesday']);
+  expect(data.perDaySlots.monday).toHaveLength(1);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { splitAllDay } from "@/lib/allDayItems";
 import { dayTitle } from "@/lib/leadSentence";
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
@@ -99,7 +100,7 @@ import {
   type TaskRemovalScope,
 } from "@/lib/taskMutations";
 import { mergeTasks, unmergeTask, findMergePairs } from "@/lib/taskMerge";
-import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTrackedTask, resolveTaskState, snoozeTaskLater } from "@/lib/taskCompletion";
+import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTrackedTask, snoozeTaskLater } from "@/lib/taskCompletion";
 import { diffException, isTaskScheduledOn, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
@@ -1346,15 +1347,9 @@ export default function IOSScheduleApp() {
     return Array.from(byId.values());
   }, [schedule.activities]);
 
-  const renderTaskList = (tasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
+  const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
-    const allDayItems = tasks
-      .filter((t) => t.allDay)
-      .map((task) => {
-        const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
-        return { task, category: taskIdentity(task, categoryMap).category, state: resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount) };
-      });
-    tasks = tasks.filter((t) => !t.allDay);
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows and order the whole list
     // chronologically so slots interleave with other tasks by start time.
@@ -1458,10 +1453,12 @@ export default function IOSScheduleApp() {
       }),
     ].sort((a, b) => a.at - b.at);
 
+    const showEmpty = entries.length === 0 && allDayItems.length === 0;
+
     return (
       <div className="flex flex-col">
         <AllDayStrip items={allDayItems} gutter={false} className="pb-3" onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
-        {entries.length === 0 && allDayItems.length > 0 ? null : entries.length === 0 ? (
+        {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
             title="Nothing scheduled"

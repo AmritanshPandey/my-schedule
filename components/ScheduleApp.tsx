@@ -96,7 +96,8 @@ import {
 } from "@/lib/useScheduleDB";
 import { useReminders } from "@/lib/useReminders";
 import RitualOverlayLayer from "@/components/timeline/RitualOverlayLayer";
-import AllDayStrip, { type AllDayStripItem } from "@/components/timeline/AllDayStrip";
+import AllDayStrip from "@/components/timeline/AllDayStrip";
+import { splitAllDay } from "@/lib/allDayItems";
 import RitualLegend from "@/components/timeline/RitualLegend";
 import {
   resolveAccentColor,
@@ -3061,6 +3062,12 @@ export default function ScheduleApp() {
   // Same idea for categories, which now own every task's icon and colour.
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
 
+  // All-day tasks sit in a strip above the hours rather than on the grid.
+  const { allDay: allDayItems, timed: timedDayTasks } = useMemo(
+    () => splitAllDay(dayTasksView, plansById, categoryMap),
+    [dayTasksView, plansById, categoryMap]
+  );
+
   const taskEffectiveItemCount = useCallback(
     (task: Task) => {
       const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
@@ -3373,22 +3380,6 @@ export default function ScheduleApp() {
     [handleToggleTaskComplete, handleToggleSlot, taskEffectiveItemIds, activeDay, activeDateISO]
   );
 
-  // All-day tasks sit in a strip above the hours rather than on the grid.
-  const allDayItems = useMemo<AllDayStripItem[]>(
-    () =>
-      dayTasksView
-        .filter((t) => t.allDay)
-        .map((task) => {
-          const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
-          return {
-            task,
-            category: taskIdentity(task, categoryMap).category,
-            state: resolveTaskState(task, getTaskSubtaskSummary(task, linkedPlan).totalCount),
-          };
-        }),
-    [dayTasksView, plansById, categoryMap]
-  );
-
   const timelineTaskLayouts = useMemo<TimelineTaskLayout[]>(() => {
     // One interval per SLOT, not per task — a multi-slot task occupies several
     // separate blocks on the day (mirrors WeekGrid.buildDayLayout on desktop).
@@ -3401,7 +3392,7 @@ export default function ScheduleApp() {
       laneCount: 1,
     });
 
-    const own = dayTasksView.filter((t) => !t.allDay).flatMap((task) => {
+    const own = timedDayTasks.flatMap((task) => {
       const slots = getSlots(task);
       const isMultiSlot = slots.length > 1;
       return slots.map((slot, slotIndex) => {
@@ -3515,7 +3506,7 @@ export default function ScheduleApp() {
     });
     if (cluster.length > 0) finishCluster();
     return layouts;
-  }, [dayTasksView, carryInTasks, timelineEndMinutes, timelineStartMinutes]);
+  }, [timedDayTasks, carryInTasks, timelineEndMinutes, timelineStartMinutes]);
 
 
   // ─── Loading ───────────────────────────────────────────────────────────────
@@ -4446,11 +4437,12 @@ export default function ScheduleApp() {
                     />
                     {/* Premium execution timeline */}
                     <ErrorBoundary section name="Timeline">
-                    <div className="-mx-4">
+                    <div className="-mx-4 flex h-[calc(100dvh-280px)] flex-col lg:block lg:h-auto">
+                      {/* Capped so many all-day tasks scroll here instead of squeezing the hours. */}
                       <AllDayStrip
                         items={allDayItems}
                         onOpen={(task) => setSubtasksRef({ id: task.id, day: activeDay, dateISO: activeDateISO })}
-                        className="px-4 pb-2"
+                        className="max-h-[104px] shrink-0 overflow-y-auto px-4 pb-2"
                       />
                       <div
                         ref={timelineScrollRef}
@@ -4458,7 +4450,7 @@ export default function ScheduleApp() {
                           if (isAutoScrollingRef.current) return;
                           hasUserScrolledTimelineRef.current = true;
                         }}
-                        className="calendar-scrollbar-none relative flex h-[calc(100dvh-280px)] overflow-y-auto overflow-x-hidden bg-transparent lg:h-auto lg:min-h-0 lg:flex-1"
+                        className="calendar-scrollbar-none relative flex min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-transparent lg:h-auto lg:min-h-0 lg:flex-1"
                       >
                       {/* Time column */}
                       <div
