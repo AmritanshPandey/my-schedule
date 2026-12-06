@@ -509,7 +509,7 @@ export default function AIPlanCreatorSheet({
 
     return (
       <div className="space-y-6 px-5 pt-5">
-        {/* Header with back arrow */}
+        {/* Header with a back chevron */}
         <div className="flex items-center gap-2">
           <IconButton label="Back" variant="ghost" size="sm" onClick={() => setStep("input")}>
             <IconChevronLeft size={20} strokeWidth={2} />

@@ -14,7 +14,7 @@ interface SheetHeaderProps {
   /** Glass actions on the right (a refresh, an info button), balancing the close button. */
   right?: ReactNode;
   className?: string;
-  /** A pushed sub-page: a back arrow in place of the close ✕. */
+  /** A pushed sub-page: a back chevron in place of the close ✕. */
   leading?: 'close' | 'back';
   /** The title, so a pushed page can take screen-reader focus on it. */
   headingRef?: Ref<ComponentRef<typeof Text>>;
