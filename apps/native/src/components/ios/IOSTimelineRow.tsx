@@ -23,6 +23,7 @@ import { categoryHex } from '@planr/core/lib/colorSystem';
 import Pulse from '../ui/Pulse';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import SwipeToMiss from '../ui/SwipeToMiss';
 
 /** "10:30 AM" → digits at full size, the period a step smaller beside them,
  *  on one line — the way iOS Calendar sets it, so the gutter never wraps. */
@@ -61,7 +62,8 @@ interface IOSTimelineRowProps {
 /**
  * Native port of components/ios/IOSTimelineRow.tsx — one row of Today's
  * timeline: time label (tap to quick-retime), the rail node that toggles
- * completion (hold to mark missed), the progress spine, and the card.
+ * completion (hold to mark missed), the progress spine, and the card (swipe
+ * left to mark missed; VoiceOver gets the same as a "Mark missed" action).
  */
 function IOSTimelineRow({
   task,
@@ -257,7 +259,7 @@ function IOSTimelineRow({
         <View className="relative z-10">{node}</View>
       </View>
 
-      <View className="min-w-0 flex-1">
+      <SwipeToMiss enabled={canMiss && !missed} onMiss={() => onMissed?.(task.id, allSubtaskIds)} className="min-w-0 flex-1">
         <Pressable
           disabled={!hasDetail}
           accessibilityRole={hasDetail ? 'button' : undefined}
@@ -273,6 +275,10 @@ function IOSTimelineRow({
             className="min-w-0 flex-1"
             accessible
             accessibilityLabel={[task.title, stateLabel, srLabel, duration].filter(Boolean).join(', ')}
+            accessibilityActions={canMiss && !missed ? [{ name: 'markMissed', label: 'Mark missed' }] : undefined}
+            onAccessibilityAction={(e) => {
+              if (e.nativeEvent.actionName === 'markMissed') onMissed?.(task.id, allSubtaskIds);
+            }}
           >
             <Text
               className={`truncate text-[16px] font-bold leading-tight ${
@@ -310,7 +316,7 @@ function IOSTimelineRow({
             )}
           </View>
         </Pressable>
-      </View>
+      </SwipeToMiss>
     </View>
   );
 }

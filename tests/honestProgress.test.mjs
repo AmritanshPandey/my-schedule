@@ -41,7 +41,7 @@ const { applyAutoMissed } = await core("consistency/autoMiss");
 const { computeExecutionTrend } = await core("executionAnalytics");
 const { selectWeekStatus } = await core("overview");
 const { selectNeedsAttention } = await core("needsAttention");
-const { rescheduleMissedTaskOnce } = await core("missedRecovery");
+const { rescheduleMissedTaskOnce, markMissedDone } = await core("missedRecovery");
 const { updateTaskDays, duplicateDay } = await core("taskMutations");
 const { mergeSchedules } = await core("mergeSchedule");
 const { computeSlotReliability } = await core("slotReliability");
@@ -433,4 +433,33 @@ test("an older version that drops the new fields can't clear them", () => {
     assert.equal(t.continuesTaskId, "z");
     assert.equal(t.title, "Edited on an old phone");
   }
+});
+
+// ── "I did it" ───────────────────────────────────────────────────────────────
+
+test("marking a missed day done turns the miss into a completion and clears the row", () => {
+  const s0 = rollover(task());
+  assert.equal(completionForDate(s0.activities.tuesday[0], TUE).missed, true, "the rollover recorded a miss");
+  const s = markMissedDone(s0, s0.activities.tuesday[0], TUE);
+  const day = completionForDate(s.activities.tuesday[0], TUE);
+  assert.equal(day.completed, true);
+  assert.equal(day.missed, false);
+  assert.ok(!(s.activities.tuesday[0].completionHistory ?? []).some((e) => e.completionType === "missed"));
+  assert.equal(selectNeedsAttention(s, WED, "wednesday").missedTasks.length, 0);
+  assert.equal(occurrenceProgress(s.activities.tuesday[0], null, TUE).credit, 1);
+});
+
+test("marking a partly done day done finishes it, and leaves other days alone", () => {
+  const other = "2026-11-17";
+  const t = task({ completionHistory: [sub("s1", TUE), missed(other)] });
+  const s0 = rollover(t);
+  const s = markMissedDone(s0, s0.activities.tuesday[0], TUE);
+  assert.equal(completionForDate(s.activities.tuesday[0], TUE).completed, true);
+  assert.equal(completionForDate(s.activities.tuesday[0], other).missed, true, "another day's miss stays");
+});
+
+test("marking done a task that is no longer stored only hides the row", () => {
+  const s0 = rollover(task());
+  const s = markMissedDone({ ...s0, activities: { ...s0.activities, tuesday: [] } }, s0.activities.tuesday[0], TUE);
+  assert.ok(s.preferences.acknowledgedMisses.includes(`t|${TUE}`));
 });

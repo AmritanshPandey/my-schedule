@@ -290,6 +290,17 @@ export function formatDaysAgo(days: number): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+/** "yesterday" / "Thu" / "Nov 24": the day a miss happened, short enough to
+ *  sit on a row and in a button ("Mark done for Thu"). A weekday name is only
+ *  unambiguous inside the last week; MISSED_LOOKBACK_DAYS keeps it there. */
+export function formatMissedDay(dateISO: string, daysAgo: number): string {
+  if (daysAgo === 1) return "yesterday";
+  const date = new Date(`${dateISO}T00:00:00`);
+  return daysAgo < 7
+    ? date.toLocaleDateString("en-US", { weekday: "short" })
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 /** "1 day over" / "5 days over" — compact enough for a trailing pill. */
 export function formatDaysOverdue(days: number): string {
   return days === 1 ? "1 day over" : `${days} days over`;

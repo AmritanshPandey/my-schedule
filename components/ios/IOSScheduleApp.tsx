@@ -127,7 +127,7 @@ import { doneSubtaskIds, stepsLeft } from "@/lib/subtaskMode";
 import { daysBetween } from "@/lib/dateUtils";
 import MissedTaskSheet from "@/components/MissedTaskSheet";
 import QuickRetimeSheet, { type QuickRetimeTarget } from "@/components/QuickRetimeSheet";
-import { rescheduleMissedTaskOnce, acknowledgeMiss } from "@/lib/missedRecovery";
+import { rescheduleMissedTaskOnce, markMissedDone, acknowledgeMiss } from "@/lib/missedRecovery";
 import { haptic } from "@/lib/haptics";
 import CheckDraw from "@/components/ui/CheckDraw";
 import type { CreateTaskFromNoteInput } from "@/components/notes/NotesView";
@@ -2019,6 +2019,7 @@ export default function IOSScheduleApp() {
               setSchedule((prev) => rescheduleMissedTaskOnce(prev, m.task, m.dateISO, dateISO, startMinutes))
             }
             onDismiss={(m) => setSchedule((prev) => acknowledgeMiss(prev, m.task.id, m.dateISO))}
+            onMarkDone={(m) => setSchedule((prev) => markMissedDone(prev, m.task, m.dateISO))}
           />
         </IOSMotionBoundary>
       )}

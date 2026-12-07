@@ -3,12 +3,16 @@
  *
  * A missed occurrence is a durable `"missed"` event in the task's
  * `completionHistory` — it stays there so trends/analytics keep counting it.
- * "Handling" a miss therefore never edits that event; it either:
+ * "Handling" a real miss therefore never edits that event; it either:
  *
  *  - **dismisses** it (records `taskId|dateISO` in `preferences.acknowledgedMisses`
  *    so `selectNeedsAttention` hides it), or
  *  - **reschedules** it — clones the task as a fresh one-off on a chosen date/time
  *    and dismisses the original miss.
+ *
+ * The one exception is a miss that never happened: the rollover marks anything
+ * left unticked as missed, so a task that was done but not ticked is corrected
+ * with `markMissedDone`, which replaces that day's events with a completion.
  *
  * Pure and dependency-light so it can be unit-tested directly.
  */
@@ -16,6 +20,8 @@
 import type { Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { getSlots } from "./taskMutations";
+import { toggleTaskCompleteForDate } from "./taskCompletion";
+import { localISODate } from "./dateUtils";
 import { parseTimeToMinutes, minutesToInputTime, inputToDisplayTime } from "./timeUtils";
 import { uid } from "./id";
 import { isStepsTask, subtaskModeOf } from "./subtaskMode";
@@ -105,5 +111,28 @@ export function rescheduleMissedTaskOnce(
     ...schedule.activities,
     [weekday]: [...(schedule.activities[weekday] ?? []), clone],
   };
+  return acknowledgeMiss({ ...schedule, activities }, task.id, missedDateISO);
+}
+
+/**
+ * "I did it": the task was done on `missedDateISO` but never ticked, so the
+ * rollover recorded a miss. Replace everything recorded for that day (the
+ * miss, and any partial ticks) with a whole-task completion, so streaks and
+ * trends count it, and hide the row from Needs attention.
+ */
+export function markMissedDone(schedule: Schedule, task: Task, missedDateISO: string): Schedule {
+  const weekday = weekdayKeyOf(missedDateISO);
+  const bucket = schedule.activities[weekday] ?? [];
+  const stored = bucket.find((t) => t.id === task.id);
+  if (!stored) return acknowledgeMiss(schedule, task.id, missedDateISO);
+
+  const cleared: Task = {
+    ...stored,
+    completionHistory: (stored.completionHistory ?? []).filter((e) => localISODate(new Date(e.completedAt)) !== missedDateISO),
+  };
+  const allSubtaskIds = (cleared.subtasks ?? []).map((s) => s.id);
+  const done: Task = { ...cleared, ...toggleTaskCompleteForDate(cleared, allSubtaskIds, missedDateISO) };
+
+  const activities = { ...schedule.activities, [weekday]: bucket.map((t) => (t.id === task.id ? done : t)) };
   return acknowledgeMiss({ ...schedule, activities }, task.id, missedDateISO);
 }

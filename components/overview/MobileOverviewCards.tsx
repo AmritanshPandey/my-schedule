@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /**
  * The phone Overview's cards, in the order the screen reads: what to do now
  * (hero), what slipped (Needs attention), what to log (Check-ins due), where
@@ -25,6 +27,7 @@ import {
   IconMinus,
   IconX,
   IconRun,
+  IconChevronDown,
 } from "@tabler/icons-react";
 import { headline } from "@/lib/sessions";
 import Button from "@/components/ui/Button";
@@ -34,6 +37,7 @@ import { formatDateShort, todayISO } from "@/lib/dateUtils";
 import { bandRangeLabel } from "@/lib/slotReliability";
 import {
   formatDaysAgo,
+  formatMissedDay,
   formatDaysBehind,
   formatDaysOverdue,
   formatReliabilityRate,
@@ -282,11 +286,14 @@ export function OverviewHero({
 
 const ATTENTION_ROWS = 2;
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * What slipped, worst-recoverable first (a routine run still savable today
- * leads; a past miss is history). Each row opens its fix; × dismisses it for
- * today, and Clear all dismisses every row it can. A missed task has its own
- * recovery sheet, so it has no ×.
+ * What slipped, most actionable first: a routine run still savable today, then
+ * missed tasks (each a decision: did it, redo it, or let it go), then plan-level
+ * drift. Each row opens its fix; × dismisses it for today, and Clear all
+ * dismisses every row it can. A missed task has its own recovery sheet, so it
+ * has no ×. "+N more" expands the card in place.
  */
 export function AttentionCard({
   data,
@@ -305,6 +312,7 @@ export function AttentionCard({
   onClearAll: () => void;
   onDismissOne: (key: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (data.total === 0) return null;
   const today = todayISO();
 
@@ -319,6 +327,17 @@ export function AttentionCard({
       detail: `${row.streak}-day run ends tonight`,
       onOpen: () => onNavigate(2),
       dismissKey: ritualAttentionKey(row.ritual.id, today) as string | null,
+    })),
+    ...data.missedTasks.map((row) => ({
+      key: `t:${row.task.id}:${row.dateISO}`,
+      icon: row.stepsLeft ? IconMinus : IconX,
+      title: row.task.title,
+      // The ✕ already says missed; the day tells repeat misses apart.
+      status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : capitalize(formatMissedDay(row.dateISO, row.daysAgo)),
+      quiet: false,
+      detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
+      onOpen: () => onHandleMissed(row),
+      dismissKey: null as string | null,
     })),
     ...data.unreliableSlotTasks.map((row) => ({
       key: `slot:${row.task.id}`,
@@ -351,20 +370,9 @@ export function AttentionCard({
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneOverdueKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
     })),
-    ...data.missedTasks.map((row) => ({
-      key: `t:${row.task.id}:${row.dateISO}`,
-      icon: row.stepsLeft ? IconMinus : IconX,
-      title: row.task.title,
-      status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : "Not done",
-      // The icon already says this; only numbers earn words on the row.
-      quiet: !row.stepsLeft,
-      detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
-      onOpen: () => onHandleMissed(row),
-      dismissKey: null as string | null,
-    })),
   ];
-  const visible = rows.slice(0, ATTENTION_ROWS);
-  const hidden = rows.length - visible.length;
+  const visible = expanded ? rows : rows.slice(0, ATTENTION_ROWS);
+  const hidden = rows.length - Math.min(rows.length, ATTENTION_ROWS);
 
   return (
     <section data-testid="overview-needs-attention" aria-labelledby="overview-attention-title" className={MOBILE_CARD}>
@@ -407,7 +415,17 @@ export function AttentionCard({
           </li>
         ))}
       </ul>
-      {hidden > 0 && <p className="mt-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">+{hidden} more</p>}
+      {hidden > 0 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => { haptic("light"); setExpanded((v) => !v); }}
+          className="-mx-1 mt-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[15px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+        >
+          {expanded ? "Show less" : `+${hidden} more`}
+          <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
+        </button>
+      )}
     </section>
   );
 }

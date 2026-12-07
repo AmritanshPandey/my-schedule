@@ -70,7 +70,7 @@ const MissedTaskSheet = dynamic(() => import("@/components/MissedTaskSheet"), { 
 const TrackerQuickBar = dynamic(() => import("@/components/TrackerQuickBar"), { ssr: false });
 import WhatNextCard from "@/components/WhatNextCard";
 import type { MissedTask } from "@/lib/needsAttention";
-import { rescheduleMissedTaskOnce, acknowledgeMiss } from "@/lib/missedRecovery";
+import { rescheduleMissedTaskOnce, markMissedDone, acknowledgeMiss } from "@/lib/missedRecovery";
 import {
   useScheduleDB,
   DAYS,
@@ -3937,6 +3937,7 @@ export default function ScheduleApp() {
           setSchedule((prev) => rescheduleMissedTaskOnce(prev, m.task, m.dateISO, dateISO, startMinutes))
         }
         onDismiss={(m) => setSchedule((prev) => acknowledgeMiss(prev, m.task.id, m.dateISO))}
+        onMarkDone={(m) => setSchedule((prev) => markMissedDone(prev, m.task, m.dateISO))}
       />
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
