@@ -7,7 +7,7 @@
 import { stepsLeftLabel } from '@planr/core/lib/subtaskModeCopy';
 import { doneBarColors } from '@planr/core/lib/doneBarColors';
 import { useColorScheme } from 'nativewind';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {
@@ -27,6 +27,7 @@ import {
   IconPlus,
   IconTrendingDown,
   IconX,
+  IconChevronDown,
 } from '@tabler/icons-react-native';
 import { haptic } from '../../lib/haptics';
 import { headline } from '@planr/core/lib/sessions';
@@ -34,6 +35,7 @@ import { formatDateShort, todayISO } from '@planr/core/lib/dateUtils';
 import { bandRangeLabel } from '@planr/core/lib/slotReliability';
 import {
   formatDaysAgo,
+  formatMissedDay,
   formatDaysBehind,
   formatDaysOverdue,
   formatReliabilityRate,
@@ -320,6 +322,8 @@ export function OverviewHero({
 
 const ATTENTION_ROWS = 2;
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function AttentionCard({
   data,
   onNavigate,
@@ -337,6 +341,7 @@ export function AttentionCard({
   onClearAll: () => void;
   onDismissOne: (key: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (data.total === 0) return null;
   const today = todayISO();
   const rows = [
@@ -350,6 +355,17 @@ export function AttentionCard({
       detail: `${row.streak}-day run ends tonight`,
       onOpen: () => onNavigate(2),
       dismissKey: ritualAttentionKey(row.ritual.id, today) as string | null,
+    })),
+    ...data.missedTasks.map((row) => ({
+      key: `t:${row.task.id}:${row.dateISO}`,
+      icon: row.stepsLeft ? IconMinus : IconX,
+      title: row.task.title,
+      // The ✕ already says missed; the day tells repeat misses apart.
+      status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : capitalize(formatMissedDay(row.dateISO, row.daysAgo)),
+      quiet: false,
+      detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
+      onOpen: () => onHandleMissed(row),
+      dismissKey: null as string | null,
     })),
     ...data.unreliableSlotTasks.map((row) => ({
       key: `slot:${row.task.id}`,
@@ -382,20 +398,9 @@ export function AttentionCard({
       onOpen: () => onAdaptMilestone(row.milestone.id),
       dismissKey: milestoneOverdueKey(row.milestone.id, row.milestone.plannedEndDate) as string | null,
     })),
-    ...data.missedTasks.map((row) => ({
-      key: `t:${row.task.id}:${row.dateISO}`,
-      icon: row.stepsLeft ? IconMinus : IconX,
-      title: row.task.title,
-      status: row.stepsLeft ? stepsLeftLabel(row.stepsLeft) : 'Not done',
-      // The icon already says this; only numbers earn words on the row.
-      quiet: !row.stepsLeft,
-      detail: row.stepsLeft ? `Partly done ${formatDaysAgo(row.daysAgo)}` : `Missed ${formatDaysAgo(row.daysAgo)}`,
-      onOpen: () => onHandleMissed(row),
-      dismissKey: null as string | null,
-    })),
   ];
-  const visible = rows.slice(0, ATTENTION_ROWS);
-  const hidden = rows.length - visible.length;
+  const visible = expanded ? rows : rows.slice(0, ATTENTION_ROWS);
+  const hidden = rows.length - Math.min(rows.length, ATTENTION_ROWS);
 
   return (
     <View testID="overview-needs-attention" className={CARD}>
@@ -457,7 +462,22 @@ export function AttentionCard({
           </View>
         ))}
       </View>
-      {hidden > 0 && <Text className="mt-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">+{hidden} more</Text>}
+      {hidden > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => {
+            haptic('light');
+            setExpanded((v) => !v);
+          }}
+          className="mt-1 min-h-[44px] flex-row items-center gap-1 self-start"
+        >
+          <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
+          <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
+            <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
+          </View>
+        </Pressable>
+      )}
     </View>
   );
 }

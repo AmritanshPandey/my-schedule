@@ -95,7 +95,7 @@ import { completedRitualIdsOn } from '@planr/core/lib/consistency/ritualDayStatu
 import { selectNeedsAttention, type MissedTask } from '@planr/core/lib/needsAttention';
 import { toggleTaskOn, toggleSubtaskOn, toggleSlotOn, markMissedOn, finishTaskAfter } from '@planr/core/lib/taskActions';
 import { doneSubtaskIds, stepsLeft } from '@planr/core/lib/subtaskMode';
-import { rescheduleMissedTaskOnce, acknowledgeMiss } from '@planr/core/lib/missedRecovery';
+import { rescheduleMissedTaskOnce, markMissedDone, acknowledgeMiss } from '@planr/core/lib/missedRecovery';
 import { TOUR_STEPS, type CoachMarkStep, type TourId } from '@planr/core/lib/onboarding/tours';
 import { useScheduleDB } from '../../lib/useScheduleDB';
 import { useReminders } from '../../lib/useReminders';
@@ -2222,6 +2222,7 @@ export default function IOSScheduleApp() {
           onClose={() => setMissedSheet(null)}
           onReschedule={(m, dateISO, startMinutes) => setSchedule((prev) => rescheduleMissedTaskOnce(prev, m.task, m.dateISO, dateISO, startMinutes))}
           onDismiss={(m) => setSchedule((prev) => acknowledgeMiss(prev, m.task.id, m.dateISO))}
+          onMarkDone={(m) => setSchedule((prev) => markMissedDone(prev, m.task, m.dateISO))}
         />
       )}
 

@@ -18,6 +18,7 @@ import {
 import { getSlots } from "@/lib/taskMutations";
 import { formatSlotsDuration, formatDisplayTime } from "@/lib/timeUtils";
 import { useLongPress } from "@/lib/useLongPress";
+import SwipeToMiss from "@/components/ui/SwipeToMiss";
 import { haptic } from "@/lib/haptics";
 import IconButton from "@/components/ui/IconButton";
 
@@ -266,8 +267,8 @@ export default function IOSTimelineRow({
         <div className="relative z-10">{node}</div>
       </div>
 
-      {/* Card */}
-      <div className="min-w-0 flex-1">
+      {/* Card: swipe left to mark missed */}
+      <SwipeToMiss enabled={canMiss && !missed} onMiss={() => onMissed?.(task.id, allSubtaskIds)} className="min-w-0 flex-1">
         <div
           role={hasDetail ? "button" : undefined}
           tabIndex={hasDetail ? 0 : undefined}
@@ -304,7 +305,7 @@ export default function IOSTimelineRow({
             )}
           </div>
         </div>
-      </div>
+      </SwipeToMiss>
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { stepsLeftLabel } from '@planr/core/lib/subtaskModeCopy';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconArrowUp, IconTrash } from '@tabler/icons-react-native';
+import { IconArrowUp, IconCheck, IconTrash } from '@tabler/icons-react-native';
 import { getSlots } from '@planr/core/lib/taskMutations';
 import { parseTimeToMinutes, minutesToInputTime, formatDisplayTime } from '@planr/core/lib/timeUtils';
 import { localISODate } from '@planr/core/lib/dateUtils';
-import { formatDaysAgo, type MissedTask } from '@planr/core/lib/needsAttention';
+import { formatDaysAgo, formatMissedDay, type MissedTask } from '@planr/core/lib/needsAttention';
 import { haptic } from '../lib/haptics';
 import BottomSheet from './ui/BottomSheet';
 import SheetHeader from './ui/SheetHeader';
@@ -20,6 +20,8 @@ interface MissedTaskSheetProps {
   onClose: () => void;
   onReschedule: (missed: MissedTask, dateISO: string, startMinutes: number) => void;
   onDismiss: (missed: MissedTask) => void;
+  /** It was done that day, just not ticked: record it as done on its date. */
+  onMarkDone: (missed: MissedTask) => void;
 }
 
 const LABEL = 'text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
@@ -31,9 +33,10 @@ function friendlyDate(iso: string, todayISO: string): string {
 
 /**
  * Native port of components/MissedTaskSheet.tsx — reschedule a missed task
- * (today or a custom date, original or custom time) or dismiss it.
+ * (today or a custom date, original or custom time), mark it done on the day
+ * it was missed, or dismiss it.
  */
-export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismiss }: MissedTaskSheetProps) {
+export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismiss, onMarkDone }: MissedTaskSheetProps) {
   const todayISO = localISODate(new Date());
   const originalStart = missed ? parseTimeToMinutes(getSlots(missed.task)[0]?.startTime ?? '') : null;
 
@@ -53,6 +56,13 @@ export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismi
     if (!missed) return;
     haptic('light');
     onReschedule(missed, dateISO, startMinutes);
+    onClose();
+  }
+
+  function handleMarkDone() {
+    if (!missed) return;
+    haptic('medium');
+    onMarkDone(missed);
     onClose();
   }
 
@@ -110,12 +120,18 @@ export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismi
               <Icon icon={IconArrowUp} size={16} strokeWidth={2.4} className={BUTTON_TEXT.primary} />
               {`${missed.stepsLeft ? 'Continue' : 'Add to'} ${friendlyDate(dateISO, todayISO)}`}
             </Button>
-            {/* Carrying on before the day is over: nothing to dismiss yet. */}
+            {/* Carrying on before the day is over: nothing to correct or dismiss yet. */}
             {missed.daysAgo > 0 && (
-              <Button variant="destructiveSecondary" fullWidth onPress={handleDismiss}>
-                <Icon icon={IconTrash} size={15} strokeWidth={2} className={BUTTON_TEXT.destructiveSecondary} />
-                Dismiss
-              </Button>
+              <>
+                <Button variant="secondary" fullWidth onPress={handleMarkDone}>
+                  <Icon icon={IconCheck} size={16} strokeWidth={2.4} className={BUTTON_TEXT.secondary} />
+                  {`Mark done for ${formatMissedDay(missed.dateISO, missed.daysAgo)}`}
+                </Button>
+                <Button variant="destructiveSecondary" fullWidth onPress={handleDismiss}>
+                  <Icon icon={IconTrash} size={15} strokeWidth={2} className={BUTTON_TEXT.destructiveSecondary} />
+                  Dismiss
+                </Button>
+              </>
             )}
           </View>
         </View>
