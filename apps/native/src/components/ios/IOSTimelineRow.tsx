@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { sameRowProps } from '../../lib/sameRowProps';
 import type { ReactNode } from 'react';
 import { Pressable, View, type TextStyle } from 'react-native';
-import { IconMinus, IconEdit, IconListCheck, IconX } from '@tabler/icons-react-native';
+import { IconArrowBackUp, IconCheck, IconMinus, IconEdit, IconListCheck, IconX } from '@tabler/icons-react-native';
 import type { Plan, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import {
   calculateTaskProgress,
@@ -23,7 +23,7 @@ import { categoryHex } from '@planr/core/lib/colorSystem';
 import Pulse from '../ui/Pulse';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import SwipeToMiss from '../ui/SwipeToMiss';
+import SwipeActions from '../ui/SwipeActions';
 
 /** "10:30 AM" → digits at full size, the period a step smaller beside them,
  *  on one line — the way iOS Calendar sets it, so the gutter never wraps. */
@@ -63,7 +63,7 @@ interface IOSTimelineRowProps {
  * Native port of components/ios/IOSTimelineRow.tsx — one row of Today's
  * timeline: time label (tap to quick-retime), the rail node that toggles
  * completion (hold to mark missed), the progress spine, and the card (swipe
- * left to mark missed; VoiceOver gets the same as a "Mark missed" action).
+ * right for done, left for missed; VoiceOver gets "Mark missed" as an action).
  */
 function IOSTimelineRow({
   task,
@@ -122,6 +122,20 @@ function IOSTimelineRow({
     else onToggleComplete(task.id, allSubtaskIds);
   };
   const canMiss = tracked && !readOnly && !done && !singleSlot && !!onMissed;
+  // Swipe right does what a tap on the node does (done, or undo a mark);
+  // swipe left marks it missed. The swipe gives its own haptic.
+  const commitToggle = () => {
+    if (singleSlot) onToggleSlot?.(task.id, slotIndex!);
+    else onToggleComplete(task.id, allSubtaskIds);
+  };
+  const swipeRight = tracked && !readOnly
+    ? done || missed
+      ? { label: done ? 'Not done' : 'Not missed', icon: IconArrowBackUp, tone: 'neutral' as const, onCommit: commitToggle }
+      : { label: 'Done', icon: IconCheck, tone: 'done' as const, onCommit: commitToggle }
+    : null;
+  const swipeLeft = canMiss && !missed
+    ? { label: 'Missed', icon: IconX, tone: 'missed' as const, onCommit: () => onMissed?.(task.id, allSubtaskIds) }
+    : null;
 
   const openDetail = () => {
     if (hasDetail && onOpenSubtasks) {
@@ -259,7 +273,7 @@ function IOSTimelineRow({
         <View className="relative z-10">{node}</View>
       </View>
 
-      <SwipeToMiss enabled={canMiss && !missed} onMiss={() => onMissed?.(task.id, allSubtaskIds)} className="min-w-0 flex-1">
+      <SwipeActions right={swipeRight} left={swipeLeft} className="min-w-0 flex-1">
         <Pressable
           disabled={!hasDetail}
           accessibilityRole={hasDetail ? 'button' : undefined}
@@ -316,7 +330,7 @@ function IOSTimelineRow({
             )}
           </View>
         </Pressable>
-      </SwipeToMiss>
+      </SwipeActions>
     </View>
   );
 }
