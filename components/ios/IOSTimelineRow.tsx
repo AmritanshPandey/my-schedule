@@ -1,6 +1,6 @@
 "use client";
 
-import { IconEdit, IconListCheck, IconMinus, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconCheck, IconEdit, IconListCheck, IconMinus, IconX } from "@tabler/icons-react";
 import CheckDraw from "@/components/ui/CheckDraw";
 import { subtaskModeOf } from "@/lib/subtaskMode";
 import { partlyDoneLabel } from "@/lib/subtaskModeCopy";
@@ -18,7 +18,7 @@ import {
 import { getSlots } from "@/lib/taskMutations";
 import { formatSlotsDuration, formatDisplayTime } from "@/lib/timeUtils";
 import { useLongPress } from "@/lib/useLongPress";
-import SwipeToMiss from "@/components/ui/SwipeToMiss";
+import SwipeActions from "@/components/ui/SwipeActions";
 import { haptic } from "@/lib/haptics";
 import IconButton from "@/components/ui/IconButton";
 
@@ -130,6 +130,20 @@ export default function IOSTimelineRow({
     else onToggleComplete(task.id, allSubtaskIds);
   };
   const canMiss = tracked && !readOnly && !done && !singleSlot && !!onMissed;
+  // Swipe right does what a tap on the node does (done, or undo a mark);
+  // swipe left marks it missed. The swipe gives its own haptic.
+  const commitToggle = () => {
+    if (singleSlot) onToggleSlot?.(task.id, slotIndex!);
+    else onToggleComplete(task.id, allSubtaskIds);
+  };
+  const swipeRight = tracked && !readOnly
+    ? done || missed
+      ? { label: done ? "Not done" : "Not missed", icon: IconArrowBackUp, tone: "neutral" as const, onCommit: commitToggle }
+      : { label: "Done", icon: IconCheck, tone: "done" as const, onCommit: commitToggle }
+    : null;
+  const swipeLeft = canMiss && !missed
+    ? { label: "Missed", icon: IconX, tone: "missed" as const, onCommit: () => onMissed?.(task.id, allSubtaskIds) }
+    : null;
   const longPress = useLongPress(canMiss ? () => onMissed?.(task.id, allSubtaskIds) : undefined);
 
   const openDetail = () => {
@@ -267,8 +281,8 @@ export default function IOSTimelineRow({
         <div className="relative z-10">{node}</div>
       </div>
 
-      {/* Card: swipe left to mark missed */}
-      <SwipeToMiss enabled={canMiss && !missed} onMiss={() => onMissed?.(task.id, allSubtaskIds)} className="min-w-0 flex-1">
+      {/* Card: swipe right for done, left for missed */}
+      <SwipeActions right={swipeRight} left={swipeLeft} className="min-w-0 flex-1">
         <div
           role={hasDetail ? "button" : undefined}
           tabIndex={hasDetail ? 0 : undefined}
@@ -305,7 +319,7 @@ export default function IOSTimelineRow({
             )}
           </div>
         </div>
-      </SwipeToMiss>
+      </SwipeActions>
     </div>
   );
 }
