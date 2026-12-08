@@ -289,8 +289,24 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
   }
 
   return (
-    <BottomSheet open={open} onClose={onClose}>
-      <View className="px-5 pb-7 pt-2">
+    // Save is pinned under the scrolling body: with the preview and the list
+    // the sheet is taller than a phone, and at the end of the body the button
+    // started below the bottom edge. Full height, so the sheet itself sizes
+    // the scrolling body and the last lines can scroll clear of the footer.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      fullHeight
+      footer={
+        <View>
+          <Button fullWidth disabled={saving} onPress={handleSave}>
+            <Text className={`text-[16px] font-semibold ${BUTTON_TEXT.primary}`}>{saving ? 'Exporting…' : 'Save wallpaper'}</Text>
+          </Button>
+          {feedback && <Text className="mt-2 text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text>}
+        </View>
+      }
+    >
+      <View className="px-5 pb-4 pt-2">
         <SheetHeader eyebrow="Today" title="Lock screen wallpaper" onClose={onClose} />
 
         {/* Preview — the hero of this sheet. */}
@@ -386,13 +402,6 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
         <Text className="mt-3 text-center text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
           The top stays clear for the clock. Save the image, then set it as your Lock Screen from Photos.
         </Text>
-
-        <View className="mt-4">
-          <Button fullWidth disabled={saving} onPress={handleSave}>
-            <Text className={`text-[16px] font-semibold ${BUTTON_TEXT.primary}`}>{saving ? 'Exporting…' : 'Save wallpaper'}</Text>
-          </Button>
-          {feedback && <Text className="mt-2 text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text>}
-        </View>
       </View>
     </BottomSheet>
   );
