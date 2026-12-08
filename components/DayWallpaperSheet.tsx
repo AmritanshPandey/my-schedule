@@ -146,7 +146,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
 
       if (cancelled) return;
       const { width, height } = wallpaperSize();
-      const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long" });
+      const dateLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
       renderDayWallpaper(canvasEl, { width, height, items, icons, background, dateLabel });
     })();
 

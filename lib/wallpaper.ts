@@ -2,11 +2,14 @@
  * Day Wallpaper — renders today's schedule as a lock-screen-sized PNG.
  *
  * Everything happens client-side on a canvas: background (bundled gradient or
- * the user's own photo), a frosted glass card listing the day's items, and a
- * clock-safe zone (top ~30% left empty for the iOS lock-screen clock). The
+ * the user's own photo) and a frosted glass card listing the day's items, laid
+ * out by @planr/core's layoutWallpaper in the band the iOS lock screen leaves
+ * free (below the clock and widgets, above the flashlight and camera). The
  * user saves/shares the image and sets it as wallpaper themselves — no web
  * API can do that part.
  */
+
+import { layoutWallpaper } from "@planr/core/lib/wallpaperLayout";
 
 export interface WallpaperItem {
   time: string;   // display format, e.g. "4:30 AM"
@@ -14,6 +17,8 @@ export interface WallpaperItem {
   /** Serialized SVG markup for the row icon (white strokes), or null. */
   iconSvg: string | null;
   done?: boolean;
+  /** Start time in minutes from midnight: places the item in its part of the day. */
+  minutes: number;
 }
 
 export interface WallpaperGradient {
@@ -111,7 +116,7 @@ export interface RenderOptions {
   /** Pre-loaded icon images aligned by index with `items` (null = no icon). */
   icons: (HTMLImageElement | null)[];
   background: WallpaperBackground;
-  /** Small eyebrow at the top of the card, e.g. "SATURDAY · JUL 11". */
+  /** The date line at the top of the card, e.g. "Saturday 11 Jul". */
   dateLabel?: string;
 }
 
@@ -134,26 +139,11 @@ export function renderDayWallpaper(canvas: HTMLCanvasElement, opts: RenderOption
   ctx.fillStyle = vign;
   ctx.fillRect(0, 0, W, H);
 
-  // ── Card geometry — top ~30% stays clear for the lock-screen clock ────────
-  // Every item the caller passes in renders — no "+N more" truncation. The
-  // user controls the list (task-selection UI), so if it's long the rows
-  // shrink to fit rather than getting cut off; a floor keeps text legible.
-  const pad = 26 * u;
-  const rowHNatural = 44 * u;
-  const cardX = 22 * u;
-  const cardW = W - cardX * 2;
-  const cardTop = H * 0.3;
-  const cardBottomMax = H - 52 * u;
-  const headerH = dateLabel ? 30 * u : 0;
-  const radius = 26 * u;
-
-  const shown = items;
-  const rowCount = Math.max(1, shown.length);
-  const availableH = Math.max(rowHNatural, cardBottomMax - cardTop - pad * 2 - headerH);
-  const naturalRowsH = rowCount * rowHNatural;
-  const rowScale = naturalRowsH > availableH ? Math.max(0.68, availableH / naturalRowsH) : 1;
-  const rowH = rowHNatural * rowScale;
-  const cardH = pad * 2 + headerH + rowCount * rowH;
+  // ── Card geometry — shared with the native renderer (wallpaperLayout) ───
+  // The card sits in the band the lock screen leaves free, items grouped by
+  // part of the day; a long day ends with "+N more" rather than shrinking.
+  const L = layoutWallpaper(W, H, items, { header: !!dateLabel });
+  const { cardX, cardW, cardTop, cardH, radius, pad } = L;
 
   // ── Frosted glass ──────────────────────────────────────────────────────────
   ctx.save();
@@ -200,51 +190,69 @@ export function renderDayWallpaper(canvas: HTMLCanvasElement, opts: RenderOption
   ctx.shadowBlur = 4 * u;
   ctx.shadowOffsetY = 1 * u;
 
-  const fontPx = Math.round(17 * u * rowScale);
+  const fontPx = L.itemFontPx;
+  const FONT = "Nunito, ui-sans-serif, system-ui, sans-serif";
   ctx.textBaseline = "middle";
 
-  if (dateLabel) {
-    ctx.fillStyle = "rgba(255,255,255,0.6)";
-    ctx.font = `800 ${Math.round(11 * u)}px Nunito, ui-sans-serif, system-ui, sans-serif`;
-    ctx.fillText(dateLabel.toUpperCase(), cardX + pad, cardTop + pad + 6 * u);
+  if (L.header && dateLabel) {
+    const hy = L.header.top + L.header.height / 2 - 4 * u;
+    ctx.font = `800 ${L.headerFontPx}px ${FONT}`;
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillText(dateLabel, cardX + pad, hy);
+    if (items.length > 0) {
+      ctx.font = `700 ${L.headerFontPx}px ${FONT}`;
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.textAlign = "right";
+      ctx.fillText(`${items.length} planned`, cardX + cardW - pad, hy);
+      ctx.textAlign = "left";
+    }
   }
 
-  ctx.font = `800 ${fontPx}px Nunito, ui-sans-serif, system-ui, sans-serif`;
+  ctx.font = `800 ${fontPx}px ${FONT}`;
   const timeColW = ctx.measureText("12:30 PM").width;
   const iconX = cardX + pad;
-  const iconSize = 22 * u * rowScale;
-  const timeRight = iconX + iconSize + 16 * u + timeColW; // right-aligned column
-  const titleX = timeRight + 16 * u;
+  const iconSize = L.iconPx;
+  const timeRight = iconX + iconSize + 14 * u + timeColW; // right-aligned column
+  const titleX = timeRight + 14 * u;
   const titleMax = cardX + cardW - pad - titleX;
-  const rowsTop = cardTop + pad + headerH;
 
-  if (shown.length === 0) {
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.font = `700 ${fontPx}px Nunito, ui-sans-serif, system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.fillText("Nothing scheduled — enjoy the day", cardX + cardW / 2, rowsTop + rowH / 2);
-    ctx.textAlign = "left";
-    ctx.restore();
-    return;
-  }
+  for (const row of L.rows) {
+    const cy = row.top + row.height / 2;
+    if (row.kind === "empty") {
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = `700 ${fontPx}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillText("Nothing scheduled — enjoy the day", cardX + cardW / 2, cy);
+      ctx.textAlign = "left";
+      continue;
+    }
+    if (row.kind === "group") {
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.font = `700 ${L.groupFontPx}px ${FONT}`;
+      ctx.fillText(row.label, cardX + pad, cy + 2 * u);
+      continue;
+    }
+    if (row.kind === "more") {
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.font = `700 ${Math.round(fontPx * 0.88)}px ${FONT}`;
+      ctx.fillText(`+${row.count} more`, titleX, cy);
+      continue;
+    }
 
-  shown.forEach((item, i) => {
-    const cy = rowsTop + i * rowH + rowH / 2;
-    const alpha = item.done ? 0.5 : 1;
-    ctx.globalAlpha = alpha;
-
-    const icon = icons[i];
+    const item = row.item;
+    ctx.globalAlpha = item.done ? 0.5 : 1;
+    const icon = icons[items.indexOf(item)];
     if (icon) ctx.drawImage(icon, iconX, cy - iconSize / 2, iconSize, iconSize);
 
     // Times right-align in their column so meridiems line up like an
     // instrument readout; titles share one left edge.
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `800 ${fontPx}px Nunito, ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `800 ${fontPx}px ${FONT}`;
     ctx.textAlign = "right";
     ctx.fillText(item.time, timeRight, cy);
     ctx.textAlign = "left";
 
-    ctx.font = `700 ${fontPx}px Nunito, ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `700 ${fontPx}px ${FONT}`;
     const title = truncate(ctx, item.title, titleMax);
     ctx.fillText(title, titleX, cy);
     if (item.done) {
@@ -257,15 +265,15 @@ export function renderDayWallpaper(canvas: HTMLCanvasElement, opts: RenderOption
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-  });
+  }
   ctx.restore();
 
   // Quiet wordmark under the card — brands the shared artifact without shouting.
   ctx.fillStyle = "rgba(255,255,255,0.35)";
-  ctx.font = `800 ${Math.round(12 * u)}px Nunito, ui-sans-serif, system-ui, sans-serif`;
+  ctx.font = `800 ${Math.round(12 * u)}px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("planr.", W / 2, Math.min(cardTop + cardH + 26 * u, H - 22 * u));
+  ctx.fillText("planr.", W / 2, L.wordmarkY);
   ctx.textAlign = "left";
 }
 

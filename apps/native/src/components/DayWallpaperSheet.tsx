@@ -8,6 +8,7 @@ import { ritualScheduledOnDate } from '@planr/core/lib/ritualRecurrence';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { formatDisplayTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { localISODate } from '@planr/core/lib/dateUtils';
+import { layoutWallpaper } from '@planr/core/lib/wallpaperLayout';
 import { haptic } from '../lib/haptics';
 import BottomSheet from './ui/BottomSheet';
 import SheetHeader from './ui/SheetHeader';
@@ -50,8 +51,8 @@ function iconFor(name: string): TablerIcon {
 }
 
 /**
- * The wallpaper itself — lib/wallpaper.ts's renderDayWallpaper geometry,
- * drawn as SVG so it can preview at any size and export at full resolution.
+ * The wallpaper itself — @planr/core's layoutWallpaper geometry (shared with
+ * the web's canvas renderer in lib/wallpaper.ts), drawn as SVG so it can preview at any size and export at full resolution.
  * Text width is estimated from the font size (no canvas measureText here);
  * the frosted blur falls back to the translucent card fill the web also uses
  * when canvas filters are unavailable.
@@ -74,31 +75,16 @@ function WallpaperSvg({
   displayHeight: number;
 }) {
   const bg = WALLPAPER_GRADIENTS.find((g) => g.id === bgId) ?? WALLPAPER_GRADIENTS[0];
-  const u = W / 390;
-  const pad = 26 * u;
-  const rowHNatural = 44 * u;
-  const cardX = 22 * u;
-  const cardW = W - cardX * 2;
-  const cardTop = H * 0.3;
-  const cardBottomMax = H - 52 * u;
-  const headerH = dateLabel ? 30 * u : 0;
-  const radius = 26 * u;
-  const rowCount = Math.max(1, items.length);
-  const availableH = Math.max(rowHNatural, cardBottomMax - cardTop - pad * 2 - headerH);
-  const naturalRowsH = rowCount * rowHNatural;
-  const rowScale = naturalRowsH > availableH ? Math.max(0.68, availableH / naturalRowsH) : 1;
-  const rowH = rowHNatural * rowScale;
-  const cardH = pad * 2 + headerH + rowCount * rowH;
-  const fontPx = Math.round(17 * u * rowScale);
+  const L = layoutWallpaper(W, H, items, { header: !!dateLabel });
+  const { u, cardX, cardW, cardTop, cardH, radius, pad, itemFontPx: fontPx, iconPx: iconSize } = L;
   const timeColW = fontPx * 4.6; // ≈ width of "12:30 PM" at weight 800
   const iconX = cardX + pad;
-  const iconSize = 22 * u * rowScale;
-  const timeRight = iconX + iconSize + 16 * u + timeColW;
-  const titleX = timeRight + 16 * u;
+  const timeRight = iconX + iconSize + 14 * u + timeColW;
+  const titleX = timeRight + 14 * u;
   const titleMax = cardX + cardW - pad - titleX;
-  const rowsTop = cardTop + pad + headerH;
   const maxChars = Math.max(4, Math.floor(titleMax / (fontPx * 0.56)));
   const fontFamily = 'Avenir Next';
+  const itemCount = items.length;
 
   return (
     <Svg ref={svgRef} width={(W / H) * displayHeight} height={displayHeight} viewBox={`0 0 ${W} ${H}`}>
@@ -124,63 +110,68 @@ function WallpaperSvg({
       <Rect x={0} y={0} width={W} height={H} fill="url(#glow)" />
       <Rect x={0} y={0} width={W} height={H} fill="url(#vign)" />
 
-      {/* Glass card — top ~30% stays clear for the lock-screen clock. */}
+      {/* Glass card, in the band the lock screen leaves free (lib/wallpaperLayout). */}
       <Rect x={cardX} y={cardTop} width={cardW} height={cardH} rx={radius} fill="rgba(10, 18, 16, 0.35)" stroke="rgba(255,255,255,0.28)" strokeWidth={1.5 * u} />
       <Rect x={cardX + radius / 2} y={cardTop} width={cardW - radius} height={3 * u} fill="url(#edge)" />
 
-      {dateLabel ? (
-        <SvgText x={cardX + pad} y={cardTop + pad + 6 * u} fill="rgba(255,255,255,0.6)" fontSize={Math.round(11 * u)} fontWeight="800" fontFamily={fontFamily} alignmentBaseline="middle">
-          {dateLabel.toUpperCase()}
-        </SvgText>
+      {L.header && dateLabel ? (
+        <G>
+          <SvgText x={cardX + pad} y={L.header.top + L.header.height / 2 - 4 * u} fill="rgba(255,255,255,0.8)" fontSize={L.headerFontPx} fontWeight="800" fontFamily={fontFamily} alignmentBaseline="middle">
+            {dateLabel}
+          </SvgText>
+          {itemCount > 0 && (
+            <SvgText x={cardX + cardW - pad} y={L.header.top + L.header.height / 2 - 4 * u} fill="rgba(255,255,255,0.5)" fontSize={L.headerFontPx} fontWeight="700" fontFamily={fontFamily} textAnchor="end" alignmentBaseline="middle">
+              {`${itemCount} planned`}
+            </SvgText>
+          )}
+        </G>
       ) : null}
 
-      {items.length === 0 ? (
-        <SvgText
-          x={cardX + cardW / 2}
-          y={rowsTop + rowH / 2}
-          fill="rgba(255,255,255,0.85)"
-          fontSize={fontPx}
-          fontWeight="700"
-          fontFamily={fontFamily}
-          textAnchor="middle"
-          alignmentBaseline="middle"
-        >
-          Nothing scheduled — enjoy the day
-        </SvgText>
-      ) : (
-        items.map((item, i) => {
-          const cy = rowsTop + i * rowH + rowH / 2;
-          const Glyph = iconFor(item.iconName);
-          const title = item.title.length > maxChars ? `${item.title.slice(0, maxChars - 1).trimEnd()}…` : item.title;
-          const titleW = Math.min(titleMax, title.length * fontPx * 0.56);
+      {L.rows.map((row, i) => {
+        const cy = row.top + row.height / 2;
+        if (row.kind === 'empty') {
           return (
-            <G key={item.id} opacity={item.done ? 0.5 : 1}>
-              <G x={iconX} y={cy - iconSize / 2}>
-                <Glyph size={iconSize} strokeWidth={2} color="#FFFFFF" />
-              </G>
-              <SvgText x={timeRight} y={cy} fill="#FFFFFF" fontSize={fontPx} fontWeight="800" fontFamily={fontFamily} textAnchor="end" alignmentBaseline="middle">
-                {item.time}
-              </SvgText>
-              <SvgText x={titleX} y={cy} fill="#FFFFFF" fontSize={fontPx} fontWeight="700" fontFamily={fontFamily} alignmentBaseline="middle">
-                {title}
-              </SvgText>
-              {item.done && <Line x1={titleX} y1={cy} x2={titleX + titleW} y2={cy} stroke="rgba(255,255,255,0.8)" strokeWidth={1.5 * u} />}
-            </G>
+            <SvgText key="empty" x={cardX + cardW / 2} y={cy} fill="rgba(255,255,255,0.85)" fontSize={fontPx} fontWeight="700" fontFamily={fontFamily} textAnchor="middle" alignmentBaseline="middle">
+              Nothing scheduled — enjoy the day
+            </SvgText>
           );
-        })
-      )}
+        }
+        if (row.kind === 'group') {
+          return (
+            <SvgText key={`g${i}`} x={cardX + pad} y={cy + 2 * u} fill="rgba(255,255,255,0.55)" fontSize={L.groupFontPx} fontWeight="700" fontFamily={fontFamily} alignmentBaseline="middle">
+              {row.label}
+            </SvgText>
+          );
+        }
+        if (row.kind === 'more') {
+          return (
+            <SvgText key="more" x={titleX} y={cy} fill="rgba(255,255,255,0.6)" fontSize={Math.round(fontPx * 0.88)} fontWeight="700" fontFamily={fontFamily} alignmentBaseline="middle">
+              {`+${row.count} more`}
+            </SvgText>
+          );
+        }
+        const item = row.item;
+        const Glyph = iconFor(item.iconName);
+        const title = item.title.length > maxChars ? `${item.title.slice(0, maxChars - 1).trimEnd()}…` : item.title;
+        const titleW = Math.min(titleMax, title.length * fontPx * 0.56);
+        return (
+          <G key={item.id} opacity={item.done ? 0.5 : 1}>
+            <G x={iconX} y={cy - iconSize / 2}>
+              <Glyph size={iconSize} strokeWidth={2} color="#FFFFFF" />
+            </G>
+            <SvgText x={timeRight} y={cy} fill="#FFFFFF" fontSize={fontPx} fontWeight="800" fontFamily={fontFamily} textAnchor="end" alignmentBaseline="middle">
+              {item.time}
+            </SvgText>
+            <SvgText x={titleX} y={cy} fill="#FFFFFF" fontSize={fontPx} fontWeight="700" fontFamily={fontFamily} alignmentBaseline="middle">
+              {title}
+            </SvgText>
+            {item.done && <Line x1={titleX} y1={cy} x2={titleX + titleW} y2={cy} stroke="rgba(255,255,255,0.8)" strokeWidth={1.5 * u} />}
+          </G>
+        );
+      })}
 
       {/* Quiet wordmark under the card. */}
-      <SvgText
-        x={W / 2}
-        y={Math.min(cardTop + cardH + 26 * u, H - 22 * u)}
-        fill="rgba(255,255,255,0.35)"
-        fontSize={Math.round(12 * u)}
-        fontWeight="800"
-        fontFamily={fontFamily}
-        textAnchor="middle"
-        alignmentBaseline="middle"
-      >
+      <SvgText x={W / 2} y={L.wordmarkY} fill="rgba(255,255,255,0.35)" fontSize={Math.round(12 * u)} fontWeight="800" fontFamily={fontFamily} textAnchor="middle" alignmentBaseline="middle">
         planr.
       </SvgText>
     </Svg>
@@ -262,7 +253,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
   }
 
   const { width, height } = wallpaperSize();
-  const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+  const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
   const previewHeight = Math.round(Dimensions.get('window').height * 0.44);
 
   function handleSave() {
