@@ -1,4 +1,5 @@
 import Foundation
+import React
 import WidgetKit
 
 /// Hands the widget what to draw. The app works out the snapshot in
@@ -10,6 +11,9 @@ import WidgetKit
 final class PlanRWidgetBridge: NSObject {
   static let appGroup = "group.com.amritansh.planr"
   static let snapshotKey = "widgetSnapshot"
+  /// Done taps the widget queued (JSON array of { taskId, dateISO, slotIndex }).
+  /// Keep in step with PlanRWidget/CompleteTaskIntent.swift.
+  static let pendingKey = "widgetPendingDone"
 
   @objc static func requiresMainQueueSetup() -> Bool { false }
 
@@ -18,9 +22,21 @@ final class PlanRWidgetBridge: NSObject {
     WidgetCenter.shared.reloadAllTimelines()
   }
 
-  /// Signing out: the widget stops showing the previous account's tasks.
+  /// Hands the app the widget's queued Done taps and empties the queue, so
+  /// each tap is applied once. Resolves null when there are none.
+  @objc func takePendingCompletions(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+    let defaults = UserDefaults(suiteName: Self.appGroup)
+    let json = defaults?.string(forKey: Self.pendingKey)
+    defaults?.removeObject(forKey: Self.pendingKey)
+    resolve(json)
+  }
+
+  /// Signing out: the widget stops showing the previous account's tasks, and
+  /// taps queued for that account are dropped.
   @objc func clear() {
-    UserDefaults(suiteName: Self.appGroup)?.removeObject(forKey: Self.snapshotKey)
+    let defaults = UserDefaults(suiteName: Self.appGroup)
+    defaults?.removeObject(forKey: Self.snapshotKey)
+    defaults?.removeObject(forKey: Self.pendingKey)
     WidgetCenter.shared.reloadAllTimelines()
   }
 }

@@ -18,7 +18,8 @@ import type { DayKey, Plan, Schedule, Task } from "./scheduleTypes";
 import { addDaysToISO } from "./dateUtils";
 import { parseTimeToMinutes } from "./timeUtils";
 import { getSlots } from "./taskMutations";
-import { getTaskSubtaskSummary, isTaskResolved } from "./taskCompletion";
+import { categoryHex } from "./colorSystem";
+import { getTaskSubtaskSummary, isTaskCompleted, isTaskResolved } from "./taskCompletion";
 import { selectTodayTasks } from "./todayTasks";
 import { calculateExecutionStreak } from "./consistency/calculateExecutionStreak";
 
@@ -26,6 +27,9 @@ export const WIDGET_SNAPSHOT_VERSION = 1;
 
 /** Next up plus the ones after it: all a medium widget has room for. */
 export const WIDGET_MAX_ITEMS = 4;
+
+/** How much of the day the mini timeline gets; the widget windows it. */
+export const WIDGET_MAX_AGENDA = 12;
 
 export interface WidgetItem {
   id: string;
@@ -38,6 +42,19 @@ export interface WidgetItem {
   endMinutes?: number;
   /** The category's accent token ("emerald"), when the task has one. */
   accent?: string;
+  /** The category's colour as the app draws it (colorSystem categoryHex). */
+  accentHex?: string;
+  /** The category's icon key (SectionIcons registry: "run", "code", …). */
+  icon?: string;
+  /** For a task split into blocks: which block this is, so the widget's
+   *  Done ticks that block, not the whole task. */
+  slotIndex?: number;
+}
+
+/** One stop on the medium widget's mini timeline: every task of the day,
+ *  done or not, so the widget reads like the Today tab in miniature. */
+export interface WidgetAgendaItem extends WidgetItem {
+  status: "open" | "done" | "missed";
 }
 
 export interface WidgetDay {
@@ -47,6 +64,9 @@ export interface WidgetDay {
   total: number;
   /** Open tasks in Today's order; the first is Next up. */
   items: WidgetItem[];
+  /** The whole day in time order (open, done and missed), for the mini
+   *  timeline. Absent on an empty day. Older widgets ignore it. */
+  agenda?: WidgetAgendaItem[];
 }
 
 export interface WidgetSnapshot {
@@ -64,16 +84,15 @@ function dayKeyForISO(iso: string): DayKey {
   return JS_DAY_KEYS[new Date(`${iso}T00:00:00`).getDay()];
 }
 
-/** The slot still open: a multi-slot task's first uncompleted one. */
-function openSlot(task: Task): { startTime: string; endTime: string } {
+/** The rows a task makes: one per block for a task split into blocks (as
+ *  the Today tab draws it), else one. `index` is set only when split. */
+function slotRows(task: Task): { startTime: string; endTime: string; index?: number }[] {
   const slots = getSlots(task);
-  if (slots.length <= 1) return { startTime: task.startTime, endTime: task.endTime };
-  const completed = new Set(task.completedSlotIndices ?? []);
-  return slots.find((_, i) => !completed.has(i)) ?? slots[0];
+  if (slots.length <= 1) return [{ startTime: task.startTime, endTime: task.endTime }];
+  return slots.map((slot, index) => ({ ...slot, index }));
 }
 
-function toItem(task: Task, plan: Plan | null, dateISO: string, schedule: Schedule): WidgetItem {
-  const slot = openSlot(task);
+function toItem(task: Task, plan: Plan | null, dateISO: string, schedule: Schedule, slot: { startTime: string; endTime: string; index?: number }): WidgetItem {
   const start = parseTimeToMinutes(slot.startTime);
   const end = parseTimeToMinutes(slot.endTime);
   const category = task.categoryId ? schedule.categories.find((c) => c.id === task.categoryId) : undefined;
@@ -84,7 +103,8 @@ function toItem(task: Task, plan: Plan | null, dateISO: string, schedule: Schedu
     ...(plan ? { planTitle: plan.title } : {}),
     ...(start !== null ? { startMinutes: start } : {}),
     ...(start !== null && end !== null ? { endMinutes: end } : {}),
-    ...(category ? { accent: category.color } : {}),
+    ...(category ? { accent: category.color, accentHex: categoryHex(category.color), icon: category.icon } : {}),
+    ...(slot.index !== undefined ? { slotIndex: slot.index } : {}),
   };
 }
 
@@ -95,15 +115,36 @@ export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay 
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
   const planFor = (task: Task) => (task.planId ? plansById.get(task.planId) ?? null : null);
   // Missed counts as resolved: it belongs to Needs attention, not to "next".
-  const open = tasks.filter((task) => !isTaskResolved(task, getTaskSubtaskSummary(task, planFor(task)).totalCount));
-  if (open.length === 0) return { dateISO, state: "day-done", done, total, items: [] };
+  const resolved = (task: Task) => isTaskResolved(task, getTaskSubtaskSummary(task, planFor(task)).totalCount);
+  const completed = (task: Task) => isTaskCompleted(task, getTaskSubtaskSummary(task, planFor(task)).totalCount);
+
+  // Every block of every task, in time order: a split task's blocks each get
+  // a row, so ticking the morning block leaves the afternoon one next.
+  const rows = tasks
+    .flatMap((task) => slotRows(task).map((slot) => ({ task, slot })))
+    .sort((a, b) => (parseTimeToMinutes(a.slot.startTime) ?? 24 * 60) - (parseTimeToMinutes(b.slot.startTime) ?? 24 * 60));
+  const statusOf = ({ task, slot }: (typeof rows)[number]): WidgetAgendaItem["status"] => {
+    if (slot.index !== undefined) {
+      if ((task.completedSlotIndices ?? []).includes(slot.index)) return "done";
+      if ((task.missedSlotIndices ?? []).includes(slot.index)) return "missed";
+    }
+    return task.missed ? "missed" : completed(task) ? "done" : "open";
+  };
+
+  const agenda = rows.slice(0, WIDGET_MAX_AGENDA).map((row): WidgetAgendaItem => ({
+    ...toItem(row.task, planFor(row.task), dateISO, schedule, row.slot),
+    status: statusOf(row),
+  }));
+  const open = rows.filter((row) => !resolved(row.task) && statusOf(row) === "open");
+  if (open.length === 0) return { dateISO, state: "day-done", done, total, items: [], agenda };
 
   return {
     dateISO,
     state: "task",
     done,
     total,
-    items: open.slice(0, WIDGET_MAX_ITEMS).map((task) => toItem(task, planFor(task), dateISO, schedule)),
+    items: open.slice(0, WIDGET_MAX_ITEMS).map((row) => toItem(row.task, planFor(row.task), dateISO, schedule, row.slot)),
+    agenda,
   };
 }
 
