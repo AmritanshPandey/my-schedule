@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, PixelRatio, Platform, Pressable, ScrollView, Share, View } from 'react-native';
-import Svg, { Defs, G, Line, LinearGradient, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { IconCheck, IconRepeat, IconStar } from '@tabler/icons-react-native';
+import { Dimensions, Image, PixelRatio, Platform, Pressable, ScrollView, Share, View } from 'react-native';
+import Svg, { Defs, G, Image as SvgImage, Line, LinearGradient, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import { IconCheck, IconPhoto, IconRepeat, IconStar } from '@tabler/icons-react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import type { DayKey, Schedule } from '@planr/core/lib/scheduleTypes';
 import { isTaskScheduledOn, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { ritualScheduledOnDate } from '@planr/core/lib/ritualRecurrence';
@@ -62,6 +63,7 @@ function WallpaperSvg({
   height: H,
   items,
   bgId,
+  photoUri,
   dateLabel,
   svgRef,
   displayHeight,
@@ -70,6 +72,8 @@ function WallpaperSvg({
   height: number;
   items: WallpaperItem[];
   bgId: string;
+  /** Data URI of the user's own photo; drawn when bgId is 'photo'. */
+  photoUri?: string | null;
   dateLabel: string;
   svgRef?: React.Ref<Svg>;
   displayHeight: number;
@@ -85,6 +89,8 @@ function WallpaperSvg({
   const maxChars = Math.max(4, Math.floor(titleMax / (fontPx * 0.56)));
   const fontFamily = 'Avenir Next';
   const itemCount = items.length;
+  // No backdrop blur in SVG, so a busy or bright photo gets a darker card to keep the small labels readable.
+  const isPhoto = bgId === 'photo' && !!photoUri;
 
   return (
     <Svg ref={svgRef} width={(W / H) * displayHeight} height={displayHeight} viewBox={`0 0 ${W} ${H}`}>
@@ -106,12 +112,19 @@ function WallpaperSvg({
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
         </LinearGradient>
       </Defs>
-      <Rect x={0} y={0} width={W} height={H} fill="url(#bg)" />
-      <Rect x={0} y={0} width={W} height={H} fill="url(#glow)" />
+      {isPhoto ? (
+        // Cover-fit, like the web's drawBackground: fill the frame, crop the overflow.
+        <SvgImage x={0} y={0} width={W} height={H} href={{ uri: photoUri }} preserveAspectRatio="xMidYMid slice" />
+      ) : (
+        <G>
+          <Rect x={0} y={0} width={W} height={H} fill="url(#bg)" />
+          <Rect x={0} y={0} width={W} height={H} fill="url(#glow)" />
+        </G>
+      )}
       <Rect x={0} y={0} width={W} height={H} fill="url(#vign)" />
 
       {/* Glass card, in the band the lock screen leaves free (lib/wallpaperLayout). */}
-      <Rect x={cardX} y={cardTop} width={cardW} height={cardH} rx={radius} fill="rgba(10, 18, 16, 0.35)" stroke="rgba(255,255,255,0.28)" strokeWidth={1.5 * u} />
+      <Rect x={cardX} y={cardTop} width={cardW} height={cardH} rx={radius} fill={isPhoto ? 'rgba(10, 18, 16, 0.55)' : 'rgba(10, 18, 16, 0.35)'} stroke="rgba(255,255,255,0.28)" strokeWidth={1.5 * u} />
       <Rect x={cardX + radius / 2} y={cardTop} width={cardW - radius} height={3 * u} fill="url(#edge)" />
 
       {L.header && dateLabel ? (
@@ -189,8 +202,8 @@ interface DayWallpaperSheetProps {
  * Native port of components/DayWallpaperSheet.tsx — a lock-screen wallpaper
  * of today's schedule: preview, choose which items appear, pick a
  * background, and save it through the share sheet ("Save Image"), then set it
- * as the Lock Screen from Photos. (The web's "your own photo" background
- * needs an image-picker module the native build doesn't include.)
+ * as the Lock Screen from Photos. The photo button picks one of the user's
+ * own photos (the system picker, so no photo-library permission is needed).
  */
 export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }: DayWallpaperSheetProps) {
   const svgRef = useRef<Svg>(null);
@@ -198,6 +211,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const todayISO = localISODate(new Date());
 
@@ -256,6 +270,26 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
   const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
   const previewHeight = Math.round(Dimensions.get('window').height * 0.44);
 
+  function handlePickPhoto() {
+    haptic('light');
+    launchImageLibrary(
+      // Downscaled to the wallpaper size: the photo is embedded in the SVG as
+      // base64, so a full-resolution original would only slow the preview.
+      { mediaType: 'photo', includeBase64: true, maxWidth: width, maxHeight: height, quality: 0.9, selectionLimit: 1 },
+      (res) => {
+        if (res.didCancel) return;
+        const asset = res.assets?.[0];
+        if (res.errorCode || !asset?.base64) {
+          setFeedback("Couldn't open that photo — try another.");
+          return;
+        }
+        setPhotoUri(`data:${asset.type ?? 'image/jpeg'};base64,${asset.base64}`);
+        setBgId('photo');
+        setFeedback(null);
+      },
+    );
+  }
+
   function handleSave() {
     const svg = svgRef.current as unknown as { toDataURL?: (cb: (base64: string) => void, options?: { width: number; height: number }) => void } | null;
     if (!svg?.toDataURL) return;
@@ -307,7 +341,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
             className="overflow-hidden rounded-2xl border border-neutral-200/70 dark:border-white/[0.10]"
             style={{ shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}
           >
-            <WallpaperSvg svgRef={svgRef} width={width} height={height} items={items} bgId={bgId} dateLabel={dateLabel} displayHeight={previewHeight} />
+            <WallpaperSvg svgRef={svgRef} width={width} height={height} items={items} bgId={bgId} photoUri={photoUri} dateLabel={dateLabel} displayHeight={previewHeight} />
           </View>
         </View>
 
@@ -388,6 +422,30 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
               style={{ backgroundColor: g.from }}
             />
           ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={photoUri ? 'Choose a different photo' : 'Use your own photo'}
+            accessibilityState={{ selected: bgId === 'photo' }}
+            hitSlop={4}
+            onPress={() => {
+              // Already chosen: first tap brings it back, a second picks a new one.
+              if (photoUri && bgId !== 'photo') {
+                haptic('light');
+                setBgId('photo');
+              } else {
+                handlePickPhoto();
+              }
+            }}
+            className={`h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 bg-neutral-100 dark:bg-white/[0.08] ${
+              bgId === 'photo' ? 'border-neutral-900 dark:border-white' : 'border-neutral-200/80 dark:border-white/[0.12]'
+            }`}
+          >
+            {photoUri ? (
+              <Image source={{ uri: photoUri }} style={{ width: '100%', height: '100%' }} />
+            ) : (
+              <Icon icon={IconPhoto} size={17} strokeWidth={2} className="text-neutral-500 dark:text-neutral-300" />
+            )}
+          </Pressable>
         </View>
 
         <Text className="mt-3 text-center text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
