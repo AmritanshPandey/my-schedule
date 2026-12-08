@@ -482,7 +482,7 @@ export default function IOSScheduleApp() {
   // to back up, and it sat between a new user and their first step.
   const hasAnyTask = DAYS.some((day) => (schedule.activities[day] ?? []).length > 0);
   useReminders(schedule, ready);
-  useWidgetSnapshot(schedule, ready);
+  useWidgetSnapshot(schedule, ready, setSchedule);
   // Completing a Finance task logs its amount to the chosen tracker.
   useFinanceLogging(schedule, setSchedule, ready);
   // The calendar date drives the rollover (not just the weekday, so a week

@@ -66,9 +66,10 @@ extension WidgetDay {
     done: 2,
     total: 5,
     items: [
-      WidgetItem(id: "1", dateISO: "", title: "Strength workout", planTitle: "Get lean", startMinutes: 7 * 60, endMinutes: 8 * 60, accent: "orange"),
-      WidgetItem(id: "2", dateISO: "", title: "Deep work: portfolio", planTitle: "Portfolio", startMinutes: 10 * 60, endMinutes: 12 * 60, accent: "blue"),
-      WidgetItem(id: "3", dateISO: "", title: "Evening walk", planTitle: "Get lean", startMinutes: 19 * 60, endMinutes: 19 * 60 + 45, accent: "lime"),
-    ]
+      WidgetItem(id: "1", dateISO: "", title: "Strength workout", planTitle: "Get lean", startMinutes: 7 * 60, endMinutes: 8 * 60, accent: "orange", accentHex: "#F97316", icon: "barbell", slotIndex: nil),
+      WidgetItem(id: "2", dateISO: "", title: "Deep work: portfolio", planTitle: "Portfolio", startMinutes: 10 * 60, endMinutes: 12 * 60, accent: "blue", accentHex: "#3B82F6", icon: "code", slotIndex: nil),
+      WidgetItem(id: "3", dateISO: "", title: "Evening walk", planTitle: "Get lean", startMinutes: 19 * 60, endMinutes: 19 * 60 + 45, accent: "lime", accentHex: "#84CC16", icon: "leaf", slotIndex: nil),
+    ],
+    agenda: nil
   )
 }
