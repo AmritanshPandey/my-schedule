@@ -2067,6 +2067,7 @@ export default function IOSScheduleApp() {
         <ErrorBoundary section name="Tracking">
           <TourTarget id="tracking-view">
             <TrackingView
+              schedule={schedule}
               milestones={schedule.milestones}
               trackers={schedule.progressTrackers}
               metricEntries={schedule.metricEntries}

@@ -1,8 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { IconChartLine, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
-import type { MetricEntry, Milestone, Plan, ProgressTracker, TrackerCadence } from "@/lib/useScheduleDB";
+import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
+import type { MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from "@/lib/useScheduleDB";
+import { categorySummaries, formatDelta, type CategorySummary } from "@/lib/categoryAnalysis";
+import { accentStyles } from "@/lib/colorSystem";
+import { iconGlyph } from "@/components/SectionIcons";
+import CategoryAnalysisView from "@/components/tracking/CategoryAnalysisView";
 import type { MilestoneState } from "@/lib/milestoneHealth";
 import { paceNarrative } from "@/lib/paceModel";
 import { buildTrackerStat, groupTrackerStatsByPlan, trackerRampTone, type TrackerStat } from "@/lib/trackerStats";
@@ -64,6 +68,58 @@ export interface TrackingViewProps {
    */
   milestones?: readonly Milestone[];
   /** Link/unlink a tracker to a milestone from its card. Absent = read-only. */
+  /** The whole schedule, for the per-category analysis. Absent = that section is left out. */
+  schedule?: Schedule;
+}
+
+const KIND_LABEL: Record<CategorySummary["kind"], string> = { strength: "Weights", cardio: "Cardio", general: "Consistency" };
+
+/** One row per category: its headline number over the last four weeks; opens the analysis. */
+function CategoryRows({ rows, onOpen }: { rows: readonly CategorySummary[]; onOpen: (id: string) => void }) {
+  return (
+    <section aria-labelledby="tracking-categories-title">
+      <h2 id="tracking-categories-title" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+        By category
+      </h2>
+      <ul className={`${CARD} divide-y divide-neutral-100 px-2 dark:divide-white/[0.06]`}>
+        {rows.map((row) => {
+          const Icon = iconGlyph(row.category.icon);
+          const accent = accentStyles(row.category.color);
+          const delta = formatDelta(row.delta, row.kind === "general");
+          return (
+            <li key={row.category.id}>
+              <button
+                type="button"
+                onClick={() => { haptic("light"); onOpen(row.category.id); }}
+                className="flex min-h-[56px] w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
+              >
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${accent.tint} ${accent.icon}`}>
+                  <Icon size={17} strokeWidth={2} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-bold text-neutral-900 dark:text-white">{row.category.title}</span>
+                  <span className="block truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                    {KIND_LABEL[row.kind]} · {row.empty ? "Nothing logged yet" : row.label}
+                  </span>
+                </span>
+                {!row.empty && (
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[15px] font-extrabold tabular-nums text-neutral-950 dark:text-white">{row.headline}</span>
+                    {delta && (
+                      <span className={`block text-[12px] font-bold tabular-nums ${(row.delta ?? 0) > 0 ? "text-green-700 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+                        {delta}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <IconChevronRight size={18} strokeWidth={2} className="shrink-0 text-neutral-400" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** "1.5" not "1.50", "500" not "500.0" — values are user-typed, not currency. */
@@ -434,8 +490,11 @@ export default function TrackingView({
   onNavigateToPlans,
   phoneShell = false,
   milestones,
+  schedule,
 }: TrackingViewProps) {
   const today = todayISO();
+  const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const categoryRows = useMemo(() => (schedule ? categorySummaries(schedule) : []), [schedule]);
   const plansById = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
 
   const plannedByTracker = useMemo(() => {
@@ -474,6 +533,16 @@ export default function TrackingView({
     [trackers, checkIns],
   );
 
+  if (schedule && openCategoryId && schedule.categories.some((c) => c.id === openCategoryId)) {
+    return (
+      <div className={`px-4 lg:pb-10 lg:pt-6 ${phoneShell ? "pb-8 pt-2" : "py-6"}`}>
+        <div className="mx-auto w-full max-w-[900px]">
+          <CategoryAnalysisView schedule={schedule} categoryId={openCategoryId} onBack={() => setOpenCategoryId(null)} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`px-4 lg:pb-10 lg:pt-6 ${phoneShell ? "pb-8 pt-2" : "py-6"}`}>
       <div className="mx-auto w-full max-w-[1500px]">
@@ -492,8 +561,14 @@ export default function TrackingView({
           />
         )}
 
+        {categoryRows.length > 0 && (
+          <div className={trackers.length > 0 ? "mb-6" : ""}>
+            <CategoryRows rows={categoryRows} onOpen={setOpenCategoryId} />
+          </div>
+        )}
+
         {trackers.length === 0 ? (
-          <EmptyState
+          categoryRows.length > 0 ? null : <EmptyState
             icon={IconChartLine}
             title="Nothing to track yet"
             description="Add a progress tracker to any plan, like weight, distance or a score. It shows up here when a check-in is due."

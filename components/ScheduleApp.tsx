@@ -4760,6 +4760,7 @@ export default function ScheduleApp() {
           >
             <ErrorBoundary section name="Tracking">
             <TrackingView
+              schedule={schedule}
               milestones={schedule.milestones}
               trackers={schedule.progressTrackers}
               metricEntries={schedule.metricEntries}
