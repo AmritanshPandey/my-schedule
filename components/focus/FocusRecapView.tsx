@@ -1,8 +1,8 @@
 "use client";
 
-import { IconCheck } from "@tabler/icons-react";
+import { IconCheck, IconTrophy } from "@tabler/icons-react";
 import Button from "@/components/ui/Button";
-import { formatClock, type FocusRecap } from "@/lib/focusSession";
+import { formatClock, formatVolume, type FocusRecap } from "@/lib/focusSession";
 
 /** "+2.5 kg" against last time; nothing when there's no last time or no change. */
 export function weightChange(topWeight: number | null, prevTopWeight: number | null, unit: string): string | null {
@@ -43,6 +43,7 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
             <p className="mt-1 text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
               {formatClock(recap.totalMs)}
               {recap.stepsTotal > 0 ? ` · ${recap.stepsDone} of ${recap.stepsTotal} steps` : ""}
+              {recap.volume > 0 ? ` · ${formatVolume(recap.volume, recap.weightUnit)}` : ""}
             </p>
           </div>
 
@@ -51,8 +52,16 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
               {recap.lifts.map((lift) => {
                 const change = weightChange(lift.topWeight, lift.prevTopWeight, lift.weightUnit);
                 return (
-                  <li key={lift.subtaskId} className="flex items-baseline gap-3 px-4 py-3">
-                    <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</span>
+                  <li key={lift.subtaskId} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="min-w-0 truncate text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</span>
+                      {lift.record && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-200">
+                          <IconTrophy size={12} strokeWidth={2.4} aria-hidden="true" />
+                          PR<span className="sr-only"> (personal record)</span>
+                        </span>
+                      )}
+                    </span>
                     <span className="shrink-0 text-[15px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
                       {lift.sets} {lift.sets === 1 ? "set" : "sets"}
                       {lift.topWeight != null ? ` · ${lift.topWeight} ${lift.weightUnit}` : lift.reps > 0 ? ` · ${lift.reps} reps` : ""}

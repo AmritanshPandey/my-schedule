@@ -1,7 +1,7 @@
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconCheck } from '@tabler/icons-react-native';
-import { formatClock, type FocusRecap } from '@planr/core/lib/focusSession';
+import { IconCheck, IconTrophy } from '@tabler/icons-react-native';
+import { formatClock, formatVolume, type FocusRecap } from '@planr/core/lib/focusSession';
 import Button from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -35,6 +35,7 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
           <Text className="mt-1 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
             {formatClock(recap.totalMs)}
             {recap.stepsTotal > 0 ? ` · ${recap.stepsDone} of ${recap.stepsTotal} steps` : ''}
+            {recap.volume > 0 ? ` · ${formatVolume(recap.volume, recap.weightUnit)}` : ''}
           </Text>
         </View>
         {recap.lifts.length > 0 ? (
@@ -42,8 +43,20 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
             {recap.lifts.map((lift, i) => {
               const change = weightChange(lift.topWeight, lift.prevTopWeight, lift.weightUnit);
               return (
-                <View key={lift.subtaskId} className={`flex-row items-baseline gap-3 px-4 py-3 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}>
-                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
+                <View key={lift.subtaskId} className={`flex-row items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}>
+                  <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                    <Text numberOfLines={1} className="min-w-0 shrink text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
+                    {lift.record ? (
+                      <View
+                        accessible
+                        accessibilityLabel="Personal record"
+                        className="flex-row items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-400/15"
+                      >
+                        <Icon icon={IconTrophy} size={12} strokeWidth={2.4} className="text-amber-700 dark:text-amber-300" />
+                        <Text className="text-[11px] font-bold text-amber-800 dark:text-amber-200">PR</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300" style={{ fontVariant: ['tabular-nums'] }}>
                     {lift.sets} {lift.sets === 1 ? 'set' : 'sets'}
                     {lift.topWeight != null ? ` · ${lift.topWeight} ${lift.weightUnit}` : lift.reps > 0 ? ` · ${lift.reps} reps` : ''}

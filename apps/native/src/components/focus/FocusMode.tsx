@@ -9,6 +9,8 @@ import {
   currentStepId,
   focusRecap,
   formatClock,
+  formatVolume,
+  workoutTotals,
   restRemainingSeconds,
   stepCountdown,
   stepElapsedMs,
@@ -19,7 +21,7 @@ import {
   type FocusState,
 } from '@planr/core/lib/focusSession';
 import { previousSetLog, setLogFor, startingSets } from '@planr/core/lib/setLogs';
-import { isRoundsStep } from '@planr/core/lib/taskFields';
+import { isRoundsStep, showsStrengthFields } from '@planr/core/lib/taskFields';
 import { formatStrengthTargets, hasStrengthTargets } from '@planr/core/lib/subtaskTargets';
 import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { haptic } from '../../lib/haptics';
@@ -97,6 +99,23 @@ export default function FocusMode({
   const undone = focus.stepIds.filter((id) => !focus.doneStepIds.includes(id));
   const isFinalStep = total === 0 || (undone.length === 1 && undone[0] === stepId) || everyDone;
 
+  // A strength workout is laid out like a gym logger: live volume and sets
+  // up top, no big step clock, rest as a bar over the controls.
+  const workout = showsStrengthFields(category) && total > 0;
+  const totals = workout ? workoutTotals({ taskId: task.id, dateISO: focus.dateISO, items, setLogs, valuesFor, category }) : null;
+  // How long the current rest was when it started (plus any ±15s), for the bar.
+  const [restTotal, setRestTotal] = useState(0);
+  // The ticking clock lags the tap that started the rest by up to a second: never show more than was set.
+  const restShown = restTotal > 0 ? Math.min(restLeft, restTotal) : restLeft;
+  function startRest(seconds: number) {
+    setRestTotal(seconds);
+    dispatch({ type: 'startRest', seconds, now: Date.now() });
+  }
+  function adjustRest(seconds: number) {
+    setRestTotal((t) => Math.max(0, t + seconds));
+    dispatch({ type: 'adjustRest', seconds, now: Date.now() });
+  }
+
   const lastRest = useRef(restLeft);
   useEffect(() => {
     if (resting && running && restLeft === 0 && lastRest.current > 0) {
@@ -159,11 +178,36 @@ export default function FocusMode({
             {task.title}
           </Text>
           <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
-            {total > 0 ? `Step ${focus.stepIndex + 1} of ${total} · ${focus.doneStepIds.length} done` : 'Focus'} · {formatClock(totalElapsedMs(focus, now))}
+            {workout
+              ? `Exercise ${focus.stepIndex + 1} of ${total}`
+              : `${total > 0 ? `Step ${focus.stepIndex + 1} of ${total} · ${focus.doneStepIds.length} done` : 'Focus'} · ${formatClock(totalElapsedMs(focus, now))}`}
           </Text>
         </View>
-        <View className="h-11 w-11" />
+        {workout ? (
+          <Button variant="cta" size="sm" onPress={() => { haptic('medium'); finish(); }}>
+            Finish
+          </Button>
+        ) : (
+          <View className="h-11 w-11" />
+        )}
       </View>
+
+      {workout && totals ? (
+        <View className="mx-5 mb-3 flex-row rounded-2xl bg-neutral-100/70 py-3 dark:bg-white/[0.04]" accessibilityLiveRegion="polite">
+          {[
+            { label: 'Duration', value: formatClock(totalElapsedMs(focus, now)) },
+            { label: 'Volume', value: formatVolume(totals.volume, totals.weightUnit) },
+            { label: 'Sets', value: `${totals.setsDone}/${totals.setsTotal}` },
+          ].map((stat, i) => (
+            <View key={stat.label} className={`flex-1 items-center ${i > 0 ? 'border-l border-neutral-200 dark:border-white/[0.08]' : ''}`}>
+              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{stat.label}</Text>
+              <Text className="mt-0.5 text-[17px] font-bold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+                {stat.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {total > 0 && (
         <View className="flex-row gap-1 px-5">
@@ -218,19 +262,20 @@ export default function FocusMode({
           <ProgressionCard suggestion={suggestion} name={item.task} cadence={item.progression.cadence} onDecide={(d) => onDecide(suggestion, d)} />
         ) : null}
 
+        {!workout && (
         <View className="items-center rounded-2xl bg-neutral-100/70 px-5 py-5 dark:bg-white/[0.04]" accessibilityLiveRegion="polite">
           {resting ? (
             <>
               <Text className={label}>Rest</Text>
               <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(restLeft * 1000)}</Text>
               <View className="mt-3 flex-row gap-2">
-                <Button variant="secondary" size="md" accessibilityLabel="15 seconds less rest" onPress={() => dispatch({ type: 'adjustRest', seconds: -15, now: Date.now() })}>
+                <Button variant="secondary" size="md" accessibilityLabel="15 seconds less rest" onPress={() => adjustRest(-15)}>
                   −15s
                 </Button>
                 <Button variant="secondary" size="md" onPress={() => dispatch({ type: 'skipRest' })}>
                   Skip rest
                 </Button>
-                <Button variant="secondary" size="md" accessibilityLabel="15 seconds more rest" onPress={() => dispatch({ type: 'adjustRest', seconds: 15, now: Date.now() })}>
+                <Button variant="secondary" size="md" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)}>
                   +15s
                 </Button>
               </View>
@@ -250,6 +295,7 @@ export default function FocusMode({
             </>
           )}
         </View>
+        )}
 
         {(strength || rounds) && item ? (
           <SetTable
@@ -260,7 +306,7 @@ export default function FocusMode({
             weightUnit={weightUnit}
             showWeight={values.weight != null || sets.some((s) => s.weight != null)}
             onSetDone={() => {
-              if (restSeconds > 0) dispatch({ type: 'startRest', seconds: restSeconds, now: Date.now() });
+              if (restSeconds > 0) startRest(restSeconds);
             }}
           />
         ) : null}
@@ -271,6 +317,35 @@ export default function FocusMode({
           </Text>
         ) : null}
       </ScrollView>
+
+      {workout && resting ? (
+        <View className="border-t border-neutral-200 bg-neutral-50 px-5 pb-2 pt-3 dark:border-white/[0.08] dark:bg-neutral-900" accessibilityLiveRegion="polite">
+          <View className="flex-row items-center gap-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">Rest</Text>
+              <Text className="text-[24px] font-extrabold leading-tight text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatClock(restShown * 1000)}
+              </Text>
+            </View>
+            <Button variant="secondary" size="sm" accessibilityLabel="15 seconds less rest" onPress={() => adjustRest(-15)}>
+              −15
+            </Button>
+            <Button variant="secondary" size="sm" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)}>
+              +15
+            </Button>
+            <Button variant="primary" size="sm" onPress={() => dispatch({ type: 'skipRest' })}>
+              Skip
+            </Button>
+          </View>
+          <View className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10">
+            <View
+              className="h-full rounded-full bg-green-600 dark:bg-green-500"
+              // After a relaunch the rest's start length is gone: count from what's left.
+              style={{ width: `${Math.max(0, Math.min(100, (restShown / Math.max(restTotal, restShown, 1)) * 100))}%` }}
+            />
+          </View>
+        </View>
+      ) : null}
 
       <View
         className="flex-row items-center gap-2.5 border-t border-neutral-200 bg-white px-5 pt-3 dark:border-white/[0.08] dark:bg-neutral-950"
@@ -286,7 +361,9 @@ export default function FocusMode({
         </IconButton>
         <View className="flex-1">
           <Button variant="cta" fullWidth onPress={primary} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}>
-            {everyDone || isFinalStep ? 'Finish' : stepDone ? 'Next' : 'Done · next'}
+            {workout
+              ? everyDone || isFinalStep ? 'Finish workout' : 'Next exercise'
+              : everyDone || isFinalStep ? 'Finish' : stepDone ? 'Next' : 'Done · next'}
           </Button>
         </View>
         {total > 1 && (
