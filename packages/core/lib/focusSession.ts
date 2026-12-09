@@ -10,8 +10,10 @@
  */
 
 import type { ScheduleEntry, TargetValues, WeightUnit } from "./scheduleEntry";
-import type { LoggedSet, SetLog } from "./scheduleTypes";
-import { previousSetLog, setLogFor } from "./setLogs";
+import type { LoggedSet, SetLog, TaskCategory } from "./scheduleTypes";
+import { previousSetLog, setLogFor, startingSets } from "./setLogs";
+import { hasStrengthTargets } from "./subtaskTargets";
+import { isRoundsStep } from "./taskFields";
 import { parseDurationMinutes } from "./timeUtils";
 
 export interface FocusState {
@@ -222,6 +224,10 @@ export interface FocusRecapLift {
   /** The same figures from the last session before today; null when there was none. */
   prevTopWeight: number | null;
   prevReps: number | null;
+  /** Weight × reps over today's working sets. */
+  volume: number;
+  /** Today's top weight beats every earlier session's (and there was one). */
+  record: boolean;
 }
 
 export interface FocusRecap {
@@ -229,6 +235,10 @@ export interface FocusRecap {
   stepsDone: number;
   stepsTotal: number;
   lifts: FocusRecapLift[];
+  /** Weight × reps over every lift's working sets. */
+  volume: number;
+  /** The unit volume is in: the first lift's (a workout logs in one unit). */
+  weightUnit: WeightUnit;
 }
 
 function working(log: SetLog | null): LoggedSet[] {
@@ -237,6 +247,68 @@ function working(log: SetLog | null): LoggedSet[] {
 
 function topWeight(sets: LoggedSet[]): number | null {
   return sets.reduce<number | null>((max, x) => (x.weight != null && (max == null || x.weight > max) ? x.weight : max), null);
+}
+
+/** Weight × reps over the done working sets (warm-ups don't count). */
+export function setVolume(sets: readonly LoggedSet[]): number {
+  return sets.reduce((sum, x) => (x.done && !x.warmup && x.weight != null && x.reps != null ? sum + x.weight * x.reps : sum), 0);
+}
+
+/** The heaviest working set this exercise has ever logged before `beforeISO`. */
+function bestBefore(setLogs: readonly SetLog[] | undefined, taskId: string, subtaskId: string, beforeISO: string): number | null {
+  let best: number | null = null;
+  for (const log of setLogs ?? []) {
+    if (log.taskId !== taskId || log.subtaskId !== subtaskId || log.dateISO >= beforeISO) continue;
+    const top = topWeight(working(log));
+    if (top != null && (best == null || top > best)) best = top;
+  }
+  return best;
+}
+
+export interface WorkoutTotals {
+  /** Weight × reps over every done working set so far today. */
+  volume: number;
+  setsDone: number;
+  /** Every set the strength exercises have today: logged rows, else the planned ones. */
+  setsTotal: number;
+  weightUnit: WeightUnit;
+}
+
+/**
+ * The live figures a workout's header shows: volume and sets, across all of
+ * the task's strength exercises (cardio rounds and timed steps don't count).
+ */
+export function workoutTotals(input: {
+  taskId: string;
+  dateISO: string;
+  items: ScheduleEntry[];
+  setLogs: readonly SetLog[] | undefined;
+  valuesFor: (item: ScheduleEntry) => TargetValues;
+  category: Pick<TaskCategory, "title" | "icon" | "fieldKind"> | null | undefined;
+}): WorkoutTotals {
+  const { taskId, dateISO, items, setLogs, valuesFor, category } = input;
+  let volume = 0;
+  let setsDone = 0;
+  let setsTotal = 0;
+  let weightUnit: WeightUnit | null = null;
+  for (const item of items) {
+    const values = valuesFor(item);
+    const today = setLogFor(setLogs, taskId, item.id, dateISO);
+    if (isRoundsStep(category, values) || !(hasStrengthTargets(values) || today)) continue;
+    const sets = today?.sets ?? startingSets(values, previousSetLog(setLogs, taskId, item.id, dateISO));
+    volume += setVolume(sets);
+    setsDone += sets.filter((x) => x.done).length;
+    setsTotal += sets.length;
+    weightUnit ??= today?.weightUnit ?? values.weightUnit ?? null;
+  }
+  return { volume, setsDone, setsTotal, weightUnit: weightUnit ?? "kg" };
+}
+
+/** "4,250 kg" / "12.5k lb": volume at a glance. */
+export function formatVolume(volume: number, unit: WeightUnit): string {
+  const rounded = Math.round(volume);
+  if (rounded >= 100_000) return `${Math.round(rounded / 1000)}k ${unit}`;
+  return `${rounded.toLocaleString("en-US")} ${unit}`;
 }
 
 /** What the finish screen shows: time, steps, and each exercise logged today against last time. */
@@ -248,16 +320,27 @@ export function focusRecap(input: { state: FocusState; now: number; taskId: stri
     const done = working(today);
     if (!today || done.length === 0) continue;
     const prev = working(previousSetLog(setLogs, taskId, item.id, state.dateISO));
+    const top = topWeight(done);
+    const best = bestBefore(setLogs, taskId, item.id, state.dateISO);
     lifts.push({
       subtaskId: item.id,
       name: item.task,
       sets: done.length,
       reps: done.reduce((n, x) => n + (x.reps ?? 0), 0),
-      topWeight: topWeight(done),
+      topWeight: top,
       weightUnit: today.weightUnit ?? "kg",
       prevTopWeight: prev.length ? topWeight(prev) : null,
       prevReps: prev.length ? prev.reduce((n, x) => n + (x.reps ?? 0), 0) : null,
+      volume: setVolume(done),
+      record: top != null && best != null && top > best,
     });
   }
-  return { totalMs: totalElapsedMs(state, now), stepsDone: state.doneStepIds.length, stepsTotal: state.stepIds.length, lifts };
+  return {
+    totalMs: totalElapsedMs(state, now),
+    stepsDone: state.doneStepIds.length,
+    stepsTotal: state.stepIds.length,
+    lifts,
+    volume: lifts.reduce((sum, lift) => sum + lift.volume, 0),
+    weightUnit: lifts[0]?.weightUnit ?? "kg",
+  };
 }

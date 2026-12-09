@@ -39,7 +39,7 @@ registerHooks({
 const {
   startFocus, focusReducer, stepElapsedMs, totalElapsedMs, restRemainingSeconds, currentStepId, isLastStep,
   allStepsDone, isFocusResumable, formatClock,
-  stepTarget, stepCountdown, discardEdits, migrateDrafts, focusRecap,
+  stepTarget, stepCountdown, discardEdits, migrateDrafts, focusRecap, workoutTotals, formatVolume,
 } = await import("../lib/focusSession.ts");
 
 const T = 1_800_000_000_000;
@@ -201,6 +201,32 @@ test("the recap sums today's working sets and compares with last time", () => {
   assert.equal(recap.stepsDone, 1);
   assert.equal(recap.stepsTotal, 3);
   assert.deepEqual(recap.lifts, [
-    { subtaskId: "a", name: "Bench press", sets: 3, reps: 17, topWeight: 70, weightUnit: "kg", prevTopWeight: 67.5, prevReps: 11 },
+    { subtaskId: "a", name: "Bench press", sets: 3, reps: 17, topWeight: 70, weightUnit: "kg", prevTopWeight: 67.5, prevReps: 11, volume: 70 * 17, record: true },
   ]);
+  assert.equal(recap.volume, 70 * 17, "warm-ups and unticked sets don't count");
+  assert.equal(recap.weightUnit, "kg");
+});
+
+test("a lift is a record only when it beats every earlier session, and only if there was one", () => {
+  const s = start();
+  const items = [{ id: "a", task: "Squat" }];
+  const log = (dateISO, weight) => ({ id: `t1~a~${dateISO}`, taskId: "t1", subtaskId: "a", dateISO, weightUnit: "kg", completedAt: "", sets: [{ done: true, weight, reps: 5 }] });
+  const recapWith = (setLogs) => focusRecap({ state: s, now: T, taskId: "t1", items, setLogs }).lifts[0].record;
+  // An older heavier session still stands: 95 doesn't beat 100.
+  assert.equal(recapWith([log("2026-10-01", 100), log("2026-11-02", 90), log("2026-11-09", 95)]), false);
+  assert.equal(recapWith([log("2026-10-01", 90), log("2026-11-09", 100)]), true);
+  // A first session has nothing to beat.
+  assert.equal(recapWith([log("2026-11-09", 100)]), false);
+});
+
+test("workout totals add volume and sets across strength exercises only", () => {
+  const items = [{ id: "a", task: "Bench" }, { id: "b", task: "Row" }, { id: "c", task: "Stretch" }];
+  const values = { a: { sets: 3, reps: 8, weight: 60 }, b: { sets: 2, reps: 10, weight: 40 }, c: {} };
+  const setLogs = [{ id: "t1~a~2026-11-09", taskId: "t1", subtaskId: "a", dateISO: "2026-11-09", weightUnit: "kg", completedAt: "", sets: [
+    { done: true, weight: 60, reps: 8 }, { done: true, weight: 60, reps: 7 }, { done: false, weight: 60, reps: 8 },
+  ] }];
+  const totals = workoutTotals({ taskId: "t1", dateISO: "2026-11-09", items, setLogs, valuesFor: (i) => values[i.id], category: { title: "Gym", icon: "barbell", fieldKind: "fitness" } });
+  assert.deepEqual(totals, { volume: 60 * 15, setsDone: 2, setsTotal: 5, weightUnit: "kg" });
+  assert.equal(formatVolume(4250, "kg"), "4,250 kg");
+  assert.equal(formatVolume(125_400, "lb"), "125k lb");
 });

@@ -15,6 +15,8 @@ import {
   currentStepId,
   focusRecap,
   formatClock,
+  formatVolume,
+  workoutTotals,
   restRemainingSeconds,
   stepCountdown,
   stepElapsedMs,
@@ -26,7 +28,7 @@ import {
 } from "@/lib/focusSession";
 import { previousSetLog, setLogFor, startingSets } from "@/lib/setLogs";
 import { formatStrengthTargets, hasStrengthTargets } from "@/lib/subtaskTargets";
-import { isRoundsStep } from "@planr/core/lib/taskFields";
+import { isRoundsStep, showsStrengthFields } from "@planr/core/lib/taskFields";
 import { formatMinutes } from "@/lib/timeUtils";
 import { haptic } from "@/lib/haptics";
 import { playFocusCue, primeFocusCue } from "@/lib/focusCue";
@@ -102,6 +104,23 @@ export default function FocusMode({
   const everyDone = allStepsDone(focus);
   const stepDone = !!stepId && focus.doneStepIds.includes(stepId);
   const total = items.length;
+
+  // A strength workout is laid out like a gym logger: live volume and sets
+  // up top, no big step clock, rest as a bar over the controls.
+  const workout = showsStrengthFields(category) && total > 0;
+  const totals = workout ? workoutTotals({ taskId: task.id, dateISO: focus.dateISO, items, setLogs, valuesFor, category }) : null;
+  // How long the current rest was when it started (plus any ±15s), for the bar.
+  const [restTotal, setRestTotal] = useState(0);
+  // The ticking clock lags the tap that started the rest by up to a second: never show more than was set.
+  const restShown = restTotal > 0 ? Math.min(restLeft, restTotal) : restLeft;
+  function startRest(seconds: number) {
+    setRestTotal(seconds);
+    dispatch({ type: "startRest", seconds, now: Date.now() });
+  }
+  function adjustRest(seconds: number) {
+    setRestTotal((t) => Math.max(0, t + seconds));
+    dispatch({ type: "adjustRest", seconds, now: Date.now() });
+  }
 
   // A finished rest ends itself, with a tap and the cue.
   const lastRest = useRef(restLeft);
@@ -186,13 +205,34 @@ export default function FocusMode({
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-[15px] font-bold text-neutral-900 dark:text-white">{task.title}</p>
           <p className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-            {total > 0 ? `Step ${focus.stepIndex + 1} of ${total} · ${focus.doneStepIds.length} done` : "Focus"}
-            {" · "}
-            {formatClock(totalElapsedMs(focus, now))}
+            {workout
+              ? `Exercise ${focus.stepIndex + 1} of ${total}`
+              : `${total > 0 ? `Step ${focus.stepIndex + 1} of ${total} · ${focus.doneStepIds.length} done` : "Focus"} · ${formatClock(totalElapsedMs(focus, now))}`}
           </p>
         </div>
-        <div className="h-11 w-11" aria-hidden="true" />
+        {workout ? (
+          <Button variant="cta" size="sm" onClick={() => { haptic("medium"); finish(); }}>
+            Finish
+          </Button>
+        ) : (
+          <div className="h-11 w-11" aria-hidden="true" />
+        )}
       </div>
+
+      {workout && totals && (
+        <dl className="mx-5 mb-3 grid shrink-0 grid-cols-3 rounded-2xl bg-neutral-100/70 py-3 text-center dark:bg-white/[0.04]" aria-live="polite">
+          {[
+            { label: "Duration", value: formatClock(totalElapsedMs(focus, now)) },
+            { label: "Volume", value: formatVolume(totals.volume, totals.weightUnit) },
+            { label: "Sets", value: `${totals.setsDone}/${totals.setsTotal}` },
+          ].map((stat, i) => (
+            <div key={stat.label} className={i > 0 ? "border-l border-neutral-200 dark:border-white/[0.08]" : ""}>
+              <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{stat.label}</dt>
+              <dd className="mt-0.5 text-[17px] font-bold tabular-nums text-neutral-950 dark:text-white">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {total > 0 && (
         <div className="flex shrink-0 gap-1 px-5" aria-hidden="true">
@@ -242,20 +282,22 @@ export default function FocusMode({
             <ProgressionCard suggestion={suggestion} name={item.task} cadence={item.progression.cadence} onDecide={(d) => onDecide(suggestion, d)} />
           )}
 
-          {/* The one display number: rest when resting, else this step's countdown or clock. */}
+          {/* The one display number: rest when resting, else this step's countdown or clock.
+              A workout drops it: duration is in the header, rest in the bar below. */}
+          {!workout && (
           <div className="rounded-2xl bg-neutral-100/70 px-5 py-5 text-center dark:bg-white/[0.04]" aria-live="polite">
             {resting ? (
               <>
                 <p className={clockLabel}>Rest</p>
                 <p className={clockNumber}>{formatClock(restLeft * 1000)}</p>
                 <div className="mt-3 flex items-center justify-center gap-2">
-                  <Button variant="secondary" size="md" onClick={() => dispatch({ type: "adjustRest", seconds: -15, now: Date.now() })} aria-label="15 seconds less rest">
+                  <Button variant="secondary" size="md" onClick={() => adjustRest(-15)} aria-label="15 seconds less rest">
                     −15s
                   </Button>
                   <Button variant="secondary" size="md" onClick={() => dispatch({ type: "skipRest" })}>
                     Skip rest
                   </Button>
-                  <Button variant="secondary" size="md" onClick={() => dispatch({ type: "adjustRest", seconds: 15, now: Date.now() })} aria-label="15 seconds more rest">
+                  <Button variant="secondary" size="md" onClick={() => adjustRest(15)} aria-label="15 seconds more rest">
                     +15s
                   </Button>
                 </div>
@@ -275,6 +317,7 @@ export default function FocusMode({
               </>
             )}
           </div>
+          )}
 
           {(strength || rounds) && item && (
             <SetTable
@@ -285,7 +328,7 @@ export default function FocusMode({
               rounds={rounds}
               showWeight={values.weight != null || sets.some((s) => s.weight != null)}
               onSetDone={() => {
-                if (restSeconds > 0) dispatch({ type: "startRest", seconds: restSeconds, now: Date.now() });
+                if (restSeconds > 0) startRest(restSeconds);
               }}
             />
           )}
@@ -297,6 +340,33 @@ export default function FocusMode({
           )}
         </div>
       </div>
+
+      {workout && resting && (
+        <div className="shrink-0 border-t border-neutral-200 bg-neutral-50 px-4 pb-2 pt-3 dark:border-white/[0.08] dark:bg-neutral-900" aria-live="polite">
+          <div className="mx-auto flex max-w-[520px] items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">Rest</p>
+              <p className="text-[24px] font-extrabold leading-tight tabular-nums text-neutral-950 dark:text-white">{formatClock(restShown * 1000)}</p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => adjustRest(-15)} aria-label="15 seconds less rest">
+              −15
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => adjustRest(15)} aria-label="15 seconds more rest">
+              +15
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => dispatch({ type: "skipRest" })}>
+              Skip
+            </Button>
+          </div>
+          <div className="mx-auto mt-2.5 h-1.5 max-w-[520px] overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10">
+            {/* After a reload the rest's start length is gone: count from what's left. */}
+            <div
+              className="h-full rounded-full bg-green-600 transition-[width] duration-1000 ease-linear motion-reduce:transition-none dark:bg-green-500"
+              style={{ width: `${Math.max(0, Math.min(100, (restShown / Math.max(restTotal, restShown, 1)) * 100))}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       <div
         className="shrink-0 border-t border-neutral-200 bg-white px-4 pt-3 dark:border-white/[0.08] dark:bg-neutral-950"
@@ -330,7 +400,9 @@ export default function FocusMode({
               onClick={everyDone ? () => finish() : completeStep}
               icon={<IconCheck size={18} strokeWidth={2.6} />}
             >
-              {everyDone || isFinalStep ? "Finish" : stepDone ? "Next" : "Done · next"}
+              {workout
+                ? everyDone || isFinalStep ? "Finish workout" : "Next exercise"
+                : everyDone || isFinalStep ? "Finish" : stepDone ? "Next" : "Done · next"}
             </Button>
           </div>
           {total > 1 && (
