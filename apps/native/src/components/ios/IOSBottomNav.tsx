@@ -9,6 +9,8 @@ import {
   IconClipboardDataFilled,
   IconLayoutDashboard,
   IconLayoutDashboardFilled,
+  IconSparkles,
+  IconSparklesFilled,
 } from '@tabler/icons-react-native';
 import { haptic } from '../../lib/haptics';
 import { Glass, isLiquidGlassSupported } from '../ui/Glass';
@@ -28,6 +30,7 @@ const TABS = [
   { tab: 4, label: 'Overview', icon: IconLayoutDashboard, activeIcon: IconLayoutDashboardFilled },
   { tab: 0, label: 'Today', icon: IconCalendarEvent, activeIcon: IconCalendarEventFilled },
   { tab: 1, label: 'Plans', icon: IconClipboardData, activeIcon: IconClipboardDataFilled },
+  { tab: 9, label: 'Assistant', icon: IconSparkles, activeIcon: IconSparklesFilled },
 ] as const;
 
 /** Horizontal inset of the track inside the capsule (web: px-1.5). */

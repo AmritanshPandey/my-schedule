@@ -14,6 +14,18 @@ import {
 } from '@planr/core/lib/ai/onDeviceChecks';
 import type { AnalysisKind } from '@planr/core/lib/categoryAnalysis';
 import { storage } from '../../storage/mmkv';
+import {
+  GOAL_INSTRUCTIONS,
+  MILESTONE_INSTRUCTIONS,
+  TASK_PLAN_INSTRUCTIONS,
+  checkGoalDraft,
+  checkMilestones,
+  checkTaskPlans,
+  type GoalDraft,
+  type MilestoneDraft,
+  type SchedulePrefs,
+  type TaskPlanDraft,
+} from '@planr/core/lib/ai/assistantBuild';
 
 /**
  * Apple's on-device model (Foundation Models, iOS 26+) for the iPhone app,
@@ -32,6 +44,9 @@ interface PlanRAIModule {
   respond(instructions: string, prompt: string, maxTokens: number, temperature: number): Promise<string>;
   suggestSteps(instructions: string, prompt: string): Promise<unknown>;
   parseTask(instructions: string, text: string, context: string): Promise<unknown>;
+  draftGoal(instructions: string, prompt: string): Promise<unknown>;
+  draftMilestones(instructions: string, prompt: string): Promise<unknown>;
+  draftTaskPlans(instructions: string, prompt: string): Promise<unknown>;
   cancel(): void;
 }
 
@@ -222,4 +237,40 @@ export function useReworkedNote(opts: {
 
   const onDevice = ai.ready && !!written;
   return { text: onDevice ? written! : template, onDevice, writing: ai.ready && writing };
+}
+
+// ── The Assistant's builder ──────────────────────────────────────────────────
+
+/** Why a draft didn't come back: the model couldn't run, declined, or made nothing usable. */
+export type DraftFailure = 'unavailable' | 'declined' | 'unusable';
+
+export type Drafted<T> = { ok: true; value: T } | { ok: false; why: DraftFailure };
+
+async function drafted<T>(call: () => Promise<unknown>, check: (raw: unknown) => T | null): Promise<Drafted<T>> {
+  if (!native || !isAIEnabled()) return { ok: false, why: 'unavailable' };
+  try {
+    const value = check(await call());
+    return value ? { ok: true, value } : { ok: false, why: 'unusable' };
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    return { ok: false, why: code === 'guardrail' ? 'declined' : code === 'unavailable' ? 'unavailable' : 'unusable' };
+  }
+}
+
+export function draftGoal(prompt: string, categoryIds: string[]): Promise<Drafted<GoalDraft>> {
+  return drafted(() => native!.draftGoal(GOAL_INSTRUCTIONS, prompt), (raw) => checkGoalDraft(raw, { categoryIds }));
+}
+
+export function draftMilestones(prompt: string, weeks: number): Promise<Drafted<MilestoneDraft[]>> {
+  return drafted(() => native!.draftMilestones(MILESTONE_INSTRUCTIONS, prompt), (raw) => {
+    const ms = checkMilestones(raw, weeks);
+    return ms.length ? ms : null;
+  });
+}
+
+export function draftTaskPlans(prompt: string, prefs: SchedulePrefs): Promise<Drafted<TaskPlanDraft[]>> {
+  return drafted(() => native!.draftTaskPlans(TASK_PLAN_INSTRUCTIONS, prompt), (raw) => {
+    const ts = checkTaskPlans(raw, prefs);
+    return ts.length ? ts : null;
+  });
 }

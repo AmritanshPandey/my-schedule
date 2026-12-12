@@ -168,6 +168,7 @@ import SessionRow from '../session/SessionRow';
 import SessionDetailSheet from '../session/SessionDetailSheet';
 import LogRunSheet from '../session/LogRunSheet';
 import RunPlanSetupSheet from '../session/RunPlanSetupSheet';
+import AssistantView from '../assistant/AssistantView';
 
 /**
  * Native port of components/ios/IOSScheduleApp.tsx — the phone shell: one
@@ -508,7 +509,7 @@ export default function IOSScheduleApp() {
   const [activeTab, setActiveTab] = useState(4);
   // The three main tabs sit on the tab bar; everything else opens from the
   // header menu, and its back button returns to the main tab it came from.
-  const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1;
+  const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1 || activeTab === 9;
   const [menuOpen, setMenuOpen] = useState(false);
   const lastMainTabRef = useRef(4);
   useEffect(() => {
@@ -2062,6 +2063,21 @@ export default function IOSScheduleApp() {
       );
     }
 
+    if (activeTab === 9) {
+      return (
+        <ErrorBoundary section name="Assistant">
+          <AssistantView
+            schedule={schedule}
+            setSchedule={setSchedule}
+            onOpenPlan={(planId) => {
+              setSelectedPlanId(planId);
+              setActiveTab(1);
+            }}
+          />
+        </ErrorBoundary>
+      );
+    }
+
     if (activeTab === 8) {
       return (
         <ErrorBoundary section name="Tracking">
@@ -2149,6 +2165,8 @@ export default function IOSScheduleApp() {
                     ? 'Routine'
                     : activeTab === 8
                       ? 'Tracking'
+                      : activeTab === 9
+                        ? 'Assistant'
                       : activeTab === 5
                         ? 'Settings'
                         : 'Overview'
