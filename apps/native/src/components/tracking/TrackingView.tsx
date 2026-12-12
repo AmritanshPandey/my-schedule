@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
-import { IconChartLine, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-react-native';
-import type { MetricEntry, Milestone, Plan, ProgressTracker, TrackerCadence } from '@planr/core/lib/scheduleTypes';
+import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-react-native';
+import type { MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from '@planr/core/lib/scheduleTypes';
+import { categorySummaries, formatDelta, type CategorySummary } from '@planr/core/lib/categoryAnalysis';
+import { accentStyles } from '@planr/core/lib/colorSystem';
+import { iconGlyph } from '../SectionIcons';
+import CategoryAnalysisView from './CategoryAnalysisView';
 import type { MilestoneState } from '@planr/core/lib/milestoneHealth';
 import { paceNarrative } from '@planr/core/lib/paceModel';
 import { buildTrackerStat, groupTrackerStatsByPlan, trackerRampTone, type TrackerStat } from '@planr/core/lib/trackerStats';
@@ -58,6 +62,55 @@ export interface TrackingViewProps {
   /** Every milestone — draws each tracker's planned path and lists what it advances. */
   milestones?: readonly Milestone[];
   /** Link/unlink a tracker to a milestone from its card. Absent = read-only. */
+  /** The whole schedule, for the per-category analysis. Absent = that section is left out. */
+  schedule?: Schedule;
+}
+
+const KIND_LABEL: Record<CategorySummary['kind'], string> = { strength: 'Weights', cardio: 'Cardio', general: 'Consistency' };
+
+/** One row per category: its headline number over the last four weeks; opens the analysis. */
+function CategoryRows({ rows, onOpen }: { rows: readonly CategorySummary[]; onOpen: (id: string) => void }) {
+  return (
+    <View>
+      <Text accessibilityRole="header" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+        By category
+      </Text>
+      <View className={`${CARD} px-2`}>
+        {rows.map((row, i) => {
+          const accent = accentStyles(row.category.color);
+          const delta = formatDelta(row.delta, row.kind === 'general');
+          return (
+            <Pressable
+              key={row.category.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${row.category.title}, ${KIND_LABEL[row.kind]}, ${row.empty ? 'nothing logged yet' : `${row.label} ${row.headline}${delta ? `, ${delta}` : ''}`}`}
+              onPress={() => { haptic('light'); onOpen(row.category.id); }}
+              className={`min-h-[56px] flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-neutral-50 dark:active:bg-white/[0.04] ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}
+            >
+              <View className={`h-9 w-9 items-center justify-center rounded-xl ${accent.tint}`}>
+                <Icon icon={iconGlyph(row.category.icon)} size={17} strokeWidth={2} className={accent.icon} />
+              </View>
+              <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="text-[14px] font-bold text-neutral-900 dark:text-white">{row.category.title}</Text>
+                <Text numberOfLines={1} className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                  {KIND_LABEL[row.kind]} · {row.empty ? 'Nothing logged yet' : row.label}
+                </Text>
+              </View>
+              {!row.empty && (
+                <View className="items-end">
+                  <Text className="text-[15px] font-extrabold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{row.headline}</Text>
+                  {delta && (
+                    <Text className={`text-[12px] font-bold ${(row.delta ?? 0) > 0 ? 'text-green-700 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>{delta}</Text>
+                  )}
+                </View>
+              )}
+              <Icon icon={IconChevronRight} size={18} strokeWidth={2} className="text-neutral-400" />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 /** "1.5" not "1.50", "500" not "500.0" — values are user-typed, not currency. */
@@ -388,8 +441,11 @@ export default function TrackingView({
   onSetCadence,
   onNavigateToPlans,
   milestones,
+  schedule,
 }: TrackingViewProps) {
   const today = todayISO();
+  const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const categoryRows = useMemo(() => (schedule ? categorySummaries(schedule) : []), [schedule]);
   const plansById = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
 
   const plannedByTracker = useMemo(() => {
@@ -425,6 +481,14 @@ export default function TrackingView({
     [trackers, checkIns],
   );
 
+  if (schedule && openCategoryId && schedule.categories.some((c) => c.id === openCategoryId)) {
+    return (
+      <View className="px-4 pb-8 pt-2">
+        <CategoryAnalysisView schedule={schedule} categoryId={openCategoryId} onBack={() => setOpenCategoryId(null)} />
+      </View>
+    );
+  }
+
   return (
     <View className="px-4 pb-8 pt-2">
       {/* No page title: the header bar and the tab already say "Tracking". */}
@@ -434,8 +498,14 @@ export default function TrackingView({
         </Text>
       )}
 
+      {categoryRows.length > 0 && (
+        <View className={trackers.length > 0 ? 'mb-6' : ''}>
+          <CategoryRows rows={categoryRows} onOpen={setOpenCategoryId} />
+        </View>
+      )}
+
       {trackers.length === 0 ? (
-        <EmptyState
+        categoryRows.length > 0 ? null : <EmptyState
           icon={IconChartLine}
           title="Nothing to track yet"
           description="Add a progress tracker to any plan, like weight, distance or a score. It shows up here when a check-in is due."

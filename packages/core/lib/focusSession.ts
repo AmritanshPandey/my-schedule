@@ -255,7 +255,7 @@ export function setVolume(sets: readonly LoggedSet[]): number {
 }
 
 /** The heaviest working set this exercise has ever logged before `beforeISO`. */
-function bestBefore(setLogs: readonly SetLog[] | undefined, taskId: string, subtaskId: string, beforeISO: string): number | null {
+export function bestWeightBefore(setLogs: readonly SetLog[] | undefined, taskId: string, subtaskId: string, beforeISO: string): number | null {
   let best: number | null = null;
   for (const log of setLogs ?? []) {
     if (log.taskId !== taskId || log.subtaskId !== subtaskId || log.dateISO >= beforeISO) continue;
@@ -321,7 +321,7 @@ export function focusRecap(input: { state: FocusState; now: number; taskId: stri
     if (!today || done.length === 0) continue;
     const prev = working(previousSetLog(setLogs, taskId, item.id, state.dateISO));
     const top = topWeight(done);
-    const best = bestBefore(setLogs, taskId, item.id, state.dateISO);
+    const best = bestWeightBefore(setLogs, taskId, item.id, state.dateISO);
     lifts.push({
       subtaskId: item.id,
       name: item.task,
