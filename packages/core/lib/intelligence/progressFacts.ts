@@ -191,7 +191,7 @@ function numbersIn(text: string): string[] {
  * Accept the model's note only if it says nothing the facts don't. Cleans up
  * harmless wrapping (reasoning tags, quotes, whitespace) first.
  */
-export function validateSummary(raw: string, facts: ProgressFacts): SummaryCheck {
+export function validateSummary(raw: string, facts: Pick<ProgressFacts, "lines" | "nextSteps">): SummaryCheck {
   const text = raw
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .replace(/^\s*(progress note|note|summary)\s*:\s*/i, "")

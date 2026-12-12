@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { IconClock, IconCloud, IconMoon, IconSun, IconTrash, IconUserX, IconX } from '@tabler/icons-react-native';
 import type { Schedule, SchedulePreferences } from '@planr/core/lib/scheduleTypes';
@@ -24,6 +24,7 @@ import BackupRows from './settings/BackupRows';
 import RemindersRows from './settings/RemindersRows';
 import TimeOffRows from './settings/TimeOffRows';
 import HealthRows from './settings/HealthRows';
+import OnDeviceAIRows from './settings/OnDeviceAIRows';
 import { isHealthAvailable } from '../lib/health';
 import ConfirmSheet from './ui/ConfirmSheet';
 import Select from './ui/Select';
@@ -361,6 +362,15 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               <SectionLabel>Health</SectionLabel>
               <Card>
                 <HealthRows />
+              </Card>
+            </View>
+          ) : null}
+
+          {Platform.OS === 'ios' ? (
+            <View>
+              <SectionLabel>Intelligence</SectionLabel>
+              <Card>
+                <OnDeviceAIRows />
               </Card>
             </View>
           ) : null}

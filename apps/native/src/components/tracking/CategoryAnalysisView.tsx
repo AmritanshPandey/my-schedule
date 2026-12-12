@@ -20,6 +20,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import SegmentedControl from '../ui/SegmentedControl';
 import WeeklyBars from './WeeklyBars';
+import CategoryNote from './CategoryNote';
 
 /** Native port of components/tracking/CategoryAnalysisView.tsx. */
 
@@ -140,6 +141,7 @@ export default function CategoryAnalysisView({
         </View>
       ) : (
         <>
+          <CategoryNote analysis={analysis} />
           <View className="flex-row flex-wrap rounded-2xl bg-neutral-100/70 dark:bg-white/[0.05]">
             {analysis.stats.map((stat) => (
               <Stat key={stat.label} stat={stat} points={stat.label === 'Done rate'} />
