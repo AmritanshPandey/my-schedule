@@ -48,6 +48,8 @@ import TimeSlotPicker, { type EditableSlot } from '../TimeSlotPicker';
 import { Textarea } from '../ui/Input';
 import CategorySheet, { type CategoryDraft } from '../category/CategorySheet';
 import TimingChip from './TimingChip';
+import { AIFillButton, AIFillChip } from './AIFillChip';
+import { draftTask, useOnDeviceAI } from '../../lib/ai/onDeviceAI';
 import ExistingBlockOffer from './ExistingBlockOffer';
 import BuilderHints from '../intelligence/BuilderHints';
 import { SheetPager } from './sheet/SheetPager';
@@ -246,6 +248,10 @@ export function TaskSheet({
   const touchedRef = useRef<Set<string>>(new Set());
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
+  // Quick add: the on-device model fills the form from a sentence, undoably.
+  const ai = useOnDeviceAI();
+  const [aiFill, setAiFill] = useState<{ before: TaskDraft; label: string } | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   /** The first guess's `before`, kept across successive guesses; null once none is in force. */
   const guessBeforeRef = useRef<FillSnapshot | null>(null);
   const lastGuessSourceRef = useRef<string | null>(null);
@@ -301,6 +307,8 @@ export function TaskSheet({
     setTiming(null);
     setTimingOff(false);
     setGuessNote(null);
+    setAiFill(null);
+    setAiBusy(false);
     guessBeforeRef.current = null;
     lastGuessSourceRef.current = null;
     setSettledTitle('');
@@ -472,6 +480,58 @@ export function TaskSheet({
     const r = applyTiming(d, parsed, current?.before ?? null, guessBeforeRef.current);
     put(r.draft);
     if (r.before) setTiming({ parsed, before: r.before });
+  }
+
+  /**
+   * "Fill in from title": the on-device model reads the sentence the typed-time
+   * reader couldn't ("run 5k tomorrow morning 7 for 45 min"). Its answer is
+   * checked (onDeviceChecks.ts) and only fills the form; the user still saves.
+   */
+  async function fillFromTitle() {
+    const text = draftRef.current.title;
+    haptic('light');
+    setAiBusy(true);
+    const res = await draftTask(text, { todayISO: todayISOValue, categories: categories.map((c) => ({ id: c.id, title: c.title })) });
+    setAiBusy(false);
+    if (!res) {
+      setGuessNote("Couldn't read a time or day from that. Set them below.");
+      return;
+    }
+    const before = draftRef.current;
+    const next: TaskDraft = { ...before, title: res.title, schedule: { ...before.schedule }, guessed: new Set(before.guessed) };
+    const parts: string[] = [];
+    if (res.dateISO && res.day) {
+      next.schedule.mode = 'once';
+      next.schedule.dateISO = res.dateISO;
+      next.schedule.days = [res.day];
+      next.guessed.delete('days');
+      parts.push(res.dateISO === todayISOValue ? 'Today' : DAY_FULL_LABELS[res.day].slice(0, 3));
+    }
+    if (res.startTime) {
+      const end = plusMinutes(res.startTime, res.durationMinutes ?? 30);
+      next.schedule.slots = toDisplaySlots([{ startTime: res.startTime, endTime: end }]);
+      next.schedule.allDay = false;
+      next.guessed.delete('time');
+      parts.push(`${inputToDisplayTime(res.startTime).replace(/^0/, '')}${res.durationMinutes ? ` · ${res.durationMinutes} min` : ''}`);
+    }
+    if (res.categoryId) {
+      next.categoryId = res.categoryId;
+      next.guessed.delete('category');
+      const c = categories.find((x) => x.id === res.categoryId);
+      if (c) parts.push(c.title);
+    }
+    next.schedule.touched = next.schedule.touched || parts.length > 0;
+    put(next);
+    resetTitle(res.title);
+    setGuessNote(null);
+    setAiFill({ before, label: parts.length ? parts.join(' · ') : 'Title tidied' });
+  }
+
+  function undoAIFill() {
+    if (!aiFill) return;
+    put(aiFill.before);
+    resetTitle(aiFill.before.title);
+    setAiFill(null);
   }
 
   /** ✕ on the chip: back to the time and days from before, and stop reading the title. */
@@ -723,6 +783,10 @@ export function TaskSheet({
   const titleExtras = (
     <>
       {isCreate && timing ? <TimingChip label={formatTimingChip(timing.parsed)} onUndo={undoTiming} /> : null}
+      {isCreate && aiFill ? <AIFillChip label={aiFill.label} onUndo={undoAIFill} /> : null}
+      {isCreate && ai.ready && !timing && !aiFill && draft.title.trim().split(/\s+/).length >= 3 ? (
+        <AIFillButton busy={aiBusy} onPress={() => void fillFromTitle()} />
+      ) : null}
       {offer ? <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} /> : null}
       {guessNote ? <Text className="mt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</Text> : null}
     </>
@@ -840,6 +904,7 @@ export function TaskSheet({
           draft={draft}
           fieldTemplate={fieldTemplate}
           categoryFields={categorySubtaskFields}
+          category={categories.find((c) => c.id === draft.categoryId)}
           allottedMinutes={allottedMinutes}
           onCopyToTask={
             onCopySubtaskToTasks && copyCandidates.length > 0

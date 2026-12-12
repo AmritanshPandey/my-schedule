@@ -18,6 +18,8 @@
 		CED6D394082906B4484D902B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D10C3861C36FBB4142E11850 /* Foundation.framework */; };
 		D3368A39723CEDA5DFB0BCA2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		DAA8129A6E9136C875AE3012 /* PlanRWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FA0566E60390FB491DC09D /* PlanRWidgetBridge.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E1F2 /* PlanRAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E1F4 /* PlanRAI.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E1F3 /* PlanRAI.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E1F5 /* PlanRAI.m */; };
 		DDB4F2FEF67673A86ADA45D0 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD7570EA5F44138E27048AC /* Provider.swift */; };
 		E3C7493329FC49DFC1B7BFCB /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AEEEACC83353F6E2C70A2F27 /* WidgetKit.framework */; };
 		E7E8B779C1264CFC1B61EAF6 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDFF081EA47FF0060BF9A6F2 /* Snapshot.swift */; };
@@ -64,6 +66,8 @@
 		9BD7570EA5F44138E27048AC /* Provider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Provider.swift; sourceTree = "<group>"; };
 		AEEEACC83353F6E2C70A2F27 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		AF179E9D3E660E7A96002509 /* PlanRWidgetBridge.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = PlanRNative/PlanRWidgetBridge.m; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E1F4 /* PlanRAI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanRNative/PlanRAI.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E1F5 /* PlanRAI.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = PlanRNative/PlanRAI.m; sourceTree = "<group>"; };
 		C6E1007F8A9FCBE2C4848C9C /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		D10C3861C36FBB4142E11850 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
@@ -112,6 +116,8 @@
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 				95FA0566E60390FB491DC09D /* PlanRWidgetBridge.swift */,
 				AF179E9D3E660E7A96002509 /* PlanRWidgetBridge.m */,
+				A1B2C3D4E5F6A7B8C9D0E1F4 /* PlanRAI.swift */,
+				A1B2C3D4E5F6A7B8C9D0E1F5 /* PlanRAI.m */,
 				416A824EBAF31D5E74129DBB /* PlanRNative.entitlements */,
 			);
 			name = PlanRNative;
@@ -360,6 +366,8 @@
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				DAA8129A6E9136C875AE3012 /* PlanRWidgetBridge.swift in Sources */,
 				C33B4CA7E18323C1A2FE9AD5 /* PlanRWidgetBridge.m in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E1F2 /* PlanRAI.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E1F3 /* PlanRAI.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -405,6 +413,8 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					FoundationModels,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.amritansh.planr;
 				PRODUCT_NAME = PlanRNative;
@@ -435,6 +445,8 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					FoundationModels,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.amritansh.planr;
 				PRODUCT_NAME = PlanRNative;

@@ -7,9 +7,11 @@ import { localISODate } from '@planr/core/lib/dateUtils';
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { applySuggestion, dismissInsight, undoSuggestion } from '@planr/core/lib/intelligence/suggestions';
 import { isAppliable, type Insight } from '@planr/core/lib/intelligence/types';
-import { buildProgressFacts, templateSummary } from '@planr/core/lib/intelligence/progressFacts';
+import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import { leadSentence } from '@planr/core/lib/leadSentence';
 import { haptic } from '../../lib/haptics';
+import { useReworkedNote } from '../../lib/ai/onDeviceAI';
+import OnDeviceLabel from './OnDeviceLabel';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import Button from '../ui/Button';
@@ -100,7 +102,9 @@ function InsightRow({ insight, onPrimary, onDismiss, first }: { insight: Insight
  *
  * Everything here comes from the deterministic pattern engine in
  * @planr/core/lib/intelligence, so it says exactly what the web card says.
- * The note is always the template wording: no language model runs here.
+ * The note starts as the template wording; with Apple's on-device model
+ * ready, it is reworded from the same facts and checked before it replaces
+ * the template (lib/ai/onDeviceAI.ts).
  */
 export default function InsightsCard({
   schedule,
@@ -118,7 +122,16 @@ export default function InsightsCard({
   // Analysis takes tens of milliseconds; deferring keeps a task tick instant.
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
-  const summary = useMemo(() => templateSummary(buildProgressFacts(report, deferred), report), [report, deferred]);
+  const facts = useMemo(() => buildProgressFacts(report, deferred), [report, deferred]);
+  const template = useMemo(() => templateSummary(facts, report), [facts, report]);
+  const note = useReworkedNote({
+    cacheKey: `progress:${facts.todayISO}`,
+    template,
+    facts,
+    instructions: PROGRESS_SUMMARY_PROMPT,
+    prompt: buildSummaryUserMessage(facts),
+  });
+  const summary = note.text;
   const read = leadSentence(summary);
   const [readOpen, setReadOpen] = useState(false);
 
@@ -161,6 +174,7 @@ export default function InsightsCard({
       <Text accessibilityRole="header" className="text-[17px] font-bold leading-tight text-neutral-950 dark:text-white">
         This week's read
       </Text>
+      {note.onDevice ? <OnDeviceLabel /> : null}
       {/* The headline sentence; the rest is one tap away. */}
       <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
       {read.rest ? (

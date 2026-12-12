@@ -1,16 +1,19 @@
-import { useCallback, useState } from 'react';
-import { View } from 'react-native';
-import { IconClipboardText, IconClock } from '@tabler/icons-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { IconClipboardText, IconClock, IconSparkles, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
 import { uid } from '@planr/core/lib/id';
 import { formatMinutes } from '@planr/core/lib/timeUtils';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { defaultSubtaskMode, type SubtaskMode } from '@planr/core/lib/subtaskMode';
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from '@planr/core/lib/subtaskModeCopy';
 import type { TaskFieldTemplate } from '@planr/core/lib/taskFields';
-import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
+import type { SubtaskFieldKey, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
+import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import type { TaskTypeValue } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { haptic } from '../../../lib/haptics';
+import { cancelAI, suggestSteps, useOnDeviceAI } from '../../../lib/ai/onDeviceAI';
 import AddRowButton from '../../ui/AddRowButton';
 import Button from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -59,6 +62,8 @@ interface SubtasksPageProps {
   fieldTemplate: TaskFieldTemplate | null;
   /** The task's category's subtask fields (subtaskFieldsFor); a session's steps keep Time only. */
   categoryFields: readonly SubtaskFieldKey[];
+  /** The task's category, for what kind of steps to suggest. */
+  category?: TaskCategory;
   allottedMinutes: number | null;
   /** Copy a subtask into other existing tasks; it acts at once, outside Save. */
   onCopyToTask?: (subtask: SubtaskDraft) => void;
@@ -72,7 +77,7 @@ const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) ===
 const STEP_FIELDS: readonly SubtaskFieldKey[] = ['time'];
 
 /** The subtask / step list, move up/down to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, categoryFields, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, category, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
@@ -81,6 +86,49 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const check = subtaskTimeCheck(subtasks, taskType, stepBuffer, allottedMinutes);
+  const ai = useOnDeviceAI();
+  const kind = category ? analysisKindFor(category) : 'general';
+  // Suggested steps: null = none asked for, [] = asked and nothing usable came back.
+  const [ideas, setIdeas] = useState<StepDraft[] | null>(null);
+  const [picked, setPicked] = useState<boolean[]>([]);
+  const [thinking, setThinking] = useState(false);
+  useEffect(() => () => cancelAI(), []);
+
+  async function suggest() {
+    haptic('light');
+    setThinking(true);
+    setIdeas(null);
+    const steps = await suggestSteps({
+      title: draft.title,
+      categoryTitle: category?.title,
+      kind,
+      durationMinutes: allottedMinutes ?? undefined,
+      existing: subtasks.map((x) => x.title).filter((t) => t.trim()),
+    });
+    setThinking(false);
+    setIdeas(steps);
+    setPicked(steps.map(() => true));
+  }
+
+  function addIdeas() {
+    if (!ideas) return;
+    const chosen = ideas.filter((_, i) => picked[i]);
+    const strength = kind === 'strength' && taskType === 'task';
+    const rows: SubtaskDraft[] = chosen.map((st) => ({
+      id: uid(),
+      title: st.title,
+      info: '',
+      duration: '',
+      ...(strength && (st.sets || st.reps || st.weight)
+        ? { targets: { sets: st.sets, reps: st.reps, weight: st.weight, weightUnit: st.weight ? ('kg' as const) : undefined } }
+        : {}),
+      ...(st.minutes ? { timeMinutes: st.minutes } : {}),
+    }));
+    // An empty row left at the end is replaced, as with a pasted list.
+    setSubtasks((list) => [...list.filter((x, i) => x.title.trim() || i < list.length - 1), ...rows]);
+    haptic('medium');
+    setIdeas(null);
+  }
 
   const update = useCallback((id: string, next: SubtaskDraft) => setSubtasks((list) => list.map((s) => (s.id === id ? next : s))), []);
   const remove = useCallback((id: string) => setSubtasks((list) => list.filter((s) => s.id !== id)), []);
@@ -132,7 +180,19 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
       }
     >
       <View className="gap-3">
-        <View className="flex-row justify-end">
+        <View className="flex-row justify-end gap-1">
+          {ai.ready && draft.title.trim() ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              testID="suggest-steps"
+              disabled={thinking}
+              onPress={() => void suggest()}
+              icon={thinking ? <ActivityIndicator size="small" /> : <Icon icon={IconSparkles} size={15} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />}
+            >
+              {thinking ? 'Thinking…' : `Suggest ${noun}s`}
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="sm"
@@ -143,6 +203,57 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
             Paste a list
           </Button>
         </View>
+
+        {ideas ? (
+          <View testID="step-ideas" className="gap-1 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
+            {ideas.length === 0 ? (
+              <Text className="py-1 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">No {noun}s to suggest for this one. Try a more specific title.</Text>
+            ) : (
+              ideas.map((st, i) => {
+                const detail = [
+                  st.sets && st.reps ? `${st.sets} × ${st.reps}` : st.sets ? `${st.sets} sets` : st.reps ? `${st.reps} reps` : null,
+                  st.weight ? `${st.weight} kg` : null,
+                  st.minutes ? formatMinutes(st.minutes) : null,
+                ].filter(Boolean).join(' · ');
+                return (
+                  <Pressable
+                    key={`${st.title}-${i}`}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: picked[i] }}
+                    accessibilityLabel={detail ? `${st.title}, ${detail}` : st.title}
+                    onPress={() => setPicked((p) => p.map((v, j) => (j === i ? !v : v)))}
+                    className="min-h-[44px] flex-row items-center gap-3 rounded-xl px-1"
+                  >
+                    <Icon
+                      icon={picked[i] ? IconSquareCheckFilled : IconSquare}
+                      size={20}
+                      strokeWidth={2}
+                      className={picked[i] ? 'text-neutral-950 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}
+                    />
+                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-900 dark:text-white">{st.title}</Text>
+                    {detail ? <Text className="text-[12.5px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
+                  </Pressable>
+                );
+              })
+            )}
+            <View className="mt-1 flex-row gap-2">
+              <Button variant="ghost" size="md" onPress={() => setIdeas(null)}>
+                {ideas.length ? 'Dismiss' : 'OK'}
+              </Button>
+              {ideas.length ? (
+                <View className="flex-1">
+                  <Button size="md" fullWidth onPress={addIdeas} disabled={!picked.some(Boolean)}>
+                    {(() => {
+                      const n = picked.filter(Boolean).length;
+                      return `Add ${n} ${noun}${n === 1 ? '' : 's'}`;
+                    })()}
+                  </Button>
+                </View>
+              ) : null}
+            </View>
+            <Text className="text-[11.5px] font-medium text-neutral-500 dark:text-neutral-400">Suggested on device. Check the figures before you train.</Text>
+          </View>
+        ) : null}
 
         {pasteOpen ? (
           <View className="gap-2">
