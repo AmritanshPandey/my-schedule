@@ -117,6 +117,65 @@ final class PlanRAI: NSObject {
     reject("unavailable", "On-device AI needs iOS 26.", nil)
   }
 
+  /// The Assistant's builder: goal, milestones and weekly sessions, each a
+  /// typed draft. Checked in @planr/core/lib/ai/assistantBuild.ts.
+  @objc func draftGoal(
+    _ instructions: String,
+    prompt: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    #if canImport(FoundationModels)
+    if #available(iOS 26.0, *) {
+      run(reject) {
+        let session = LanguageModelSession(instructions: instructions)
+        let r = try await session.respond(to: prompt, generating: GoalPlanDraft.self, options: GenerationOptions(temperature: 0.3))
+        resolve(r.content.dictionary)
+      }
+      return
+    }
+    #endif
+    reject("unavailable", "On-device AI needs iOS 26.", nil)
+  }
+
+  @objc func draftMilestones(
+    _ instructions: String,
+    prompt: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    #if canImport(FoundationModels)
+    if #available(iOS 26.0, *) {
+      run(reject) {
+        let session = LanguageModelSession(instructions: instructions)
+        let r = try await session.respond(to: prompt, generating: MilestoneList.self, options: GenerationOptions(temperature: 0.4))
+        resolve(r.content.milestones.map { ["title": $0.title, "week": $0.week] })
+      }
+      return
+    }
+    #endif
+    reject("unavailable", "On-device AI needs iOS 26.", nil)
+  }
+
+  @objc func draftTaskPlans(
+    _ instructions: String,
+    prompt: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    #if canImport(FoundationModels)
+    if #available(iOS 26.0, *) {
+      run(reject) {
+        let session = LanguageModelSession(instructions: instructions)
+        let r = try await session.respond(to: prompt, generating: TaskPlanList.self, options: GenerationOptions(temperature: 0.4))
+        resolve(r.content.tasks.map { ["title": $0.title, "sessionsPerWeek": $0.sessionsPerWeek, "minutes": $0.minutes] })
+      }
+      return
+    }
+    #endif
+    reject("unavailable", "On-device AI needs iOS 26.", nil)
+  }
+
   @objc func cancel() {
     current?.cancel()
     current = nil
@@ -213,5 +272,61 @@ struct TaskDraft {
     if let categoryId { d["categoryId"] = categoryId }
     return d
   }
+}
+@available(iOS 26.0, *)
+@Generable
+struct GoalPlanDraft {
+  @Guide(description: "The outcome they want, 3-8 words")
+  var goalTitle: String
+  @Guide(description: "The plan that gets there, 2-5 words")
+  var planTitle: String
+  @Guide(description: "One plain sentence on what the plan works on")
+  var summary: String
+  @Guide(description: "A realistic length for the plan in weeks", .range(2...52))
+  var weeks: Int
+  @Guide(description: "One category id from the list, only if it clearly fits")
+  var categoryId: String?
+  @Guide(description: "The kind of work", .anyOf(["run", "barbell", "book", "school", "brain", "code", "briefcase", "sleep", "star"]))
+  var icon: String
+
+  var dictionary: [String: Any] {
+    var d: [String: Any] = ["goalTitle": goalTitle, "planTitle": planTitle, "summary": summary, "weeks": weeks, "icon": icon]
+    if let categoryId { d["categoryId"] = categoryId }
+    return d
+  }
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct MilestoneList {
+  @Guide(description: "Checkpoints in order", .count(3...5))
+  var milestones: [MilestoneItem]
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct MilestoneItem {
+  @Guide(description: "A checkpoint someone can tell they reached, 3-8 words")
+  var title: String
+  @Guide(description: "Week of the plan it is reached by", .range(1...52))
+  var week: Int
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct TaskPlanList {
+  @Guide(description: "The kinds of weekly session", .count(1...3))
+  var tasks: [TaskPlanItem]
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct TaskPlanItem {
+  @Guide(description: "The activity, 2-5 words")
+  var title: String
+  @Guide(description: "Times a week", .range(1...7))
+  var sessionsPerWeek: Int
+  @Guide(description: "Minutes per session", .range(10...180))
+  var minutes: Int
 }
 #endif
