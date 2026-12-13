@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { SchemaNode } from '@planr/core/lib/ai/assistantSchemas';
 import { isAIEnabled, type DraftFailure } from './onDeviceAI';
-import { fixtureFor } from './assistantFixtures';
+import { toolStep } from '@planr/core/lib/ai/thinkingWords';
+import { fixtureFor, fixtureSteps } from './assistantFixtures';
 
 /**
  * One remembered conversation with Apple's on-device model, for the
@@ -12,7 +13,8 @@ import { fixtureFor } from './assistantFixtures';
  * earlier ones. It opens lazily with a snapshot of the schedule for the
  * model's tools, and reopens from a short summary when the model's context
  * fills up. Replies stream in: `streaming` holds the text (or the typed draft
- * as JSON) as it's written.
+ * as JSON) as it's written, and `steps` the schedule lookups the model made
+ * this turn ("Checked your evening free time").
  *
  * On the simulator, where the model can't run, failed asks return sample
  * answers so the conversation can still be walked through.
@@ -55,18 +57,21 @@ export function useConversation(setup: ConversationSetup) {
   const setupRef = useRef(setup);
   setupRef.current = setup;
   const [streaming, setStreaming] = useState<string | null>(null);
+  const [steps, setSteps] = useState<string[]>([]);
   const lastActivity = useRef(0);
+  const addStep = useCallback((step: string) => setSteps((prev) => (prev.includes(step) ? prev : [...prev, step].slice(-4))), []);
 
   useEffect(() => {
     if (!emitter) return;
     const sub = emitter.addListener('PlanRAssistantStream', (event) => {
-      const e = event as { id: string; text?: string; json?: string };
+      const e = event as { id: string; text?: string; json?: string; tool?: string; arg?: string };
       if (e.id !== id.current) return;
       lastActivity.current = Date.now();
+      if (e.tool) return addStep(toolStep(e.tool, e.arg));
       setStreaming(e.text ?? e.json ?? null);
     });
     return () => sub.remove();
-  }, []);
+  }, [addStep]);
 
   useEffect(
     () => () => {
@@ -95,6 +100,7 @@ export function useConversation(setup: ConversationSetup) {
         return native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
       };
       setStreaming('');
+      setSteps([]);
       lastActivity.current = Date.now();
       let watch: ReturnType<typeof setInterval> | undefined;
       const stalled = new Promise<never>((_, reject) => {
@@ -124,15 +130,24 @@ export function useConversation(setup: ConversationSetup) {
         if (code === 'cancelled') return { ok: false, why: 'unusable' };
         if (IS_SIMULATOR) {
           const sample = fixtureFor(schema, prompt);
-          if (sample !== undefined) return { ok: true, value: sample as T, sample: true };
+          if (sample !== undefined) {
+            // Play the lookups a real turn makes, so the thinking view can be seen.
+            for (const [tool, arg] of fixtureSteps(schema)) {
+              await new Promise<void>((r) => setTimeout(r, 700));
+              addStep(toolStep(tool, arg));
+            }
+            await new Promise<void>((r) => setTimeout(r, 900));
+            return { ok: true, value: sample as T, sample: true };
+          }
         }
         return { ok: false, why: failure(code) };
       } finally {
         clearInterval(watch);
         setStreaming(null);
+        setSteps([]);
       }
     },
-    [open],
+    [open, addStep],
   );
 
   const cancel = useCallback(() => native?.cancel(id.current), []);
@@ -143,9 +158,10 @@ export function useConversation(setup: ConversationSetup) {
     id.current = `c${Date.now().toString(36)}`;
     opened.current = false;
     setStreaming(null);
+    setSteps([]);
   }, []);
 
-  return { ask, cancel, reset, streaming };
+  return { ask, cancel, reset, streaming, steps };
 }
 
 /** Titles in a typed draft that's still being written, for a live preview. */
@@ -156,4 +172,11 @@ export function partialTitles(json: string | null): string[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(json)) && out.length < 8) if (m[1].trim()) out.push(m[1].replace(/\\"/g, '"'));
   return out;
+}
+
+/** The `reply` field of a typed draft that's still being written, so it can show as it streams. */
+export function partialReply(json: string | null): string | null {
+  if (!json) return null;
+  const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(json);
+  return m && m[1].trim() ? m[1].replace(/\\"/g, '"').replace(/\\n/g, ' ') : null;
 }

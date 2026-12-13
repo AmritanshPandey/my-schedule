@@ -46,7 +46,7 @@ final class PlanRAssistant: RCTEventEmitter {
   override func startObserving() { listening = true }
   override func stopObserving() { listening = false }
 
-  private func emit(_ body: [String: Any]) {
+  fileprivate func emit(_ body: [String: Any]) {
     if listening { sendEvent(withName: "PlanRAssistantStream", body: body) }
   }
 
@@ -61,7 +61,12 @@ final class PlanRAssistant: RCTEventEmitter {
     #if canImport(FoundationModels)
     if #available(iOS 26.0, *) {
       let snapshot = AssistantSnapshot(json: context)
-      let tools: [any Tool] = [FreeTimeTool(snapshot: snapshot), CurrentPlansTool(snapshot: snapshot), TrackRecordTool(snapshot: snapshot)]
+      let report = ToolReporter(module: self, id: id)
+      let tools: [any Tool] = [
+        FreeTimeTool(snapshot: snapshot, report: report),
+        CurrentPlansTool(snapshot: snapshot, report: report),
+        TrackRecordTool(snapshot: snapshot, report: report),
+      ]
       let session = LanguageModelSession(tools: tools, instructions: instructions)
       lock.lock()
       sessions[id] = session
@@ -184,9 +189,24 @@ struct AssistantSnapshot: Sendable {
   }
 }
 
+/// Tells the JS side when the model looks something up, so the Assistant can
+/// show what it checked ("Checked your evening free time") while it thinks.
+final class ToolReporter: @unchecked Sendable {
+  private weak var module: PlanRAssistant?
+  private let id: String
+  init(module: PlanRAssistant, id: String) {
+    self.module = module
+    self.id = id
+  }
+  func called(_ tool: String, _ arg: String) {
+    module?.emit(["id": id, "tool": tool, "arg": arg])
+  }
+}
+
 @available(iOS 26.0, *)
 struct FreeTimeTool: Tool {
   let snapshot: AssistantSnapshot
+  let report: ToolReporter
   let name = "freeTime"
   let description = "How much free time the person has on each day of the week, in the morning, middle of the day or evening."
 
@@ -197,13 +217,15 @@ struct FreeTimeTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
-    snapshot.freeTime[arguments.partOfDay] ?? "No free-time information."
+    report.called(name, arguments.partOfDay)
+    return snapshot.freeTime[arguments.partOfDay] ?? "No free-time information."
   }
 }
 
 @available(iOS 26.0, *)
 struct CurrentPlansTool: Tool {
   let snapshot: AssistantSnapshot
+  let report: ToolReporter
   let name = "currentPlans"
   let description = "The person's active goals and plans, with weeks left and sessions a week. Use it to avoid duplicating a plan they already have."
 
@@ -214,6 +236,7 @@ struct CurrentPlansTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
+    report.called(name, arguments.search)
     let q = arguments.search.trimmingCharacters(in: .whitespaces).lowercased()
     guard !q.isEmpty else { return snapshot.plans }
     let hits = snapshot.plans.split(separator: "\n").filter { $0.lowercased().contains(q) }
@@ -224,6 +247,7 @@ struct CurrentPlansTool: Tool {
 @available(iOS 26.0, *)
 struct TrackRecordTool: Tool {
   let snapshot: AssistantSnapshot
+  let report: ToolReporter
   let name = "trackRecord"
   let description = "How reliably the person has done planned sessions in a category recently: done rate, streak, typical sessions a week. Use it to size a plan to what they really manage."
 
@@ -234,6 +258,7 @@ struct TrackRecordTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
+    report.called(name, arguments.category)
     let q = arguments.category.lowercased()
     if let hit = snapshot.records.first(where: { $0.key.lowercased() == q || $0.key.lowercased().contains(q) || q.contains($0.key.lowercased()) }) {
       return "\(hit.key): \(hit.value)"

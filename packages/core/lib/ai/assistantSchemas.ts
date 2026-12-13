@@ -26,11 +26,20 @@ const int = (min?: number, max?: number): SchemaNode => ({ type: "integer", min,
 const choice = (name: string, anyOf: readonly string[]): SchemaNode => ({ type: "string", name, anyOf: [...anyOf] });
 const prop = (name: string, schema: SchemaNode, description?: string, optional = false) => ({ name, schema, description, optional });
 
+/**
+ * What the model says to the person next to the card, written first so it
+ * streams in before the card. Checked by checkReply in assistantVoice.ts.
+ */
+const REPLY = (what: string) =>
+  prop("reply", str(), `1-2 short sentences to the person: react to what they told you and say why you chose ${what}, using what your tools showed. Plain words, no lists, no emojis, no hype.`);
+
 // ── The session ──────────────────────────────────────────────────────────────
 
 export const ASSISTANT_INSTRUCTIONS =
   "You are PlanR's planning assistant, on the person's iPhone. You help them turn what they want into a realistic plan, one step at a time, and help with their existing schedule. " +
   "Before sizing anything, use your tools: freeTime for when they're free, currentPlans for what they already do, trackRecord for how reliably they follow through. Suggest what they will actually manage, not an ideal. " +
+  "When you draft something, say in a sentence or two why: name what you saw (their free time, what they already do, how reliably they follow through) and what you chose because of it. " +
+  "Talk to them directly, like a sharp coach who knows their week. " +
   "Never invent facts about them. Be brief, specific and calm. No hype, no emojis, no lists unless asked.";
 
 // ── Routing ──────────────────────────────────────────────────────────────────
@@ -62,6 +71,7 @@ export const INTAKE_SCHEMA: SchemaNode = {
   type: "object",
   name: "Intake",
   properties: [
+    REPLY("these questions"),
     prop(
       "questions",
       {
@@ -135,6 +145,7 @@ export function goalSchema(categoryIds: readonly string[]): SchemaNode {
     type: "object",
     name: "GoalPlan",
     properties: [
+      REPLY("this goal and length"),
       prop("goalTitle", str(), "The outcome they want, 3-8 words"),
       prop("planTitle", str(), "The plan that gets there, 2-5 words"),
       prop("summary", str(), "One plain sentence on what the plan works on"),
@@ -179,6 +190,7 @@ export function milestonesSchema(weeks: number, measured: boolean): SchemaNode {
     type: "object",
     name: "Roadmap",
     properties: [
+      REPLY("these checkpoints"),
       prop(
         "milestones",
         {
@@ -213,6 +225,7 @@ export function phasesSchema(count: number): SchemaNode {
     type: "object",
     name: "Phases",
     properties: [
+      REPLY("this build-up"),
       prop(
         "phases",
         {
@@ -265,6 +278,7 @@ export function changesSchema(taskIds: readonly string[]): SchemaNode {
     type: "object",
     name: "PlanChanges",
     properties: [
+      REPLY("this change"),
       prop(
         "changes",
         {

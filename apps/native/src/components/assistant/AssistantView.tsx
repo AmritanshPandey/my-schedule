@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { IconRefresh } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
+import { applySuggestion, dismissInsight } from '@planr/core/lib/intelligence/suggestions';
+import { isAppliable } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary, validateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
@@ -14,8 +16,11 @@ import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goal
 import { bestPartOfDay, buildAssistantSnapshot, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
-import { partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
+import { partialReply, partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
 import { STAGE_HINT, clarifier, cleanInput, exampleGoals, triage } from '@planr/core/lib/ai/assistantTriage';
+import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
+import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
+import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
@@ -23,6 +28,9 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import Button from '../ui/Button';
 import ChatInput from './ChatInput';
+import AssistantAvatar, { AVATAR_GUTTER } from './AssistantAvatar';
+import ThinkingLine from './ThinkingLine';
+import { RiseIn, TypedText } from './TypedText';
 import { AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCard, PrefsCard, ReviewCard, StepsCard, TodayCard } from './AssistantCards';
 
 /**
@@ -66,6 +74,8 @@ interface Msg {
   examples?: string[];
   /** A failed turn that can be tried again. */
   retry?: boolean;
+  /** Something the Assistant noticed on its own, with what it offers to do. */
+  notice?: { id: string; insightId?: string; action?: NoticeAction };
 }
 
 interface Convo {
@@ -96,6 +106,25 @@ interface Convo {
 }
 
 const STORE_KEY = 'planr:assistant:v2';
+/** Which observations were shown today, so the Assistant doesn't repeat itself. */
+const NOTICE_KEY = 'planr:assistant:notices';
+
+interface NoticeLog {
+  date: string;
+  seen: string[];
+  /** The day the model last reworded one, so that's at most one call a day. */
+  worded?: string;
+}
+
+function noticeLog(today: string): NoticeLog {
+  try {
+    const raw = storage.getString(NOTICE_KEY);
+    const log = raw ? (JSON.parse(raw) as NoticeLog) : null;
+    return log && log.date === today ? log : { date: today, seen: [], worded: log?.worded };
+  } catch {
+    return { date: today, seen: [] };
+  }
+}
 const OPENER = 'What can I help with? Tell me something you want to work toward, or ask about your schedule.';
 
 function fresh(): Convo {
@@ -172,6 +201,50 @@ function Chip({ label, onPress, primary = false }: { label: string; onPress: () 
   );
 }
 
+/**
+ * One Assistant message: the sparkle beside the first in a run, text that
+ * types itself in when it's new, and its card rising in once the text is out.
+ */
+function AssistantMessage({
+  msg,
+  first,
+  animate,
+  onDone,
+  onGrow,
+  bodyClass,
+  children,
+}: {
+  msg: Msg;
+  first: boolean;
+  animate: boolean;
+  onDone: () => void;
+  onGrow?: () => void;
+  bodyClass: string;
+  children?: React.ReactNode;
+}) {
+  const typeMs = Math.min(1200, msg.text.split(' ').length * 38);
+  return (
+    <View className="gap-2">
+      <View className="flex-row">
+        <View style={{ width: AVATAR_GUTTER, paddingTop: 1 }}>{first ? <AssistantAvatar /> : null}</View>
+        <View className="flex-1 pr-4">
+          <TypedText text={msg.text} animate={animate} className={bodyClass} onDone={onDone} onGrow={onGrow} />
+        </View>
+      </View>
+      {children ? (
+        <RiseIn animate={animate} delay={typeMs}>
+          {children}
+        </RiseIn>
+      ) : null}
+      {msg.sample ? (
+        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[11.5px] font-semibold text-amber-700 dark:text-amber-400">
+          Sample answer: the model doesn't run on the simulator.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 // ── The view ─────────────────────────────────────────────────────────────────
 
 export default function AssistantView({
@@ -192,7 +265,9 @@ export default function AssistantView({
   const ai = useOnDeviceAI();
   const [c, setC] = useState<Convo>(load);
   const [input, setInput] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ThinkingTopic | null>(null);
+  // Assistant messages written this session: these type themselves in.
+  const animIds = useRef(new Set<string>());
   const resumed = useRef(c.messages.length > 1);
   const cRef = useRef(c);
   cRef.current = c;
@@ -231,8 +306,10 @@ export default function AssistantView({
   const todayISO = localISODate(new Date());
 
   const say = (patch: Partial<Convo>, ...msgs: Omit<Msg, 'id'>[]) => {
+    const added = msgs.map((m) => ({ ...m, id: uid() }));
+    for (const m of added) if (m.from === 'planr') animIds.current.add(m.id);
     setC((prev) => {
-      const next = { ...prev, ...patch, messages: [...prev.messages, ...msgs.map((m) => ({ ...m, id: uid() }))] };
+      const next = { ...prev, ...patch, messages: [...prev.messages, ...added] };
       cRef.current = next;
       return next;
     });
@@ -273,16 +350,90 @@ export default function AssistantView({
     const d = cRef.current.parked;
     if (!d?.stage) return;
     const q = d.stage === 'intake' ? d.intake?.[d.intakeIndex ?? 0] : undefined;
-    say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : 'Back to your plan draft:', card: CARD_OF[d.stage] });
+    say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : pick('backToDraft'), card: CARD_OF[d.stage] });
   }
 
   /** One turn with the model, with the thinking line showing. */
-  async function ask<T>(label: string, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number) {
-    setBusy(label);
+  async function ask<T>(topic: ThinkingTopic, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number) {
+    setBusy(topic);
     const r = await convo.ask<T>(prompt, schema, { temperature, resume: resumed.current });
     resumed.current = false;
     setBusy(null);
     return r;
+  }
+
+  /** One of the app's own lines, in a wording that changes as the conversation goes on. */
+  const pick = (key: LineKey) => line(key, cRef.current.messages.length);
+
+  /**
+   * The model's own words next to a card, if they pass the checks: short,
+   * plain, and only numbers from the draft, what they said, or their schedule.
+   */
+  function voice(draft: unknown, fallback: string): string {
+    const s = cRef.current;
+    const said = checkReply((draft as { reply?: unknown } | null)?.reply, allowedNumbers(draft, s.request, s.profile, buildAssistantSnapshot(scheduleRef.current)));
+    return said ?? fallback;
+  }
+
+  // ── Noticing things ──
+
+  /** One observation from their schedule, said with no model call (or one short, checked rewording a day). */
+  async function notice(replaceOpener: boolean) {
+    const log = noticeLog(todayISO);
+    const n = pickNotice(scheduleRef.current, new Date(), log.seen);
+    if (!n) return false;
+    storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id] }));
+    let text = n.text;
+    if (ai.ready && log.worded !== todayISO) {
+      storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id], worded: todayISO }));
+      const r = await ask<string>('notice', noticePrompt(n), undefined, 0.4);
+      const checked = r.ok && !r.sample ? validateSummary(r.value, { lines: [n.fact, n.text], nextSteps: n.action ? [n.action.label] : [] }) : null;
+      if (checked?.ok) text = checked.text;
+    }
+    const msg: Omit<Msg, 'id'> = { from: 'planr', text: `${greeting()} ${text}`, notice: { id: n.id, insightId: n.insight?.id, action: n.action } };
+    if (replaceOpener) {
+      setC((prev) => {
+        const id = uid();
+        animIds.current.add(id);
+        const next = { ...prev, messages: [{ ...msg, id }] };
+        cRef.current = next;
+        return next;
+      });
+    } else say({}, msg);
+    return true;
+  }
+
+  // The first time the tab opens each day, with nothing in progress: say what's worth knowing.
+  useEffect(() => {
+    const s = cRef.current;
+    if (s.stage !== 'start' || s.parked || noticeLog(todayISO).seen.length) return;
+    void notice(s.messages.length === 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function actOnNotice(n: NonNullable<Msg['notice']>) {
+    const a = n.action;
+    if (!a) return;
+    switch (a.kind) {
+      case 'apply': {
+        // Read it fresh: the schedule may have changed since it was said.
+        const insight = analyzeExecution(scheduleRef.current).all.find((i) => i.id === n.insightId);
+        if (!insight?.suggestion || !isAppliable(insight.suggestion)) return say({}, { from: 'planr', text: "That's already changed since I mentioned it." });
+        undoable(a.label, (prev) => applySuggestion(prev, insight, todayISO));
+        return say({ stage: 'start' }, { from: 'planr', text: `Done. ${insight.suggestion.changes[0] ?? ''}`.trim() });
+      }
+      case 'catchUp':
+        return showCatchUp();
+      case 'checkIn':
+        return onOpenPlan(a.planId);
+      case 'today':
+        return onNavigate(0);
+    }
+  }
+
+  function notNow(n: NonNullable<Msg['notice']>) {
+    if (n.insightId) setSchedule((prev) => dismissInsight(prev, { id: n.insightId! }, todayISO));
+    say({ stage: 'start' }, { from: 'planr', text: 'Sure. What do you want to work on?', examples });
   }
 
   function undoable(message: string, change: (prev: Schedule) => Schedule) {
@@ -323,7 +474,7 @@ export default function AssistantView({
     if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = schedule.plans.map((p) => p.id);
     const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join('; ');
-    const r = await ask<unknown>('Reading that', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
+    const r = await ask<unknown>('route', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
     const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
     if (intent.kind === 'unclear') {
@@ -360,13 +511,13 @@ export default function AssistantView({
   // ── New plan ──
 
   async function askIntake(request: string) {
-    const r = await ask<unknown>('Thinking about what to ask', intakePrompt(request), INTAKE_SCHEMA, 0.3);
+    const r = await ask<unknown>('intake', intakePrompt(request), INTAKE_SCHEMA, 0.3);
     if (!r.ok && r.why !== 'unusable') return fail({ stage: 'start' }, r.why);
     const questions = r.ok ? checkIntake(r.value) : [];
     if (!questions.length) return void draftGoal(request, []);
     say(
       { stage: 'intake', parked: undefined, request, intake: questions, intakeIndex: 0, profile: [], goal: undefined, measure: undefined, milestones: undefined, phases: undefined, stepsByTitle: undefined, picked: undefined, createdPlanId: undefined, startISO: todayISO },
-      { from: 'planr', text: `A couple of questions so the plan fits you. ${questions[0].question}`, sample: r.ok && r.sample },
+      { from: 'planr', text: `${r.ok ? voice(r.value, 'A couple of questions so the plan fits you.') : 'A couple of questions so the plan fits you.'} ${questions[0].question}`, sample: r.ok && r.sample },
     );
   }
 
@@ -398,19 +549,19 @@ export default function AssistantView({
   async function draftGoal(request: string, profile: string[], change?: string) {
     const s = cRef.current;
     const prompt = change && s.goal ? revisionPrompt(goalShown(s.goal, s.measure), change) : goalPrompt(request, profile, todayISO, categories);
-    const r = await ask<Record<string, unknown>>('Drafting your goal', prompt, goalSchema(categories.map((x) => x.id)), 0.3);
+    const r = await ask<Record<string, unknown>>('goal', prompt, goalSchema(categories.map((x) => x.id)), 0.3);
     if (!r.ok) return fail({ stage: s.goal ? 'goal' : 'start' }, r.why);
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
     if (!goal) return fail({ stage: s.goal ? 'goal' : 'start' }, 'unusable');
     const measure = checkMeasure(r.value.measure) ?? undefined;
-    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: change ? 'Changed it:' : "Here's how I'd frame it. Tap anything to change it.", card: 'goal', sample: r.sample });
+    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: voice(r.value, change ? pick('goalChanged') : pick('goalIntro')), card: 'goal', sample: r.sample });
   }
 
   async function draftMilestones(change?: string) {
     const s = cRef.current;
     if (!s.goal) return;
     const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(s.goal.weeks, s.measure);
-    const r = await ask<{ milestones?: unknown[] }>('Drafting milestones', prompt, milestonesSchema(s.goal.weeks, !!s.measure));
+    const r = await ask<{ milestones?: unknown[] }>('milestones', prompt, milestonesSchema(s.goal.weeks, !!s.measure));
     if (!r.ok) return fail({}, r.why);
     const raw = Array.isArray(r.value.milestones) ? r.value.milestones : [];
     let milestones = checkMilestones(raw, s.goal.weeks);
@@ -420,20 +571,20 @@ export default function AssistantView({
       const targets = checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), s.measure, s.goal.weeks);
       milestones = milestones.map((m, i) => ({ ...m, target: targets[i] }));
     }
-    say({ stage: 'milestones', milestones }, { from: 'planr', text: change ? 'Updated the milestones:' : 'Checkpoints along the way. Tap one to change it:', card: 'milestones', sample: r.sample });
+    say({ stage: 'milestones', milestones }, { from: 'planr', text: voice(r.value, change ? pick('milestonesChanged') : pick('milestonesIntro')), card: 'milestones', sample: r.sample });
   }
 
   async function draftPhases(change?: string) {
     const s = cRef.current;
     if (!s.goal || !s.milestones) return;
     const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(s.milestones, s.prefs.daysPerWeek, s.prefs.partOfDay);
-    const r = await ask<{ phases?: unknown }>('Planning your weeks', prompt, phasesSchema(s.milestones.length));
+    const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(s.milestones.length));
     if (!r.ok) return fail({}, r.why);
     const checked = checkPhaseSessions(r.value.phases, s.milestones.length, s.prefs);
     if (!checked.length) return fail({}, 'unusable');
     const phases = placePhases(scheduleRef.current, checked, s.milestones, s.prefs, s.startISO);
     const part = s.prefs.partOfDay === 'midday' ? 'middays' : `${s.prefs.partOfDay}s`;
-    say({ stage: 'phases', phases }, { from: 'planr', text: change ? 'Updated the weeks:' : `How your weeks build up, fitted into free time in your ${part}:`, card: 'phases', sample: r.sample });
+    say({ stage: 'phases', phases }, { from: 'planr', text: voice(r.value, change ? pick('phasesChanged') : `How your weeks build up, fitted into free time in your ${part}:`), card: 'phases', sample: r.sample });
   }
 
   async function draftSteps() {
@@ -443,7 +594,7 @@ export default function AssistantView({
     const kind = category ? analysisKindFor(category) : s.goal?.icon === 'barbell' ? 'strength' : s.goal?.icon === 'run' ? 'cardio' : 'general';
     const longest = new Map<string, number>();
     for (const p of s.phases) for (const x of p.sessions) longest.set(x.title, Math.max(longest.get(x.title) ?? 0, x.minutes));
-    setBusy('Suggesting steps');
+    setBusy('steps');
     const stepsByTitle: Record<string, StepDraft[]> = {};
     for (const [title, minutes] of longest) stepsByTitle[title] = await suggestSteps({ title, categoryTitle: category?.title, kind, durationMinutes: minutes });
     setBusy(null);
@@ -478,7 +629,7 @@ export default function AssistantView({
 
   async function showToday() {
     const facts = todayFacts(scheduleRef.current);
-    const r = await ask<string>('Looking at today', `${TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join('\n')}`, undefined, 0.3);
+    const r = await ask<string>('today', `${TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join('\n')}`, undefined, 0.3);
     // A canned simulator answer would misstate the real numbers: use the facts.
     const checked = r.ok && !r.sample ? validateSummary(r.value, facts) : null;
     const text = checked?.ok ? checked.text : `${facts.lines.join('. ')}.`;
@@ -499,7 +650,7 @@ export default function AssistantView({
     const report = analyzeExecution(scheduleRef.current);
     if (report.sampleSize === 0) return say({ stage: 'start' }, { from: 'planr', text: 'There isn’t enough history yet. Check back after a week of ticking things off.' });
     const facts = buildProgressFacts(report, scheduleRef.current);
-    const r = await ask<string>('Looking at your progress', `${PROGRESS_SUMMARY_PROMPT}\n\n${buildSummaryUserMessage(facts)}`, undefined, 0.3);
+    const r = await ask<string>('progress', `${PROGRESS_SUMMARY_PROMPT}\n\n${buildSummaryUserMessage(facts)}`, undefined, 0.3);
     const checked = r.ok && !r.sample ? validateSummary(r.value, facts) : null;
     say({ stage: 'start' }, { from: 'planr', text: checked?.ok ? checked.text : templateSummary(facts, report) });
   }
@@ -517,12 +668,12 @@ export default function AssistantView({
   async function draftAdjust(planId: string, change: string) {
     const tasks = planTasks(scheduleRef.current, planId, todayISO);
     const prompt = `${ADJUST_INSTRUCTIONS}\nThe plan's sessions:\n${describePlanTasks(tasks)}\nThey want: ${change}`;
-    const r = await ask<{ changes?: unknown }>('Working out the change', prompt, changesSchema(tasks.map((t) => t.taskId)), 0.2);
+    const r = await ask<{ changes?: unknown }>('adjust', prompt, changesSchema(tasks.map((t) => t.taskId)), 0.2);
     if (!r.ok) return fail({}, r.why);
     const changes = checkChanges(r.value.changes, tasks);
-    if (!changes.length) return say({}, { from: 'planr', text: 'That wouldn’t change anything I can see. Say it another way?' });
+    if (!changes.length) return say({}, { from: 'planr', text: pick('nothingToChange') });
     const adjustments = proposeAdjustments(scheduleRef.current, tasks, changes, todayISO);
-    say({ stage: 'adjustReview', adjustments }, { from: 'planr', text: 'Here’s the change, with times that fit your week:', card: 'adjust', sample: r.sample });
+    say({ stage: 'adjustReview', adjustments }, { from: 'planr', text: voice(r.value, 'Here’s the change, with times that fit your week:'), card: 'adjust', sample: r.sample });
   }
 
   function startOver() {
@@ -533,6 +684,7 @@ export default function AssistantView({
     const next = fresh();
     cRef.current = next;
     setC(next);
+    void notice(true);
   }
 
   // ── What the user types ──
@@ -687,12 +839,15 @@ export default function AssistantView({
     const s = c;
     const last = s.messages[s.messages.length - 1];
     // Goals to tap: after an unclear message, and on the empty start screen.
-    const shown = last?.examples ?? (s.messages.length === 1 ? examples : undefined);
+    const shown = last?.examples ?? (s.messages.length === 1 && !last?.notice ? examples : undefined);
+    const noticed = last?.notice;
     switch (s.stage) {
       case 'start':
         return (
           <>
             {s.parked ? <Chip primary label="Back to your plan draft" onPress={() => reply('Back to my plan draft', unpark)} /> : null}
+            {noticed?.action ? <Chip primary label={noticed.action.label} onPress={() => reply(noticed.action!.label, () => actOnNotice(noticed))} /> : null}
+            {noticed ? <Chip label="Not now" onPress={() => reply('Not now', () => notNow(noticed))} /> : null}
             {shown?.map((g) => (
               <Chip
                 key={g}
@@ -729,7 +884,7 @@ export default function AssistantView({
               label="Looks good"
               onPress={() =>
                 reply('Looks good', () =>
-                  say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: 'How many days a week can you give it, and when suits you?', card: 'prefs' }),
+                  say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' }),
                 )
               }
             />
@@ -785,12 +940,12 @@ export default function AssistantView({
                   reply(`Move ${n} ${word}`, () => {
                     const moves = (s.moves ?? []).filter((_, i) => s.movesPicked?.[i]);
                     undoable(`Moved ${n} ${word}`, applyCatchUp(moves));
-                    say({ stage: 'start' }, { from: 'planr', text: 'Done. They’re on your Today list on those days.' });
+                    say({ stage: 'start' }, { from: 'planr', text: pick('catchUpDone') });
                   })
                 }
               />
             ) : null}
-            <Chip label="Not now" onPress={() => reply('Not now', () => say({ stage: 'start' }, { from: 'planr', text: 'OK, left as they are.' }))} />
+            <Chip label="Not now" onPress={() => reply('Not now', () => say({ stage: 'start' }, { from: 'planr', text: pick('catchUpSkip') }))} />
           </>
         );
       }
@@ -815,11 +970,11 @@ export default function AssistantView({
                 reply('Apply', () => {
                   const plan = schedule.plans.find((p) => p.id === s.adjustPlanId);
                   undoable(`Updated ${plan?.title ?? 'plan'}`, applyAdjustments(s.adjustments ?? []));
-                  say({ stage: 'start' }, { from: 'planr', text: 'Changed. Anything else?' });
+                  say({ stage: 'start' }, { from: 'planr', text: pick('adjustDone') });
                 })
               }
             />
-            <Chip label="Cancel" onPress={() => reply('Cancel', () => say({ stage: 'start' }, { from: 'planr', text: 'Left it as it was.' }))} />
+            <Chip label="Cancel" onPress={() => reply('Cancel', () => say({ stage: 'start' }, { from: 'planr', text: pick('adjustCancel') }))} />
           </>
         );
       default:
@@ -842,7 +997,9 @@ export default function AssistantView({
             ? 'What should change?'
             : 'Or say what to change…';
   const preview = busy ? partialTitles(convo.streaming) : [];
-  const streamingText = busy && convo.streaming && !convo.streaming.trimStart().startsWith('{') ? convo.streaming : null;
+  const isJson = !!convo.streaming?.trimStart().startsWith('{');
+  const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
+  const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
   return (
     <View className="gap-3 px-4" testID="assistant-view">
@@ -861,29 +1018,21 @@ export default function AssistantView({
             <Text className="text-[15px] font-medium text-white dark:text-neutral-950">{m.text}</Text>
           </View>
         ) : (
-          <View key={m.id} className="gap-2">
-            <Text className="pr-6 text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200">{m.text}</Text>
+          <AssistantMessage
+            key={m.id}
+            msg={m}
+            first={i === 0 || c.messages[i - 1].from === 'you'}
+            animate={animIds.current.has(m.id)}
+            onDone={() => animIds.current.delete(m.id)}
+            onGrow={onScrollToEnd}
+            bodyClass={BODY}
+          >
             {m.card ? card(m.card, i) : null}
-            {m.sample ? <Text className="text-[11.5px] font-semibold text-amber-700 dark:text-amber-400">Sample answer: the model doesn't run on the simulator.</Text> : null}
-          </View>
+          </AssistantMessage>
         ),
       )}
 
-      {busy ? (
-        <View accessibilityLiveRegion="polite" className="gap-1.5 py-1">
-          {streamingText ? (
-            <Text className="pr-6 text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200">{streamingText}</Text>
-          ) : (
-            <View className="flex-row items-center gap-2">
-              <ActivityIndicator size="small" />
-              <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{`${busy}…`}</Text>
-            </View>
-          )}
-          {preview.map((t, i) => (
-            <Text key={`${t}-${i}`} className="text-[13.5px] font-medium text-neutral-400 dark:text-neutral-500">{`· ${t}`}</Text>
-          ))}
-        </View>
-      ) : null}
+      {busy ? <ThinkingLine topic={busy} steps={convo.steps} preview={streamingText ? [] : preview} streamingText={streamingText} /> : null}
 
       <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
 
