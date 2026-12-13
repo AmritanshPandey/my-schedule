@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
@@ -9,8 +9,6 @@ import {
   IconClipboardDataFilled,
   IconLayoutDashboard,
   IconLayoutDashboardFilled,
-  IconSparkles,
-  IconSparklesFilled,
 } from '@tabler/icons-react-native';
 import { haptic } from '../../lib/haptics';
 import { Glass, isLiquidGlassSupported } from '../ui/Glass';
@@ -20,6 +18,8 @@ import { Text } from '../ui/Text';
 interface IOSBottomNavProps {
   activeTab: number;
   onTabChange: (tab: number) => void;
+  /** Floats beside the capsule, in the same row (the Assistant's button). */
+  trailing?: ReactNode;
 }
 
 /** Visual left-to-right order — independent of the tab ids themselves, which
@@ -30,24 +30,23 @@ const TABS = [
   { tab: 4, label: 'Overview', icon: IconLayoutDashboard, activeIcon: IconLayoutDashboardFilled },
   { tab: 0, label: 'Today', icon: IconCalendarEvent, activeIcon: IconCalendarEventFilled },
   { tab: 1, label: 'Plans', icon: IconClipboardData, activeIcon: IconClipboardDataFilled },
-  { tab: 9, label: 'Assistant', icon: IconSparkles, activeIcon: IconSparklesFilled },
 ] as const;
 
 /** Horizontal inset of the track inside the capsule (web: px-1.5). */
 const INSET = 6;
 
 /**
- * Native port of components/ios/IOSBottomNav.tsx — five equal destinations on
+ * Native port of components/ios/IOSBottomNav.tsx — three equal destinations on
  * a floating capsule. The bar only navigates: creating lives where the thing
  * is made (Today's header adds a task, Plans' header adds a plan, Routine has
  * its own "Add routine", Notes composes).
  *
- * The active tab is one pill that glides between the five equal columns
+ * The active tab is one pill that glides between the equal columns
  * rather than a highlight that snaps off one button and onto another. The
  * capsule is the system's liquid glass on iOS 26+ (see ui/Glass), the same
  * material as iOS's own tab bar; older systems get a solid translucent one.
  */
-export default function IOSBottomNav({ activeTab, onTabChange }: IOSBottomNavProps) {
+export default function IOSBottomNav({ activeTab, onTabChange, trailing }: IOSBottomNavProps) {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const [trackWidth, setTrackWidth] = useState(0);
@@ -85,11 +84,11 @@ export default function IOSBottomNav({ activeTab, onTabChange }: IOSBottomNavPro
   const bottom = Math.max(16, insets.bottom + 4);
 
   return (
-    <View pointerEvents="box-none" className="absolute inset-x-0 z-40 items-center px-4" style={{ bottom }}>
+    <View pointerEvents="box-none" className="absolute inset-x-0 z-40 flex-row items-center justify-center gap-3 px-4" style={{ bottom }}>
       <Glass
         accessibilityRole="tablist"
         accessibilityLabel="Main navigation"
-        className="h-[64px] w-full max-w-[320px] flex-row items-center rounded-full"
+        className={`h-[64px] flex-row items-center rounded-full ${trailing ? 'max-w-[280px] flex-1' : 'w-full max-w-[320px]'}`}
         style={[
           { paddingHorizontal: INSET },
           // The glass casts its own soft shadow; the fallback needs the lift.
@@ -149,6 +148,7 @@ export default function IOSBottomNav({ activeTab, onTabChange }: IOSBottomNavPro
           })}
         </View>
       </Glass>
+      {trailing}
     </View>
   );
 }

@@ -169,6 +169,7 @@ import SessionDetailSheet from '../session/SessionDetailSheet';
 import LogRunSheet from '../session/LogRunSheet';
 import RunPlanSetupSheet from '../session/RunPlanSetupSheet';
 import AssistantView from '../assistant/AssistantView';
+import AssistantFab from '../assistant/AssistantFab';
 
 /**
  * Native port of components/ios/IOSScheduleApp.tsx — the phone shell: one
@@ -509,7 +510,9 @@ export default function IOSScheduleApp() {
   const [activeTab, setActiveTab] = useState(4);
   // The three main tabs sit on the tab bar; everything else opens from the
   // header menu, and its back button returns to the main tab it came from.
-  const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1 || activeTab === 9;
+  const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1;
+  // The Assistant opens in its own window over whatever tab is showing.
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const lastMainTabRef = useRef(4);
   // The page scroller, so the Assistant can follow its conversation down.
@@ -2066,24 +2069,6 @@ export default function IOSScheduleApp() {
       );
     }
 
-    if (activeTab === 9) {
-      return (
-        <ErrorBoundary section name="Assistant">
-          <AssistantView
-            schedule={schedule}
-            setSchedule={setSchedule}
-            onOpenPlan={(planId) => {
-              setSelectedPlanId(planId);
-              setActiveTab(1);
-            }}
-            onNavigate={setActiveTab}
-            onToast={setToast}
-            onScrollToEnd={() => pageScrollRef.current?.scrollToEnd({ animated: true })}
-          />
-        </ErrorBoundary>
-      );
-    }
-
     if (activeTab === 8) {
       return (
         <ErrorBoundary section name="Tracking">
@@ -2172,8 +2157,6 @@ export default function IOSScheduleApp() {
                     ? 'Routine'
                     : activeTab === 8
                       ? 'Tracking'
-                      : activeTab === 9
-                        ? 'Assistant'
                       : activeTab === 5
                         ? 'Settings'
                         : 'Overview'
@@ -2321,6 +2304,7 @@ export default function IOSScheduleApp() {
             setActiveTab(tab);
             setSelectedPlanId(null);
           }}
+          trailing={<AssistantFab onPress={() => setAssistantOpen(true)} />}
         />
       )}
       {/* Not over a task page or the form: the task page's own button says "Resume". */}
@@ -2551,7 +2535,27 @@ export default function IOSScheduleApp() {
           );
         })()}
       {confirmState && <ConfirmOverlay state={confirmState} onClose={() => setConfirmState(null)} />}
-      {!taskSheetOpen && toastElement}
+      {/* Always mounted, so a conversation (and a reply being written) survives closing the window. */}
+      <ErrorBoundary section name="Assistant">
+        <AssistantView
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          schedule={schedule}
+          setSchedule={setSchedule}
+          onOpenPlan={(planId) => {
+            setAssistantOpen(false);
+            setSelectedPlanId(planId);
+            setActiveTab(1);
+          }}
+          onNavigate={(tab) => {
+            setAssistantOpen(false);
+            setActiveTab(tab);
+          }}
+          onToast={setToast}
+          toast={assistantOpen ? toastElement : null}
+        />
+      </ErrorBoundary>
+      {!taskSheetOpen && !assistantOpen && toastElement}
       {/* Holds the launch screen until the schedule has loaded. */}
       <LaunchOverlay ready={ready} />
     </View>

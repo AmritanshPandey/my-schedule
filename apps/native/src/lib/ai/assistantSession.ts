@@ -33,7 +33,7 @@ const native: NativeAssistant | undefined = Platform.OS === 'ios' ? NativeModule
 const emitter = native ? new NativeEventEmitter(NativeModules.PlanRAssistant) : null;
 const IS_SIMULATOR = !!(native?.getConstants?.().isSimulator ?? native?.isSimulator);
 
-export type AskFailure = DraftFailure | 'timeout';
+export type AskFailure = DraftFailure | 'timeout' | 'stopped';
 export type Asked<T> = { ok: true; value: T; sample?: boolean } | { ok: false; why: AskFailure };
 
 /** A turn that streams nothing new for this long is given up on, so the chat never hangs. */
@@ -59,6 +59,8 @@ export function useConversation(setup: ConversationSetup) {
   const [streaming, setStreaming] = useState<string | null>(null);
   const [steps, setSteps] = useState<string[]>([]);
   const lastActivity = useRef(0);
+  // Set by Stop, so a turn ends as stopped rather than failed.
+  const stopped = useRef(false);
   const addStep = useCallback((step: string) => setSteps((prev) => (prev.includes(step) ? prev : [...prev, step].slice(-4))), []);
 
   useEffect(() => {
@@ -101,6 +103,7 @@ export function useConversation(setup: ConversationSetup) {
       };
       setStreaming('');
       setSteps([]);
+      stopped.current = false;
       lastActivity.current = Date.now();
       let watch: ReturnType<typeof setInterval> | undefined;
       const stalled = new Promise<never>((_, reject) => {
@@ -126,6 +129,7 @@ export function useConversation(setup: ConversationSetup) {
         return { ok: true, value: (schema ? JSON.parse(out) : out) as T };
       } catch (e) {
         const code = (e as { code?: string })?.code;
+        if (stopped.current) return { ok: false, why: 'stopped' };
         if (code === 'timeout') return { ok: false, why: 'timeout' };
         if (code === 'cancelled') return { ok: false, why: 'unusable' };
         if (IS_SIMULATOR) {
@@ -134,9 +138,11 @@ export function useConversation(setup: ConversationSetup) {
             // Play the lookups a real turn makes, so the thinking view can be seen.
             for (const [tool, arg] of fixtureSteps(schema)) {
               await new Promise<void>((r) => setTimeout(r, 700));
+              if (stopped.current) return { ok: false, why: 'stopped' };
               addStep(toolStep(tool, arg));
             }
             await new Promise<void>((r) => setTimeout(r, 900));
+            if (stopped.current) return { ok: false, why: 'stopped' };
             return { ok: true, value: sample as T, sample: true };
           }
         }
@@ -150,7 +156,11 @@ export function useConversation(setup: ConversationSetup) {
     [open, addStep],
   );
 
-  const cancel = useCallback(() => native?.cancel(id.current), []);
+  /** Stop the turn being written; it resolves as `stopped`. */
+  const cancel = useCallback(() => {
+    stopped.current = true;
+    native?.cancel(id.current);
+  }, []);
 
   /** Forget the session (Start over); the next ask opens a fresh one. */
   const reset = useCallback(() => {

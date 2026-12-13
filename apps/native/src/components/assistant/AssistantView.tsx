@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { IconRefresh } from '@tabler/icons-react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Keyboard, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
@@ -26,10 +27,11 @@ import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import Button from '../ui/Button';
+import BottomSheet from '../ui/BottomSheet';
+import IconButton from '../ui/IconButton';
 import ChatInput from './ChatInput';
 import AssistantAvatar, { AVATAR_GUTTER } from './AssistantAvatar';
-import ThinkingLine from './ThinkingLine';
+import ThinkingLine, { PlanProgressCard, isPlanTopic } from './ThinkingLine';
 import { RiseIn, TypedText } from './TypedText';
 import { AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCard, PrefsCard, ReviewCard, StepsCard, TodayCard } from './AssistantCards';
 
@@ -148,6 +150,7 @@ function load(): Convo {
 }
 
 const FAILURE: Record<AskFailure, string> = {
+  stopped: 'Stopped. Tap Try that again to pick it back up.',
   timeout: 'That took too long. Try again, or say it a little differently.',
   unavailable: "The on-device model isn't available right now. You can still do this by hand from the Plans tab.",
   declined: "The on-device model wouldn't draft that. Try putting it another way.",
@@ -248,20 +251,30 @@ function AssistantMessage({
 // ── The view ─────────────────────────────────────────────────────────────────
 
 export default function AssistantView({
+  open,
+  onClose,
   schedule,
   setSchedule,
   onOpenPlan,
   onNavigate,
   onToast,
-  onScrollToEnd,
+  toast,
 }: {
+  /** The Assistant's window is up. It stays mounted while closed, so nothing is lost. */
+  open: boolean;
+  onClose: () => void;
   schedule: Schedule;
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onOpenPlan: (planId: string) => void;
   onNavigate: (tab: number) => void;
   onToast: (t: { message: string; actionLabel?: string; onAction?: () => void }) => void;
-  onScrollToEnd?: () => void;
+  /** The app's toast (with Undo), drawn inside the window while it's open. */
+  toast?: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const onScrollToEnd = useCallback(() => scrollRef.current?.scrollToEnd({ animated: true }), []);
   const ai = useOnDeviceAI();
   const [c, setC] = useState<Convo>(load);
   const [input, setInput] = useState('');
@@ -317,7 +330,7 @@ export default function AssistantView({
 
   /** Show a failure; the ones worth retrying get a Try again chip. */
   const fail = (patch: Partial<Convo>, why: AskFailure) =>
-    say(patch, { from: 'planr', text: FAILURE[why], retry: why === 'timeout' || why === 'unusable' });
+    say(patch, { from: 'planr', text: FAILURE[why], retry: why === 'timeout' || why === 'unusable' || why === 'stopped' });
 
   // What to repeat when they tap Try again after a failed turn (not persisted).
   const retryRef = useRef<(() => void) | null>(null);
@@ -403,13 +416,20 @@ export default function AssistantView({
     return true;
   }
 
-  // The first time the tab opens each day, with nothing in progress: say what's worth knowing.
+  // The first time the window opens each day, with nothing in progress: say what's worth knowing.
   useEffect(() => {
+    if (!open) return;
     const s = cRef.current;
-    if (s.stage !== 'start' || s.parked || noticeLog(todayISO).seen.length) return;
+    if (busy || s.stage !== 'start' || s.parked || noticeLog(todayISO).seen.length) return;
     void notice(s.messages.length === 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [open]);
+
+  // The keyboard covers the end of the conversation: follow it up.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => onScrollToEnd());
+    return () => sub.remove();
+  }, [onScrollToEnd]);
 
   function actOnNotice(n: NonNullable<Msg['notice']>) {
     const a = n.action;
@@ -1001,50 +1021,81 @@ export default function AssistantView({
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
   const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
+  const composer = typing && ai.ready ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy} /> : null;
+  // The composer floats over the end of the conversation; the last message clears it.
+  const endPad = (composer ? 56 + 16 : 0) + Math.max(12, insets.bottom) + 24;
+
   return (
-    <View className="gap-3 px-4" testID="assistant-view">
-      {!ai.ready && ai.availability !== null ? (
-        <View className={`${CARD} p-4`}>
-          <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
-          <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
-            {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still build plans by hand from the Plans tab.
-          </Text>
-        </View>
-      ) : null}
-
-      {c.messages.map((m, i) =>
-        m.from === 'you' ? (
-          <View key={m.id} className="max-w-[85%] self-end rounded-[20px] rounded-br-md bg-neutral-950 px-4 py-2.5 dark:bg-white">
-            <Text className="text-[15px] font-medium text-white dark:text-neutral-950">{m.text}</Text>
+    <BottomSheet open={open} onClose={onClose} fullHeight scroll={false} footer={composer}>
+      {/* The native sheet doesn't stretch a body that isn't its scroll view: size it to the sheet. */}
+      <View style={{ height: screenHeight - insets.top - 10 }}>
+        <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
+          <IconButton label="Close Assistant" size="lg" onPress={onClose}>
+            <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />
+          </IconButton>
+          <View className="flex-row items-center gap-1.5" accessibilityRole="header">
+            <Icon icon={IconSparkles} size={16} strokeWidth={2.2} className="text-green-600 dark:text-green-400" />
+            <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
           </View>
-        ) : (
-          <AssistantMessage
-            key={m.id}
-            msg={m}
-            first={i === 0 || c.messages[i - 1].from === 'you'}
-            animate={animIds.current.has(m.id)}
-            onDone={() => animIds.current.delete(m.id)}
-            onGrow={onScrollToEnd}
-            bodyClass={BODY}
-          >
-            {m.card ? card(m.card, i) : null}
-          </AssistantMessage>
-        ),
-      )}
-
-      {busy ? <ThinkingLine topic={busy} steps={convo.steps} preview={streamingText ? [] : preview} streamingText={streamingText} /> : null}
-
-      <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
-
-      {typing && ai.ready ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy} /> : null}
-
-      {c.messages.length > 1 ? (
-        <View className="-ml-3 mt-1 self-start">
-          <Button variant="ghost" size="sm" onPress={startOver} icon={<Icon icon={IconRefresh} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />}>
-            Start over
-          </Button>
+          {c.messages.length > 1 && !busy ? (
+            <IconButton label="New chat" size="lg" onPress={startOver}>
+              <Icon icon={IconEdit} size={19} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
+            </IconButton>
+          ) : (
+            <View className="h-11 w-11" />
+          )}
         </View>
-      ) : null}
-    </View>
+
+        <ScrollView
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          className="flex-1"
+          contentContainerStyle={{ paddingTop: 8, paddingBottom: endPad }}
+        >
+          <View className="gap-3 px-4" testID="assistant-view">
+            {!ai.ready && ai.availability !== null ? (
+              <View className={`${CARD} p-4`}>
+                <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
+                <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
+                  {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still build plans by hand from the Plans tab.
+                </Text>
+              </View>
+            ) : null}
+
+            {c.messages.map((m, i) =>
+              m.from === 'you' ? (
+                <View key={m.id} className="max-w-[85%] self-end rounded-[22px] bg-neutral-200/80 px-4 py-2.5 dark:bg-white/[0.10]">
+                  <Text className="text-[15px] font-medium text-neutral-950 dark:text-white">{m.text}</Text>
+                </View>
+              ) : (
+                <AssistantMessage
+                  key={m.id}
+                  msg={m}
+                  first={i === 0 || c.messages[i - 1].from === 'you'}
+                  animate={animIds.current.has(m.id)}
+                  onDone={() => animIds.current.delete(m.id)}
+                  onGrow={onScrollToEnd}
+                  bodyClass={BODY}
+                >
+                  {m.card ? card(m.card, i) : null}
+                </AssistantMessage>
+              ),
+            )}
+
+            {busy ? (
+              isPlanTopic(busy) ? (
+                <PlanProgressCard title={c.request ?? 'Building your plan'} topic={busy} steps={convo.steps} streamingText={streamingText} onStop={convo.cancel} />
+              ) : (
+                <ThinkingLine topic={busy} steps={convo.steps} preview={streamingText ? [] : preview} streamingText={streamingText} />
+              )
+            ) : null}
+
+            <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
+          </View>
+        </ScrollView>
+        {toast}
+      </View>
+    </BottomSheet>
   );
 }
