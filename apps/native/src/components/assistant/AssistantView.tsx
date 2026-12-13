@@ -14,7 +14,8 @@ import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goal
 import { bestPartOfDay, buildAssistantSnapshot, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
-import { partialTitles, useConversation } from '../../lib/ai/assistantSession';
+import { partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
+import { STAGE_HINT, clarifier, cleanInput, exampleGoals, triage } from '@planr/core/lib/ai/assistantTriage';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
@@ -61,6 +62,10 @@ interface Msg {
   card?: CardKind;
   /** Written on the simulator from sample answers. */
   sample?: boolean;
+  /** Goals to suggest as chips, when what they typed wasn't clear. */
+  examples?: string[];
+  /** A failed turn that can be tried again. */
+  retry?: boolean;
 }
 
 interface Convo {
@@ -84,6 +89,10 @@ interface Convo {
   adjustments?: TaskAdjustment[];
   startISO: string;
   createdPlanId?: string;
+  /** Unclear messages in a row, so the nudge gets shorter instead of repeating. */
+  unclearCount?: number;
+  /** A plan draft set aside while they asked something else. */
+  parked?: Partial<Convo>;
 }
 
 const STORE_KEY = 'planr:assistant:v2';
@@ -109,7 +118,8 @@ function load(): Convo {
   }
 }
 
-const FAILURE: Record<DraftFailure, string> = {
+const FAILURE: Record<AskFailure, string> = {
+  timeout: 'That took too long. Try again, or say it a little differently.',
   unavailable: "The on-device model isn't available right now. You can still do this by hand from the Plans tab.",
   declined: "The on-device model wouldn't draft that. Try putting it another way.",
   unusable: "I couldn't make a good draft from that. Try again, or say it a little differently.",
@@ -228,6 +238,44 @@ export default function AssistantView({
     });
   };
 
+  /** Show a failure; the ones worth retrying get a Try again chip. */
+  const fail = (patch: Partial<Convo>, why: AskFailure) =>
+    say(patch, { from: 'planr', text: FAILURE[why], retry: why === 'timeout' || why === 'unusable' });
+
+  // What to repeat when they tap Try again after a failed turn (not persisted).
+  const retryRef = useRef<(() => void) | null>(null);
+  // Text the model already judged unclear: don't ask it again.
+  const unclearTexts = useRef(new Set<string>());
+
+  const examples = useMemo(
+    () => exampleGoals(schedule.categories.map((x) => x.title), schedule.plans.map((p) => p.title)),
+    [schedule.categories, schedule.plans],
+  );
+
+  /** Not understood: ask what they want to work toward, with goals to tap. No model call. */
+  function clarify(kind: 'noise' | 'smalltalk' | 'vague' | 'unknown') {
+    const times = cRef.current.unclearCount ?? 0;
+    say({ stage: 'start', unclearCount: times + 1 }, { from: 'planr', text: clarifier(kind, times), examples });
+  }
+
+  const BUILD_STAGES: Stage[] = ['intake', 'goal', 'prefs', 'milestones', 'phases', 'steps', 'review'];
+  const CARD_OF: Partial<Record<Stage, CardKind>> = { goal: 'goal', prefs: 'prefs', milestones: 'milestones', phases: 'phases', steps: 'steps', review: 'review' };
+
+  /** Set the plan draft aside to answer something else; "Back to your plan draft" restores it. */
+  function park() {
+    const s = cRef.current;
+    if (!BUILD_STAGES.includes(s.stage)) return;
+    const { messages: _m, parked: _p, unclearCount: _u, ...draft } = s;
+    say({ parked: draft });
+  }
+
+  function unpark() {
+    const d = cRef.current.parked;
+    if (!d?.stage) return;
+    const q = d.stage === 'intake' ? d.intake?.[d.intakeIndex ?? 0] : undefined;
+    say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : 'Back to your plan draft:', card: CARD_OF[d.stage] });
+  }
+
   /** One turn with the model, with the thinking line showing. */
   async function ask<T>(label: string, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number) {
     setBusy(label);
@@ -260,10 +308,29 @@ export default function AssistantView({
   // ── Routing ──
 
   async function route(text: string) {
+    // Plain rules first: most messages never need the model to say what they are.
+    const t = triage(text, { plans: schedule.plans });
+    if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
+    if (t.kind === 'intent') {
+      say({ unclearCount: 0 });
+      return begin(t.intent, text, t.planId);
+    }
+    if (t.kind === 'goal') {
+      say({ unclearCount: 0 });
+      return void askIntake(text);
+    }
+    const key = text.toLowerCase();
+    if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = schedule.plans.map((p) => p.id);
     const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join('; ');
     const r = await ask<unknown>('Reading that', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
-    const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'newPlan' as const };
+    // Unreadable, failed or slow: ask what they want rather than guess a plan.
+    const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
+    if (intent.kind === 'unclear') {
+      unclearTexts.current.add(key);
+      return clarify('unknown');
+    }
+    say({ unclearCount: 0 });
     begin(intent.kind, text, intent.kind === 'adjustPlan' ? intent.planId : undefined);
   }
 
@@ -271,8 +338,10 @@ export default function AssistantView({
     switch (kind) {
       case 'newPlan':
         if (text) void askIntake(text);
-        else say({ stage: 'start' }, { from: 'planr', text: 'What do you want to work toward? Say it in your own words, with a deadline if you have one.' });
+        else say({ stage: 'start' }, { from: 'planr', text: 'What do you want to work toward? Say it in your own words, with a deadline if you have one, or pick one:', examples });
         return;
+      case 'unclear':
+        return clarify('unknown');
       case 'today':
         return void showToday();
       case 'catchUp':
@@ -292,11 +361,11 @@ export default function AssistantView({
 
   async function askIntake(request: string) {
     const r = await ask<unknown>('Thinking about what to ask', intakePrompt(request), INTAKE_SCHEMA, 0.3);
-    if (!r.ok && r.why !== 'unusable') return say({ stage: 'start' }, { from: 'planr', text: FAILURE[r.why] });
+    if (!r.ok && r.why !== 'unusable') return fail({ stage: 'start' }, r.why);
     const questions = r.ok ? checkIntake(r.value) : [];
     if (!questions.length) return void draftGoal(request, []);
     say(
-      { stage: 'intake', request, intake: questions, intakeIndex: 0, profile: [], goal: undefined, measure: undefined, milestones: undefined, phases: undefined, stepsByTitle: undefined, picked: undefined, createdPlanId: undefined, startISO: todayISO },
+      { stage: 'intake', parked: undefined, request, intake: questions, intakeIndex: 0, profile: [], goal: undefined, measure: undefined, milestones: undefined, phases: undefined, stepsByTitle: undefined, picked: undefined, createdPlanId: undefined, startISO: todayISO },
       { from: 'planr', text: `A couple of questions so the plan fits you. ${questions[0].question}`, sample: r.ok && r.sample },
     );
   }
@@ -305,6 +374,20 @@ export default function AssistantView({
     const s = cRef.current;
     const q = s.intake?.[s.intakeIndex ?? 0];
     if (!q) return;
+    if (answer !== null) {
+      const t = triage(answer, { plans: schedule.plans });
+      if (t.kind === 'intent') {
+        say({}, { from: 'you', text: answer });
+        park();
+        return begin(t.intent, answer, t.planId);
+      }
+      const noNumber = q.kind === 'number' && !/\d/.test(answer) && !/\b(none|no|never|zero|nothing)\b/i.test(answer);
+      // "8" or "5k" look like noise on their own but are fine answers here.
+      if (noNumber || (t.kind === 'noise' && !/\d/.test(answer))) {
+        const again = noNumber ? `A number, please${q.unit ? ` (in ${q.unit})` : ''}, or tap Skip.` : `I didn't catch that. ${q.question}`;
+        return say({}, { from: 'you', text: answer }, { from: 'planr', text: again });
+      }
+    }
     const profile = answer ? [...s.profile, profileLine(q, answer)] : s.profile;
     const next = (s.intakeIndex ?? 0) + 1;
     const nq = s.intake?.[next];
@@ -316,9 +399,9 @@ export default function AssistantView({
     const s = cRef.current;
     const prompt = change && s.goal ? revisionPrompt(goalShown(s.goal, s.measure), change) : goalPrompt(request, profile, todayISO, categories);
     const r = await ask<Record<string, unknown>>('Drafting your goal', prompt, goalSchema(categories.map((x) => x.id)), 0.3);
-    if (!r.ok) return say({ stage: s.goal ? 'goal' : 'start' }, { from: 'planr', text: FAILURE[r.why] });
+    if (!r.ok) return fail({ stage: s.goal ? 'goal' : 'start' }, r.why);
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
-    if (!goal) return say({ stage: s.goal ? 'goal' : 'start' }, { from: 'planr', text: FAILURE.unusable });
+    if (!goal) return fail({ stage: s.goal ? 'goal' : 'start' }, 'unusable');
     const measure = checkMeasure(r.value.measure) ?? undefined;
     say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: change ? 'Changed it:' : "Here's how I'd frame it. Tap anything to change it.", card: 'goal', sample: r.sample });
   }
@@ -328,10 +411,10 @@ export default function AssistantView({
     if (!s.goal) return;
     const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(s.goal.weeks, s.measure);
     const r = await ask<{ milestones?: unknown[] }>('Drafting milestones', prompt, milestonesSchema(s.goal.weeks, !!s.measure));
-    if (!r.ok) return say({}, { from: 'planr', text: FAILURE[r.why] });
+    if (!r.ok) return fail({}, r.why);
     const raw = Array.isArray(r.value.milestones) ? r.value.milestones : [];
     let milestones = checkMilestones(raw, s.goal.weeks);
-    if (!milestones.length) return say({}, { from: 'planr', text: FAILURE.unusable });
+    if (!milestones.length) return fail({}, 'unusable');
     if (s.measure) {
       const byTitle = new Map(raw.map((x) => [String((x as { title?: string }).title ?? '').trim().toLowerCase().replace(/[.。]+$/, ''), (x as { target?: number }).target]));
       const targets = checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), s.measure, s.goal.weeks);
@@ -345,9 +428,9 @@ export default function AssistantView({
     if (!s.goal || !s.milestones) return;
     const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(s.milestones, s.prefs.daysPerWeek, s.prefs.partOfDay);
     const r = await ask<{ phases?: unknown }>('Planning your weeks', prompt, phasesSchema(s.milestones.length));
-    if (!r.ok) return say({}, { from: 'planr', text: FAILURE[r.why] });
+    if (!r.ok) return fail({}, r.why);
     const checked = checkPhaseSessions(r.value.phases, s.milestones.length, s.prefs);
-    if (!checked.length) return say({}, { from: 'planr', text: FAILURE.unusable });
+    if (!checked.length) return fail({}, 'unusable');
     const phases = placePhases(scheduleRef.current, checked, s.milestones, s.prefs, s.startISO);
     const part = s.prefs.partOfDay === 'midday' ? 'middays' : `${s.prefs.partOfDay}s`;
     say({ stage: 'phases', phases }, { from: 'planr', text: change ? 'Updated the weeks:' : `How your weeks build up, fitted into free time in your ${part}:`, card: 'phases', sample: r.sample });
@@ -435,7 +518,7 @@ export default function AssistantView({
     const tasks = planTasks(scheduleRef.current, planId, todayISO);
     const prompt = `${ADJUST_INSTRUCTIONS}\nThe plan's sessions:\n${describePlanTasks(tasks)}\nThey want: ${change}`;
     const r = await ask<{ changes?: unknown }>('Working out the change', prompt, changesSchema(tasks.map((t) => t.taskId)), 0.2);
-    if (!r.ok) return say({}, { from: 'planr', text: FAILURE[r.why] });
+    if (!r.ok) return fail({}, r.why);
     const changes = checkChanges(r.value.changes, tasks);
     if (!changes.length) return say({}, { from: 'planr', text: 'That wouldn’t change anything I can see. Say it another way?' });
     const adjustments = proposeAdjustments(scheduleRef.current, tasks, changes, todayISO);
@@ -455,12 +538,29 @@ export default function AssistantView({
   // ── What the user types ──
 
   function send(textIn?: string) {
-    const text = (textIn ?? input).trim();
+    const text = cleanInput(textIn ?? input);
     if (!text || busy) return;
     setInput('');
     const s = cRef.current;
     if (s.stage === 'intake') return answerIntake(text);
     say({}, { from: 'you', text });
+    handle(text);
+  }
+
+  /** What they typed, after it's shown. Kept apart so Try again can repeat it. */
+  function handle(text: string) {
+    retryRef.current = () => handle(text);
+    const s = cRef.current;
+    if (s.stage !== 'start') {
+      // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
+      const t = triage(text, { plans: schedule.plans });
+      if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
+      const adjusting = s.stage === 'adjustAsk' || s.stage === 'adjustReview';
+      if (t.kind === 'intent' && !(adjusting && t.intent === 'adjustPlan' && (!t.planId || t.planId === s.adjustPlanId))) {
+        park();
+        return begin(t.intent, text, t.planId);
+      }
+    }
     switch (s.stage) {
       case 'start':
         return void route(text);
@@ -484,6 +584,7 @@ export default function AssistantView({
 
   function reply(label: string, action: () => void) {
     say({}, { from: 'you', text: label });
+    retryRef.current = action;
     action();
   }
 
@@ -560,15 +661,53 @@ export default function AssistantView({
 
   function replies() {
     if (busy) return null;
+    const last = c.messages[c.messages.length - 1];
+    const retry =
+      last?.retry && retryRef.current ? (
+        <Chip
+          primary
+          label="Try that again"
+          onPress={() => {
+            haptic('light');
+            const again = retryRef.current;
+            say({}, { from: 'you', text: 'Try again' });
+            again?.();
+          }}
+        />
+      ) : null;
+    return (
+      <>
+        {retry}
+        {stageReplies()}
+      </>
+    );
+  }
+
+  function stageReplies() {
     const s = c;
     const last = s.messages[s.messages.length - 1];
+    // Goals to tap: after an unclear message, and on the empty start screen.
+    const shown = last?.examples ?? (s.messages.length === 1 ? examples : undefined);
     switch (s.stage) {
       case 'start':
         return (
           <>
+            {s.parked ? <Chip primary label="Back to your plan draft" onPress={() => reply('Back to my plan draft', unpark)} /> : null}
+            {shown?.map((g) => (
+              <Chip
+                key={g}
+                label={g}
+                onPress={() =>
+                  reply(g, () => {
+                    say({ unclearCount: 0 });
+                    void askIntake(g);
+                  })
+                }
+              />
+            ))}
             {s.createdPlanId && last?.text.startsWith('Created') ? <Chip primary label="Open plan" onPress={() => onOpenPlan(s.createdPlanId!)} /> : null}
             {last?.card === 'today' ? <Chip primary label="Open Today" onPress={() => onNavigate(0)} /> : null}
-            {START_CHIPS.map((x) => (
+            {START_CHIPS.filter((x) => !(shown && x.kind === 'newPlan')).map((x) => (
               <Chip key={x.label} label={x.label} onPress={() => reply(x.label, () => begin(x.kind))} />
             ))}
           </>

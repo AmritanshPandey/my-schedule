@@ -31,7 +31,11 @@ const native: NativeAssistant | undefined = Platform.OS === 'ios' ? NativeModule
 const emitter = native ? new NativeEventEmitter(NativeModules.PlanRAssistant) : null;
 const IS_SIMULATOR = !!(native?.getConstants?.().isSimulator ?? native?.isSimulator);
 
-export type Asked<T> = { ok: true; value: T; sample?: boolean } | { ok: false; why: DraftFailure };
+export type AskFailure = DraftFailure | 'timeout';
+export type Asked<T> = { ok: true; value: T; sample?: boolean } | { ok: false; why: AskFailure };
+
+/** A turn that streams nothing new for this long is given up on, so the chat never hangs. */
+const STALL_MS = 20_000;
 
 export interface ConversationSetup {
   instructions: string;
@@ -51,12 +55,15 @@ export function useConversation(setup: ConversationSetup) {
   const setupRef = useRef(setup);
   setupRef.current = setup;
   const [streaming, setStreaming] = useState<string | null>(null);
+  const lastActivity = useRef(0);
 
   useEffect(() => {
     if (!emitter) return;
     const sub = emitter.addListener('PlanRAssistantStream', (event) => {
       const e = event as { id: string; text?: string; json?: string };
-      if (e.id === id.current) setStreaming(e.text ?? e.json ?? null);
+      if (e.id !== id.current) return;
+      lastActivity.current = Date.now();
+      setStreaming(e.text ?? e.json ?? null);
     });
     return () => sub.remove();
   }, []);
@@ -88,21 +95,32 @@ export function useConversation(setup: ConversationSetup) {
         return native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
       };
       setStreaming('');
+      lastActivity.current = Date.now();
+      let watch: ReturnType<typeof setInterval> | undefined;
+      const stalled = new Promise<never>((_, reject) => {
+        watch = setInterval(() => {
+          if (Date.now() - lastActivity.current < STALL_MS) return;
+          native.cancel(id.current);
+          reject(Object.assign(new Error('stalled'), { code: 'timeout' }));
+        }, 1000);
+      });
       try {
         let out: string;
         try {
-          out = await run();
+          out = await Promise.race([run(), stalled]);
         } catch (e) {
           if ((e as { code?: string })?.code !== 'contextWindow') throw e;
           // Too long: start again from what's settled, and retry once.
           native.close(id.current);
           opened.current = false;
           await open(true);
-          out = await native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
+          lastActivity.current = Date.now();
+          out = await Promise.race([native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4), stalled]);
         }
         return { ok: true, value: (schema ? JSON.parse(out) : out) as T };
       } catch (e) {
         const code = (e as { code?: string })?.code;
+        if (code === 'timeout') return { ok: false, why: 'timeout' };
         if (code === 'cancelled') return { ok: false, why: 'unusable' };
         if (IS_SIMULATOR) {
           const sample = fixtureFor(schema, prompt);
@@ -110,6 +128,7 @@ export function useConversation(setup: ConversationSetup) {
         }
         return { ok: false, why: failure(code) };
       } finally {
+        clearInterval(watch);
         setStreaming(null);
       }
     },

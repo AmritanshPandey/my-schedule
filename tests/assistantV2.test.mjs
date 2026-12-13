@@ -124,10 +124,10 @@ test("intake: drops questions about days or times, fixes kinds, keeps units clea
   assert.equal(S.profileLine(qs[0], "8"), "Longest run in the last month: 8 km");
 });
 
-test("intent: unknown kinds become newPlan; plan ids must be the user's", () => {
+test("intent: unknown kinds become unclear; plan ids must be the user's", () => {
   assert.deepEqual(I.checkIntent({ kind: "adjustPlan", planId: "p1" }, ["p1"]), { kind: "adjustPlan", planId: "p1" });
   assert.deepEqual(I.checkIntent({ kind: "adjustPlan", planId: "nope" }, ["p1"]), { kind: "adjustPlan", planId: undefined });
-  assert.deepEqual(I.checkIntent({ kind: "delete everything" }, []), { kind: "newPlan" });
+  assert.deepEqual(I.checkIntent({ kind: "delete everything" }, []), { kind: "unclear" });
 });
 
 test("adjust: only the plan's tasks, only real changes; days shrink evenly and times stay free", () => {

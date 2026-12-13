@@ -27,7 +27,7 @@ import { parseTimeToMinutes } from "../timeUtils";
 import { displayTime, firstFreeStart, spreadDays, type PartOfDay, type Taken } from "./assistantBuild";
 import { PART_WINDOWS } from "./assistantContext";
 
-export const INTENTS = ["newPlan", "today", "catchUp", "adjustPlan", "progress"] as const;
+export const INTENTS = ["newPlan", "today", "catchUp", "adjustPlan", "progress", "unclear"] as const;
 export type IntentKind = (typeof INTENTS)[number];
 
 export interface Intent {
@@ -37,7 +37,8 @@ export interface Intent {
 
 export function checkIntent(raw: unknown, planIds: readonly string[]): Intent {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const kind = (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "newPlan";
+  // Never guess a new plan from something unreadable: ask instead.
+  const kind = (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "unclear";
   const planId = typeof r.planId === "string" && planIds.includes(r.planId) ? r.planId : undefined;
   return kind === "adjustPlan" ? { kind, planId } : { kind };
 }
@@ -271,4 +272,4 @@ export const ADJUST_INSTRUCTIONS =
   "You change an existing plan's weekly sessions as the person asks. For each session that should change, give its taskId exactly as listed and only the fields that change: sessionsPerWeek, minutes, partOfDay. Leave out sessions that stay the same.";
 
 export const INTENT_INSTRUCTIONS =
-  "Decide what the person wants: newPlan (start working toward something new), today (what's on today), catchUp (they fell behind or missed sessions), adjustPlan (change an existing plan: lighter, heavier, other times), progress (how they are doing). For adjustPlan, give the planId from the list if one fits.";
+  "Decide what the person wants: newPlan (start working toward something new), today (what's on today), catchUp (they fell behind or missed sessions), adjustPlan (change an existing plan: lighter, heavier, other times), progress (how they are doing). For adjustPlan, give the planId from the list if one fits. Choose unclear when it is none of these: random words, a question about something else, or too little to tell what they want. Only choose newPlan when they name something to work toward.";
