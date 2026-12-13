@@ -29,6 +29,7 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
     }
     case 'Intake':
       return {
+        reply: 'A half marathon is a good stretch. Two quick things first, so the build-up starts where you are.',
         questions: [
           { question: 'Longest run in the last month?', kind: 'number', unit: 'km' },
           { question: 'Any injuries or limits?', kind: 'choice', choices: ['None', 'Knees', 'Back', 'Other'] },
@@ -36,6 +37,7 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
       };
     case 'GoalPlan':
       return {
+        reply: "Sixteen weeks takes you from 8 km to 21.1 km without big jumps. I kept it to three days, since that's what you've kept up lately.",
         goalTitle: 'Run a half marathon by April',
         planTitle: 'Half marathon build',
         summary: 'Build from easy runs to a 21 km long run, three days a week.',
@@ -45,6 +47,7 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
       };
     case 'Roadmap':
       return {
+        reply: 'Each checkpoint adds about 4 km to your long run, with the last few weeks to settle before race day.',
         milestones: [
           { title: 'Run 10 km comfortably', week: 4, target: 10 },
           { title: 'Long run of 14 km', week: 8, target: 14 },
@@ -54,6 +57,7 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
       };
     case 'Phases':
       return {
+        reply: 'Easy runs stay short while the long run grows. Your mornings are mostly free, so they all fit there.',
         phases: [
           { sessions: [{ title: 'Easy run', sessionsPerWeek: 2, minutes: 30 }, { title: 'Long run', sessionsPerWeek: 1, minutes: 60 }] },
           { sessions: [{ title: 'Easy run', sessionsPerWeek: 2, minutes: 35 }, { title: 'Long run', sessionsPerWeek: 1, minutes: 80 }] },
@@ -68,8 +72,25 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
         const idNode = item?.type === 'object' ? item.properties.find((p) => p.name === 'taskId')?.schema : undefined;
         return idNode?.type === 'string' ? idNode.anyOf ?? [] : [];
       })();
-      return { changes: ids.slice(0, 2).map((taskId) => ({ taskId, minutes: 20, ...(/evening/i.test(prompt) ? { partOfDay: 'evening' } : {}) })) };
+      return { reply: 'Shorter sessions you finish beat longer ones you skip, so I trimmed them to 20 minutes.', changes: ids.slice(0, 2).map((taskId) => ({ taskId, minutes: 20, ...(/evening/i.test(prompt) ? { partOfDay: 'evening' } : {}) })) };
     }
   }
   return undefined;
+}
+
+/** The lookups a real turn would make, played on the simulator so the thinking view can be seen. */
+export function fixtureSteps(schema: SchemaNode | undefined): [string, string][] {
+  const name = schema?.type === 'object' ? schema.name : undefined;
+  switch (name) {
+    case 'GoalPlan':
+      return [['currentPlans', ''], ['trackRecord', 'Running']];
+    case 'Phases':
+      return [['freeTime', 'morning'], ['trackRecord', 'Running']];
+    case 'PlanChanges':
+      return [['freeTime', 'evening']];
+    case 'Intake':
+      return [['currentPlans', 'run']];
+    default:
+      return [];
+  }
 }
