@@ -12,6 +12,7 @@ import { leadSentence } from '@planr/core/lib/leadSentence';
 import { haptic } from '../../lib/haptics';
 import { useReworkedNote } from '../../lib/ai/onDeviceAI';
 import OnDeviceLabel from './OnDeviceLabel';
+import { WeeklyReviewExtras, useWeeklyReview } from '../overview/WeeklyReviewCard';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import Button from '../ui/Button';
@@ -112,22 +113,27 @@ export default function InsightsCard({
   onToast,
   onReviewTask,
   onReviewDay,
+  onOpenTracking,
 }: {
   schedule: Schedule;
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onToast?: (toast: InsightToast) => void;
   onReviewTask?: (task: Task) => void;
   onReviewDay?: (day: DayKey) => void;
+  onOpenTracking?: () => void;
 }) {
   // Analysis takes tens of milliseconds; deferring keeps a task tick instant.
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
   const facts = useMemo(() => buildProgressFacts(report, deferred), [report, deferred]);
   const template = useMemo(() => templateSummary(facts, report), [facts, report]);
+  // Saturday to Monday the week's review replaces the daily note, so the week is described once.
+  const review = useWeeklyReview(schedule);
   const note = useReworkedNote({
     cacheKey: `progress:${facts.todayISO}`,
     template,
-    facts,
+    // While the review shows, the daily note isn't read: don't ask the model for it.
+    facts: review.showing ? { ...facts, hasSignal: false } : facts,
     instructions: PROGRESS_SUMMARY_PROMPT,
     prompt: buildSummaryUserMessage(facts),
   });
@@ -135,7 +141,7 @@ export default function InsightsCard({
   const read = leadSentence(summary);
   const [readOpen, setReadOpen] = useState(false);
 
-  if (report.sampleSize === 0 && report.insights.length === 0) return null;
+  if (!review.showing && report.sampleSize === 0 && report.insights.length === 0) return null;
 
   const todayISO = report.todayISO;
 
@@ -172,24 +178,33 @@ export default function InsightsCard({
     // and one more box made the screen read flat.
     <View testID="insights-card" className="px-1 pb-2 pt-3">
       <Text accessibilityRole="header" className="text-[17px] font-bold leading-tight text-neutral-950 dark:text-white">
-        This week's read
+        {review.showing ? 'Your week in review' : "This week's read"}
       </Text>
-      {note.onDevice ? <OnDeviceLabel /> : null}
-      {/* The headline sentence; the rest is one tap away. */}
-      <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
-      {read.rest ? (
-        <View className="-ml-3.5 mt-0.5 self-start">
-          <Button
-            variant="ghost"
-            size="sm"
-            accessibilityState={{ expanded: readOpen }}
-            onPress={() => { haptic('light'); setReadOpen((v) => !v); }}
-            trailingIcon={<Icon icon={IconChevronDown} size={15} strokeWidth={2.2} className={`text-neutral-600 dark:text-neutral-300 ${readOpen ? 'rotate-180' : ''}`} />}
-          >
-            {readOpen ? 'Less' : 'More'}
-          </Button>
-        </View>
-      ) : null}
+      {(review.showing ? review.onDevice : note.onDevice) ? <OnDeviceLabel /> : null}
+      {review.showing ? (
+        <>
+          <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{review.text}</Text>
+          <WeeklyReviewExtras review={review} onOpenTracking={onOpenTracking} />
+        </>
+      ) : (
+        <>
+          {/* The headline sentence; the rest is one tap away. */}
+          <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
+          {read.rest ? (
+            <View className="-ml-3.5 mt-0.5 self-start">
+              <Button
+                variant="ghost"
+                size="sm"
+                accessibilityState={{ expanded: readOpen }}
+                onPress={() => { haptic('light'); setReadOpen((v) => !v); }}
+                trailingIcon={<Icon icon={IconChevronDown} size={15} strokeWidth={2.2} className={`text-neutral-600 dark:text-neutral-300 ${readOpen ? 'rotate-180' : ''}`} />}
+              >
+                {readOpen ? 'Less' : 'More'}
+              </Button>
+            </View>
+          ) : null}
+        </>
+      )}
 
       {report.insights.length > 0 && (
         <View className="mt-4 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]">

@@ -19,7 +19,6 @@ import { haptic } from '../../lib/haptics';
 import { Icon, type TablerIcon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
-import WeeklyReviewCard from '../overview/WeeklyReviewCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
 import Button from '../ui/Button';
 
@@ -218,8 +217,6 @@ export default function IOSOverview({
         onToggleSession={onToggleSession}
       />
 
-      <WeeklyReviewCard schedule={schedule} onOpenTracking={() => onNavigate(8)} />
-
       <AttentionCard
         data={needsAttention}
         onNavigate={onNavigate}
@@ -238,7 +235,7 @@ export default function IOSOverview({
 
       <GoalPaceMobileCard rows={goalPace.rows} onOpenPlan={onOpenPlan} />
 
-      <InsightsCard schedule={schedule} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} />
+      <InsightsCard schedule={schedule} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} onOpenTracking={() => onNavigate(8)} />
     </View>
   );
 }
