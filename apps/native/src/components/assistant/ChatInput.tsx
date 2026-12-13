@@ -22,7 +22,8 @@ export default function ChatInput({
 }: {
   value: string;
   onChange: (text: string) => void;
-  onSend: () => void;
+  /** The text as the field holds it at that moment (state may lag the last keystroke). */
+  onSend: (text: string) => void;
   placeholder: string;
   disabled?: boolean;
 }) {
@@ -45,7 +46,7 @@ export default function ChatInput({
         scrollEnabled={lines > 5}
         editable={!disabled}
         accessibilityLabel={placeholder}
-        onSubmitEditing={onSend}
+        onSubmitEditing={(e) => onSend(e.nativeEvent.text ?? value)}
         submitBehavior="blurAndSubmit"
         returnKeyType="send"
         onContentSizeChange={(e) => setLines(Math.max(1, Math.round(e.nativeEvent.contentSize.height / LINE)))}
@@ -57,7 +58,7 @@ export default function ChatInput({
         accessibilityRole="button"
         accessibilityLabel="Send"
         disabled={!canSend}
-        onPress={onSend}
+        onPress={() => onSend(value)}
         className={`h-11 w-11 items-center justify-center rounded-full ${canSend ? 'bg-neutral-950 dark:bg-white' : 'bg-neutral-200 dark:bg-white/[0.08]'}`}
       >
         <Icon icon={IconArrowUp} size={20} strokeWidth={2.4} className={canSend ? 'text-white dark:text-neutral-950' : 'text-neutral-400'} />

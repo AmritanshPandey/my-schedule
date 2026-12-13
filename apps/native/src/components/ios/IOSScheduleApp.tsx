@@ -4,7 +4,7 @@ import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
 import EmptyState from '../ui/EmptyState';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AppState, BackHandler, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -512,6 +512,8 @@ export default function IOSScheduleApp() {
   const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1 || activeTab === 9;
   const [menuOpen, setMenuOpen] = useState(false);
   const lastMainTabRef = useRef(4);
+  // The page scroller, so the Assistant can follow its conversation down.
+  const pageScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     if (isMainTab) lastMainTabRef.current = activeTab;
   }, [activeTab, isMainTab]);
@@ -727,7 +729,8 @@ export default function IOSScheduleApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2200);
+    // A toast with an action (Undo) stays long enough to read and reach for it.
+    const id = setTimeout(() => setToast(null), toastState?.actionLabel ? 5000 : 2200);
     return () => clearTimeout(id);
   }, [toastState, toast, setToast]);
 
@@ -2073,6 +2076,9 @@ export default function IOSScheduleApp() {
               setSelectedPlanId(planId);
               setActiveTab(1);
             }}
+            onNavigate={setActiveTab}
+            onToast={setToast}
+            onScrollToEnd={() => pageScrollRef.current?.scrollToEnd({ animated: true })}
           />
         </ErrorBoundary>
       );
@@ -2141,6 +2147,7 @@ export default function IOSScheduleApp() {
         </View>
       ) : (
         <ScrollView
+          ref={pageScrollRef}
           // A fresh scroll position per page, like navigating on the web.
           key={`${activeTab}:${selectedPlanId ?? ''}`}
           className="flex-1"
