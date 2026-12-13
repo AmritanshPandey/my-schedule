@@ -29,8 +29,6 @@ export default function SessionSheet({
 }: SessionSheetProps) {
   const items: ScheduleEntry[] = useMemo(() => {
     if (!task) return [];
-    // Routine tasks: items are always task-level only (no plan fallback)
-    if (task.taskType === "session") return task.subtasks ?? [];
     return task.subtasks !== undefined ? task.subtasks : linkedPlan?.items ?? [];
   }, [task, linkedPlan]);
 
@@ -40,7 +38,7 @@ export default function SessionSheet({
 
   if (!task) return null;
 
-  const eyebrow = linkedPlan?.title ?? "Session";
+  const eyebrow = linkedPlan?.title ?? "Task";
 
   return (
     <BottomSheet open={isOpen} onClose={onClose}>
@@ -121,7 +119,7 @@ export default function SessionSheet({
             icon={done ? <IconCheck size={18} strokeWidth={2.5} /> : undefined}
             className="ml-auto"
           >
-            {done ? "Completed" : "Complete session"}
+            {done ? "Completed" : "Mark done"}
           </Button>
         </div>
       </div>

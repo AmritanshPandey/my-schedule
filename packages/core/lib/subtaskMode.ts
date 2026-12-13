@@ -31,12 +31,12 @@ export function defaultSubtaskMode(oneOff: boolean): SubtaskMode {
 }
 
 /**
- * The mode a task is actually in. Sessions run in order every time and
- * commitments have nothing to tick, so both are always a checklist — as is a
+ * The mode a task is actually in. A commitment has nothing to tick, so it is
+ * always a checklist — as is a
  * task with no subtasks of its own, whose items belong to the plan's template.
  */
 export function subtaskModeOf(task: Pick<Task, "taskType" | "subtasks" | "subtaskMode" | "recurrence">): SubtaskMode {
-  if (task.taskType === "session" || task.taskType === "commitment") return "checklist";
+  if (task.taskType === "commitment") return "checklist";
   if (!task.subtasks?.length) return "checklist";
   return task.subtaskMode ?? defaultSubtaskMode(isOneOffTask(task));
 }

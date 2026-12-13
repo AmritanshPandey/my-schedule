@@ -533,7 +533,7 @@ export default function RitualView({
           <EmptyState
             icon={IconRepeat}
             title="No routines yet"
-            description="Add anything you do regularly, like skincare, water, exercise or reading, and track it your own way."
+            description="Daily habits you track, like water, reading or skincare. For something with a time and a plan, add a task."
             action={{ label: 'Add routine', onClick: () => onAddOpenChange(true) }}
           />
         )}

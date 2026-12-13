@@ -656,7 +656,7 @@ export function TaskSheet({
   function setType(taskType: TaskTypeValue) {
     markTouched('type');
     const d = draftRef.current;
-    // A held block has no plan; becoming a task or session gives it the first, as a new one gets.
+    // A held block has no plan; becoming a task gives it the first, as a new one gets.
     put({ ...d, taskType, planId: taskType !== 'commitment' && !d.planId ? (plans[0]?.id ?? '') : d.planId });
   }
 

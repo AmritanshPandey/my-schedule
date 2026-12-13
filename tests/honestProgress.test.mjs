@@ -86,7 +86,7 @@ test("repeating tasks default to a checklist, one-offs to steps, and a choice wi
   assert.equal(subtaskModeOf(task({ recurrence: once })), "steps");
   assert.equal(subtaskModeOf(task({ recurrence: once, subtaskMode: "checklist" })), "checklist");
   assert.equal(subtaskModeOf(steps()), "steps");
-  assert.equal(subtaskModeOf(steps({ taskType: "session" })), "checklist");
+  assert.equal(subtaskModeOf(steps({ taskType: "commitment" })), "checklist");
   // Template items belong to the plan, not to this task.
   assert.equal(subtaskModeOf(steps({ subtasks: undefined })), "checklist");
 });

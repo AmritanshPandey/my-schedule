@@ -49,9 +49,7 @@ export default function IOSLightTaskCard({
   const summary = getTaskSubtaskSummary(task, linkedPlan);
   const itemCount = summary.totalCount;
   const allSubtaskIds = getTaskCheckableItems(task, linkedPlan).map((item) => item.id);
-  const { completedCount, totalCount } = task.taskType === "session"
-    ? summary
-    : calculateTaskProgress(task, itemCount);
+  const { completedCount, totalCount } = calculateTaskProgress(task, itemCount);
   const tracked = isTrackedTask(task);
   const slots = getSlots(task);
   const isMultiSlot = slots.length > 1;
@@ -65,7 +63,7 @@ export default function IOSLightTaskCard({
 
   const state: TaskState = singleSlot && tracked
     ? resolveSlotState(task, slotIndex!)
-    : resolveTaskState(task, task.taskType === "session" ? 0 : itemCount);
+    : resolveTaskState(task, itemCount);
 
   // Per-phase checkboxes-within-one-card only apply when NOT already split into
   // one card per slot.

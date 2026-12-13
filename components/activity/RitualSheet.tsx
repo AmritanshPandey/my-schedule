@@ -220,6 +220,9 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
               title={title || "New routine"}
               onClose={handleClose}
             />
+            {!isEdit && (
+              <p className="mt-1 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">A daily habit you track: water, reading, steps.</p>
+            )}
 
             <div className="mt-4 space-y-7">
               {/* ── Basic ──────────────────────────────────────────────────── */}

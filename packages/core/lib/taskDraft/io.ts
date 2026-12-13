@@ -260,7 +260,7 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     recurrence,
     activeFrom: taskWindow.activeFrom,
     activeUntil: taskWindow.activeUntil,
-    stepBufferMinutes: draft.taskType === "session" && draft.stepBuffer ? draft.stepBuffer : undefined,
+    stepBufferMinutes: draft.taskType === "task" && validSubtasks.length > 1 && draft.stepBuffer ? draft.stepBuffer : undefined,
     reminderLeadMinutes: draft.reminderLead,
     // Always present, so editing an all-day task into a timed one clears the flag.
     allDay: taskAllDay ? true : undefined,

@@ -278,6 +278,9 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
         ) : (
           <>
             <SheetHeader eyebrow={isEdit ? 'Edit routine' : 'New routine'} title={title || 'New routine'} onClose={handleClose} />
+            {!isEdit ? (
+              <Text className="mt-1 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">A daily habit you track: water, reading, steps.</Text>
+            ) : null}
 
             <View className="mt-4 gap-7">
               {/* ── Basic ──────────────────────────────────────────────────── */}

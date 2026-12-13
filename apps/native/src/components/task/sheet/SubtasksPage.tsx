@@ -25,9 +25,9 @@ import { SheetPage } from './SheetPager';
 import { pastedLines } from './pasteList';
 
 /**
- * Subtask / step times against the task's allotted time. Only `timeMinutes`
- * counts (the free-text `duration` holds reps and notes); a session's buffer
- * adds one gap per pair of consecutive steps.
+ * Subtask times against the task's allotted time. Only `timeMinutes` counts
+ * (the free-text `duration` holds reps and notes); the buffer between steps
+ * adds one gap per pair of consecutive subtasks.
  */
 export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeValue, stepBuffer: number | undefined, allottedMinutes: number | null) {
   let total = 0;
@@ -41,11 +41,11 @@ export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeVal
       any = true;
     }
   }
-  const bufferTotal = taskType === 'session' && stepBuffer && stepCount > 1 ? stepBuffer * (stepCount - 1) : 0;
+  const bufferTotal = taskType !== 'commitment' && stepBuffer && stepCount > 1 ? stepBuffer * (stepCount - 1) : 0;
   const combined = any || bufferTotal > 0 ? total + bufferTotal : null;
   const error =
     taskType !== 'commitment' && combined != null && allottedMinutes != null && combined > allottedMinutes
-      ? `${taskType === 'session' ? 'Steps' : 'Subtasks'} add up to ${formatMinutes(combined)}${
+      ? `Subtasks add up to ${formatMinutes(combined)}${
           bufferTotal > 0 ? ` (incl. ${formatMinutes(bufferTotal)} buffer)` : ''
         }, but this task only has ${formatMinutes(allottedMinutes)}. Trim durations or extend the time.`
       : null;
@@ -60,7 +60,7 @@ const MODE_OPTIONS = [
 interface SubtasksPageProps {
   draft: TaskDraft;
   fieldTemplate: TaskFieldTemplate | null;
-  /** The task's category's subtask fields (subtaskFieldsFor); a session's steps keep Time only. */
+  /** The task's category's subtask fields (subtaskFieldsFor). */
   categoryFields: readonly SubtaskFieldKey[];
   /** The task's category, for what kind of steps to suggest. */
   category?: TaskCategory;
@@ -165,12 +165,12 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
     setPasteOpen(false);
   }
 
-  const noun = taskType === 'session' ? 'step' : 'subtask';
+  const noun = 'subtask';
   const pasted = pastedLines(pasteText).length;
 
   return (
     <SheetPage
-      title={taskType === 'session' ? 'Steps' : 'Subtasks'}
+      title="Subtasks"
       leading="back"
       onLeading={onBack}
       footer={
@@ -296,7 +296,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           />
         ))}
 
-        <AddRowButton label={taskType === 'session' ? 'Add step' : fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : 'Add subtask'} onClick={add} />
+        <AddRowButton label={fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : 'Add subtask'} onClick={add} />
 
         {check.stepCount > 0 || check.combined != null ? (
           <View

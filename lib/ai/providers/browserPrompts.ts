@@ -127,10 +127,10 @@ const ICONS =
 // Task generation
 // ─────────────────────────────────────────────────────────────────────────────
 
-// All four items used to be taskType "session" — a small model copies the
+// All four items used to be one taskType — a small model copies the
 // example's *pattern* more readily than the prose rule above it, so it kept
-// over-using "session" for everything. This mix actually demonstrates all
-// three values so the model has something to pattern-match onto for each.
+// over-using it for everything. This mix actually demonstrates both
+// values so the model has something to pattern-match onto for each.
 // Sourced from lib/ai/examples.json (taskBatch[0]) — see examples.ts's
 // header for why only ONE example is used here despite that file holding more.
 const TASK_FEW_SHOT = formatTaskBatchExample();
@@ -138,14 +138,14 @@ const TASK_FEW_SHOT = formatTaskBatchExample();
 export const TASK_SYSTEM = `Output 4-7 weekly tasks as a JSON array. No explanation, no markdown fences, no preamble.
 Schema: [{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"task","subtasks":["step",...]}]
 Icons: ${ICONS}
-taskType: "task" (default, checked off), "session" (workout/practice block), "commitment" (fixed time, never checked off).
+taskType: "task" (default, checked off) or "commitment" (fixed time, never checked off).
 Times: 24-hour HH:MM. Spread across the week. Each task needs 2-3 subtasks.
 If the plan has no description or focus, output ONE short question instead of JSON. If a question was already asked, output JSON.`;
 
 export const TASK_SYSTEM_FOLLOWUP = `Output 4-7 weekly tasks as a JSON array using your best judgment. No explanation, no markdown fences.
 Schema: [{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"task","subtasks":["step",...]}]
 Icons: ${ICONS}
-taskType: "task","session", or "commitment". Times: 24-hour HH:MM.`;
+taskType: "task" or "commitment". Times: 24-hour HH:MM.`;
 
 // Exported (alongside the other build*Request functions below) so
 // scripts/build-finetune-dataset.mjs can call the exact live prompt-building
@@ -258,13 +258,13 @@ export function buildMilestoneRequest(req: AIChatRequest): BrowserAIChatRequest 
 export const MILESTONE_TASK_SYSTEM = `Output 4-6 weekly tasks as a JSON array that directly help achieve the given milestone. No explanation, no markdown fences.
 Schema: [{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"task","subtasks":["step",...]}]
 Icons: ${ICONS}
-taskType: "task","session", or "commitment". Times: 24-hour HH:MM.
+taskType: "task" or "commitment". Times: 24-hour HH:MM.
 If the milestone has no real description, ask ONE short question instead of JSON. If already asked, output JSON.`;
 
 export const MILESTONE_TASK_SYSTEM_FOLLOWUP = `Output 4-6 weekly tasks as a JSON array using your best judgment. No explanation, no markdown fences.
 Schema: [{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"task","subtasks":["step",...]}]
 Icons: ${ICONS}
-taskType: "task","session", or "commitment". Times: 24-hour HH:MM.`;
+taskType: "task" or "commitment". Times: 24-hour HH:MM.`;
 
 export function buildMilestoneTaskRequest(req: AIChatRequest): BrowserAIChatRequest {
   const isFollowUp = req.messages.length > 1;
@@ -353,14 +353,14 @@ export function buildSummaryRequest(req: AIChatRequest): BrowserAIChatRequest {
 // — see that file's header comment for why only one example each is used.
 export const FOCUSED_SCHEMAS: Record<string, { schema: string; example: string; rules: string }> = {
   create_plan: {
-    schema: `{"type":"create_plan","payload":{"title":"...","description":"...","emoji":"...","color":"...","tasks":[{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"session","subtasks":["...","..."]}]}}`,
+    schema: `{"type":"create_plan","payload":{"title":"...","description":"...","emoji":"...","color":"...","tasks":[{"title":"...","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"...","taskType":"task","subtasks":["...","..."]}]}}`,
     example: formatActionExample("create_plan"),
     rules: `3-5 tasks spread across the week, each with 2-3 subtasks. Colors: blue, emerald, violet, pink, amber, cyan.`,
   },
   add_task: {
     schema: `{"type":"add_task","payload":{"title":"...","taskType":"commitment","day":"monday","startTime":"HH:MM","endTime":"HH:MM","icon":"..."}}`,
     example: formatActionExample("add_task"),
-    rules: `taskType: "task" (checked off), "session" (a practice block), "commitment" (fixed time, never checked off).`,
+    rules: `taskType: "task" (checked off) or "commitment" (fixed time, never checked off).`,
   },
   add_tracker: {
     schema: `{"type":"add_tracker","payload":{"title":"...","unit":"...","goalDirection":"increase_good"}}`,
@@ -440,7 +440,7 @@ Pick one "type":
 - "create_ritual" — a repeating habit. payload: title, time, duration, repeatDays[], color
 - "add_tracker" — a number to track. payload: title, unit, goalDirection
 
-Task fields: day is a lowercase weekday. Times are 24-hour HH:MM. taskType is "task", "session" or "commitment". Each task gets 2-3 subtasks.
+Task fields: day is a lowercase weekday. Times are 24-hour HH:MM. taskType is "task" or "commitment". Each task gets 2-3 subtasks.
 Icons: ${ICONS}
 Colors: blue, emerald, violet, pink, amber, cyan.`;
 

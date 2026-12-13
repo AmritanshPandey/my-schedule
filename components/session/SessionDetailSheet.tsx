@@ -63,7 +63,7 @@ export default function SessionDetailSheet(props: SessionDetailSheetProps) {
   return (
     <BottomSheet open={open} onClose={onClose} maxHeight="92vh" desktopWidth="max-w-[480px]">
       <div className="px-5 pb-8">
-        <SheetHeader eyebrow={planTitle ?? "Session"} title={session.title} onClose={onClose} />
+        <SheetHeader eyebrow={planTitle ?? "Workout"} title={session.title} onClose={onClose} />
         <p className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
           {dateLabel(session.dateISO)}
           {session.startTime ? ` · ${formatDisplayTime(session.startTime)}` : " · Any time"}

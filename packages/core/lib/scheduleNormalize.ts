@@ -155,9 +155,14 @@ export function normalizeTasks(
       // through to undefined ("task"). A new type MUST be added here or it is
       // silently downgraded on the next reload — the same silent-loss class
       // that once ate `slots`. ("routine"/"normal" are legacy spellings.)
+      //
+      // "session" is retired: a session was a task whose steps start fresh
+      // every time and never borrow the plan's template items. It becomes
+      // exactly that, so nothing the user made changes behaviour.
       const rawType: string | undefined = task.taskType;
+      const wasSession = rawType === "session" || rawType === "routine";
       const taskType: Task["taskType"] =
-        rawType === "session" || rawType === "routine" ? "session" :
+        wasSession ? "task" :
         rawType === "task" || rawType === "normal" ? "task" :
         rawType === "commitment" ? "commitment" :
         undefined;
@@ -184,6 +189,11 @@ export function normalizeTasks(
         if (keepField(key, raw)) {
           (normalized as unknown as Record<string, unknown>)[key] = raw;
         }
+      }
+
+      if (wasSession) {
+        normalized.subtasks = normalized.subtasks ?? [];
+        normalized.subtaskMode = "checklist";
       }
 
       // Back-fill: a task written before categories existed carries `icon` and

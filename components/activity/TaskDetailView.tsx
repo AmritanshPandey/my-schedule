@@ -107,7 +107,6 @@ export default function TaskDetailView({
   suggestions,
   onDecideProgression,
 }: TaskDetailViewProps) {
-  const isSession = task?.taskType === "session";
 
   // `null` means "not editing"; "" is a legitimate draft (clearing the note).
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -128,10 +127,9 @@ export default function TaskDetailView({
     // Held time has nothing to check off, and must not inherit the plan's
     // template items (which would give it a phantom progress bar).
     if (!isTrackedTask(task)) return [];
-    if (isSession) return task.subtasks ?? [];
     const base = task.subtasks !== undefined ? task.subtasks : linkedPlan?.items ?? [];
     return [...base].sort(compareDeadline);
-  }, [task, isSession, linkedPlan]);
+  }, [task, linkedPlan]);
 
   const today = todayISO();
   const occurrenceISO = dateISO ?? today;
@@ -192,7 +190,7 @@ export default function TaskDetailView({
 
   // Held time offers no completion actions — only rescheduling and editing.
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (isSession ? "Session" : tracked ? "Task" : "Commitment");
+  const eyebrow = linkedPlan?.title ?? (tracked ? "Task" : "Time block");
   const skipToggle = onSkip && canSkip ? (
     <Button
       variant="secondary"

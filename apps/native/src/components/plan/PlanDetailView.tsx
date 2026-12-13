@@ -17,7 +17,6 @@ import {
   IconPlayerPause,
   IconPlayerPlay,
   IconPlus,
-  IconStack2,
   IconTrash,
   IconWand,
 } from '@tabler/icons-react-native';
@@ -548,7 +547,6 @@ export default function PlanDetailView({
   function renderLinkedTaskRow(task: Task, activeDays: DayKey[], isLastRow: boolean) {
     const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
     const subtaskCount = getTaskCheckableItems(task, plan).length;
-    const isRoutine = task.taskType === 'session';
     const hasTime = task.allDay || task.startTime || task.endTime;
 
     return (
@@ -585,15 +583,6 @@ export default function PlanDetailView({
               </View>
             )}
           </View>
-          {/* Line 3: Session badge (only for session tasks) */}
-          {isRoutine && (
-            <View className="mt-1.5 flex-row">
-              <View className="flex-row items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 dark:bg-amber-900/25">
-                <Icon icon={IconStack2} size={10} strokeWidth={2.5} className="text-amber-600 dark:text-amber-400" />
-                <Text className="text-[11px] font-bold text-amber-600 dark:text-amber-400">Session</Text>
-              </View>
-            </View>
-          )}
           {/* Line 4: Active days */}
           <View className="mt-2 flex-row items-center gap-[5px]">
             {WEEKDAY_ORDER.map((day) => (
@@ -1795,19 +1784,9 @@ export default function PlanDetailView({
             const slots = getSlots(task);
             const taskItems = getTaskCheckableItems(task, plan);
             const subtaskCount = taskItems.length;
-            const isRoutine = task.taskType === 'session';
 
             return (
               <View className="px-5 pb-8 pt-4">
-                {/* Type badge */}
-                {isRoutine && (
-                  <View className="mb-3 flex-row">
-                    <View className="flex-row items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 dark:bg-amber-900/20">
-                      <Icon icon={IconStack2} size={12} strokeWidth={2.5} className="text-amber-600 dark:text-amber-400" />
-                      <Text className="text-[12px] font-bold text-amber-600 dark:text-amber-400">Session</Text>
-                    </View>
-                  </View>
-                )}
 
                 {/* Title */}
                 <Text accessibilityRole="header" className="mb-5 text-[22px] font-bold leading-snug text-neutral-900 dark:text-white">

@@ -99,7 +99,7 @@ add_task — one task/commitment/session, optionally attached to an existing pla
 \`\`\`json
 {"type":"add_task","payload":{"title":"Task Name","taskType":"commitment","day":"thursday","days":["thursday"],"startTime":"14:00","endTime":"15:00","icon":"star","subtasks":[],"planTitle":"Plan Title"}}
 \`\`\`
-"taskType" is one of: "task" (default — checked off, tracked), "session" (a tracked workout/practice block), "commitment" (fixed held time that's never checked off, e.g. commute, an appointment, work hours). "days" is optional — set it (instead of relying on just "day") when the same task recurs on more than one weekday under one id. Omit "planTitle" entirely for a commitment or any task with no specific plan.
+"taskType" is one of: "task" (default — checked off, tracked; give a workout or practice block its steps as subtasks), "commitment" (fixed held time that's never checked off, e.g. commute, an appointment, work hours). "days" is optional — set it (instead of relying on just "day") when the same task recurs on more than one weekday under one id. Omit "planTitle" entirely for a commitment or any task with no specific plan.
 
 ask_clarification — you need one more detail before you can act:
 \`\`\`json

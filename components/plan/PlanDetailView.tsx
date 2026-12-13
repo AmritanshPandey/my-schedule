@@ -17,7 +17,6 @@ import {
   IconArrowUp,
   IconArrowDown,
   IconCalendar,
-  IconStack2,
   IconClock,
   IconChevronRight,
   IconListCheck,
@@ -907,7 +906,6 @@ export default function PlanDetailView({
   function renderLinkedTaskRow(task: Task, activeDays: DayKey[]) {
     const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
     const subtaskCount = getTaskCheckableItems(task, plan).length;
-    const isRoutine = task.taskType === "session";
     const hasTime = task.allDay || task.startTime || task.endTime;
 
     return (
@@ -937,15 +935,6 @@ export default function PlanDetailView({
               </span>
             )}
           </div>
-          {/* Line 3: Session badge (only for session tasks) */}
-          {isRoutine && (
-            <div className="mt-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:bg-amber-900/25 dark:text-amber-400">
-                <IconStack2 size={10} strokeWidth={2.5} />
-                Session
-              </span>
-            </div>
-          )}
           {/* Line 4: Active days */}
           <div className="flex items-center gap-[5px] mt-2">
             {WEEKDAY_ORDER.map((day) => (
@@ -2754,19 +2743,9 @@ export default function PlanDetailView({
           const slots = getSlots(task);
           const taskItems = getTaskCheckableItems(task, plan);
           const subtaskCount = taskItems.length;
-          const isRoutine = task.taskType === "session";
 
           return (
             <div className="px-5 pb-8 pt-4">
-              {/* Type badge */}
-              {isRoutine && (
-                <div className="mb-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-bold text-amber-600 dark:bg-amber-900/20 dark:text-amber-400">
-                    <IconStack2 size={12} strokeWidth={2.5} />
-                    Session
-                  </span>
-                </div>
-              )}
 
               {/* Title */}
               <h2 className="mb-5 text-[22px] font-bold leading-snug text-neutral-900 dark:text-white">

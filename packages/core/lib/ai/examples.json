@@ -3,8 +3,8 @@
     {
       "context": "Morning Fitness",
       "tasks": [
-        { "title": "Morning Run", "day": "monday", "startTime": "06:30", "endTime": "07:15", "icon": "run", "taskType": "session", "subtasks": ["5 min warm-up walk", "Run 3 km at easy pace", "5 min cool-down stretch"] },
-        { "title": "Strength Training", "day": "wednesday", "startTime": "07:00", "endTime": "08:00", "icon": "barbell", "taskType": "session", "subtasks": ["Squats 3×12", "Push-ups 3×15", "Plank 60 s"] },
+        { "title": "Morning Run", "day": "monday", "startTime": "06:30", "endTime": "07:15", "icon": "run", "taskType": "task", "subtasks": ["5 min warm-up walk", "Run 3 km at easy pace", "5 min cool-down stretch"] },
+        { "title": "Strength Training", "day": "wednesday", "startTime": "07:00", "endTime": "08:00", "icon": "barbell", "taskType": "task", "subtasks": ["Squats 3×12", "Push-ups 3×15", "Plank 60 s"] },
         { "title": "Meal Prep Sunday", "day": "sunday", "startTime": "11:00", "endTime": "12:00", "icon": "chefhat", "taskType": "task", "subtasks": ["Cook 3 protein portions", "Portion into containers", "Fridge for the week"] },
         { "title": "Physio Check-in", "day": "friday", "startTime": "09:00", "endTime": "09:30", "icon": "heart", "taskType": "commitment", "subtasks": ["Bring last week's log", "Ask about knee soreness"] }
       ]
@@ -12,9 +12,9 @@
     {
       "context": "GMAT Prep",
       "tasks": [
-        { "title": "Quant Drills", "day": "tuesday", "startTime": "19:00", "endTime": "20:00", "icon": "brain", "taskType": "session", "subtasks": ["30 problem sets", "Review wrong answers", "Log accuracy rate"] },
-        { "title": "Verbal Practice", "day": "thursday", "startTime": "19:00", "endTime": "20:00", "icon": "book", "taskType": "session", "subtasks": ["Reading comprehension set", "Sentence correction drills"] },
-        { "title": "Timed Practice Test", "day": "saturday", "startTime": "09:00", "endTime": "12:00", "icon": "school", "taskType": "session", "subtasks": ["Full-length CAT under timed conditions", "Score and log results"] },
+        { "title": "Quant Drills", "day": "tuesday", "startTime": "19:00", "endTime": "20:00", "icon": "brain", "taskType": "task", "subtasks": ["30 problem sets", "Review wrong answers", "Log accuracy rate"] },
+        { "title": "Verbal Practice", "day": "thursday", "startTime": "19:00", "endTime": "20:00", "icon": "book", "taskType": "task", "subtasks": ["Reading comprehension set", "Sentence correction drills"] },
+        { "title": "Timed Practice Test", "day": "saturday", "startTime": "09:00", "endTime": "12:00", "icon": "school", "taskType": "task", "subtasks": ["Full-length CAT under timed conditions", "Score and log results"] },
         { "title": "Tutoring Session", "day": "monday", "startTime": "18:00", "endTime": "19:00", "icon": "users", "taskType": "commitment", "subtasks": ["Bring this week's weak areas"] }
       ]
     }
@@ -55,9 +55,9 @@
     "create_plan": {
       "request": "Create a 30-day fitness plan",
       "response": { "type": "create_plan", "payload": { "title": "30-Day Fitness", "description": "Build a consistent training habit over 30 days.", "emoji": "barbell", "color": "emerald", "tasks": [
-        { "title": "Morning Run", "day": "monday", "startTime": "07:00", "endTime": "07:45", "icon": "run", "taskType": "session", "subtasks": ["Warm-up walk", "Run 3 km", "Cool-down stretch"] },
-        { "title": "Strength Training", "day": "wednesday", "startTime": "07:00", "endTime": "08:00", "icon": "barbell", "taskType": "session", "subtasks": ["Squats 3x12", "Push-ups 3x15", "Plank 60s"] },
-        { "title": "Long Run", "day": "saturday", "startTime": "08:00", "endTime": "09:30", "icon": "run", "taskType": "session", "subtasks": ["Easy pace 8 km", "Hydrate", "Stretch"] }
+        { "title": "Morning Run", "day": "monday", "startTime": "07:00", "endTime": "07:45", "icon": "run", "taskType": "task", "subtasks": ["Warm-up walk", "Run 3 km", "Cool-down stretch"] },
+        { "title": "Strength Training", "day": "wednesday", "startTime": "07:00", "endTime": "08:00", "icon": "barbell", "taskType": "task", "subtasks": ["Squats 3x12", "Push-ups 3x15", "Plank 60s"] },
+        { "title": "Long Run", "day": "saturday", "startTime": "08:00", "endTime": "09:30", "icon": "run", "taskType": "task", "subtasks": ["Easy pace 8 km", "Hydrate", "Stretch"] }
       ] } }
     },
     "add_task": {

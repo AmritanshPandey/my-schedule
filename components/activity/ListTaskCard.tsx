@@ -147,13 +147,11 @@ function ListTaskCardInner({
   onToggleSlot,
   onEdit,
   onDelete,
-  onOpenRoutine,
   onOpenSubtasks,
 }: ListTaskCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   // ── Derived state ───────────────────────────────────────────────────────────
-  const isRoutine = task.taskType === "session";
   // Held time: renders as a normal block but offers no way to complete it —
   // no checkbox, no swipe, no tap-to-done, no progress bar.
   const tracked = isTrackedTask(task);
@@ -203,28 +201,26 @@ function ListTaskCardInner({
   }
 
   const subtasks: ScheduleEntry[] = useMemo(() => task.subtasks ?? [], [task.subtasks]);
-  // For session tasks, steps are always task-level. For task type, fall back to
-  // the plan template when no task-level subtasks have been saved yet.
+  // Fall back to the plan template when no task-level subtasks have been saved yet.
   const templateItems: ScheduleEntry[] = useMemo(
-    () => (!isRoutine && task.subtasks === undefined && linkedPlan ? linkedPlan.items : []),
-    [isRoutine, task.subtasks, linkedPlan]
+    () => (task.subtasks === undefined && linkedPlan ? linkedPlan.items : []),
+    [task.subtasks, linkedPlan]
   );
   // Unified list of checkable items for this task
   const effectiveItems: ScheduleEntry[] = useMemo(
-    () => (isRoutine ? subtasks : (task.subtasks !== undefined ? subtasks : templateItems)),
-    [isRoutine, subtasks, task.subtasks, templateItems]
+    () => (task.subtasks !== undefined ? subtasks : templateItems),
+    [subtasks, task.subtasks, templateItems]
   );
   const doneIds = useMemo(() => new Set(doneSubtaskIds(task)), [task]);
   const allSubtaskIds = useMemo(() => effectiveItems.map((s) => s.id), [effectiveItems]);
 
   const { completedCount, totalCount, pct } = useMemo(
-    () => calculateTaskProgress(task, isRoutine ? 0 : effectiveItems.length),
-    [task, isRoutine, effectiveItems.length]
+    () => calculateTaskProgress(task, effectiveItems.length),
+    [task, effectiveItems.length]
   );
-  // Session tasks are never "partial" — pass 0 subtasks to skip that branch
   const taskState = useMemo(
-    () => resolveTaskState(task, isRoutine ? 0 : effectiveItems.length),
-    [task, isRoutine, effectiveItems.length]
+    () => resolveTaskState(task, effectiveItems.length),
+    [task, effectiveItems.length]
   );
   const done = taskState === "completed";
 
@@ -234,8 +230,7 @@ function ListTaskCardInner({
   );
 
   const hasEffectiveItems = effectiveItems.length > 0;
-  const hasRoutine = isRoutine && subtasks.length > 0;
-  const canExpand  = !isRoutine && hasEffectiveItems;
+  const canExpand  = hasEffectiveItems;
   const itemCount  = effectiveItems.length;
   const displayPct = canExpand ? pct : 0;
   // Show 100% bar for done tasks with no expandable items (confirms completion visually)
@@ -243,16 +238,12 @@ function ListTaskCardInner({
 
   // Card tap: a task with subtasks expands INLINE so steps can be checked in
   // place mid-execution (no modal round-trip) — the trailing count chip still
-  // opens the detailed sheet. Session/routine tasks keep their richer sheet;
-  // a plain task with nothing to show just toggles complete.
+  // opens the detailed sheet. A plain task with nothing to show just toggles
+  // complete.
   function handleCardTap() {
     haptic("light");
     if (canExpand) {
       setExpanded((v) => !v);
-    } else if (hasRoutine && onOpenSubtasks) {
-      onOpenSubtasks();
-    } else if (isRoutine && onOpenRoutine) {
-      onOpenRoutine();
     } else if (!readOnly && !slotCompletions && tracked) {
       onToggleComplete(task.id, allSubtaskIds);
     }
@@ -277,7 +268,7 @@ function ListTaskCardInner({
         <IconTrash size={16} />
       </IconButton>
     </div>
-  ) : (canExpand || hasRoutine) && onOpenSubtasks ? (
+  ) : canExpand && onOpenSubtasks ? (
     <Button
       variant="secondary"
       size="sm"
@@ -288,10 +279,6 @@ function ListTaskCardInner({
       className="tabular-nums"
     >
       {completedCount}/{totalCount || itemCount}
-    </Button>
-  ) : isRoutine && hasRoutine && onOpenRoutine ? (
-    <Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); onOpenRoutine(); }}>
-      View
     </Button>
   ) : canExpand ? (
     <IconButton label={expanded ? "Collapse" : "Expand"} size="sm" aria-expanded={expanded} onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}>

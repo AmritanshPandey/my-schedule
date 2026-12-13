@@ -26,9 +26,9 @@ import { SheetPage } from "./SheetPager";
 import { pastedLines } from "./pasteList";
 
 /**
- * Subtask / step times against the task's allotted time. Only `timeMinutes`
- * counts (the free-text `duration` holds reps and notes); a session's buffer
- * adds one gap per pair of consecutive steps.
+ * Subtask times against the task's allotted time. Only `timeMinutes` counts
+ * (the free-text `duration` holds reps and notes); the buffer between steps
+ * adds one gap per pair of consecutive subtasks.
  */
 export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeValue, stepBuffer: number | undefined, allottedMinutes: number | null) {
   let total = 0;
@@ -42,11 +42,11 @@ export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeVal
       any = true;
     }
   }
-  const bufferTotal = taskType === "session" && stepBuffer && stepCount > 1 ? stepBuffer * (stepCount - 1) : 0;
+  const bufferTotal = taskType !== "commitment" && stepBuffer && stepCount > 1 ? stepBuffer * (stepCount - 1) : 0;
   const combined = any || bufferTotal > 0 ? total + bufferTotal : null;
   const error =
     taskType !== "commitment" && combined != null && allottedMinutes != null && combined > allottedMinutes
-      ? `${taskType === "session" ? "Steps" : "Subtasks"} add up to ${formatMinutes(combined)}${
+      ? `Subtasks add up to ${formatMinutes(combined)}${
           bufferTotal > 0 ? ` (incl. ${formatMinutes(bufferTotal)} buffer)` : ""
         }, but this task only has ${formatMinutes(allottedMinutes)}. Trim durations or extend the time.`
       : null;
@@ -56,7 +56,7 @@ export function subtaskTimeCheck(subtasks: SubtaskDraft[], taskType: TaskTypeVal
 interface SubtasksPageProps {
   draft: TaskDraft;
   fieldTemplate: TaskFieldTemplate | null;
-  /** The task's category's subtask fields (subtaskFieldsFor); a session's steps keep Time only. */
+  /** The task's category's subtask fields (subtaskFieldsFor). */
   categoryFields: readonly SubtaskFieldKey[];
   allottedMinutes: number | null;
   /** The title as the AI reads it; the Expand button shows only when set. */
@@ -120,11 +120,11 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
     if (from !== -1 && to !== -1) onChange(arrayMove(subtasks, from, to));
   }
 
-  const noun = taskType === "session" ? "step" : "subtask";
+  const noun = "subtask";
 
   return (
     <SheetPage
-      title={taskType === "session" ? "Steps" : "Subtasks"}
+      title="Subtasks"
       leading="back"
       onLeading={onBack}
       presentation={presentation}
@@ -196,7 +196,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
           </SortableContext>
         </DndContext>
 
-        <AddRowButton label={taskType === "session" ? "Add step" : fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : "Add subtask"} onClick={add} />
+        <AddRowButton label={fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : "Add subtask"} onClick={add} />
 
         {(check.stepCount > 0 || check.combined != null) && (
           <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${check.error ? "border-rose-300/60 bg-rose-50/60 dark:border-rose-400/25 dark:bg-rose-500/[0.06]" : "border-blue-200/60 bg-blue-50/50 dark:border-blue-400/20 dark:bg-blue-500/[0.06]"}`}>

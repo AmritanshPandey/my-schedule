@@ -517,7 +517,7 @@ const INSTRUCTION_FIELDS: { key: "plan" | "task" | "subtask" | "milestone"; labe
  *  deliberately-cleared one) always wins over its default. */
 const DEFAULT_INSTRUCTIONS: AIInstructions = {
   plan: "Use a realistic timeframe based on the goal's actual scope, and give the plan a clear, specific title.",
-  task: "Match taskType to what each item really is — recurring practice is a session, a one-off fixed appointment is a commitment, everything else is a task.",
+  task: "Match taskType to what each item really is — fixed held time like an appointment or commute is a commitment, everything else is a task (give practice blocks their steps as subtasks).",
   subtask: "Each subtask should be one concrete, checkable action, not a vague goal.",
   milestone: "Space milestones evenly across the plan's full timeframe, not bunched near the start.",
 };
