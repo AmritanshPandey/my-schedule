@@ -79,7 +79,7 @@ export const TASK_FIELD_TEMPLATES: Record<TaskFieldKind, TaskFieldTemplate> = {
     fields: [
       { key: "project", label: "Project", type: "text" },
       { key: "deliverable", label: "Deliverable", type: "text" },
-      { key: "stakeholders", label: "Stakeholders", type: "text", placeholder: "Priya, design team" },
+      { key: "stakeholders", label: "Stakeholders", type: "text", placeholder: "People or teams" },
       { key: "meeting", label: "Meeting", type: "text", placeholder: "Link or room" },
       { key: "deadline", label: "Deadline", type: "date" },
     ],

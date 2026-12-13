@@ -6,7 +6,7 @@ import { categorySummaries, formatDelta, weekStartOf, type CategorySummary } fro
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { buildProgressFacts, templateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import { WEEKLY_REVIEW_PROMPT, buildNoteUserMessage, templateWeeklyReview, weeklyReviewFacts } from '@planr/core/lib/intelligence/categoryFacts';
-import { useReworkedNote } from '../../lib/ai/onDeviceAI';
+import { useOnDeviceAI, useReworkedNote, type AIAvailability } from '../../lib/ai/onDeviceAI';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { Text } from '../ui/Text';
@@ -30,6 +30,16 @@ function reviewWeek(now: Date): string {
   return localISODate(d);
 }
 
+/**
+ * Whether this iPhone can run Apple's on-device model at all. Older iPhones
+ * (no Apple Intelligence) and iOS before 26 can't; null means not known yet.
+ * Apple Intelligence that is merely off or still downloading still counts:
+ * the review shows its template wording until the model is there.
+ */
+export function canRunOnDeviceModel(availability: AIAvailability | null): boolean {
+  return availability !== null && availability !== 'notEligible' && availability !== 'unsupportedOS';
+}
+
 export interface WeeklyReview {
   /** True on review days, until Done, when there's something to say. */
   showing: boolean;
@@ -42,19 +52,22 @@ export interface WeeklyReview {
 /**
  * The weekend's look back: how the week went and how each category moved,
  * worded by Apple's on-device model when it's ready and checked against the
- * same figures, else the plain template. It takes the place of the weekly
+ * same figures, else the plain template. Only on iPhones that can run the
+ * model; older ones keep the basic weekly read. It takes the place of the weekly
  * read's daily note on Overview (InsightsCard), so the week is described once.
  */
 export function useWeeklyReview(schedule: Schedule): WeeklyReview {
   const now = new Date();
   const week = reviewWeek(now);
   const [dismissed, setDismissed] = useState(() => storage.getString(DISMISSED_KEY) === week);
+  // Phones without the on-device model keep the basic weekly read all week.
+  const capable = canRunOnDeviceModel(useOnDeviceAI().availability);
 
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
   const progress = useMemo(() => buildProgressFacts(report, deferred), [report, deferred]);
   const summaries = useMemo(() => categorySummaries(deferred), [deferred]);
-  const active = !dismissed && isReviewTime(now);
+  const active = capable && !dismissed && isReviewTime(now);
   // Off-days and after Done: no signal, so the model is never asked for a review nobody sees.
   const facts = useMemo(() => {
     const f = weeklyReviewFacts(summaries, progress);

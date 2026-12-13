@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
+import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconPlayerPlayFilled, IconX } from '@tabler/icons-react-native';
 import type { Plan, ProgressTracker, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import { filledFields, formatFieldValue, isRoundsStep, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
@@ -15,6 +14,7 @@ import { formatDisplayTime, formatDuration } from '@planr/core/lib/timeUtils';
 import TaskChecklistItem from './TaskChecklistItem';
 import TaskStatusCheckbox from '../task/TaskStatusCheckbox';
 import DetailHeader from '../ui/DetailHeader';
+import { DockButton, DockCapsule, DockPill, GlassDock } from '../ui/GlassDock';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
 import Pill from '../ui/Pill';
 import ProgressBar from '../ui/ProgressBar';
@@ -112,7 +112,8 @@ export default function TaskDetailView({
   suggestions,
   onDecideProgression,
 }: TaskDetailViewProps) {
-  const insets = useSafeAreaInsets();
+  // The dock floats over the page: the scroll pads by its height.
+  const [dockHeight, setDockHeight] = useState(88);
 
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const taskId = task?.id;
@@ -525,6 +526,77 @@ export default function TaskDetailView({
     </View>
   );
 
+  // The page's dock, iOS-toolbar style: the main action as a pill, the quieter
+  // ones (focus, ⋯) together in one glass capsule beside it.
+  const canFocus = tracked && !done && !!onStartFocus;
+  const dock: ReactNode = readOnly ? (
+    skipToggle ? (
+      <View className="min-w-0 flex-1 flex-row">{skipToggle}</View>
+    ) : (
+      <View className="min-w-0 flex-1 rounded-full bg-neutral-100 py-3 dark:bg-white/[0.06]">
+        <Text className="text-center text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Read-only — past day</Text>
+      </View>
+    )
+  ) : (
+    <>
+      {tracked ? (
+        done ? (
+          <DockPill
+            label="Undo done"
+            icon={IconArrowBackUp}
+            onPress={() => {
+              completePrimary();
+              onClose();
+            }}
+          />
+        ) : (
+          <View className="min-w-0 flex-1">
+            <Button
+              variant="cta"
+              fullWidth
+              className="h-[52px]"
+              onPress={() => {
+                completePrimary();
+                onClose();
+              }}
+              icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}
+            >
+              Done
+            </Button>
+          </View>
+        )
+      ) : (
+        <View className="flex-1" />
+      )}
+      {canFocus || moreActions.length ? (
+        <DockCapsule>
+          {canFocus ? (
+            focusSession ? (
+              // A session under way says so ("Resume · 12:34").
+              <Pressable
+                accessibilityRole="button"
+                onPress={onStartFocus}
+                className="h-11 flex-row items-center gap-1.5 rounded-full px-3.5 active:bg-black/[0.06] dark:active:bg-white/[0.1]"
+              >
+                <Icon icon={IconPlayerPlayFilled} size={16} className="text-neutral-900 dark:text-white" />
+                <FocusResumeLabel state={focusSession} />
+              </Pressable>
+            ) : (
+              <DockButton label="Start focus" onPress={onStartFocus!}>
+                <Icon icon={IconPlayerPlayFilled} size={20} className="text-neutral-900 dark:text-white" />
+              </DockButton>
+            )
+          ) : null}
+          {moreActions.length ? (
+            <DockButton label="More actions" onPress={openMore}>
+              <Icon icon={IconDots} size={22} strokeWidth={2.2} className="text-neutral-900 dark:text-white" />
+            </DockButton>
+          ) : null}
+        </DockCapsule>
+      ) : null}
+    </>
+  );
+
   if (presentation === 'page') {
     return (
       <View className="flex-1 bg-white dark:bg-neutral-950">
@@ -546,18 +618,13 @@ export default function TaskDetailView({
               : undefined
           }
         />
-        <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled">
+        <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: dockHeight + 8 }}>
           <View className="gap-4 px-5 pb-4 pt-5">
             {summary}
             {checklist}
           </View>
         </ScrollView>
-        <View
-          className="shrink-0 border-t border-neutral-200 bg-white px-5 pt-3 dark:border-white/[0.08] dark:bg-neutral-950"
-          style={{ paddingBottom: Math.max(12, insets.bottom) }}
-        >
-          {actions}
-        </View>
+        <GlassDock onHeight={setDockHeight}>{dock}</GlassDock>
         {logSheet}
       </View>
     );
@@ -613,5 +680,6 @@ export default function TaskDetailView({
 /** "Resume · 12:40", ticking while the session runs. */
 function FocusResumeLabel({ state }: { state: FocusState }) {
   const now = useNowTick(state.runningSince != null);
-  return <>Resume · {formatClock(totalElapsedMs(state, now))}</>;
+  // A component child isn't wrapped by Button, so it brings its own Text.
+  return <Text className={`text-[15px] font-semibold ${BUTTON_TEXT.secondary}`} style={{ fontVariant: ['tabular-nums'] }}>Resume · {formatClock(totalElapsedMs(state, now))}</Text>;
 }

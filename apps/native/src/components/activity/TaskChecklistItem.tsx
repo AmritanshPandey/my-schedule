@@ -69,11 +69,12 @@ export default function TaskChecklistItem({
       onPress={() => {
         if (!readOnly) onToggle();
       }}
-      className={`flex-row items-center gap-3 rounded-2xl px-3.5 py-3 ${isDone ? 'bg-transparent' : 'bg-neutral-100/70 dark:bg-white/[0.03]'}`}
+      className={`min-h-[60px] flex-row items-center gap-3.5 rounded-2xl px-3.5 py-3 active:opacity-70 ${isDone ? 'bg-transparent' : 'bg-neutral-100/70 dark:bg-white/[0.03]'}`}
     >
       <TaskStatusCheckbox
         state={state}
         checked={isDone}
+        size="lg"
         readOnly={readOnly}
         label={isDone ? 'Mark subtask not done' : 'Mark subtask done'}
         onClick={onToggle}
