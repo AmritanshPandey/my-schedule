@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
-import { IconArrowUp, IconRefresh, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
+import { IconRefresh, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { addDaysToISO, formatDateShort, localISODate } from '@planr/core/lib/dateUtils';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
@@ -38,6 +38,7 @@ import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import Button from '../ui/Button';
+import ChatInput from './ChatInput';
 
 /**
  * The Assistant tab: build a goal, its plan, milestones, weekly tasks and
@@ -525,31 +526,7 @@ export default function AssistantView({
       <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
 
       {typing && ai.ready ? (
-        <View className="mt-1 flex-row items-end gap-2 rounded-[24px] border border-neutral-200 bg-white py-1.5 pl-4 pr-1.5 dark:border-white/[0.10] dark:bg-neutral-900">
-          <TextInput
-            testID="assistant-input"
-            value={input}
-            onChangeText={setInput}
-            placeholder={placeholder}
-            placeholderTextColor={colorScheme === 'dark' ? '#737373' : '#a3a3a3'}
-            multiline
-            editable={!thinking}
-            accessibilityLabel={placeholder}
-            onSubmitEditing={() => send()}
-            blurOnSubmit
-            returnKeyType="send"
-            className="max-h-[120px] min-h-[36px] flex-1 py-2 text-[15px] text-neutral-950 dark:text-white"
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send"
-            disabled={!input.trim() || thinking}
-            onPress={() => send()}
-            className={`h-11 w-11 items-center justify-center rounded-full ${input.trim() && !thinking ? 'bg-neutral-950 dark:bg-white' : 'bg-neutral-200 dark:bg-white/[0.08]'}`}
-          >
-            <Icon icon={IconArrowUp} size={20} strokeWidth={2.4} className={input.trim() && !thinking ? 'text-white dark:text-neutral-950' : 'text-neutral-400'} />
-          </Pressable>
-        </View>
+        <ChatInput value={input} onChange={setInput} onSend={() => send()} placeholder={placeholder} disabled={thinking} />
       ) : null}
 
       {c.messages.length > 1 && c.stage !== 'review' && c.stage !== 'done' ? (
