@@ -478,7 +478,6 @@ test("explicit empty subtasks override plan template fallback", () => {
   assert.deepEqual(task.subtasks, []);
   assert.deepEqual(getTaskCheckableItems(task, schedule.plans[0]), []);
   assert.deepEqual(getTaskSubtaskSummary(task, schedule.plans[0]), {
-    isSession: false,
     hasItems: false,
     completedCount: 0,
     totalCount: 0,
@@ -986,20 +985,20 @@ test("getTaskSubtaskSummary resolves items + count", () => {
 
   // Task with its own subtasks, one done
   const withSubs = { ...base, subtasks: [{ id: "x", task: "X" }, { id: "y", task: "Y" }, { id: "z", task: "Z" }], completedSubtaskIds: ["x"] };
-  assert.deepEqual(getTaskSubtaskSummary(withSubs, null), { isSession: false, hasItems: true, completedCount: 1, totalCount: 3 });
+  assert.deepEqual(getTaskSubtaskSummary(withSubs, null), { hasItems: true, completedCount: 1, totalCount: 3 });
 
   // No own subtasks → falls back to plan template
-  assert.deepEqual(getTaskSubtaskSummary({ ...base }, plan), { isSession: false, hasItems: true, completedCount: 0, totalCount: 2 });
+  assert.deepEqual(getTaskSubtaskSummary({ ...base }, plan), { hasItems: true, completedCount: 0, totalCount: 2 });
 
-  // Session uses its own steps, never the template
-  const session = { ...base, taskType: "session", subtasks: [{ id: "s1", task: "S1" }, { id: "s2", task: "S2" }], completedSubtaskIds: ["s1", "s2"] };
-  assert.deepEqual(getTaskSubtaskSummary(session, plan), { isSession: true, hasItems: true, completedCount: 2, totalCount: 2 });
+  // Own steps (a former session) are used, never the template
+  const ownSteps = { ...base, subtasks: [{ id: "s1", task: "S1" }, { id: "s2", task: "S2" }], completedSubtaskIds: ["s1", "s2"] };
+  assert.deepEqual(getTaskSubtaskSummary(ownSteps, plan), { hasItems: true, completedCount: 2, totalCount: 2 });
 
   // Whole-task completion implies all items done
   assert.deepEqual(getTaskSubtaskSummary({ ...withSubs, completed: true }, null).completedCount, 3);
 
   // Plain task with no items and no template
-  assert.deepEqual(getTaskSubtaskSummary({ ...base }, null), { isSession: false, hasItems: false, completedCount: 0, totalCount: 0 });
+  assert.deepEqual(getTaskSubtaskSummary({ ...base }, null), { hasItems: false, completedCount: 0, totalCount: 0 });
 });
 
 test("snooze never moves a task earlier than its scheduled time", () => {
@@ -1443,7 +1442,7 @@ test("normalizeTasks round-trips a fully-populated task without losing a field",
       { startTime: "9:00 AM", endTime: "10:00 AM" },
       { startTime: "3:00 PM", endTime: "4:00 PM" },
     ],
-    taskType: "session",
+    taskType: "task",
     completed: true,
     completedAt: "2026-07-26T09:30:00.000Z",
     completedSubtaskIds: ["sub-a"],
@@ -1825,8 +1824,9 @@ test("normalizeTasks round-trips the commitment task type", () => {
   assert.equal(out.taskType, "commitment");
 
   // The legacy coercions must still work, and junk must still be dropped.
+  // ("routine"/"session" are retired spellings of a task with steps.)
   const [legacy] = normalizeTasks([commitment({ taskType: "routine" })], "p");
-  assert.equal(legacy.taskType, "session");
+  assert.equal(legacy.taskType, "task");
   const [junk] = normalizeTasks([commitment({ taskType: "nonsense" })], "p");
   assert.equal(junk.taskType, undefined);
 });

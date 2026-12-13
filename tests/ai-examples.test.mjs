@@ -77,7 +77,7 @@ test("examples.json has at least one entry per category, and a 'long reference' 
 
 test("formatTaskBatchExample() reproduces the original TASK_FEW_SHOT exactly", () => {
   const original = `Example output for plan "Morning Fitness":
-[{"title":"Morning Run","day":"monday","startTime":"06:30","endTime":"07:15","icon":"run","taskType":"session","subtasks":["5 min warm-up walk","Run 3 km at easy pace","5 min cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"session","subtasks":["Squats 3×12","Push-ups 3×15","Plank 60 s"]},{"title":"Meal Prep Sunday","day":"sunday","startTime":"11:00","endTime":"12:00","icon":"chefhat","taskType":"task","subtasks":["Cook 3 protein portions","Portion into containers","Fridge for the week"]},{"title":"Physio Check-in","day":"friday","startTime":"09:00","endTime":"09:30","icon":"heart","taskType":"commitment","subtasks":["Bring last week's log","Ask about knee soreness"]}]`;
+[{"title":"Morning Run","day":"monday","startTime":"06:30","endTime":"07:15","icon":"run","taskType":"task","subtasks":["5 min warm-up walk","Run 3 km at easy pace","5 min cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"task","subtasks":["Squats 3×12","Push-ups 3×15","Plank 60 s"]},{"title":"Meal Prep Sunday","day":"sunday","startTime":"11:00","endTime":"12:00","icon":"chefhat","taskType":"task","subtasks":["Cook 3 protein portions","Portion into containers","Fridge for the week"]},{"title":"Physio Check-in","day":"friday","startTime":"09:00","endTime":"09:30","icon":"heart","taskType":"commitment","subtasks":["Bring last week's log","Ask about knee soreness"]}]`;
   assert.equal(formatTaskBatchExample(), original);
 });
 
@@ -96,7 +96,7 @@ test("formatMilestoneBatchExample() reproduces the original MILESTONE_FEW_SHOT e
 test("formatActionExample() reproduces every original FOCUSED_SCHEMAS[*].example exactly", () => {
   const originals = {
     create_plan: `User: Create a 30-day fitness plan
-You: {"type":"create_plan","payload":{"title":"30-Day Fitness","description":"Build a consistent training habit over 30 days.","emoji":"barbell","color":"emerald","tasks":[{"title":"Morning Run","day":"monday","startTime":"07:00","endTime":"07:45","icon":"run","taskType":"session","subtasks":["Warm-up walk","Run 3 km","Cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"session","subtasks":["Squats 3x12","Push-ups 3x15","Plank 60s"]},{"title":"Long Run","day":"saturday","startTime":"08:00","endTime":"09:30","icon":"run","taskType":"session","subtasks":["Easy pace 8 km","Hydrate","Stretch"]}]}}`,
+You: {"type":"create_plan","payload":{"title":"30-Day Fitness","description":"Build a consistent training habit over 30 days.","emoji":"barbell","color":"emerald","tasks":[{"title":"Morning Run","day":"monday","startTime":"07:00","endTime":"07:45","icon":"run","taskType":"task","subtasks":["Warm-up walk","Run 3 km","Cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"task","subtasks":["Squats 3x12","Push-ups 3x15","Plank 60s"]},{"title":"Long Run","day":"saturday","startTime":"08:00","endTime":"09:30","icon":"run","taskType":"task","subtasks":["Easy pace 8 km","Hydrate","Stretch"]}]}}`,
     add_task: `User: Add a commitment for a dentist appointment on Thursday at 2pm
 You: {"type":"add_task","payload":{"title":"Dentist Appointment","taskType":"commitment","day":"thursday","startTime":"14:00","endTime":"15:00","icon":"star"}}`,
     add_tracker: `User: Add a tracker for water intake
@@ -115,7 +115,7 @@ test("formatChatExample() reproduces the original CHAT_FEW_SHOT exactly", () => 
   const original = `Example.
 User: Create a 30-day fitness plan
 You:
-{"type":"create_plan","payload":{"title":"30-Day Fitness","description":"Build a consistent training habit over 30 days.","emoji":"barbell","color":"emerald","tasks":[{"title":"Morning Run","day":"monday","startTime":"07:00","endTime":"07:45","icon":"run","taskType":"session","subtasks":["Warm-up walk","Run 3 km","Cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"session","subtasks":["Squats 3x12","Push-ups 3x15","Plank 60s"]},{"title":"Long Run","day":"saturday","startTime":"08:00","endTime":"09:30","icon":"run","taskType":"session","subtasks":["Easy pace 8 km","Hydrate","Stretch"]}]}}`;
+{"type":"create_plan","payload":{"title":"30-Day Fitness","description":"Build a consistent training habit over 30 days.","emoji":"barbell","color":"emerald","tasks":[{"title":"Morning Run","day":"monday","startTime":"07:00","endTime":"07:45","icon":"run","taskType":"task","subtasks":["Warm-up walk","Run 3 km","Cool-down stretch"]},{"title":"Strength Training","day":"wednesday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"task","subtasks":["Squats 3x12","Push-ups 3x15","Plank 60s"]},{"title":"Long Run","day":"saturday","startTime":"08:00","endTime":"09:30","icon":"run","taskType":"task","subtasks":["Easy pace 8 km","Hydrate","Stretch"]}]}}`;
   assert.equal(formatChatExample(), original);
 });
 
@@ -132,7 +132,7 @@ test("every taskBatch example's tasks have a valid HH:MM start/end and a real we
       assert.match(t.startTime, /^\d{2}:\d{2}$/);
       assert.match(t.endTime, /^\d{2}:\d{2}$/);
       assert.ok(days.includes(t.day), `${t.day} is not a real weekday`);
-      assert.ok(["task", "session", "commitment"].includes(t.taskType));
+      assert.ok(["task", "commitment"].includes(t.taskType));
     }
   }
 });
