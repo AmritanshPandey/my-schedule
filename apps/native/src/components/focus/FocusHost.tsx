@@ -15,7 +15,6 @@ import FocusRecapView from './FocusRecapView';
 
 /** The subtasks a focus session steps through — the same list task detail shows. */
 export function focusItems(task: { subtasks?: ScheduleEntry[]; taskType?: string; planId?: string }, plansById: Map<string, Plan>): ScheduleEntry[] {
-  if (task.taskType === 'session') return task.subtasks ?? [];
   if (task.subtasks !== undefined) return task.subtasks;
   return (task.planId ? plansById.get(task.planId)?.items : undefined) ?? [];
 }

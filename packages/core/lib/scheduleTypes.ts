@@ -161,11 +161,12 @@ export interface TaskSlot {
 }
 
 /**
- * A task's kind. "task" (default) and "session" are executed and tracked;
- * "commitment" is held time that blocks the calendar but is never tracked.
- * Exported so UI state that mirrors it can't drift from this union.
+ * A task's kind. "task" (default) is executed and tracked; "commitment" is
+ * held time that blocks the calendar but is never tracked ("Just blocks time"
+ * in the task sheet). The old "session" kind is read as a task with steps
+ * (scheduleNormalize.ts). Exported so UI state that mirrors it can't drift.
  */
-export type TaskTypeValue = "task" | "session" | "commitment";
+export type TaskTypeValue = "task" | "commitment";
 
 export interface Task {
   id: string;
@@ -217,13 +218,13 @@ export interface Task {
    *  same steps, so finishing one finishes it on both. */
   continuesTaskId?: string;
   /**
-   * Standard rest inserted between session steps, in minutes. Counts toward the
-   * step total (and the "fits the allotted time" check) but never moves the
-   * task's start/end. Only meaningful for `taskType: "session"`.
+   * Standard rest inserted between steps, in minutes. Counts toward the step
+   * total (and the "fits the allotted time" check) but never moves the task's
+   * start/end. Only meaningful for a task with two or more steps.
    */
   stepBufferMinutes?: number;
   /**
-   * "task" (default) and "session" are executed and tracked. "commitment" is
+   * "task" (default) is executed and tracked. "commitment" is
    * held time — commute, fixed office hours — that blocks the calendar but is
    * never checked off and never counts toward any statistic. See
    * `isTrackedTask` in lib/taskCompletion.ts.

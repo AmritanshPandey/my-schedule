@@ -28,7 +28,7 @@ interface MorePageProps {
   presentation?: "sheet" | "page";
 }
 
-/** Note, reminder, streak, the step buffer of a session, and "Occurs with". Works on a local copy until Save. */
+/** Note, reminder, streak, the buffer between steps, and "Occurs with". Works on a local copy until Save. */
 export default function MorePage({ draft, defaultLead, merge, onCommit, onBack, presentation }: MorePageProps) {
   const [note, setNote] = useState(draft.note);
   const [reminderLead, setReminderLead] = useState(draft.reminderLead);
@@ -92,7 +92,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack, 
         </div>
       )}
 
-      {draft.taskType === "session" && (
+      {draft.taskType !== "commitment" && draft.subtasks.filter((s) => s.title.trim()).length > 1 && (
         <div>
           <PageLabel id="more-buffer-label">Buffer between steps</PageLabel>
           <ChipRow ariaLabel="Buffer between steps">

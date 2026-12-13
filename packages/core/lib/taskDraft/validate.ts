@@ -8,7 +8,7 @@ export type Validation = { ok: true } | { ok: false; missing: Missing };
 export function validateDraft(d: TaskDraft): Validation {
   const s = d.schedule;
   if (!d.title.trim()) return { ok: false, missing: "title" };
-  // A task or session belongs to a plan; a commitment has none.
+  // A task belongs to a plan; a commitment has none.
   if (d.taskType !== "commitment" && !d.planId) return { ok: false, missing: "plan" };
 
   if (s.mode === "custom") {

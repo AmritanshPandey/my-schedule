@@ -56,7 +56,7 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
     <BottomSheet open={open} onClose={onClose} scroll>
       {session ? (
         <View className="px-5 pb-8 pt-1">
-          <SheetHeader eyebrow={planTitle ?? 'Session'} title={session.title} onClose={onClose} />
+          <SheetHeader eyebrow={planTitle ?? 'Workout'} title={session.title} onClose={onClose} />
           <Text className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
             {dateLabel(session.dateISO)}
             {session.startTime ? ` · ${formatDisplayTime(session.startTime)}` : ' · Any time'}

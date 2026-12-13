@@ -76,10 +76,10 @@ export function pickNotice(schedule: Schedule, now: Date = new Date(), seen: rea
     if (!moves.length) return null;
     const n = moves.length;
     const names = [...new Set(moves.map((m) => m.title))].slice(0, 2).join(" and ");
-    const fact = `${n} missed ${n === 1 ? "session" : "sessions"} in the last week: ${names}. Free time found to make ${n === 1 ? "it" : "them"} up.`;
+    const fact = `${n} missed ${n === 1 ? "task" : "tasks"} in the last week: ${names}. Free time found to make ${n === 1 ? "it" : "them"} up.`;
     return {
       id: `catchup:${todayISO}`,
-      text: `You missed ${n === 1 ? "a session" : `${n} sessions`} in the last week (${names}). I found free time to make ${n === 1 ? "it" : "them"} up. Want to see?`,
+      text: `You missed ${n === 1 ? "a task" : `${n} tasks`} in the last week (${names}). I found free time to make ${n === 1 ? "it" : "them"} up. Want to see?`,
       fact,
       action: { kind: "catchUp", label: n === 1 ? "Make it up" : "Make them up" },
     };

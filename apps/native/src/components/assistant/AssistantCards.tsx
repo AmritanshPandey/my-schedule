@@ -309,7 +309,7 @@ function SessionEditor({ s, onChange, schedule, fromISO }: { s: TaskPlanDraft; o
   const clash = clashDay(schedule, s, fromISO);
   return (
     <>
-      <Field label="Session" value={s.title} onChange={(v) => onChange({ ...s, title: v.slice(0, 60) })} />
+      <Field label="Task" value={s.title} onChange={(v) => onChange({ ...s, title: v.slice(0, 60) })} />
       <View className="flex-row flex-wrap gap-1.5" accessibilityLabel="Days">
         {DAYS.map((d) => {
           const on = !!s.days?.includes(d);

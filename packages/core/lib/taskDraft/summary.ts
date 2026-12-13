@@ -223,7 +223,6 @@ export function detailChips(d: TaskDraft, template: TaskFieldTemplate | null): C
 export function subtaskChips(d: TaskDraft): Chip[] {
   const count = d.subtasks.filter((t) => t.title.trim().length > 0).length;
   if (count === 0) return [];
-  if (d.taskType === "session") return [{ label: plural(count, "step") }];
   const mode = d.subtaskMode ?? defaultSubtaskMode(d.schedule.mode === "once");
   return [{ label: plural(count, "subtask") }, { label: mode === "steps" ? "Steps" : "Checklist" }];
 }
@@ -232,7 +231,7 @@ export function moreChips(d: TaskDraft): Chip[] {
   const chips: Chip[] = [];
   if (d.reminderLead !== undefined) chips.push({ label: d.reminderLead === 0 ? "Reminder at start" : `Reminder ${d.reminderLead} min before` });
   if (d.streak) chips.push({ label: "Streak" });
-  if (d.taskType === "session" && d.stepBuffer) chips.push({ label: `${d.stepBuffer} min buffer` });
+  if (d.stepBuffer && d.subtasks.filter((t) => t.title.trim().length > 0).length > 1) chips.push({ label: `${d.stepBuffer} min buffer` });
   if (d.note.trim()) chips.push({ label: "Note" });
   return chips;
 }

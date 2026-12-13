@@ -335,7 +335,6 @@ function carryMarks(existing: Task, edited: Task): ScheduleEntry[] | undefined {
 
 function reconcileEditedTask(existing: Task, updates: Omit<Task, "id">): Task {
   const base = withSlots({ ...existing, ...updates });
-  if (updates.taskType === "session") return base;
   const merged: Task = { ...base, subtasks: carryMarks(existing, base) };
 
   // Drop any completed-slot index that no longer exists after the edit (e.g. a

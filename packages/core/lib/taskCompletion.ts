@@ -171,10 +171,9 @@ export function calculateTaskProgress(task: Task, totalSubtasks: number): TaskPr
   return { completedCount, totalCount: totalSubtasks, pct };
 }
 
-// ── Subtask / session summary (for the timeline + list pill) ─────────────────
+// ── Subtask summary (for the timeline + list pill) ───────────────────────────
 
 export interface TaskSubtaskSummary {
-  isSession: boolean;     // taskType === "session"
   hasItems: boolean;      // has any checkable subtasks/steps
   completedCount: number;
   totalCount: number;
@@ -185,21 +184,17 @@ export function getTaskCheckableItems(task: Task, plan: Plan | null): ScheduleEn
   // inheriting the parent plan's template items, which would otherwise give a
   // commute a phantom progress bar just for living in a plan that has subtasks.
   if (!isTrackedTask(task)) return [];
-  const isSession = task.taskType === "session";
-  const hasOwnSubtasks = task.subtasks !== undefined;
-  const subtasks = task.subtasks ?? [];
-  const templateItems = !isSession && !hasOwnSubtasks ? plan?.items ?? [] : [];
-  return isSession ? subtasks : hasOwnSubtasks ? subtasks : templateItems;
+  // A task's own list (even an empty one) wins over the plan's template.
+  return task.subtasks !== undefined ? task.subtasks : plan?.items ?? [];
 }
 
 /**
  * Resolves a task's effective checkable items and their done/total count, with
  * the same precedence the list view uses: a task's own subtasks, else the linked
- * plan's template items (sessions always use their own steps, never the template).
+ * plan's template items.
  * Used to render the "N/M" subtask pill on a card.
  */
 export function getTaskSubtaskSummary(task: Task, plan: Plan | null): TaskSubtaskSummary {
-  const isSession = task.taskType === "session";
   const effectiveItems = getTaskCheckableItems(task, plan);
   const totalCount = effectiveItems.length;
 
@@ -210,7 +205,7 @@ export function getTaskSubtaskSummary(task: Task, plan: Plan | null): TaskSubtas
   // nothing about which steps are finished.
   if (task.completed && totalCount > 0 && !isStepsTask(task)) completedCount = totalCount;
 
-  return { isSession, hasItems: totalCount > 0, completedCount, totalCount };
+  return { hasItems: totalCount > 0, completedCount, totalCount };
 }
 
 // ── Completion predicate ─────────────────────────────────────────────────────

@@ -60,7 +60,7 @@ Output ONLY a raw JSON array — no explanation, no markdown fences, no preamble
 [{"title":"...","day":"monday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"task","subtasks":["Step 1","Step 2"]},...]
 Icons (pick most relevant): ${ICON_LIST}
 Days: monday tuesday wednesday thursday friday saturday sunday
-"taskType": "task" (default, checked off and tracked), "session" (a tracked workout/practice block), or "commitment" (fixed held time, never checked off).
+"taskType": "task" (default, checked off and tracked) or "commitment" (fixed held time, never checked off).
 Times: HH:MM 24-hour. Spread tasks across the week. Each task needs 2-3 subtasks.
 If the plan description gives no real focus to work from (empty or a placeholder) and no scheduling signal at all, don't guess — reply with ONLY one short plain-text question instead of the JSON array. If a question was already asked earlier in this conversation, don't ask again — generate the array now using your best judgment.`;
 
@@ -247,7 +247,7 @@ Output ONLY a raw JSON array — no explanation, no markdown fences, no preamble
 [{"title":"...","day":"monday","startTime":"07:00","endTime":"08:00","icon":"barbell","taskType":"task","subtasks":["Step 1","Step 2"]},...]
 Icons (pick most relevant): ${ICON_LIST}
 Days: monday tuesday wednesday thursday friday saturday sunday
-"taskType": "task" (default, checked off and tracked), "session" (a tracked workout/practice block), or "commitment" (fixed held time, never checked off).
+"taskType": "task" (default, checked off and tracked) or "commitment" (fixed held time, never checked off).
 Times: HH:MM 24-hour. Spread tasks across the week. Each task needs 2-3 subtasks.
 If the milestone description gives no real focus to work from (empty or a placeholder) and no scheduling signal at all, don't guess — reply with ONLY one short plain-text question instead of the JSON array. If a question was already asked earlier in this conversation, don't ask again — generate the array now using your best judgment.`;
 

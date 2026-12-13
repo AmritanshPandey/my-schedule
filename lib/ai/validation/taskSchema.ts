@@ -46,7 +46,8 @@ export const AIGeneratedTaskSchema = z
     endTime: z.string().regex(TIME_RE, "endTime must be HH:MM"),
     icon: z.string().min(1),
     subtasks: z.array(z.string().trim().min(1)).max(8).optional().default([]),
-    taskType: z.enum(["task", "session", "commitment"]).optional().default("task"),
+    // "session" is the retired spelling of a task with steps; older prompts and models still send it.
+    taskType: z.enum(["task", "session", "commitment"]).optional().default("task").transform((t) => (t === "session" ? "task" : t)),
   })
   .refine((t) => {
     const duration = durationMinutes(t.startTime, t.endTime);

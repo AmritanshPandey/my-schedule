@@ -86,7 +86,7 @@ function IOSTimelineRow({
   const summary = getTaskSubtaskSummary(task, linkedPlan);
   const itemCount = summary.totalCount;
   const allSubtaskIds = getTaskCheckableItems(task, linkedPlan).map((i) => i.id);
-  const { completedCount, totalCount } = task.taskType === 'session' ? summary : calculateTaskProgress(task, itemCount);
+  const { completedCount, totalCount } = calculateTaskProgress(task, itemCount);
   const tracked = isTrackedTask(task);
   const mode = subtaskModeOf(task);
 
@@ -94,7 +94,7 @@ function IOSTimelineRow({
   const singleSlot = slotIndex != null && slotIndex >= 0 && slotIndex < slots.length;
   const slot = singleSlot ? slots[slotIndex!] : slots[0];
 
-  const state = singleSlot && tracked ? resolveSlotState(task, slotIndex!) : resolveTaskState(task, task.taskType === 'session' ? 0 : itemCount);
+  const state = singleSlot && tracked ? resolveSlotState(task, slotIndex!) : resolveTaskState(task, itemCount);
   const done = state === 'completed';
   const missed = state === 'missed';
   // A day that's over with some of it done. Today's progress keeps its count.

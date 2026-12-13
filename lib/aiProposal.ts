@@ -107,7 +107,7 @@ export function buildCreateTaskProposal(
   const whenUnspecified = payload._unspecified?.includes("day") || payload._unspecified?.includes("startTime") || payload._unspecified?.includes("endTime");
   const changes: ProposalChange[] = [
     { label: "Title", value: payload.title },
-    { label: "Type", value: payload.taskType === "session" ? "Session" : payload.taskType === "commitment" ? "Commitment" : "Task" },
+    { label: "Type", value: payload.taskType === "commitment" ? "Just blocks time" : "Task" },
     {
       label: "When",
       value: whenUnspecified

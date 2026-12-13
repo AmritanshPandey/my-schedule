@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { IconCalendarEvent, IconClipboardList, IconCopyPlus, IconDots, IconListCheck, IconListDetails, IconTrash } from "@tabler/icons-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Toggle from "@/components/ui/Toggle";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import type { TaskTypeValue } from "@/lib/useScheduleDB";
 import type { Chip } from "@/lib/taskDraft";
@@ -11,18 +12,6 @@ import RowCard from "./RowCard";
 import { SheetPage } from "./SheetPager";
 
 export type SubPage = "plan" | "schedule" | "details" | "subtasks" | "more";
-
-const TYPE_OPTIONS = [
-  { value: "task", label: "Task" },
-  { value: "session", label: "Session" },
-  { value: "commitment", label: "Commitment" },
-] as const satisfies readonly { value: TaskTypeValue; label: string }[];
-
-const TYPE_LINE: Record<TaskTypeValue, string> = {
-  task: "Something to get done. Check it off when it is.",
-  session: "Time you'll spend on something, step by step.",
-  commitment: "Time that's taken. Blocks the calendar, never tracked.",
-};
 
 const SCOPE_OPTIONS = [
   { value: "all", label: "All days" },
@@ -136,13 +125,6 @@ export default function MainPage(p: MainPageProps) {
           </div>
         )}
 
-        {!inOccurrence && (
-          <div>
-            <SegmentedControl ariaLabel="Task type" options={TYPE_OPTIONS} value={p.taskType} onChange={p.onTypeChange} />
-            <p className="mt-2.5 text-[14px] leading-snug text-neutral-700 dark:text-neutral-300">{TYPE_LINE[p.taskType]}</p>
-          </div>
-        )}
-
         <div>
           <label htmlFor="task-title" className="mb-2 block text-[15px] font-semibold text-neutral-900 dark:text-white">
             Task name<span aria-hidden="true">*</span>
@@ -205,8 +187,8 @@ export default function MainPage(p: MainPageProps) {
               <RowCard
                 ref={bind("subtasks")}
                 icon={<IconListCheck size={22} strokeWidth={1.9} />}
-                title={p.taskType === "session" ? "Steps" : "Subtasks"}
-                subtitle={p.taskType === "session" ? "The steps of this session" : "Break it into smaller steps"}
+                title="Subtasks"
+                subtitle="Break it into smaller steps"
                 chips={p.rows.subtasks}
                 onClick={() => p.onOpen("subtasks")}
               />
@@ -219,6 +201,14 @@ export default function MainPage(p: MainPageProps) {
               chips={p.rows.more}
               onClick={() => p.onOpen("more")}
             />
+            {/* Held time (commute, office hours): on the calendar, never checked off or counted. */}
+            <div className="flex min-h-[44px] items-center justify-between gap-3 px-1 pt-1">
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Just blocks time</p>
+                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Shows on the calendar, never checked off or counted.</p>
+              </div>
+              <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Just blocks time" />
+            </div>
           </div>
         )}
 

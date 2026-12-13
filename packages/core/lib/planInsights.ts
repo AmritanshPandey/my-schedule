@@ -32,8 +32,8 @@ export function resolvePlanDayState(
 ): PlanDayState {
   if (todayTasks.length === 0) return "incomplete";
   const done = todayTasks.filter((task) => {
-    const ownSubtaskCount = task.subtasks?.length ?? 0;
-    const totalSubtasks = task.taskType === "session" || ownSubtaskCount > 0 ? ownSubtaskCount : fallbackSubtaskCount;
+    // Own subtasks (even an empty list) win over the plan template, as in getTaskCheckableItems.
+    const totalSubtasks = task.subtasks !== undefined ? task.subtasks.length : fallbackSubtaskCount;
     return isTaskCompleted(task, totalSubtasks);
   }).length;
   if (done === 0) return "incomplete";

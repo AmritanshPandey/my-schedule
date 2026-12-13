@@ -113,7 +113,6 @@ export default function TaskDetailView({
   onDecideProgression,
 }: TaskDetailViewProps) {
   const insets = useSafeAreaInsets();
-  const isSession = task?.taskType === 'session';
 
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const taskId = task?.id;
@@ -131,10 +130,9 @@ export default function TaskDetailView({
   const items: ScheduleEntry[] = useMemo(() => {
     if (!task) return [];
     if (!isTrackedTask(task)) return [];
-    if (isSession) return task.subtasks ?? [];
     const base = task.subtasks !== undefined ? task.subtasks : linkedPlan?.items ?? [];
     return [...base].sort(compareDeadline);
-  }, [task, isSession, linkedPlan]);
+  }, [task, linkedPlan]);
 
   const today = todayISO();
   const occurrenceISO = dateISO ?? today;
@@ -213,7 +211,7 @@ export default function TaskDetailView({
   ) : null;
 
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (isSession ? 'Session' : tracked ? 'Task' : 'Commitment');
+  const eyebrow = linkedPlan?.title ?? (tracked ? 'Task' : 'Time block');
 
 
   const skipToggle =

@@ -16,7 +16,8 @@ import { TIME_RE } from "./taskSchema";
 
 export const CreateTaskProposalDataSchema = z.object({
   title: z.string().trim().min(2, "Title too short").max(80, "Title too long"),
-  taskType: z.enum(["task", "session", "commitment"]),
+  // "session" is the retired spelling of a task with steps.
+  taskType: z.enum(["task", "session", "commitment"]).transform((t) => (t === "session" ? "task" : t)),
   days: z.array(z.enum(DAYS as [DayKey, ...DayKey[]])).min(1, "At least one day is required"),
   startTime: z.string().regex(TIME_RE, "startTime must be HH:MM"),
   endTime: z.string().regex(TIME_RE, "endTime must be HH:MM"),

@@ -69,7 +69,7 @@ function halfState(half: IOSMergedTimelineHalf) {
   const slots = getSlots(half.task);
   const singleSlot = half.slotIndex != null && half.slotIndex >= 0 && half.slotIndex < slots.length;
   const tracked = isTrackedTask(half.task);
-  const state = singleSlot && tracked ? resolveSlotState(half.task, half.slotIndex!) : resolveTaskState(half.task, half.task.taskType === 'session' ? 0 : summary);
+  const state = singleSlot && tracked ? resolveSlotState(half.task, half.slotIndex!) : resolveTaskState(half.task, summary);
   return { tracked, singleSlot, state, done: state === 'completed', missed: state === 'missed', partial: state === 'partial' };
 }
 
