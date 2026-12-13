@@ -22,7 +22,9 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
             ? 'today'
             : /how am i|progress/i.test(said)
               ? 'progress'
-              : 'newPlan';
+              : /\b(run|read|learn|save|build|write|lose|ship|by)\b/i.test(said)
+                ? 'newPlan'
+                : 'unclear';
       return { kind };
     }
     case 'Intake':
