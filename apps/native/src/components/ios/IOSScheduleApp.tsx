@@ -2336,8 +2336,6 @@ export default function IOSScheduleApp() {
         occurrenceDateISO={taskSheetDateISO}
         initialPage={taskSheetMode === 'edit' ? taskSheetInitialPage : undefined}
         canEditOccurrence={!!taskSheetDateISO && taskSheetDateISO >= todayISO()}
-        presentation={taskSheetMode === 'create' ? 'sheet' : 'page'}
-        overlay={toastElement}
         onClose={closeTaskSheet}
         onSave={handleTaskSheetSave}
         onAddTimes={(taskId, additions) => {

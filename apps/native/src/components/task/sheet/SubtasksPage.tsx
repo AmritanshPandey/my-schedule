@@ -16,6 +16,7 @@ import { haptic } from '../../../lib/haptics';
 import { cancelAI, suggestSteps, useOnDeviceAI } from '../../../lib/ai/onDeviceAI';
 import AddRowButton from '../../ui/AddRowButton';
 import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import { Icon } from '../../ui/Icon';
 import { Textarea } from '../../ui/Input';
 import SegmentedControl from '../../ui/SegmentedControl';
@@ -174,9 +175,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, subtasks, subtaskMode: modeChoice }, !sameList(subtasks, draft.subtasks))}>
-          Save
-        </Button>
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, subtasks, subtaskMode: modeChoice }, !sameList(subtasks, draft.subtasks)) }} />
       }
     >
       <View className="gap-3">

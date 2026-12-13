@@ -7,7 +7,10 @@ import { Icon } from '../ui/Icon';
 const sizeClasses = {
   sm: 'h-6 w-6 rounded-pr-sm',
   md: 'h-7 w-7 rounded-lg',
+  /** A checklist row on a phone: big enough to hit with a thumb at a glance. */
+  lg: 'h-8 w-8 rounded-[10px]',
 } as const;
+const glyph = { sm: 14, md: 16, lg: 18 } as const;
 
 /** Native port of components/task/TaskStatusCheckbox.tsx. */
 export default function TaskStatusCheckbox({
@@ -20,7 +23,7 @@ export default function TaskStatusCheckbox({
 }: {
   state: TaskState;
   checked?: boolean;
-  size?: 'sm' | 'md';
+  size?: keyof typeof sizeClasses;
   readOnly?: boolean;
   label: string;
   onClick?: () => void;
@@ -37,7 +40,7 @@ export default function TaskStatusCheckbox({
       accessibilityRole="checkbox"
       accessibilityLabel={statusLabel}
       accessibilityState={{ checked: done ? true : partial ? 'mixed' : false, disabled: readOnly }}
-      hitSlop={10}
+      hitSlop={size === 'lg' ? 8 : 10}
       onPress={() => {
         if (!readOnly) onClick?.();
       }}
@@ -54,9 +57,9 @@ export default function TaskStatusCheckbox({
               : 'border-green-600/70 bg-transparent dark:border-green-500/70'
       }`}
     >
-      <CheckDraw visible={done} size={14} strokeWidth={3} className="text-white" />
-      {partial && <Icon icon={IconMinus} size={14} strokeWidth={3} className="text-white" />}
-      {missed && <Icon icon={IconX} size={14} strokeWidth={3} className="text-white" />}
+      <CheckDraw visible={done} size={glyph[size]} strokeWidth={3} className="text-white" />
+      {partial && <Icon icon={IconMinus} size={glyph[size]} strokeWidth={3} className="text-white" />}
+      {missed && <Icon icon={IconX} size={glyph[size]} strokeWidth={3} className="text-white" />}
     </Pressable>
   );
 }

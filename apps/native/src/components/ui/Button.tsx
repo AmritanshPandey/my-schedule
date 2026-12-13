@@ -12,7 +12,8 @@ import { Text } from './Text';
  * `BUTTON_TEXT[variant]` for its colour.
  */
 export type ButtonVariant = 'primary' | 'cta' | 'secondary' | 'ghost' | 'destructive' | 'destructiveSecondary';
-type Size = 'sm' | 'md' | 'lg';
+/** xl is the bottom action of a sheet or page (ActionBar); lg the largest inline one. */
+type Size = 'sm' | 'md' | 'lg' | 'xl';
 
 interface ButtonProps extends Omit<PressableProps, 'children'> {
   variant?: ButtonVariant;
@@ -61,12 +62,14 @@ const sizeClasses: Record<Size, string> = {
   sm: 'h-9 px-3.5',
   md: 'h-11 px-4',
   lg: 'h-12 px-5',
+  xl: 'h-[52px] px-6',
 };
 
 const sizeText: Record<Size, string> = {
   sm: 'text-[13px]',
   md: 'text-[14px]',
   lg: 'text-[16px]',
+  xl: 'text-[17px]',
 };
 
 export default function Button({

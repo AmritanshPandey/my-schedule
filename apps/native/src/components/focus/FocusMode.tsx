@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconCheck, IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay, IconX } from '@tabler/icons-react-native';
+import { IconCheck, IconChevronLeft, IconChevronRight, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-react-native';
 import type { ScheduleEntry, TargetValues } from '@planr/core/lib/scheduleEntry';
 import type { LoggedSet, SetLog, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import {
@@ -27,7 +27,8 @@ import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { haptic } from '../../lib/haptics';
 import { useNowTick } from '../../lib/useFocusSession';
 import Button, { BUTTON_TEXT } from '../ui/Button';
-import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
+import { Glass } from '../ui/Glass';
+import { DockButton, DockCapsule, GlassDock } from '../ui/GlassDock';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import SetTable from '../activity/SetTable';
@@ -71,6 +72,8 @@ export default function FocusMode({
   focus, dispatch, task, items, valuesFor, setLogs, category, context, suggestionFor, onDecide, onSetsChange, onHide, onFinish, onDiscard,
 }: FocusModeProps) {
   const insets = useSafeAreaInsets();
+  // The controls float over the content, iOS-toolbar style: the scroll needs room to clear them.
+  const [dockHeight, setDockHeight] = useState(96);
   const running = focus.runningSince != null;
   const resting = focus.restEndsAt != null;
   const now = useNowTick(running || resting);
@@ -170,9 +173,11 @@ export default function FocusMode({
   return (
     <View className="absolute inset-0 z-50 bg-white dark:bg-neutral-950" style={{ paddingTop: insets.top }} accessibilityViewIsModal>
       <View className="flex-row items-center gap-3 px-4 py-3">
-        <IconButton label="Leave focus" variant="secondary" size="md" onPress={() => setConfirmLeave(true)}>
-          <Icon icon={IconX} size={18} strokeWidth={2.2} className={ICON_BUTTON_TONE.secondary} />
-        </IconButton>
+        <Pressable accessibilityRole="button" accessibilityLabel="Leave focus" onPress={() => setConfirmLeave(true)} hitSlop={4} className="active:scale-[0.94]">
+          <Glass interactive className="h-11 w-11 items-center justify-center rounded-full">
+            <Icon icon={IconX} size={20} strokeWidth={2} className="text-neutral-900 dark:text-white" />
+          </Glass>
+        </Pressable>
         <View className="min-w-0 flex-1 items-center">
           <Text numberOfLines={1} className="text-[15px] font-bold text-neutral-900 dark:text-white">
             {task.title}
@@ -222,7 +227,7 @@ export default function FocusMode({
         </View>
       )}
 
-      <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, gap: 20 }}>
+      <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: dockHeight + 16 }}>
         <View>
           <Text className={`text-[26px] font-extrabold leading-tight ${stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}>
             {item?.task ?? task.title}
@@ -318,60 +323,62 @@ export default function FocusMode({
         ) : null}
       </ScrollView>
 
-      {workout && resting ? (
-        <View className="border-t border-neutral-200 bg-neutral-50 px-5 pb-2 pt-3 dark:border-white/[0.08] dark:bg-neutral-900" accessibilityLiveRegion="polite">
-          <View className="flex-row items-center gap-3">
-            <View className="min-w-0 flex-1">
-              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">Rest</Text>
-              <Text className="text-[24px] font-extrabold leading-tight text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
-                {formatClock(restShown * 1000)}
-              </Text>
+      <GlassDock
+        onHeight={setDockHeight}
+        above={
+          workout && resting ? (
+            <View className="mx-4 mb-3 rounded-[22px] bg-neutral-100 px-4 pb-3 pt-3 dark:bg-neutral-900" accessibilityLiveRegion="polite">
+              <View className="flex-row items-center gap-3">
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">Rest</Text>
+                  <Text className="text-[24px] font-extrabold leading-tight text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+                    {formatClock(restShown * 1000)}
+                  </Text>
+                </View>
+                <Button variant="secondary" size="sm" accessibilityLabel="15 seconds less rest" onPress={() => adjustRest(-15)}>
+                  −15
+                </Button>
+                <Button variant="secondary" size="sm" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)}>
+                  +15
+                </Button>
+                <Button variant="primary" size="sm" onPress={() => dispatch({ type: 'skipRest' })}>
+                  Skip
+                </Button>
+              </View>
+              <View className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10">
+                <View
+                  className="h-full rounded-full bg-green-600 dark:bg-green-500"
+                  // After a relaunch the rest's start length is gone: count from what's left.
+                  style={{ width: `${Math.max(0, Math.min(100, (restShown / Math.max(restTotal, restShown, 1)) * 100))}%` }}
+                />
+              </View>
             </View>
-            <Button variant="secondary" size="sm" accessibilityLabel="15 seconds less rest" onPress={() => adjustRest(-15)}>
-              −15
-            </Button>
-            <Button variant="secondary" size="sm" accessibilityLabel="15 seconds more rest" onPress={() => adjustRest(15)}>
-              +15
-            </Button>
-            <Button variant="primary" size="sm" onPress={() => dispatch({ type: 'skipRest' })}>
-              Skip
-            </Button>
-          </View>
-          <View className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10">
-            <View
-              className="h-full rounded-full bg-green-600 dark:bg-green-500"
-              // After a relaunch the rest's start length is gone: count from what's left.
-              style={{ width: `${Math.max(0, Math.min(100, (restShown / Math.max(restTotal, restShown, 1)) * 100))}%` }}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      <View
-        className="flex-row items-center gap-2.5 border-t border-neutral-200 bg-white px-5 pt-3 dark:border-white/[0.08] dark:bg-neutral-950"
-        style={{ paddingBottom: Math.max(12, insets.bottom) }}
+          ) : null
+        }
       >
-        {total > 1 && (
-          <IconButton label="Previous step" variant="secondary" size="lg" disabled={focus.stepIndex === 0} onPress={() => dispatch({ type: 'goTo', index: focus.stepIndex - 1, now: Date.now() })}>
-            <Icon icon={IconChevronLeft} size={20} strokeWidth={2.2} className={ICON_BUTTON_TONE.secondary} />
-          </IconButton>
-        )}
-        <IconButton label={running ? 'Pause' : 'Resume'} variant="secondary" size="lg" onPress={() => dispatch({ type: running ? 'pause' : 'resume', now: Date.now() })}>
-          <Icon icon={running ? IconPlayerPause : IconPlayerPlay} size={20} strokeWidth={2.2} className={ICON_BUTTON_TONE.secondary} />
-        </IconButton>
-        <View className="flex-1">
-          <Button variant="cta" fullWidth onPress={primary} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}>
-            {workout
-              ? everyDone || isFinalStep ? 'Finish workout' : 'Next exercise'
-              : everyDone || isFinalStep ? 'Finish' : stepDone ? 'Next' : 'Done · next'}
-          </Button>
-        </View>
-        {total > 1 && (
-          <IconButton label="Skip to next step" variant="secondary" size="lg" disabled={focus.stepIndex >= total - 1} onPress={() => dispatch({ type: 'goTo', index: focus.stepIndex + 1, now: Date.now() })}>
-            <Icon icon={IconChevronRight} size={20} strokeWidth={2.2} className={ICON_BUTTON_TONE.secondary} />
-          </IconButton>
-        )}
-      </View>
+          <DockCapsule>
+              {total > 1 && (
+                <DockButton label="Previous step" disabled={focus.stepIndex === 0} onPress={() => dispatch({ type: 'goTo', index: focus.stepIndex - 1, now: Date.now() })}>
+                  <Icon icon={IconChevronLeft} size={22} strokeWidth={2} className="text-neutral-900 dark:text-white" />
+                </DockButton>
+              )}
+              <DockButton label={running ? 'Pause' : 'Resume'} onPress={() => { haptic('light'); dispatch({ type: running ? 'pause' : 'resume', now: Date.now() }); }}>
+                <Icon icon={running ? IconPlayerPauseFilled : IconPlayerPlayFilled} size={20} className="text-neutral-900 dark:text-white" />
+              </DockButton>
+              {total > 1 && (
+                <DockButton label="Skip to next step" disabled={focus.stepIndex >= total - 1} onPress={() => dispatch({ type: 'goTo', index: focus.stepIndex + 1, now: Date.now() })}>
+                  <Icon icon={IconChevronRight} size={22} strokeWidth={2} className="text-neutral-900 dark:text-white" />
+                </DockButton>
+              )}
+          </DockCapsule>
+          <View className="flex-1">
+            <Button variant="cta" size="xl" fullWidth onPress={primary} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}>
+              {workout
+                ? everyDone || isFinalStep ? 'Finish workout' : 'Next exercise'
+                : everyDone || isFinalStep ? 'Finish' : stepDone ? 'Next' : 'Done · next'}
+            </Button>
+          </View>
+      </GlassDock>
 
       {/* Confirm drawn inside the overlay: presenting a system sheet over it
           would fight the modal queue, and this is two buttons. */}
@@ -398,3 +405,4 @@ export default function FocusMode({
     </View>
   );
 }
+

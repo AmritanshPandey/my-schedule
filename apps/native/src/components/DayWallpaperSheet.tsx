@@ -13,7 +13,7 @@ import { layoutWallpaper } from '@planr/core/lib/wallpaperLayout';
 import { haptic } from '../lib/haptics';
 import BottomSheet from './ui/BottomSheet';
 import SheetHeader from './ui/SheetHeader';
-import Button, { BUTTON_TEXT } from './ui/Button';
+import ActionBar from './ui/ActionBar';
 import { Icon, type TablerIcon } from './ui/Icon';
 import { Text } from './ui/Text';
 import { SECTION_ICONS } from './SectionIcons';
@@ -323,12 +323,10 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
       onClose={onClose}
       fullHeight
       footer={
-        <View>
-          <Button fullWidth disabled={saving} onPress={handleSave}>
-            <Text className={`text-[16px] font-semibold ${BUTTON_TEXT.primary}`}>{saving ? 'Exporting…' : 'Save wallpaper'}</Text>
-          </Button>
-          {feedback && <Text className="mt-2 text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text>}
-        </View>
+        <ActionBar
+          primary={{ label: saving ? 'Exporting…' : 'Save wallpaper', onPress: handleSave, disabled: saving }}
+          note={feedback ? <Text className="text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text> : null}
+        />
       }
     >
       <View className="px-5 pb-4 pt-2">

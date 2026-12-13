@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import CategorySheet, { type CategoryDraft } from './CategorySheet';
 import AddRowButton from '../ui/AddRowButton';
+import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
 
@@ -103,18 +104,15 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
                     ) : null}
                   </View>
                 </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    inUse > 0 ? `Can't delete ${category.title} — used by ${inUse} task${inUse === 1 ? '' : 's'}` : `Delete ${category.title}`
-                  }
-                  accessibilityState={{ disabled: inUse > 0 }}
+                <IconButton
+                  label={inUse > 0 ? `Can't delete ${category.title} — used by ${inUse} task${inUse === 1 ? '' : 's'}` : `Delete ${category.title}`}
+                  variant="destructive"
+                  size="lg"
                   onPress={() => handleDelete(category)}
                   disabled={inUse > 0}
-                  className={`h-9 w-9 shrink-0 items-center justify-center rounded-xl active:bg-rose-500/10 ${inUse > 0 ? 'opacity-30' : ''}`}
                 >
-                  <Icon icon={IconTrash} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-                </Pressable>
+                  <Icon icon={IconTrash} size={18} strokeWidth={2} className={ICON_BUTTON_TONE.destructive} />
+                </IconButton>
               </View>
             );
           })}

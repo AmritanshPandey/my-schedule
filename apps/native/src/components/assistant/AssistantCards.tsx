@@ -12,6 +12,7 @@ import { phaseDates, weeklyMinutes, type MeasureDraft, type PhaseDraft } from '@
 import { describeMove, describeSlot, type CatchUpMove, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
+import Button, { BUTTON_TEXT } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
@@ -246,18 +247,19 @@ export function MilestonesCard({ milestones, measure, weeks, startISO, editable,
               <Stepper label="Target" value={`${fmt(m.target)} ${measure.unit}`} onDec={() => set(i, { target: Math.max(0, m.target! - step) })} onInc={() => set(i, { target: m.target! + step })} />
             ) : null}
             {milestones.length > 2 ? (
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                variant="destructiveSecondary"
+                size="md"
+                className="self-start"
+                icon={<Icon icon={IconTrash} size={16} strokeWidth={2} className={BUTTON_TEXT.destructiveSecondary} />}
                 onPress={() => {
                   haptic('light');
                   setOpen(null);
                   onChange(milestones.filter((_, j) => j !== i));
                 }}
-                className="min-h-[44px] flex-row items-center gap-2 self-start"
               >
-                <Icon icon={IconTrash} size={16} strokeWidth={2} className="text-red-600 dark:text-red-400" />
-                <Text className="text-[14px] font-semibold text-red-600 dark:text-red-400">Remove milestone</Text>
-              </Pressable>
+                Remove milestone
+              </Button>
             ) : null}
           </Row>
         );

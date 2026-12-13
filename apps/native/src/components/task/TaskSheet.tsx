@@ -40,6 +40,7 @@ import { haptic } from '../../lib/haptics';
 import { getReminderSettings } from '../../lib/reminders';
 import { ModalNestingContext, useModalTurn } from '../../lib/modalTurn';
 import BottomSheet, { SheetHeaderSlotContext } from '../ui/BottomSheet';
+import { GlassDock } from '../ui/GlassDock';
 import SheetHeader from '../ui/SheetHeader';
 import Button, { BUTTON_TEXT } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -184,6 +185,8 @@ export function TaskSheet({
   overlay,
 }: TaskSheetProps) {
   const insets = useSafeAreaInsets();
+  // The page's footer floats over the form: the scroll pads by its height.
+  const [dockHeight, setDockHeight] = useState(88);
   // The page editor is a root-level modal: it waits its turn on iOS (lib/modalTurn).
   const pageTurn = useModalTurn(presentation === 'page' && isOpen, 450);
 
@@ -1031,12 +1034,14 @@ export function TaskSheet({
                 <View className="border-b border-neutral-200 bg-white pb-1 dark:border-white/[0.08] dark:bg-neutral-950">
                   <HeaderBar store={headerStore} />
                 </View>
-                <ScrollView className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+                <ScrollView className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: dockHeight }}>
                   {pageNode}
                 </ScrollView>
-                <View className="border-t border-neutral-200 bg-white px-5 pt-3 dark:border-white/[0.08] dark:bg-neutral-950" style={{ paddingBottom: Math.max(12, insets.bottom) }}>
-                  <FooterHost store={footerStore} />
-                </View>
+                <GlassDock onHeight={setDockHeight} page={{ light: '#F3F4F1', dark: '#0E0E0E' }}>
+                  <View className="min-w-0 flex-1 gap-2">
+                    <FooterHost store={footerStore} />
+                  </View>
+                </GlassDock>
                 {categorySheet}
                 {copySubtaskSheet}
                 {overlay}

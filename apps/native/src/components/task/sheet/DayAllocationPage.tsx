@@ -5,7 +5,7 @@ import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from '@planr/core/lib
 import { uid } from '@planr/core/lib/id';
 import { cloneSchedule, everyFromValue, everyOptions, everyValue, monthDayLabel, scheduleSummary, switchMode, type DayGroup, type DraftSchedule, type ScheduleMode, type TaskDraft } from '@planr/core/lib/taskDraft/index';
 import AddRowButton from '../../ui/AddRowButton';
-import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import DateInput from '../../ui/DateInput';
 import { Icon } from '../../ui/Icon';
 import Select from '../../ui/Select';
@@ -81,9 +81,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, schedule: { ...s, touched: true } })}>
-          Save
-        </Button>
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, schedule: { ...s, touched: true } }) }} />
       }
     >
       <SegmentedControl ariaLabel="How often" options={MODE_OPTIONS} value={s.mode} onChange={(mode) => setS((prev) => switchMode(prev, mode))} />

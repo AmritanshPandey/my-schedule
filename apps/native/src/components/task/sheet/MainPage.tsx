@@ -3,7 +3,7 @@ import { AccessibilityInfo, findNodeHandle, Pressable, View } from 'react-native
 import { IconCalendarEvent, IconClipboardList, IconCopyPlus, IconDots, IconListCheck, IconListDetails, IconTrash } from '@tabler/icons-react-native';
 import type { TaskTypeValue } from '@planr/core/lib/scheduleTypes';
 import type { Chip } from '@planr/core/lib/taskDraft/index';
-import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import Input from '../../ui/Input';
 import SegmentedControl from '../../ui/SegmentedControl';
 import { Icon } from '../../ui/Icon';
@@ -91,30 +91,14 @@ export default function MainPage(p: MainPageProps) {
           <Text className="text-center text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{p.saveHint}</Text>
         </Pressable>
       ) : null}
-      <View className="flex-row items-center gap-2">
-        {/* Not `disabled`: a tap on the unready button takes you to what's missing. */}
-        <Button
-          testID="task-save"
-          size="lg"
-          className={`min-w-0 flex-1 ${p.canSave ? '' : 'opacity-40'}`}
-          accessibilityState={{ disabled: !p.canSave }}
-          onPress={p.canSave ? p.onSave : p.onFocusMissing}
-        >
-          {p.saveLabel}
-        </Button>
-        {p.onAddTimes ? (
-          <View ref={bind('addTimes')} className="shrink-0">
-            <Button variant="secondary" size="lg" onPress={p.onAddTimes} accessibilityLabel="Add days or times" className="w-12 px-0">
-              <Icon icon={IconCopyPlus} size={20} strokeWidth={2} className="text-neutral-700 dark:text-neutral-200" />
-            </Button>
-          </View>
-        ) : null}
-        {p.onDelete ? (
-          <Button variant="destructiveSecondary" size="lg" onPress={p.onDelete} accessibilityLabel="Delete task" className="w-12 shrink-0 px-0">
-            <Icon icon={IconTrash} size={20} strokeWidth={2} className="text-rose-500 dark:text-rose-300" />
-          </Button>
-        ) : null}
-      </View>
+      {/* Not `disabled`: a tap on the unready button takes you to what's missing. */}
+      <ActionBar
+        primary={{ label: p.saveLabel, testID: 'task-save', unready: !p.canSave, onPress: p.canSave ? p.onSave : p.onFocusMissing }}
+        actions={[
+          p.onAddTimes && { label: 'Add days or times', icon: IconCopyPlus, onPress: p.onAddTimes, ref: bind('addTimes') },
+          p.onDelete && { label: 'Delete task', icon: IconTrash, onPress: p.onDelete, destructive: true },
+        ]}
+      />
     </>
   );
 
