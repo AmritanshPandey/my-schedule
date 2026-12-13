@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { ProgressTracker } from '@planr/core/lib/scheduleTypes';
 import type { TaskFieldDef, TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
-import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import DateInput from '../../ui/DateInput';
 import { ChoiceChip } from '../../ui/FormChips';
 import { FORM_INPUT_CLASS, Textarea } from '../../ui/Input';
@@ -60,9 +60,7 @@ export default function DetailsPage({ draft, template, trackers, onCommit, onBac
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, details: values })}>
-          Save
-        </Button>
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, details: values }) }} />
       }
     >
       <View testID="task-details-fields" className="gap-6">

@@ -5,7 +5,7 @@ import { createGoal, updateGoal } from '@planr/core/lib/goalMutations';
 import { reviewGoalDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
-import Button from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
 import { Text } from '../ui/Text';
@@ -49,9 +49,7 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: { op
       open={open}
       onClose={onClose}
       footer={
-        <Button fullWidth onPress={handleSubmit} disabled={!title.trim()}>
-          {goal ? 'Save changes' : 'Create goal'}
-        </Button>
+        <ActionBar primary={{ label: goal ? 'Save changes' : 'Create goal', onPress: handleSubmit, disabled: !title.trim() }} />
       }
     >
       <View className="gap-6 p-5 pb-8">

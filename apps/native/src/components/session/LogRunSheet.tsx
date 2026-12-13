@@ -5,10 +5,9 @@ import type { RunEffort, Session, SessionLog } from '@planr/core/lib/scheduleTyp
 import { formatPace, paceSecPerKm, plannedDistanceM, validateRunLog } from '@planr/core/lib/sessions';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
-import Button, { BUTTON_TEXT } from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import SegmentedControl from '../ui/SegmentedControl';
 import Input, { FORM_LABEL, Textarea } from '../ui/Input';
-import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
 export interface LogRunSheetProps {
@@ -64,9 +63,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
       onClose={onClose}
       scroll
       footer={
-        <Button variant="cta" fullWidth onPress={save} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.5} className={BUTTON_TEXT.cta} />}>
-          Save run
-        </Button>
+        <ActionBar primary={{ label: 'Save run', variant: 'cta', icon: IconCheck, onPress: save }} />
       }
     >
       <View className="gap-5 px-5 pb-6 pt-1">

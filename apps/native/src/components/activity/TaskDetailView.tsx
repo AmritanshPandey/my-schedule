@@ -553,8 +553,8 @@ export default function TaskDetailView({
           <View className="min-w-0 flex-1">
             <Button
               variant="cta"
+              size="xl"
               fullWidth
-              className="h-[52px]"
               onPress={() => {
                 completePrimary();
                 onClose();

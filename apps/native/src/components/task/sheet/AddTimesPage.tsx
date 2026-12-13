@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { IconCopy, IconPlus } from '@tabler/icons-react-native';
 import type { DayKey } from '@planr/core/lib/scheduleTypes';
-import Button, { BUTTON_TEXT } from '../../ui/Button';
+import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
 import { typography } from '../../ui/Typography';
@@ -33,13 +34,12 @@ export default function AddTimesPage({ taskName, initialSlots, onAddTimes, onMak
       footer={
         <>
           {onAddTimes ? (
-            <Button fullWidth onPress={() => onAddTimes(days, slots)} disabled={days.length === 0 || !slots.some((x) => x.startTime && x.endTime)}>
-              <Icon icon={IconPlus} size={16} strokeWidth={2.5} className={BUTTON_TEXT.primary} />
-              Add days or times
-            </Button>
+            <ActionBar
+              primary={{ label: 'Add days or times', icon: IconPlus, onPress: () => onAddTimes(days, slots), disabled: days.length === 0 || !slots.some((x) => x.startTime && x.endTime) }}
+            />
           ) : null}
           {onMakeCopy ? (
-            <Button fullWidth variant="ghost" onPress={() => onMakeCopy(days)}>
+            <Button fullWidth variant="ghost" size="xl" onPress={() => onMakeCopy(days)}>
               <Icon icon={IconCopy} size={15} className="text-neutral-700 dark:text-neutral-200" />
               Make a separate copy
             </Button>

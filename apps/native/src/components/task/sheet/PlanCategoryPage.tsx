@@ -6,7 +6,7 @@ import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { childrenOf, groupOf, topLevelCategories } from '@planr/core/lib/taskCategories';
 import { iconGlyph } from '../../SectionIcons';
-import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import { Icon } from '../../ui/Icon';
 import Select from '../../ui/Select';
 import { Text } from '../../ui/Text';
@@ -49,9 +49,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId })}>
-          Save
-        </Button>
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId }) }} />
       }
     >
       {!categoryOnly ? (

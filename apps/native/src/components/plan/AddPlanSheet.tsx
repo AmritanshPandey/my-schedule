@@ -9,7 +9,7 @@ import { SECTION_ICONS } from '../SectionIcons';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
 import { ChoiceChip } from '../ui/FormChips';
-import Button from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
 import { cycleAccentColor } from '../ui/Badge';
@@ -129,9 +129,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
       onClose={handleClose}
       fullHeight
       footer={
-        <Button fullWidth onPress={handleSubmit} disabled={!title.trim()}>
-          Create new plan
-        </Button>
+        <ActionBar primary={{ label: 'Create new plan', onPress: handleSubmit, disabled: !title.trim() }} />
       }
     >
       <View className="gap-7 p-5 pb-8">

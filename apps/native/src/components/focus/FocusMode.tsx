@@ -372,7 +372,7 @@ export default function FocusMode({
               )}
           </DockCapsule>
           <View className="flex-1">
-            <Button variant="cta" fullWidth className="h-[52px]" onPress={primary} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}>
+            <Button variant="cta" size="xl" fullWidth onPress={primary} icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}>
               {workout
                 ? everyDone || isFinalStep ? 'Finish workout' : 'Next exercise'
                 : everyDone || isFinalStep ? 'Finish' : stepDone ? 'Next' : 'Done · next'}

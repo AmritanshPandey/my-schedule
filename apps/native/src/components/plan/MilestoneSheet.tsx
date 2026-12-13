@@ -15,6 +15,7 @@ import { reviewMilestoneDraft } from '@planr/core/lib/intelligence/builderChecks
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
 import Button, { BUTTON_TEXT } from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
 import SegmentedControl from '../ui/SegmentedControl';
@@ -329,9 +330,7 @@ export default function MilestoneSheet({
       onClose={onClose}
       fullHeight
       footer={
-        <Button fullWidth onPress={handleSave} disabled={!canSave}>
-          {mode === 'edit' ? 'Save changes' : 'Add milestone'}
-        </Button>
+        <ActionBar primary={{ label: mode === 'edit' ? 'Save changes' : 'Add milestone', onPress: handleSave, disabled: !canSave }} />
       }
     >
       <View className="gap-6 p-5 pb-8">

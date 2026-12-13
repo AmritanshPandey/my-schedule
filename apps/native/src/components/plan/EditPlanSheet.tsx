@@ -8,7 +8,7 @@ import { constrainTaskToPlanWindow } from '@planr/core/lib/planTaskWindow';
 import { SECTION_ICONS } from '../SectionIcons';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
-import Button from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
 import { typography } from '../ui/Typography';
@@ -108,9 +108,7 @@ export default function EditPlanSheet({
       onClose={onClose}
       fullHeight
       footer={
-        <Button fullWidth onPress={handleSave} disabled={!draft.title.trim()}>
-          Save changes
-        </Button>
+        <ActionBar primary={{ label: 'Save changes', onPress: handleSave, disabled: !draft.title.trim() }} />
       }
     >
       <View className="gap-7 p-5 pb-8">

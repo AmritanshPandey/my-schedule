@@ -7,14 +7,13 @@ import { headline } from '@planr/core/lib/sessions';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
-import Button, { BUTTON_TEXT } from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import SegmentedControl from '../ui/SegmentedControl';
 import WeekdayPicker from '../ui/WeekdayPicker';
 import DateInput from '../ui/DateInput';
 import TimeInput from '../ui/TimeInput';
 import Toggle from '../ui/Toggle';
 import Input, { FORM_LABEL } from '../ui/Input';
-import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
 export interface RunPlanSetupSheetProps {
@@ -98,17 +97,16 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
       scroll
       fullHeight
       footer={
-        <Button
-          variant="primary"
-          fullWidth
-          icon={<Icon icon={IconRun} size={18} strokeWidth={2.2} className={BUTTON_TEXT.primary} />}
-          onPress={() => {
-            setTried(true);
-            if (!error) onCreate(inputs, createGoal);
+        <ActionBar
+          primary={{
+            label: 'Create plan',
+            icon: IconRun,
+            onPress: () => {
+              setTried(true);
+              if (!error) onCreate(inputs, createGoal);
+            },
           }}
-        >
-          Create plan
-        </Button>
+        />
       }
     >
       <View className="gap-5 px-5 pb-6 pt-1">

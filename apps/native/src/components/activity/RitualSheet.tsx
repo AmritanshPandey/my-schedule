@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { IconCheck, IconClock, IconPlus, IconX } from '@tabler/icons-react-native';
+import { IconCheck, IconClock, IconPlus, IconTrash, IconX } from '@tabler/icons-react-native';
 import type { DayKey, Ritual, RitualColor, RitualRecurrenceKind, RitualStep, RitualTrackingType } from '@planr/core/lib/scheduleTypes';
 import { RITUAL_COLORS } from '@planr/core/lib/scheduleTypes';
 import { uid } from '@planr/core/lib/id';
@@ -14,7 +14,7 @@ import SheetHeader from '../ui/SheetHeader';
 import { typography } from '../ui/Typography';
 import { ChipRow, ChoiceChip } from '../ui/FormChips';
 import WeekdayPicker from '../ui/WeekdayPicker';
-import Button, { BUTTON_TEXT } from '../ui/Button';
+import ActionBar from '../ui/ActionBar';
 import TimeInput from '../ui/TimeInput';
 import { Icon } from '../ui/Icon';
 import { Text, TextInput } from '../ui/Text';
@@ -217,33 +217,25 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
   const fieldBase =
     'rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white';
 
-  // Pinned in the sheet's footer, above the keyboard. Editing, Delete shares
-  // the row on the leading side and Save holds the trailing one; Delete still
-  // confirms before anything is removed. Adding, Save is the only action.
+  // Pinned in the sheet's footer, above the keyboard (ActionBar). Editing,
+  // Delete sits beside Save as an icon, the way the task editor's does.
   const submitRow = (
-    <View className="flex-row items-center gap-2.5">
-      {isEdit && onDelete && (
-        <Button
-          variant="destructiveSecondary"
-          className="flex-1"
-          onPress={() => {
-            haptic('light');
-            onDelete();
-            onClose();
-          }}
-        >
-          Delete routine
-        </Button>
-      )}
-      <Button
-        className="flex-1"
-        onPress={handleSave}
-        disabled={!canSave}
-        icon={<Icon icon={isEdit ? IconCheck : IconPlus} size={18} strokeWidth={2.5} className={BUTTON_TEXT.primary} />}
-      >
-        {isEdit ? 'Save routine' : 'Add routine'}
-      </Button>
-    </View>
+    <ActionBar
+      primary={{ label: isEdit ? 'Save routine' : 'Add routine', icon: isEdit ? IconCheck : IconPlus, onPress: handleSave, disabled: !canSave }}
+      actions={[
+        isEdit &&
+          onDelete && {
+            label: 'Delete routine',
+            icon: IconTrash,
+            destructive: true,
+            onPress: () => {
+              haptic('light');
+              onDelete();
+              onClose();
+            },
+          },
+      ]}
+    />
   );
 
   return (

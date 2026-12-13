@@ -4,7 +4,7 @@ import { REMINDER_LEAD_OPTIONS, leadLabel } from '@planr/core/lib/reminders';
 import type { Task } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { haptic } from '../../../lib/haptics';
-import Button from '../../ui/Button';
+import ActionBar from '../../ui/ActionBar';
 import { ChoiceChip } from '../../ui/FormChips';
 import { Textarea } from '../../ui/Input';
 import { Text } from '../../ui/Text';
@@ -41,9 +41,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
       leading="back"
       onLeading={onBack}
       footer={
-        <Button testID="page-save" size="lg" fullWidth onPress={() => onCommit({ ...draft, note, reminderLead, streak, stepBuffer })}>
-          Save
-        </Button>
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, note, reminderLead, streak, stepBuffer }) }} />
       }
     >
       <View>
