@@ -20,7 +20,8 @@
  */
 
 import { DAYS, type DayKey } from "../scheduleConstants";
-import type { Milestone, Plan, Schedule, Task } from "../scheduleTypes";
+import type { Milestone, Plan, ProgressTracker, Schedule, Task } from "../scheduleTypes";
+import type { MeasureDraft, PhaseDraft } from "./assistantPhases";
 import type { ScheduleEntry } from "../scheduleEntry";
 import { addDaysToISO } from "../dateUtils";
 import { categoryFromIcon, colorFromIcon } from "../colorSystem";
@@ -54,6 +55,8 @@ export interface MilestoneDraft {
   title: string;
   /** Week of the plan it should be reached by (1-based). */
   week: number;
+  /** Where the plan's measure should be by then, when it has one. */
+  target?: number;
 }
 
 export interface TaskPlanDraft {
@@ -79,7 +82,12 @@ export interface AssistantBuild {
   goal: GoalDraft;
   prefs: SchedulePrefs;
   milestones: MilestoneDraft[];
+  /** Sessions for the whole plan, when there are no phases. */
   tasks: TaskPlanDraft[];
+  /** Sessions per milestone, aligned with `milestones` (assistantPhases.ts). */
+  phases?: PhaseDraft[];
+  /** What the plan measures, for a progress tracker. */
+  measure?: MeasureDraft;
   /** First day of the plan. */
   startISO: string;
 }
@@ -202,55 +210,97 @@ function nextDateOn(day: DayKey, fromISO: string): string {
   return addDaysToISO(fromISO, (DAYS.indexOf(day) - from + 7) % 7);
 }
 
+export type Taken = Partial<Record<DayKey, [number, number][]>>;
+
+/**
+ * The earliest start, in 15-minute steps inside `window`, that is free on
+ * every one of `days` (their next dates from `startISO`) and clear of what's
+ * in `taken`. Null when nothing fits.
+ */
+export function firstFreeStart(
+  schedule: Pick<Schedule, "activities" | "preferences">,
+  days: readonly DayKey[],
+  minutes: number,
+  window: [number, number],
+  startISO: string,
+  taken: Taken = {},
+): number | null {
+  const gapsByDay = days.map((day) => ({
+    day,
+    gaps: findAvailableSlots(schedule.activities[day] ?? [], nextDateOn(day, startISO), schedule.preferences, { minDurationMinutes: minutes }),
+  }));
+  const freeAt = (start: number) =>
+    gapsByDay.every(
+      ({ day, gaps }) =>
+        gaps.some((g) => g.startMinutes <= start && g.endMinutes >= start + minutes) &&
+        !(taken[day] ?? []).some(([s, e]) => start < e && start + minutes > s),
+    );
+  for (let m = window[0]; m + minutes <= window[1]; m += 15) if (freeAt(m)) return m;
+  return null;
+}
+
+export function displayTime(minutes: number): string {
+  return inputToDisplayTime(minutesToInputTime(minutes));
+}
+
+/**
+ * `n` of the offered days for one task: the least-loaded first, and among
+ * equals the one farthest (round the week) from the days already picked, so
+ * 2 easy runs + 1 long run on Mon/Wed/Fri become Mon Wed + Fri, not Wed twice.
+ */
+export function pickDays(offered: readonly DayKey[], load: ReadonlyMap<DayKey, number>, n: number): DayKey[] {
+  const picked: DayKey[] = [];
+  const gap = (d: DayKey) =>
+    picked.length ? Math.min(...picked.map((p) => { const x = Math.abs(DAYS.indexOf(p) - DAYS.indexOf(d)); return Math.min(x, 7 - x); })) : 0;
+  for (let i = 0; i < Math.min(n, offered.length); i++) {
+    const best = offered
+      .filter((d) => !picked.includes(d))
+      .sort((a, b) => (load.get(a) ?? 0) - (load.get(b) ?? 0) || gap(b) - gap(a) || DAYS.indexOf(a) - DAYS.indexOf(b))[0];
+    if (best) picked.push(best);
+  }
+  return picked.sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+}
+
 /**
  * Days and one shared start time for each task: the earliest start in the
  * chosen part of the day that is free on every one of its days, counting the
  * tasks this build already placed. With no such gap, the window's start.
+ * A task that already has days and a time (set by hand) keeps them.
  */
 export function placeTasks(schedule: Pick<Schedule, "activities" | "preferences">, tasks: TaskPlanDraft[], prefs: SchedulePrefs, startISO: string): TaskPlanDraft[] {
-  const [winStart, winEnd] = WINDOWS[prefs.partOfDay];
-  const taken: Partial<Record<DayKey, [number, number][]>> = {};
+  const window = WINDOWS[prefs.partOfDay];
+  const taken: Taken = {};
   const offered = spreadDays(prefs.daysPerWeek);
-  let rotate = 0;
+  const load = new Map<DayKey, number>(offered.map((d) => [d, 0]));
   return tasks.map((t) => {
-    // Pick this task's days out of the ones offered, rotating so tasks share the load.
-    const idx = Array.from({ length: t.sessionsPerWeek }, (_, i) => Math.floor((i * offered.length) / t.sessionsPerWeek));
-    const days = [...new Set(idx.map((i) => offered[(i + rotate) % offered.length]))].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
-    rotate += 1;
-
-    const gapsByDay = days.map((day) => ({
-      day,
-      gaps: findAvailableSlots(schedule.activities[day] ?? [], nextDateOn(day, startISO), schedule.preferences, { minDurationMinutes: t.minutes }),
-    }));
-    const freeAt = (start: number) =>
-      gapsByDay.every(
-        ({ day, gaps }) =>
-          gaps.some((g) => g.startMinutes <= start && g.endMinutes >= start + t.minutes) &&
-          !(taken[day] ?? []).some(([s, e]) => start < e && start + t.minutes > s),
-      );
-    let start = winStart;
-    for (let m = winStart; m + t.minutes <= winEnd; m += 15) {
-      if (freeAt(m)) {
-        start = m;
-        break;
-      }
-    }
+    const days = pickDays(offered, load, t.sessionsPerWeek);
+    for (const d of days) load.set(d, (load.get(d) ?? 0) + 1);
+    const start = firstFreeStart(schedule, days, t.minutes, window, startISO, taken) ?? window[0];
     for (const day of days) (taken[day] ??= []).push([start, start + t.minutes]);
-    return {
-      ...t,
-      days,
-      startTime: inputToDisplayTime(minutesToInputTime(start)),
-      endTime: inputToDisplayTime(minutesToInputTime(start + t.minutes)),
-    };
+    return { ...t, days, startTime: displayTime(start), endTime: displayTime(start + t.minutes) };
   });
 }
 
 // ── Creating it ──────────────────────────────────────────────────────────────
 
+function subtasksFor(t: TaskPlanDraft): ScheduleEntry[] | undefined {
+  return t.steps?.length
+    ? t.steps.map((s) => ({
+        id: uid(),
+        task: s.title,
+        ...(s.sets || s.reps || s.weight ? { targets: { sets: s.sets, reps: s.reps, weight: s.weight, weightUnit: s.weight ? ("kg" as const) : undefined } } : {}),
+        ...(s.minutes ? { timeMinutes: s.minutes } : {}),
+      }))
+    : undefined;
+}
+
 /**
  * One schedule change for the whole confirmed build: the goal, its plan, the
- * milestones on the plan's roadmap, and each task on its days with its steps.
- * Every task counts toward every milestone (they run the whole plan).
+ * milestones on the plan's roadmap, and the sessions on their days with their
+ * steps. With phases, each phase's sessions run from the day after the
+ * previous milestone to their own milestone, and count toward it; without,
+ * the sessions run the whole plan and count toward every milestone. With a
+ * measure, the plan gets a progress tracker and each milestone its target.
  */
 export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => Schedule {
   return (prev) => {
@@ -281,7 +331,31 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
       goalId,
     };
 
-    const taskIds = build.tasks.map(() => uid());
+    // What runs when: one group per phase, or one group for the whole plan.
+    const groups: { sessions: TaskPlanDraft[]; from: string; until?: string }[] = build.phases?.length
+      ? build.phases.map((p, i) => ({
+          sessions: p.sessions,
+          from: i === 0 ? build.startISO : addDaysToISO(build.startISO, build.milestones[i - 1].week * 7),
+          until: addDaysToISO(build.startISO, (build.milestones[i]?.week ?? build.goal.weeks) * 7 - 1),
+        }))
+      : [{ sessions: build.tasks, from: build.startISO }];
+    const groupIds = groups.map((g) => g.sessions.map(() => uid()));
+    const allIds = groupIds.flat();
+
+    const tracker: ProgressTracker | undefined = build.measure
+      ? {
+          id: uid(),
+          planId,
+          title: build.measure.label,
+          type: "number",
+          unit: build.measure.unit,
+          goalDirection: build.measure.goal >= build.measure.start ? "increase_good" : "decrease_good",
+          goalValue: build.measure.goal,
+          startingValue: build.measure.start,
+          cadence: "weekly",
+        }
+      : undefined;
+
     const now = new Date().toISOString();
     const milestones = recalculateRoadmapTimeline(
       build.milestones.map((m, i): Milestone => {
@@ -294,8 +368,9 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
           plannedDurationDays: Math.max(1, (m.week - prevWeek) * 7),
           plannedEndDate: build.startISO,
           status: "upcoming",
-          linkedActivities: [...taskIds],
-          linkedTrackers: [],
+          linkedActivities: build.phases?.length ? [...(groupIds[i] ?? [])] : [...allIds],
+          linkedTrackers: tracker ? [tracker.id] : [],
+          ...(tracker && m.target !== undefined ? { trackerTargets: { [tracker.id]: m.target } } : {}),
           createdAt: now,
           updatedAt: now,
           completionStatus: "pending",
@@ -306,27 +381,23 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
     );
 
     const activities = { ...withGoal.activities };
-    build.tasks.forEach((t, i) => {
-      if (!t.days?.length || !t.startTime || !t.endTime) return;
-      const subtasks: ScheduleEntry[] | undefined = t.steps?.length
-        ? t.steps.map((s) => ({
-            id: uid(),
-            task: s.title,
-            ...(s.sets || s.reps || s.weight ? { targets: { sets: s.sets, reps: s.reps, weight: s.weight, weightUnit: s.weight ? ("kg" as const) : undefined } } : {}),
-            ...(s.minutes ? { timeMinutes: s.minutes } : {}),
-          }))
-        : undefined;
-      const task: Task = {
-        id: taskIds[i],
-        title: t.title,
-        startTime: t.startTime,
-        endTime: t.endTime,
-        planId,
-        categoryId,
-        activeFrom: build.startISO,
-        ...(subtasks ? { subtasks } : {}),
-      } as Task;
-      for (const day of t.days) activities[day] = [...(activities[day] ?? []), { ...task }];
+    groups.forEach((g, gi) => {
+      g.sessions.forEach((t, i) => {
+        if (!t.days?.length || !t.startTime || !t.endTime) return;
+        const subtasks = subtasksFor(t);
+        const task: Task = {
+          id: groupIds[gi][i],
+          title: t.title,
+          startTime: t.startTime,
+          endTime: t.endTime,
+          planId,
+          categoryId,
+          activeFrom: g.from,
+          ...(g.until ? { activeUntil: g.until } : {}),
+          ...(subtasks ? { subtasks } : {}),
+        } as Task;
+        for (const day of t.days) activities[day] = [...(activities[day] ?? []), { ...task }];
+      });
     });
 
     return {
@@ -334,6 +405,7 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
       categories,
       plans: [...withGoal.plans, plan],
       milestones: [...withGoal.milestones, ...milestones],
+      progressTrackers: tracker ? [...(withGoal.progressTrackers ?? []), tracker] : withGoal.progressTrackers,
       activities,
     };
   };

@@ -539,6 +539,12 @@ export default function PlanDetailView({
   const editFieldClass =
     'h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[14px] text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300';
 
+  function activeRangeLabel(from?: string, until?: string) {
+    const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    if (from && until) return `${fmt(from)} – ${fmt(until)}`;
+    return from ? `From ${fmt(from)}` : `Until ${fmt(until!)}`;
+  }
+
   function renderLinkedTaskRow(task: Task, activeDays: DayKey[], isLastRow: boolean) {
     const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
     const subtaskCount = getTaskCheckableItems(task, plan).length;
@@ -564,6 +570,12 @@ export default function PlanDetailView({
                 {task.allDay ? 'All day' : formatDisplayTime(task.startTime)}
                 {!task.allDay && task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
                 {duration ? ` · ${duration}` : ''}
+              </Text>
+            ) : null}
+            {task.activeFrom || task.activeUntil ? (
+              // A task that runs for only part of the plan, like one phase of a build.
+              <Text className="shrink-0 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                {activeRangeLabel(task.activeFrom, task.activeUntil)}
               </Text>
             ) : null}
             {subtaskCount > 0 && (
