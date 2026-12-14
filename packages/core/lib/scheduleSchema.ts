@@ -410,6 +410,8 @@ const preferences = z.object({
 }).passthrough();
 
 export const ScheduleSchema = z.object({
+  // Optional: every schedule written before lib/modelVersion.ts has none.
+  modelVersion: z.number().int().nonnegative().optional(),
   goals: z.array(GoalSchema),
   // Optional at the schema boundary: every schedule written before goal
   // connections existed has no such key, and must still validate.

@@ -51,6 +51,7 @@ import { CategoryRegistry } from "./taskCategories";
 import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
 import { retireTimesRituals } from "./ritualMigrations";
+import { MODEL_VERSION } from "./modelVersion";
 
 /** Where `safeMigrate` reports a rejected or corrupt payload. */
 export type MigrateErrorLogger = (source: string, error: unknown) => void;
@@ -862,6 +863,7 @@ function normalizeSchedulePreferences(raw: unknown): SchedulePreferences {
 
 export function emptySchedule(): Schedule {
   return {
+    modelVersion: MODEL_VERSION,
     goals: [],
     goalConnections: [],
     plans: [],
@@ -908,6 +910,10 @@ export function safeMigrate(raw: unknown, logError: MigrateErrorLogger = () => {
     // stamps for entities that are gone, and tombstones past the 90-day horizon
     // the cloud payload already trims to, can only grow the payload.
     const pruned: Schedule = {
+      // Everything that comes out of this pipeline is in this build's shape.
+      // First, so key order matches the schema and the merge (schedulesEqual
+      // compares serialized strings).
+      modelVersion: MODEL_VERSION,
       ...migrated,
       syncMeta: normalizeSyncMeta(migrated.syncMeta, new Set(entityMap(migrated).keys())),
     };

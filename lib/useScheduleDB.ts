@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { categoryFromIcon } from "@/lib/colorSystem";
 import { mergeCloudIfNewer, queueSync, noteLatestSchedule, type CloudSnapshot } from "@/lib/cloudSync";
+import { isAppOutdated, noteModelVersion, onAppOutdatedChange, premigrationBackupKey } from "@/lib/modelVersion";
 import { getLocalLastUpdated, writeLocalLastUpdated } from "@/lib/localMeta";
 import { logError } from "@/lib/errorLog";
 import { useAuth } from "@/contexts/AuthProvider";
@@ -222,6 +223,29 @@ function writeDB(db: IDBDatabase, key: string, data: Schedule, uid?: string | nu
   });
 }
 
+/**
+ * Keep the untouched record once before this build migrates it
+ * (lib/modelVersion.ts). Written beside the record in the same store, raw and
+ * unvalidated, and only if no copy for that starting version exists yet.
+ */
+function backupBeforeMigration(db: IDBDatabase, key: string, raw: unknown): Promise<void> {
+  const backupKey = premigrationBackupKey(key, raw);
+  if (!backupKey) return Promise.resolve();
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const existing = store.getKey(backupKey);
+    existing.onsuccess = () => {
+      if (existing.result === undefined) store.put(raw, backupKey);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => {
+      logError("indexeddb:premigrate-backup", tx.error);
+      resolve();
+    };
+  });
+}
+
 function deleteDBKey(db: IDBDatabase, key: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -263,6 +287,8 @@ export function useScheduleDB() {
   const [schedule, setScheduleState] = useState<Schedule>(emptyEmpty());
   const [ready, setReady] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
+  /** This app is too old for the data it found (lib/modelVersion.ts): read-only. */
+  const [outdated, setOutdated] = useState(isAppOutdated());
   /**
    * The boot cloud pull has been absorbed (or there is no account to pull).
    * Housekeeping that rewrites many records (lib/useCombineDuplicates.ts)
@@ -335,6 +361,11 @@ export function useScheduleDB() {
         // the echo-write of this freshly-hydrated data.
         loadedKeyRef.current = activeStorageKey;
         skipNextWriteRef.current = true;
+
+        // A record a newer build wrote (another tab, or a rollback): show it, never write it.
+        noteModelVersion(stored);
+        // An older record is about to be migrated: keep it exactly as it was first.
+        if (stored) void backupBeforeMigration(db, activeStorageKey, stored);
 
         let localSchedule: Schedule | null = null;
         if (stored) {
@@ -496,6 +527,8 @@ export function useScheduleDB() {
       // won't see a phantom conflict.
       const stored = await readDB(db, activeStorageKey).catch(() => null);
       if (!stored) return;
+      // Another tab runs a newer build: stop here, this one goes read-only.
+      if (noteModelVersion(stored)) return;
       const migrated = safeMigrate(stored);
       if (!migrated) return; // corrupt record — keep what we have
 
@@ -531,9 +564,13 @@ export function useScheduleDB() {
     };
   }, [storageKey, storageUid, ready]);
 
+  useEffect(() => onAppOutdatedChange(setOutdated), []);
+
   // ── Debounced IndexedDB write + cloud sync trigger ────────────────────────
   useEffect(() => {
     if (!ready || !dbRef.current || !storageKey) return;
+    // Read-only: persisting would write this build's older shape over newer data.
+    if (outdated || isAppOutdated()) return;
     // Isolation guard: never persist data that belongs to a different identity
     // than the one currently selected (covers auth switches and the resolving
     // window). loadedKeyRef is only advanced once hydration for a key completes.
@@ -561,7 +598,7 @@ export function useScheduleDB() {
     return () => {
       if (writeTimer.current) clearTimeout(writeTimer.current);
     };
-  }, [schedule, ready, storageKey, storageUid]);
+  }, [schedule, ready, storageKey, storageUid, outdated]);
 
   // Keep scheduleRef current regardless of *how* `schedule` changed, so
   // setSchedule's synchronous read below is never stale — e.g. right after a
@@ -585,6 +622,9 @@ export function useScheduleDB() {
     updater: (prev: Schedule) => Schedule,
     options?: { stamp?: boolean },
   ) => {
+    // Edits that could never be saved would vanish on reload; refuse them and
+    // let the update banner explain why.
+    if (isAppOutdated()) return;
     const prev = scheduleRef.current;
     const raw = updater(prev);
     // Record which entities changed, so a merge with another device resolves
@@ -604,6 +644,7 @@ export function useScheduleDB() {
   /** Cmd/Ctrl+Z: pop the last snapshot off the undo stack and restore it.
    *  No-op when the stack is empty. */
   const undo = useCallback(() => {
+    if (isAppOutdated()) return;
     const [restored, rest] = popHistory(historyRef.current);
     if (restored === undefined) return;
     historyRef.current = rest;
@@ -658,6 +699,7 @@ export function useScheduleDB() {
    * write path, exactly like any other edit.
    */
   const restoreData = useCallback<RestoreHandler>((raw, mode) => {
+    if (isAppOutdated() || noteModelVersion(raw)) return { ok: false };
     const migrated = safeMigrate(raw);
     if (!migrated) return { ok: false };
     const current = scheduleRef.current;
@@ -674,6 +716,7 @@ export function useScheduleDB() {
   }, []);
 
   async function clearData(): Promise<void> {
+    if (isAppOutdated()) return;
     // Same reasoning as restoreData: the wipe has to be expressed as deletions,
     // or the other device simply refills everything on the next merge.
     const empty = stampSchedule(scheduleRef.current, emptyEmpty());
@@ -686,5 +729,5 @@ export function useScheduleDB() {
     }
   }
 
-  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo, outdated };
 }

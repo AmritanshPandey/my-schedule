@@ -25,6 +25,7 @@ export function relativeTime(ts: number): string {
  * "caught up / synced" (there is no separate "synced" status value).
  */
 export function describeSyncStatus(status: SyncStatus, lastAt: number): { label: string; tone: SyncTone } {
+  if (status === "outdated") return { label: "Paused: update the app to keep syncing", tone: "warn" };
   if (status === "syncing") return { label: "Syncing…", tone: "syncing" };
   if (status === "offline") return { label: "Offline", tone: "warn" };
   if (status === "error") return { label: "Sync failed", tone: "error" };

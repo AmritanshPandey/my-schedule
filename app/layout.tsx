@@ -6,6 +6,7 @@ import LandscapeBlocker from "@/components/LandscapeBlocker";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import ErrorReporter from "@/components/ErrorReporter";
+import UpdateRequiredBanner from "@/components/UpdateRequiredBanner";
 import startupScreens from "@/lib/startupScreens.json";
 
 export const metadata: Metadata = {
@@ -111,6 +112,7 @@ try{
         <ErrorReporter />
         <ServiceWorkerRegistration />
         <PWAInstallPrompt />
+        <UpdateRequiredBanner />
         <AuthProvider>
           <ErrorBoundary>
             {children}

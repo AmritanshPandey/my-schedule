@@ -98,6 +98,7 @@ import { doneSubtaskIds, stepsLeft } from '@planr/core/lib/subtaskMode';
 import { rescheduleMissedTaskOnce, markMissedDone, acknowledgeMiss } from '@planr/core/lib/missedRecovery';
 import { TOUR_STEPS, type CoachMarkStep, type TourId } from '@planr/core/lib/onboarding/tours';
 import { useScheduleDB } from '../../lib/useScheduleDB';
+import UpdateRequiredBanner from '../UpdateRequiredBanner';
 import { useReminders } from '../../lib/useReminders';
 import { useFinanceLogging } from '../../lib/useFinanceLogging';
 import { useCombineDuplicates } from '../../lib/useCombineDuplicates';
@@ -479,7 +480,7 @@ function readSetupDismissed(): boolean {
 
 export default function IOSScheduleApp() {
   const insets = useSafeAreaInsets();
-  const { schedule, setSchedule, ready, synced, clearData, restoreData, undo } = useScheduleDB();
+  const { schedule, setSchedule, ready, synced, clearData, restoreData, undo, outdated } = useScheduleDB();
   // The back-up prompt waits for the first task: before it there's nothing
   // to back up, and it sat between a new user and their first step.
   const hasAnyTask = DAYS.some((day) => (schedule.activities[day] ?? []).length > 0);
@@ -2128,6 +2129,7 @@ export default function IOSScheduleApp() {
     <View className="flex-1 bg-[#F3F4F1] dark:bg-[#0E0E0E]">
       {fullPage ? (
         <View className="flex-1 bg-white dark:bg-neutral-950" style={{ paddingTop: insets.top }}>
+          {outdated && <UpdateRequiredBanner className="mx-4 mt-2" />}
           {content}
         </View>
       ) : (
@@ -2140,6 +2142,7 @@ export default function IOSScheduleApp() {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
+          {outdated && <UpdateRequiredBanner className="mx-4 mb-1" />}
           {content}
         </ScrollView>
       )}

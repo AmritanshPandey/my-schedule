@@ -865,6 +865,11 @@ export interface GoalConnection {
 }
 
 export interface Schedule {
+  /**
+   * Which data model wrote this (lib/modelVersion.ts). Absent = written before
+   * versions existed, read as 0. An app meeting a NEWER version goes read-only.
+   */
+  modelVersion?: number;
   goals: Goal[];
   /**
    * Typed relationships between goals. Kept as its own flat list rather than

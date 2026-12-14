@@ -35,6 +35,12 @@ function badge(status: SyncStatus, lastSyncedAt: number) {
         label: "Offline",
         className: "text-amber-500 dark:text-amber-400",
       };
+    case "outdated":
+      return {
+        icon: <IconWifiOff size={11} strokeWidth={2} />,
+        label: "Update to sync",
+        className: "text-amber-500 dark:text-amber-400",
+      };
     case "error":
       return {
         icon: <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />,
