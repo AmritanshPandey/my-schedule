@@ -28,6 +28,7 @@ import { computeRoadmapStats } from '@planr/core/lib/roadmapEngine';
 import { calculateMilestoneProgress, type MilestoneProgress } from '@planr/core/lib/planProgress';
 import { calculateMilestoneState, linkedRoutineFollowThrough, planProgressFromMilestones, type MilestoneState } from '@planr/core/lib/milestoneHealth';
 import type { MilestoneLinkKind } from '@planr/core/lib/milestoneLinks';
+import { routinesOf } from '@planr/core/lib/routines';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
 import { paceNarrative } from '@planr/core/lib/paceModel';
 import { isPlanRunning, planLifecycleLabel } from '@planr/core/lib/planLifecycle';
@@ -429,13 +430,13 @@ export default function PlanDetailView({
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
           milestones: schedule.milestones,
-          rituals: schedule.rituals,
-          ritualCompletions: schedule.ritualCompletions,
+          rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals,
+          ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions,
         }),
       );
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.rituals, schedule.ritualCompletions, plan]);
+  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
 
   const roadmapStats = useMemo(
     () => computeRoadmapStats(plan.id, schedule.activities as unknown as Record<string, Task[]>, milestones, plan),
@@ -1424,8 +1425,8 @@ export default function PlanDetailView({
               activities: schedule.activities as unknown as Record<string, Task[]>,
               trackers: schedule.progressTrackers ?? [],
               metricEntries: schedule.metricEntries ?? [],
-              rituals: schedule.rituals,
-              ritualCompletions: schedule.ritualCompletions,
+              rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals,
+              ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions,
               trackingStart: schedule.preferences?.startDate,
             });
             const criteriaAllMet = criteriaMet(criteria);
@@ -1438,7 +1439,7 @@ export default function PlanDetailView({
             // Planned checkpoints are fractional; show them at the precision
             // this tracker is logged in.
             const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
-            const routines = schedule.rituals ?? [];
+            const routines = routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals;
             const linkedRoutineIds = m.linkedRituals ?? [];
             const linkableRoutines = routines.filter((r) => !linkedRoutineIds.includes(r.id));
 
@@ -1627,7 +1628,7 @@ export default function PlanDetailView({
                           const r = routines.find((x) => x.id === rid);
                           const follow = linkedRoutineFollowThrough(
                             m,
-                            { rituals: routines, completions: schedule.ritualCompletions ?? [], trackingStart: schedule.preferences?.startDate },
+                            { rituals: routines, completions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions, trackingStart: schedule.preferences?.startDate },
                             rid,
                             todayISO(),
                           );

@@ -1,5 +1,6 @@
 "use client";
 
+import { routinesOf } from "@/lib/routines";
 import { Fragment, useMemo, useRef, useEffect, useState } from "react";
 import {
   IconAlertTriangle,
@@ -287,13 +288,13 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
           trackers: schedule.progressTrackers, metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
           milestones: schedule.milestones,
-          rituals: schedule.rituals,
-          ritualCompletions: schedule.ritualCompletions,
+          rituals: routinesOf(schedule).rituals,
+          ritualCompletions: routinesOf(schedule).ritualCompletions,
         }).health);
       }
     }
     return map;
-  }, [planRows, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.rituals, schedule.ritualCompletions]);
+  }, [planRows, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines]);
 
   // Scroll so today is roughly 1/3 from the left on mount
   useEffect(() => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { routinesOf } from "@/lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -345,13 +346,13 @@ export default function AIPlanCreatorSheet({
       existingTasksByDay,
       sustainedWeeklyMinutes: capacity.sustainedWeeklyMinutes,
       existingWeeklyMinutes: plannedWeeklyMinutes(schedule),
-      rituals: schedule.rituals ?? [],
+      rituals: routinesOf(schedule).rituals,
       dayStartMinutes,
       dayEndMinutes,
       planEndDate: endDate || undefined,
       todayISO: todayISO(),
     });
-  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.rituals, tasks]);
+  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.routines, tasks]);
 
   const displayedRuleIssues = [...ruleIssues, ...businessRuleIssues];
   const hasBlockingIssues = displayedRuleIssues.some((i) => i.severity === "error");

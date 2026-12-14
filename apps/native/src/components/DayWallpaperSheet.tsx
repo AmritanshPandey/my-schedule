@@ -5,7 +5,6 @@ import { IconCheck, IconPhoto, IconRepeat, IconStar } from '@tabler/icons-react-
 import { launchImageLibrary } from 'react-native-image-picker';
 import type { DayKey, Schedule } from '@planr/core/lib/scheduleTypes';
 import { isTaskScheduledOn, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
-import { ritualScheduledOnDate } from '@planr/core/lib/ritualRecurrence';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { formatDisplayTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { localISODate } from '@planr/core/lib/dateUtils';
@@ -235,15 +234,10 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
       });
     }
 
-    for (const ritual of schedule.rituals ?? []) {
-      if (!ritualScheduledOnDate(ritual, todayISO, schedule.preferences?.startDate)) continue;
-      const minutes = parseTimeToMinutes(ritual.time);
-      if (minutes == null) continue;
-      rows.push({ id: `ritual:${ritual.id}`, time: formatDisplayTime(ritual.time), title: ritual.title, iconName: '__ritual__', minutes });
-    }
+    // Routines are tasks now (model v2), so the loop above already holds them.
 
     return rows.sort((a, b) => a.minutes - b.minutes);
-  }, [schedule.activities, schedule.rituals, schedule.categories, schedule.preferences?.startDate, todayKey, todayISO]);
+  }, [schedule.activities, schedule.categories, schedule.preferences?.startDate, todayKey, todayISO]);
 
   // Default to "everything included" each time the sheet opens.
   useEffect(() => {
