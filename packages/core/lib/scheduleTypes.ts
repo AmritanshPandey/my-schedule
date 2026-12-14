@@ -183,6 +183,8 @@ export type TaskTypeValue = "task" | "commitment";
  * `target` (any log counts when there's no target).
  */
 export interface TaskAmount {
+  /** What is counted: an amount (ml, kcal), minutes, or a tally. Absent = "quantity". */
+  kind?: "quantity" | "duration" | "count";
   target?: number;
   unit?: string;
   /** Quick-log presets (Water: [250, 500, 750]); absent = guessed from the unit, see lib/quickAmounts.ts. */

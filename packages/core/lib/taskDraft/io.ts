@@ -143,6 +143,8 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     reminderLead: task.reminderLeadMinutes,
     streak: !!task.streakEnabled,
     stepBuffer: task.stepBufferMinutes,
+    ...(task.routineId ? { routineId: task.routineId } : {}),
+    ...(task.amount ? { amount: task.amount } : {}),
     guessed: new Set(),
   };
 }
@@ -265,6 +267,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     // Always present, so editing an all-day task into a timed one clears the flag.
     allDay: taskAllDay ? true : undefined,
     streakEnabled: draft.streak ? true : undefined,
+    ...(draft.routineId ? { routineId: draft.routineId } : {}),
+    ...(draft.amount ? { amount: draft.amount } : {}),
   };
 
   return {

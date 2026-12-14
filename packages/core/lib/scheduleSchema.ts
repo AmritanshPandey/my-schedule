@@ -87,6 +87,7 @@ const completionEvent = z.object({
 }).passthrough();
 
 const taskAmount = z.object({
+  kind: z.enum(["quantity", "duration", "count"]).optional(),
   target: z.number().finite().nonnegative().optional(),
   unit: z.string().optional(),
   quickAmounts: z.array(z.number().finite()).optional(),

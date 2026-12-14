@@ -58,7 +58,7 @@ function isSentinel(row: RitualCompletion): boolean {
 }
 
 /** The weekdays a ritual's task is copied into. */
-function daysOf(ritual: Ritual): DayKey[] {
+export function daysOf(ritual: Pick<Ritual, "repeatDays" | "recurrence">): DayKey[] {
   const r = ritual.recurrence;
   if (r?.kind === "interval" && r.intervalDays && r.intervalDays >= 2 && r.anchorDate) return [...DAYS];
   const days = ritual.repeatDays?.filter((d) => (DAYS as readonly string[]).includes(d)) ?? [];
@@ -188,6 +188,7 @@ export function taskForRitual(
     ...(isAmount
       ? {
           amount: {
+            ...(ritual.trackingType && ritual.trackingType !== "quantity" ? { kind: ritual.trackingType as "duration" | "count" } : {}),
             ...(typeof ritual.target === "number" && ritual.target > 0 ? { target: ritual.target } : {}),
             ...(ritual.unit ? { unit: ritual.unit } : {}),
             ...(ritual.quickAmounts?.length ? { quickAmounts: ritual.quickAmounts } : {}),
