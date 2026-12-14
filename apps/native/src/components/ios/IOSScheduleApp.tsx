@@ -321,6 +321,10 @@ function IOSHeader({
   // On glass the icons sit on a moving backdrop, so they take full ink.
   const iconClass = glass ? 'text-neutral-800 dark:text-neutral-100' : ICON_BUTTON_TONE.ghost;
   const page = colorScheme === 'dark' ? '#0E0E0E' : '#F3F4F1';
+  // The bar's own height, so the backdrop stays solid behind the whole bar
+  // and only fades out below it.
+  const [barHeight, setBarHeight] = useState(0);
+  const FADE = 24;
 
   const actionButtons = actions?.length ? (
     actions.map((action) => {
@@ -346,15 +350,17 @@ function IOSHeader({
         glass ? '' : 'border-b border-neutral-200/80 bg-[#F3F4F1]/95 dark:border-white/[0.08] dark:bg-[#0E0E0E]/95'
       }`}
       style={{ paddingTop: insets.top + 10 }}
+      onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
     >
       {glass && (
-        // Solid under the status bar and title, then gone: titles stay legible
-        // while the page reads as one continuous surface.
+        // Solid under the status bar and the whole bar, then a short fade:
+        // scrolled content never shows through the title or logo, while the
+        // page still reads as one continuous surface.
         <LinearGradient
           pointerEvents="none"
           colors={[page, page, `${page}00`]}
-          locations={[0, 0.6, 1]}
-          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: -16 }}
+          locations={[0, barHeight > 0 ? barHeight / (barHeight + FADE) : 0.8, 1]}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: -FADE }}
         />
       )}
       {brand ? (

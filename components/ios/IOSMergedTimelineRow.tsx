@@ -156,7 +156,7 @@ function HalfRow({
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2.5">
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-[15px] font-bold leading-tight ${
+        <p className={`line-clamp-2 text-[15px] font-bold leading-tight ${
           missed ? "text-neutral-500 line-through decoration-rose-400 dark:text-neutral-500" : "text-neutral-900 dark:text-white"
         }`}>
           {task.title}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, PanResponder, StyleSheet, View } from 'react-native';
 import { haptic } from '../../lib/haptics';
 import { Icon, type TablerIcon } from './Icon';
@@ -80,6 +80,10 @@ export default function SwipeActions({
   const live = useRef({ right, left });
   live.current = { right, left };
   const enabled = !!(right || left);
+  // While the card moves it stays inside its own column: unclipped, it would
+  // slide over whatever sits beside it (the timeline's status circle).
+  // Clipped only then, so a resting card keeps its shadow.
+  const [swiping, setSwiping] = useState(false);
 
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then((on) => {
@@ -92,8 +96,12 @@ export default function SwipeActions({
     const zoneOf = (value: number) =>
       value >= SWIPE_THRESHOLD && live.current.right ? 'right' : value <= -SWIPE_THRESHOLD && live.current.left ? 'left' : null;
     const settle = () => {
-      if (reduceMotion.current) x.setValue(0);
-      else Animated.spring(x, { toValue: 0, useNativeDriver: true, stiffness: 400, damping: 30, mass: 1 }).start();
+      if (reduceMotion.current) {
+        x.setValue(0);
+        setSwiping(false);
+      } else {
+        Animated.spring(x, { toValue: 0, useNativeDriver: true, stiffness: 400, damping: 30, mass: 1 }).start(() => setSwiping(false));
+      }
     };
     return PanResponder.create({
       // Capture phase: the card under the finger is a Pressable that already
@@ -103,6 +111,7 @@ export default function SwipeActions({
         return g.dx > 0 ? !!live.current.right : !!live.current.left;
       },
       onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => setSwiping(true),
       onPanResponderMove: (_e, g) => {
         const next = clamp(g.dx);
         x.setValue(next);
@@ -130,7 +139,7 @@ export default function SwipeActions({
   }, [x]);
 
   return (
-    <View className={`relative ${className}`}>
+    <View className={`relative ${swiping ? 'overflow-hidden rounded-2xl' : ''} ${className}`}>
       {right && <Reveal action={right} side="left" x={x} />}
       {left && <Reveal action={left} side="right" x={x} />}
       <Animated.View style={{ transform: [{ translateX: x }] }} {...(enabled ? responder.panHandlers : {})}>

@@ -576,3 +576,21 @@ test("end-to-end: delayed with nothing logged and the target behind us says it's
   assert.equal(state.health, "delayed");
   assert.match(state.statusMessage, /past its target date/);
 });
+
+test("health: a reached target never reads as behind, however patchy the days", () => {
+  // 100% done with low consistency used to grade "delayed": a red flag next
+  // to a full bar. The target is met; only closing the milestone is left.
+  const h = calculateMilestoneHealth(healthInput({
+    overallProgress: 100, consistency: 10, forecastDate: null, daysAheadBehind: null,
+  }));
+  assert.equal(h, "on_track");
+  // A tracker at its figure is not the milestone done while the bar is short.
+  const partial = calculateMilestoneHealth(healthInput({
+    now: NOW("2026-10-05"), overallProgress: 61, consistency: 10,
+    paceGap: { level: "on_pace", remaining: 0, requiredPerWeek: 0, actualPerWeek: 1, unit: "km" },
+  }));
+  assert.equal(partial, "delayed");
+  // Past the deadline too: the work is done, it just hasn't been closed.
+  const late = calculateMilestoneHealth(healthInput({ now: NOW("2026-10-05"), overallProgress: 100, consistency: 10 }));
+  assert.equal(late, "on_track");
+});

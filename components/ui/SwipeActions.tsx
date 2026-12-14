@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ComponentType, type ReactNode } from "react";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { animate, m, useMotionValue, useTransform, type MotionValue } from "framer-motion";
 import { haptic } from "@/lib/haptics";
 
@@ -68,12 +68,16 @@ export default function SwipeActions({
   const armed = useRef<"right" | "left" | null>(null);
   const dragged = useRef(false);
   const enabled = !!(right || left);
+  // While the card moves it stays inside its own column: unclipped, it would
+  // slide over whatever sits beside it (the timeline's status circle).
+  // Clipped only then, so a resting card keeps its shadow.
+  const [swiping, setSwiping] = useState(false);
 
   const zoneOf = (value: number) => (value >= SWIPE_THRESHOLD && right ? "right" : value <= -SWIPE_THRESHOLD && left ? "left" : null);
 
   return (
     <div
-      className={`relative ${className}`}
+      className={`relative ${swiping ? "overflow-hidden rounded-2xl" : ""} ${className}`}
       onClickCapture={(e) => {
         if (!dragged.current) return;
         dragged.current = false;
@@ -90,7 +94,7 @@ export default function SwipeActions({
         dragElastic={{ left: left ? 0.05 : 0, right: right ? 0.05 : 0 }}
         dragMomentum={false}
         dragDirectionLock
-        onDragStart={() => { dragged.current = true; }}
+        onDragStart={() => { dragged.current = true; setSwiping(true); }}
         onDrag={() => {
           const zone = zoneOf(x.get());
           if (zone !== armed.current) {
@@ -101,7 +105,7 @@ export default function SwipeActions({
         onDragEnd={() => {
           const zone = zoneOf(x.get());
           armed.current = null;
-          animate(x, 0, { type: "spring", stiffness: 400, damping: 30 });
+          animate(x, 0, { type: "spring", stiffness: 400, damping: 30, onComplete: () => setSwiping(false) });
           // A drag that ends off the card fires no click; don't let the flag
           // swallow the next real tap.
           window.setTimeout(() => { dragged.current = false; }, 0);
