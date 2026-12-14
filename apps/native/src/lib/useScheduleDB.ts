@@ -44,6 +44,7 @@ import {
   safeMigrate as safeMigrateWith,
   schedulesEqual,
 } from '@planr/core/lib/scheduleMigrate';
+import { isAppOutdated, noteModelVersion, onAppOutdatedChange, premigrationBackupKey } from '@planr/core/lib/modelVersion';
 import { mergeCloudIfNewer, noteLatestSchedule, onCloudMerge, queueSync } from './cloudSync';
 import { logError } from './errorLog';
 import { useAuth } from '../contexts/AuthProvider';
@@ -88,6 +89,17 @@ function writeRecord(key: string, data: Schedule): void {
   storage.set(`${RECORD_PREFIX}${key}`, JSON.stringify(validation.data));
 }
 
+/** Keep the untouched record once before this build migrates it (lib/modelVersion.ts). */
+function backupBeforeMigration(key: string, raw: unknown): void {
+  const backupKey = premigrationBackupKey(`${RECORD_PREFIX}${key}`, raw);
+  if (!backupKey || storage.contains(backupKey)) return;
+  try {
+    storage.set(backupKey, JSON.stringify(raw));
+  } catch (err) {
+    logError('mmkv:premigrate-backup', err);
+  }
+}
+
 function deleteRecord(key: string): void {
   storage.delete(key === LEGACY_RECORD_KEY ? key : `${RECORD_PREFIX}${key}`);
 }
@@ -116,6 +128,8 @@ export function useScheduleDB() {
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
   /** The boot cloud pull has been absorbed (see lib/useScheduleDB.ts `synced`). */
   const [synced, setSynced] = useState(false);
+  /** This app is too old for the data it found (lib/modelVersion.ts): read-only. */
+  const [outdated, setOutdated] = useState(isAppOutdated());
   const scheduleRef = useRef(schedule);
   const historyRef = useRef<Schedule[]>([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -158,6 +172,11 @@ export function useScheduleDB() {
     const hasLocalData = !!stored || !!legacyGuestStored;
     loadedKeyRef.current = activeStorageKey;
     skipNextWriteRef.current = true;
+
+    // A record a newer build wrote (the app was downgraded): show it, never write it.
+    noteModelVersion(stored);
+    // An older record is about to be migrated: keep it exactly as it was first.
+    backupBeforeMigration(activeStorageKey, stored);
 
     let localSchedule: Schedule | null = null;
     if (stored) {
@@ -269,9 +288,13 @@ export function useScheduleDB() {
     });
   }, [storageKey, storageUid]);
 
+  useEffect(() => onAppOutdatedChange(setOutdated), []);
+
   // ── Debounced MMKV write + cloud sync trigger ────────────────────────────
   useEffect(() => {
     if (!ready || !storageKey) return;
+    // Read-only: persisting would write this build's older shape over newer data.
+    if (outdated || isAppOutdated()) return;
     if (loadedKeyRef.current !== storageKey) return;
     if (skipNextWriteRef.current) {
       skipNextWriteRef.current = false;
@@ -297,7 +320,7 @@ export function useScheduleDB() {
     return () => {
       if (writeTimer.current) clearTimeout(writeTimer.current);
     };
-  }, [schedule, ready, storageKey, storageUid]);
+  }, [schedule, ready, storageKey, storageUid, outdated]);
 
   // Flush the held write before iOS suspends timers in the background.
   useEffect(() => {
@@ -331,6 +354,9 @@ export function useScheduleDB() {
   }, [ready, storageKey]);
 
   const setSchedule = useCallback((updater: (prev: Schedule) => Schedule, options?: { stamp?: boolean }) => {
+    // Edits that could never be saved would vanish on restart; refuse them
+    // and let the update banner explain why.
+    if (isAppOutdated()) return;
     const prev = scheduleRef.current;
     const raw = updater(prev);
     const next = options?.stamp === false ? raw : stampSchedule(prev, raw);
@@ -344,6 +370,7 @@ export function useScheduleDB() {
 
   /** Pop the last snapshot off the undo stack and restore it. */
   const undo = useCallback(() => {
+    if (isAppOutdated()) return;
     const [restored, rest] = popHistory(historyRef.current);
     if (restored === undefined) return;
     historyRef.current = rest;
@@ -370,6 +397,7 @@ export function useScheduleDB() {
    * { ok: false } when corrupt.
    */
   const restoreData = useCallback<RestoreHandler>((raw, mode) => {
+    if (isAppOutdated() || noteModelVersion(raw)) return { ok: false };
     const migrated = safeMigrate(raw);
     if (!migrated) return { ok: false };
     const current = scheduleRef.current;
@@ -382,6 +410,7 @@ export function useScheduleDB() {
   }, []);
 
   async function clearData(): Promise<void> {
+    if (isAppOutdated()) return;
     const empty = stampSchedule(scheduleRef.current, emptyEmpty());
     scheduleRef.current = empty;
     setScheduleState(empty);
@@ -394,7 +423,7 @@ export function useScheduleDB() {
     }
   }
 
-  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo };
+  return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo, outdated };
 }
 
 export type ScheduleDB = ReturnType<typeof useScheduleDB>;

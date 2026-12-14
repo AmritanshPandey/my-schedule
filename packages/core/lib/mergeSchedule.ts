@@ -352,7 +352,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
 
   const byId = <T extends { id: string }>(ns: string) => (x: T) => entityKey(ns, x.id);
 
+  const versions = [a.schedule.modelVersion, b.schedule.modelVersion].filter(
+    (v): v is number => typeof v === "number",
+  );
   const merged: Schedule = {
+    // The newer model wins: a merge never steps the data back to an older shape.
+    ...(versions.length > 0 ? { modelVersion: Math.max(...versions) } : {}),
     goals: collect(mergeKeyed<Goal>(a.schedule.goals, b.schedule.goals, byId(NS.goal), at, bt)),
     goalConnections: collect(
       mergeKeyed<GoalConnection>(

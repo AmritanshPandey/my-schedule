@@ -44,10 +44,11 @@ import { schedulePayloadBytes, validateSchedule } from "@/lib/scheduleSchema";
 import { baseRevAfterHandoff, pushIsSafe, type SnapshotDoc } from "@/lib/syncRevision";
 import { mergeSchedules, PLACEHOLDER_STAMP } from "@/lib/mergeSchedule";
 import { NS } from "@/lib/stampSchedule";
+import { isAppOutdated, noteModelVersion } from "@/lib/modelVersion";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type SyncStatus = "idle" | "syncing" | "offline" | "error" | "merged";
+export type SyncStatus = "idle" | "syncing" | "offline" | "error" | "merged" | "outdated";
 
 export interface CloudSnapshot {
   uid: string;
@@ -75,7 +76,8 @@ export interface CloudSnapshot {
  * has never seen, and skipping it there is how a device stayed permanently
  * unaware of the other one's work.
  */
-export type CloudMergeResult = "merged" | "unabsorbed" | "equal" | "missing" | "error";
+/** "outdated": the cloud holds a newer data model than this app (lib/modelVersion.ts). */
+export type CloudMergeResult = "merged" | "unabsorbed" | "equal" | "missing" | "error" | "outdated";
 
 // ── Module state ──────────────────────────────────────────────────────────────
 
@@ -414,6 +416,12 @@ export async function mergeCloudIfNewer(
       writeLocalBaseRev(remoteRev, uid);
       return "missing";
     }
+    // Written by a newer app: don't absorb it (this build would drop what it
+    // doesn't understand) and don't record its rev, so nothing is pushed over it.
+    if (noteModelVersion(data.schedule)) {
+      setStatus("outdated");
+      return "outdated";
+    }
     // Identical document stamp: this device wrote it, so there is nothing to
     // absorb and no reason to churn React with a structurally new tree.
     if (data.lastUpdated === localLastUpdated) {
@@ -570,6 +578,8 @@ interface PushOutcome {
   merged: Schedule | null;
   /** Set when the payload could not be validated — never worth retrying. */
   invalid: string | null;
+  /** The cloud holds a newer data model; nothing was written. */
+  outdated?: boolean;
 }
 
 const NO_PUSH: PushOutcome = { rev: null, merged: null, invalid: null };
@@ -607,6 +617,12 @@ async function pushWithCas(
     oversizedFields = 0;
     const snap = await tx.get(ref);
     const data = snap.exists() ? (snap.data() as SnapshotDoc) : null;
+    // Checked inside the transaction so a newer app's write that lands between
+    // the pull and this push is still caught.
+    if (data?.schedule && noteModelVersion(data.schedule)) {
+      outcome = { ...NO_PUSH, outdated: true };
+      return;
+    }
 
     let merged: Schedule | null = null;
     let source: Schedule = local;
@@ -673,6 +689,12 @@ async function pushWithCas(
 
 async function performSync(schedule: Schedule): Promise<void> {
   if (!_uid) return;
+  // Too old to write this account's data safely: never push (lib/modelVersion.ts).
+  if (isAppOutdated()) {
+    _pending = null;
+    setStatus("outdated");
+    return;
+  }
   if (!navigator.onLine) {
     setStatus("offline");
     _pending = schedule;
@@ -694,6 +716,10 @@ async function performSync(schedule: Schedule): Promise<void> {
     // boot pull used to fall straight through to a full-document overwrite.
     if (!_remoteReadOk) {
       const bootstrap = await mergeCloudIfNewer(uid, getLocalLastUpdated(uid));
+      if (bootstrap === "outdated") {
+        _pending = null;
+        return;
+      }
       if (bootstrap === "error") {
         _pending = schedule;
         setStatus("error");
@@ -713,6 +739,12 @@ async function performSync(schedule: Schedule): Promise<void> {
     }
 
     const outcome = await pushWithCas(uid, schedule, now, getLocalBaseRev(uid));
+
+    if (outcome.outdated) {
+      _pending = null;
+      setStatus("outdated");
+      return;
+    }
 
     if (outcome.invalid !== null) {
       logError("cloudsync:validation", `Cloud sync skipped — ${outcome.invalid}`);
