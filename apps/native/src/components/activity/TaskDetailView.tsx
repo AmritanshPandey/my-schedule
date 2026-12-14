@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, ScrollView, View } from 'react-native';
-import { IconChevronUp, IconChevronDown, IconArrowBackUp, IconBan, IconCheck, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconPlayerPlayFilled, IconX } from '@tabler/icons-react-native';
+import { IconChevronUp, IconChevronDown, IconCircleCheckFilled, IconArrowBackUp, IconBan, IconCheck, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconPlayerPlayFilled, IconX } from '@tabler/icons-react-native';
 import type { Plan, ProgressTracker, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import { filledFields, formatFieldValue, isRoundsStep, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
@@ -236,10 +236,15 @@ export default function TaskDetailView({
       {/* The page's one way to finish is the Done button below; the plan
           sits with the time rather than on a row of its own. */}
       {presentation === 'page' && (
-        <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
-          {done ? '✓ Done · ' : ''}
-          {eyebrow}
-        </Text>
+        <View className="flex-row items-center gap-1.5">
+          {/* With no progress bar to carry it, a finished task says so here, as an icon. */}
+          {done && items.length === 0 ? (
+            <Icon icon={IconCircleCheckFilled} size={18} className="text-green-600 dark:text-green-500" />
+          ) : null}
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
+            {done && items.length === 0 ? `Done · ${eyebrow}` : eyebrow}
+          </Text>
+        </View>
       )}
 
       {items.length > 0 && (
@@ -247,7 +252,14 @@ export default function TaskDetailView({
           <View className="min-w-0 flex-1">
             <ProgressBar pct={barPct} height={10} fillClassName="bg-green-600" />
           </View>
-          <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</Text>
+          {/* Finished, the bar ends in a tick instead of "100%". */}
+          {barPct >= 100 ? (
+            <View accessible accessibilityLabel="All done" className="w-10 shrink-0 items-end">
+              <Icon icon={IconCircleCheckFilled} size={24} className="text-green-600 dark:text-green-500" />
+            </View>
+          ) : (
+            <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</Text>
+          )}
         </View>
       )}
 
@@ -281,10 +293,11 @@ export default function TaskDetailView({
       </View>
 
       {phases.isMultiPhase && (
-        <View className="mt-3 gap-1.5">
+        <View className="mt-1 gap-2">
           {slots.map((slot, i) => {
             const slotDone = resolveSlotState(task, i) === 'completed';
             return (
+              // The same row and checkbox as a step below, so a block and a step finish the same way.
               <Pressable
                 key={`${slot.startTime}-${i}`}
                 disabled={readOnly || !onToggleSlot}
@@ -292,23 +305,19 @@ export default function TaskDetailView({
                 accessibilityState={{ checked: slotDone }}
                 accessibilityLabel={`${slotDone ? 'Mark not done' : 'Mark done'}: block ${i + 1} of ${phases.total}, ${formatDisplayTime(slot.startTime)} to ${formatDisplayTime(slot.endTime)}`}
                 onPress={() => onToggleSlot?.(task.id, i)}
-                className={`w-full flex-row items-center gap-3 rounded-xl px-3 py-2.5 ${readOnly || !onToggleSlot ? 'opacity-60' : ''} ${
-                  slotDone ? 'bg-neutral-50 dark:bg-white/[0.02]' : 'bg-neutral-100/70 dark:bg-white/[0.03]'
+                className={`min-h-[60px] w-full flex-row items-center gap-3.5 rounded-2xl px-3.5 py-3 active:opacity-70 ${readOnly || !onToggleSlot ? 'opacity-60' : ''} ${
+                  slotDone ? 'bg-transparent' : 'bg-neutral-100/70 dark:bg-white/[0.03]'
                 }`}
               >
-                <View
-                  className={`h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                    slotDone ? 'border-transparent bg-green-500' : 'border-neutral-300 dark:border-neutral-600'
-                  }`}
-                >
-                  {slotDone && <Icon icon={IconCheck} size={12} strokeWidth={3} className="text-white" />}
+                <View pointerEvents="none">
+                  <TaskStatusCheckbox state={slotDone ? 'completed' : 'incomplete'} checked={slotDone} size="lg" readOnly label="" onClick={() => {}} />
                 </View>
                 <Text
-                  className={`text-[14px] font-semibold ${slotDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-100'}`}
+                  className={`min-w-0 flex-1 text-[16px] font-semibold ${slotDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-200'}`}
                 >
                   {formatDisplayTime(slot.startTime)} – {formatDisplayTime(slot.endTime)}
                 </Text>
-                <Text className="ml-auto text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Block {i + 1}</Text>
+                <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Block {i + 1}</Text>
               </Pressable>
             );
           })}
