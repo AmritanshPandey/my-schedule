@@ -79,9 +79,11 @@ import {
   addRoutine,
   deleteRoutineTask,
   logRoutineAmount,
+  loggedOn,
   markRoutineDone,
   removeRoutineLog,
   routinesOf,
+  taskHistory,
   toggleRoutineDay,
   toggleRoutineStep,
   undoLastRoutineLog,
@@ -620,6 +622,12 @@ export default function IOSScheduleApp() {
   const lastEntryTracker = useRef<ProgressTracker | null>(null);
   if (entryTracker) lastEntryTracker.current = entryTracker;
   const entrySheetTracker = entryTracker ?? lastEntryTracker.current;
+  // Quick log for a counted task tapped in the Any time strip. Same
+  // keep-the-last-labels trick as the tracker sheet above.
+  const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
+  const lastLogTask = useRef<{ task: Task; dateISO: string } | null>(null);
+  if (logTask) lastLogTask.current = logTask;
+  const logSheet = logTask ?? lastLogTask.current;
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [taskDeleteRequest, setTaskDeleteRequest] = useState<TaskDeleteRequest | null>(null);
   const [toastState, setToastState] = useState<ToastState | null>(null);
@@ -1450,7 +1458,7 @@ export default function IOSScheduleApp() {
 
   const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
-    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap, dateISO);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows, ordered chronologically.
     const rows = tasks
@@ -1533,7 +1541,12 @@ export default function IOSScheduleApp() {
 
     return (
       <View>
-        <IOSAllDayStrip items={allDayItems} onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
+        <IOSAllDayStrip
+          items={allDayItems}
+          routines={schedule.routines ?? []}
+          onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })}
+          onLog={(task) => setLogTask({ task, dateISO })}
+        />
         {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
@@ -2404,6 +2417,18 @@ export default function IOSScheduleApp() {
       {/* Always mounted, outside the block above: closing it clears
           entryTracker, and a native iOS sheet unmounted mid-presentation is
           never dismissed — it froze on screen after every Save. */}
+      <AddEntryModal
+        isOpen={!!logTask}
+        onClose={() => setLogTask(null)}
+        metric={logSheet ? { name: logSheet.task.title, unit: logSheet.task.amount?.unit ?? '' } : undefined}
+        quickAmounts={logSheet ? logSheet.task.amount?.quickAmounts ?? quickAmountsForUnit(logSheet.task.amount?.unit) : undefined}
+        todayTotal={logSheet ? loggedOn(taskHistory(schedule, logSheet.task.id), logSheet.dateISO) : undefined}
+        onSave={(value, date) => {
+          if (!logTask) return;
+          handleLogRitualAmount(logTask.task.id, value, date);
+          setLogTask(null);
+        }}
+      />
       <AddEntryModal
         isOpen={!!entryTracker}
         onClose={() => setEntryTracker(null)}

@@ -111,9 +111,11 @@ import {
   addRoutine,
   deleteRoutineTask,
   logRoutineAmount,
+  loggedOn,
   markRoutineDone,
   removeRoutineLog,
   routinesOf,
+  taskHistory,
   toggleRoutineDay,
   toggleRoutineStep,
   undoLastRoutineLog,
@@ -525,6 +527,8 @@ export default function IOSScheduleApp() {
   // Focus mode: device-local, restored on load if a session from today is open.
   const focus = useFocusSession();
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
+  // Quick log for a counted task tapped in the Any time strip.
+  const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   // A tab's tour explains what's on it, so it waits until there is something
   // there: on an empty tab the empty state's own button is the guidance, and
   // the tour's full-screen layer only swallowed the first tap on it. It also
@@ -1317,7 +1321,7 @@ export default function IOSScheduleApp() {
 
   const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
-    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap, dateISO);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows and order the whole list
     // chronologically so slots interleave with other tasks by start time.
@@ -1425,7 +1429,14 @@ export default function IOSScheduleApp() {
 
     return (
       <div className="flex flex-col">
-        <AllDayStrip items={allDayItems} gutter={false} className="pb-3" onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
+        <AllDayStrip
+          items={allDayItems}
+          routines={schedule.routines ?? []}
+          gutter={false}
+          className="pb-3"
+          onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })}
+          onLog={(task) => setLogTask({ task, dateISO })}
+        />
         {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
@@ -2197,6 +2208,18 @@ export default function IOSScheduleApp() {
             schedule={schedule}
             setSchedule={setSchedule}
             onDeleteGoal={handleDeleteGoal}
+          />
+          <AddEntryModal
+            isOpen={!!logTask}
+            onClose={() => setLogTask(null)}
+            metric={logTask ? { name: logTask.task.title, unit: logTask.task.amount?.unit ?? "" } : undefined}
+            quickAmounts={logTask ? logTask.task.amount?.quickAmounts ?? quickAmountsForUnit(logTask.task.amount?.unit) : undefined}
+            todayTotal={logTask ? loggedOn(taskHistory(schedule, logTask.task.id), logTask.dateISO) : undefined}
+            onSave={(value, date) => {
+              if (!logTask) return;
+              handleLogRitualAmount(logTask.task.id, value, date);
+              setLogTask(null);
+            }}
           />
           <AddEntryModal
             isOpen={!!entryTracker}

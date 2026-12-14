@@ -191,9 +191,11 @@ import {
   addRoutine,
   deleteRoutineTask,
   logRoutineAmount,
+  loggedOn,
   markRoutineDone,
   removeRoutineLog,
   routinesOf,
+  taskHistory,
   toggleRoutineDay,
   toggleRoutineStep,
   undoLastRoutineLog,
@@ -922,6 +924,8 @@ export default function ScheduleApp() {
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
+  // Quick log for a counted task tapped in the Any time strip.
+  const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
   const [viewMode, setViewMode] = useState<"list" | "timeline">(() => (iosSafeMode ? "list" : "timeline"));
   const [calendarView, setCalendarView] = useState<import("@/components/desktop/WeekGrid").CalendarView>("7day");
@@ -3001,8 +3005,8 @@ export default function ScheduleApp() {
 
   // All-day tasks sit in a strip above the hours rather than on the grid.
   const { allDay: allDayItems, timed: timedDayTasks } = useMemo(
-    () => splitAllDay(dayTasksView, plansById, categoryMap),
-    [dayTasksView, plansById, categoryMap]
+    () => splitAllDay(dayTasksView, plansById, categoryMap, activeDateISO),
+    [dayTasksView, plansById, categoryMap, activeDateISO]
   );
 
   const taskEffectiveItemCount = useCallback(
@@ -4341,7 +4345,9 @@ export default function ScheduleApp() {
                       {/* Capped so many all-day tasks scroll here instead of squeezing the hours. */}
                       <AllDayStrip
                         items={allDayItems}
+                        routines={schedule.routines ?? []}
                         onOpen={(task) => setSubtasksRef({ id: task.id, day: activeDay, dateISO: activeDateISO })}
+                        onLog={(task) => setLogTask({ task, dateISO: activeDateISO })}
                         className="max-h-[104px] shrink-0 overflow-y-auto px-4 pb-2"
                       />
                       <div
@@ -4970,6 +4976,21 @@ export default function ScheduleApp() {
             requestDeleteTask(taskId, sourceDay, dateISO);
           } : undefined}
         />
+      )}
+
+      {logTask && (
+        <AddEntryModal
+            isOpen={!!logTask}
+            onClose={() => setLogTask(null)}
+            metric={logTask ? { name: logTask.task.title, unit: logTask.task.amount?.unit ?? "" } : undefined}
+            quickAmounts={logTask ? logTask.task.amount?.quickAmounts ?? quickAmountsForUnit(logTask.task.amount?.unit) : undefined}
+            todayTotal={logTask ? loggedOn(taskHistory(schedule, logTask.task.id), logTask.dateISO) : undefined}
+            onSave={(value, date) => {
+              if (!logTask) return;
+              handleLogRitualAmount(logTask.task.id, value, date);
+              setLogTask(null);
+            }}
+          />
       )}
 
       {entryTracker && (
