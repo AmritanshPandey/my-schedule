@@ -78,6 +78,11 @@ export function tasksOfRoutine(schedule: Pick<Schedule, "activities">, routineId
   return uniqueTasks(schedule, (t) => t.routineId === routineId);
 }
 
+/** Live routines' names by id, for labelling their tasks (archived ones left out). */
+export function routineTitles(routines: readonly Routine[] | undefined): Map<string, string> {
+  return new Map((routines ?? []).filter((r) => !r.archived).map((r) => [r.id, r.title]));
+}
+
 /** The amount logged toward a task on a date (0 when nothing is). */
 export function loggedOn(history: readonly TaskCompletionEvent[], dateISO: string): number {
   return history.reduce((sum, e) => (e.completionType === "log" && dateOf(e) === dateISO ? sum + (e.value ?? 0) : sum), 0);

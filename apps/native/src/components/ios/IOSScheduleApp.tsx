@@ -82,6 +82,7 @@ import {
   loggedOn,
   markRoutineDone,
   removeRoutineLog,
+  routineTitles,
   routinesOf,
   taskHistory,
   toggleRoutineDay,
@@ -574,6 +575,7 @@ export default function IOSScheduleApp() {
     () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
     [schedule.activities, schedule.routines],
   );
+  const routineTitleById = useMemo(() => routineTitles(schedule.routines), [schedule.routines]);
   const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
   const editingRitual = editRitualId ? routineData.rituals.find((r) => r.id === editRitualId) ?? null : null;
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
@@ -1582,6 +1584,7 @@ export default function IOSScheduleApp() {
                 slotIndex,
                 linkedPlan: task.planId ? plansById.get(task.planId) ?? null : null,
                 category: taskIdentity(task, categoryMap).category,
+                routineTitle: task.routineId ? routineTitleById.get(task.routineId) : undefined,
               });
               return (
                 <IOSMergedTimelineRow
@@ -1611,6 +1614,7 @@ export default function IOSScheduleApp() {
                 isFirst={isFirst}
                 linkedPlan={task.planId ? plansById.get(task.planId) ?? null : null}
                 category={taskIdentity(task, categoryMap).category}
+                routineTitle={task.routineId ? routineTitleById.get(task.routineId) : undefined}
                 readOnly={dateISO !== todayISO()}
                 editMode={editMode}
                 onToggleComplete={(id, ids) => handleToggleTaskComplete(id, ids, day, dateISO)}

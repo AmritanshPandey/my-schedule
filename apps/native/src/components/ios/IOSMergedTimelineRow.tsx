@@ -16,6 +16,8 @@ export interface IOSMergedTimelineHalf {
   task: Task;
   linkedPlan: Plan | null;
   category: TaskCategory | null;
+  /** The routine this task belongs to; labels the half ahead of its plan. */
+  routineTitle?: string;
   slotIndex?: number;
 }
 
@@ -118,14 +120,14 @@ function Node({
 }
 
 function HalfRow({ half, readOnly, editMode, onEdit }: { half: IOSMergedTimelineHalf; readOnly: boolean; editMode: boolean; onEdit: (task: Task) => void }) {
-  const { task, linkedPlan, category, slotIndex } = half;
+  const { task, linkedPlan, category, routineTitle, slotIndex } = half;
   const { missed } = halfState(half);
   const slots = getSlots(task);
   const singleSlot = slotIndex != null && slotIndex >= 0 && slotIndex < slots.length;
   const slot = singleSlot ? slots[slotIndex!] : slots[0];
   const duration = singleSlot ? formatSlotsDuration([slots[slotIndex!]]) : formatSlotsDuration(slots);
   const timeLabel = formatDisplayTime(slot?.startTime ?? '');
-  const label = linkedPlan?.title || category?.title || '';
+  const label = routineTitle || linkedPlan?.title || category?.title || '';
   const subtitle = [timeLabel, label, duration].filter(Boolean).join(' · ');
 
   return (

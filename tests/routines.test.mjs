@@ -177,3 +177,14 @@ test("removing one logged entry by id", () => {
   s = R.removeRoutineLog(id, NOW)(s);
   assert.equal(doneOn(s, "w", TODAY), false);
 });
+
+test("routineTitles maps live routines to their names and leaves archived ones out", async () => {
+  const { routineTitles } = await import("@/lib/routines.ts");
+  const titles = routineTitles([
+    { id: "r1", title: "Morning routine" },
+    { id: "r2", title: "Old", archived: true },
+  ]);
+  assert.equal(titles.get("r1"), "Morning routine");
+  assert.equal(titles.has("r2"), false);
+  assert.equal(routineTitles(undefined).size, 0);
+});
