@@ -267,7 +267,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
     // Always present, so editing an all-day task into a timed one clears the flag.
     allDay: taskAllDay ? true : undefined,
     streakEnabled: draft.streak ? true : undefined,
-    ...(draft.routineId ? { routineId: draft.routineId } : {}),
+    // Always present, so moving a task out of its routine clears it on edit.
+    routineId: draft.routineId || undefined,
     ...(draft.amount ? { amount: draft.amount } : {}),
   };
 

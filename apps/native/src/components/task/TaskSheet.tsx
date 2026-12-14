@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconCheck, IconCopy } from '@tabler/icons-react-native';
-import type { DayKey, Plan, ProgressTracker, Schedule, Task, TaskCategory, TaskSlot, TaskTypeValue } from '@planr/core/lib/scheduleTypes';
+import type { DayKey, Plan, ProgressTracker, Routine, Schedule, Task, TaskCategory, TaskSlot, TaskTypeValue } from '@planr/core/lib/scheduleTypes';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO } from '@planr/core/lib/scheduleConstants';
 import { findAvailableSlots, suggestSlots } from '@planr/core/lib/availableSlots';
@@ -71,6 +71,8 @@ export interface TaskSheetProps {
   mode: 'create' | 'edit';
   task?: Task | null;
   plans: Plan[];
+  /** Routines, for the Routine picker. */
+  routines?: Routine[];
   categories: TaskCategory[];
   /** Trackers, for a Finance task's "Log amount to". */
   trackers?: ProgressTracker[];
@@ -81,6 +83,8 @@ export interface TaskSheetProps {
   preferences?: Schedule['preferences'];
   isOpen: boolean;
   initialPlanId?: string | null;
+  /** Opened from a routine: a new task starts in it. */
+  initialRoutineId?: string | null;
   initialTaskType?: TaskTypeValue;
   initialStartTime?: string;
   initialEndTime?: string;
@@ -156,6 +160,7 @@ export function TaskSheet({
   mode,
   task,
   plans,
+  routines = [],
   categories,
   trackers = [],
   onCreateCategory,
@@ -165,6 +170,7 @@ export function TaskSheet({
   preferences,
   isOpen,
   initialPlanId,
+  initialRoutineId,
   initialTaskType,
   initialStartTime,
   initialEndTime,
@@ -300,6 +306,11 @@ export function TaskSheet({
       }
       // A plan the sheet was opened from is pinned: guesses leave it.
       if (initialPlanId) touchedRef.current.add('plan');
+      // Opened from a routine: the task starts in it, and no guess moves it.
+      if (initialRoutineId && !initialPlanId) {
+        d.routineId = initialRoutineId;
+        touchedRef.current.add('plan');
+      }
       put(d);
       resetTitle('');
     }
@@ -626,7 +637,7 @@ export function TaskSheet({
   // ── Sub-page commits ───────────────────────────────────────────────────────
   function commitPlan(next: TaskDraft) {
     const fields: ('plan' | 'category')[] = [];
-    if (next.planId !== draft.planId) fields.push('plan');
+    if (next.planId !== draft.planId || next.routineId !== draft.routineId) fields.push('plan');
     if (next.categoryId !== draft.categoryId) fields.push('category');
     if (fields.length) {
       markTouched(...fields);
@@ -658,7 +669,7 @@ export function TaskSheet({
     markTouched('type');
     const d = draftRef.current;
     // A block has no plan, and becoming a task doesn't give it one.
-    put({ ...d, taskType, planId: taskType === 'commitment' ? '' : d.planId });
+    put({ ...d, taskType, planId: taskType === 'commitment' ? '' : d.planId, routineId: taskType === 'commitment' ? undefined : d.routineId });
   }
 
   function commitDetails(next: TaskDraft) {
@@ -761,7 +772,7 @@ export function TaskSheet({
   // ── Rendering ──────────────────────────────────────────────────────────────
   const rows: MainPageRows = {
     // A commitment has no plan, so its row shows the category alone.
-    plan: planChips(draft, draft.taskType === 'commitment' ? [] : plans, categories),
+    plan: planChips(draft, draft.taskType === 'commitment' ? [] : plans, categories, draft.taskType === 'commitment' ? [] : routines),
     schedule: scheduleChips(draft),
     scheduleSet: s.touched,
     details: fieldTemplate && fieldTemplate.fields.length > 0 ? detailChips(draft, fieldTemplate) : null,
@@ -887,6 +898,7 @@ export function TaskSheet({
         <PlanCategoryPage
           draft={draft}
           plans={plans}
+          routines={routines}
           categories={categories}
           onNewCategory={(select) => {
             selectNewCategoryRef.current = select;

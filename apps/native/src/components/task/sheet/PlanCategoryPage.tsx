@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { IconChevronDown, IconPlus } from '@tabler/icons-react-native';
 import { accentStyles } from '@planr/core/lib/colorSystem';
-import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import type { Plan, Routine, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { childrenOf, groupOf, topLevelCategories } from '@planr/core/lib/taskCategories';
 import { iconGlyph } from '../../SectionIcons';
@@ -20,6 +20,8 @@ const TILE_ON = 'border-neutral-900 bg-white dark:border-white dark:bg-white/[0.
 interface PlanCategoryPageProps {
   draft: TaskDraft;
   plans: Plan[];
+  /** Live routines; a task sits in a plan or a routine, never both. */
+  routines?: readonly Routine[];
   categories: TaskCategory[];
   /** Opens the category editor; `select` picks the new category on this page. */
   onNewCategory: (select: (id: string) => void) => void;
@@ -28,13 +30,17 @@ interface PlanCategoryPageProps {
 }
 
 /**
- * Plan dropdown and the category grid, plus "+ New". Works on a local copy
- * until Save. A commitment has no plan, so it gets the category grid alone.
+ * Plan and Routine dropdowns and the category grid, plus "+ New". Works on a
+ * local copy until Save. A task sits in a plan or a routine, never both, so
+ * picking one clears the other. A commitment has neither: it gets the
+ * category grid alone.
  */
-export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack }: PlanCategoryPageProps) {
+export default function PlanCategoryPage({ draft, plans, routines = [], categories, onNewCategory, onCommit, onBack }: PlanCategoryPageProps) {
   const categoryOnly = draft.taskType === 'commitment';
   // A plan is optional: "No plan" is a real choice, and the one a deleted plan falls back to.
   const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : '');
+  const liveRoutines = routines.filter((r) => !r.archived);
+  const [routineId, setRoutineId] = useState(liveRoutines.some((r) => r.id === draft.routineId) ? draft.routineId! : '');
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   // The stored id is the type when one is picked, else the group; the page shows both.
   const resolved = categoryId ? groupOf(categories, categoryId) : null;
@@ -42,6 +48,20 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
   const typeId = resolved?.type?.id ?? '';
   const types = groupId ? childrenOf(categories, groupId) : [];
   const planOptions = [{ value: '', label: 'No plan' }, ...plans.map((p) => ({ value: p.id, label: p.title }))];
+  const routineOptions = [{ value: '', label: 'No routine' }, ...liveRoutines.map((r) => ({ value: r.id, label: r.title }))];
+  const pickPlan = (id: string) => {
+    setPlanId(id);
+    if (id) setRoutineId('');
+  };
+  const pickRoutine = (id: string) => {
+    setRoutineId(id);
+    if (id) setPlanId('');
+  };
+  const save = () => {
+    if (categoryOnly) return onCommit({ ...draft, categoryId });
+    const { routineId: _old, ...rest } = draft;
+    onCommit({ ...rest, planId, ...(routineId ? { routineId } : {}), categoryId });
+  };
 
   return (
     <SheetPage
@@ -49,13 +69,20 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
       leading="back"
       onLeading={onBack}
       footer={
-        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId }) }} />
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: save }} />
       }
     >
       {!categoryOnly ? (
         <View>
           <PageLabel>Plan</PageLabel>
-          <Select label="Plan" value={planId} options={planOptions} onChange={setPlanId} icon={IconChevronDown} className="h-12 pl-4" />
+          <Select label="Plan" value={planId} options={planOptions} onChange={pickPlan} icon={IconChevronDown} className="h-12 pl-4" />
+        </View>
+      ) : null}
+
+      {!categoryOnly && liveRoutines.length > 0 ? (
+        <View>
+          <PageLabel>Routine</PageLabel>
+          <Select label="Routine" value={routineId} options={routineOptions} onChange={pickRoutine} icon={IconChevronDown} className="h-12 pl-4" />
         </View>
       ) : null}
 

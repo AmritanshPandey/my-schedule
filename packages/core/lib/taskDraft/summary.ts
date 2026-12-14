@@ -5,7 +5,7 @@
 
 import type { AccentColor } from "../colorSystem";
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from "../scheduleConstants";
-import type { Plan, TaskCategory } from "../scheduleTypes";
+import type { Plan, Routine, TaskCategory } from "../scheduleTypes";
 import { formatFieldValue, type TaskFieldTemplate } from "../taskFields";
 import { defaultSubtaskMode } from "../subtaskMode";
 import { formatDisplayTime, formatMinutes, parseTimeToMinutes } from "../timeUtils";
@@ -197,8 +197,10 @@ export function scheduleSummary(d: TaskDraft): { title: string; line: string } {
 
 // ── Row chips ───────────────────────────────────────────────────────────────
 
-export function planChips(d: TaskDraft, plans: Plan[], categories: TaskCategory[]): Chip[] {
+export function planChips(d: TaskDraft, plans: Plan[], categories: TaskCategory[], routines: readonly Routine[] = []): Chip[] {
   const chips: Chip[] = [];
+  const routine = d.routineId ? routines.find((r) => r.id === d.routineId && !r.archived) : undefined;
+  if (routine) chips.push({ label: routine.title, icon: routine.icon });
   const plan = plans.find((p) => p.id === d.planId);
   if (plan) chips.push({ label: plan.title, icon: plan.emoji, guessed: d.guessed.has("plan") || undefined });
   const category = categories.find((c) => c.id === d.categoryId);

@@ -918,6 +918,7 @@ export default function ScheduleApp() {
   const [taskSheetMode, setTaskSheetMode] = useState<"create" | "edit">("create");
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
+  const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
   // The specific date the edit sheet was opened on (enables "this day only").
   const [taskSheetDateISO, setTaskSheetDateISO] = useState<string>("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
@@ -1015,6 +1016,12 @@ export default function ScheduleApp() {
   const [detailRitualId, setDetailRitualId] = useState<string | null>(null);
   const [editRitualId, setEditRitualId] = useState<string | null>(null);
   const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
+  // The routine the open routine page's task sits in, for "Add task to …".
+  const detailRoutine = useMemo(() => {
+    if (!detailRitualId) return null;
+    const task = DAYS.flatMap((day) => schedule.activities[day] ?? []).find((t) => t.id === detailRitualId);
+    return task?.routineId ? (schedule.routines ?? []).find((r) => r.id === task.routineId && !r.archived) ?? null : null;
+  }, [detailRitualId, schedule.activities, schedule.routines]);
   const editingRitual = editRitualId ? routineData.rituals.find((r) => r.id === editRitualId) ?? null : null;
   const canAddRitual = routineData.rituals.length < MAX_RITUALS;
   const [confirmState, setConfirmState] = useState<{
@@ -1180,10 +1187,11 @@ export default function ScheduleApp() {
 
   // ── TaskSheet open/close helpers ──────────────────────────────────────────
 
-  function openCreateSheet(initialPid?: string | null) {
+  function openCreateSheet(initialPid?: string | null, initialRoutineId?: string | null) {
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
     setTaskSheetPlanId(initialPid ?? null);
+    setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
     setTaskSheetInitialType("task");
@@ -1235,6 +1243,7 @@ export default function ScheduleApp() {
     setTaskSheetInitialStartTime(minutesToInputTime(startMin));
     setTaskSheetInitialEndTime(minutesToInputTime(endMin));
     setTaskSheetPlanId(null);
+    setTaskSheetRoutineId(null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
     setTaskSheetInitialType("task");
@@ -1527,6 +1536,7 @@ export default function ScheduleApp() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
+    setTaskSheetRoutineId(null);
     setTaskSheetInitialPage(undefined);
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
@@ -4898,6 +4908,8 @@ export default function ScheduleApp() {
           preferences={schedule.preferences}
           isOpen={taskSheetOpen}
           initialPlanId={taskSheetPlanId}
+          initialRoutineId={taskSheetRoutineId}
+          routines={schedule.routines ?? []}
           initialTaskType={taskSheetInitialType}
           initialStartTime={taskSheetInitialStartTime}
           initialEndTime={taskSheetInitialEndTime}
@@ -5040,6 +5052,8 @@ export default function ScheduleApp() {
             onToggleStep={(stepId) => handleToggleRitualStep(detailRitual.id, stepId)}
             onEdit={() => { setEditRitualId(detailRitual.id); setDetailRitualId(null); }}
             onDelete={() => { setDetailRitualId(null); handleDeleteRitual(detailRitual.id); }}
+            routineTitle={detailRoutine?.title}
+            onAddTask={detailRoutine ? () => { setDetailRitualId(null); openCreateSheet(null, detailRoutine.id); } : undefined}
           />
         </div>
       )}

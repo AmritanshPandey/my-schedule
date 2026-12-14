@@ -554,6 +554,7 @@ export default function IOSScheduleApp() {
   const [taskSheetMode, setTaskSheetMode] = useState<'create' | 'edit'>('create');
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
+  const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState('');
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<'details' | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>('task');
@@ -577,6 +578,12 @@ export default function IOSScheduleApp() {
   );
   const routineTitleById = useMemo(() => routineTitles(schedule.routines), [schedule.routines]);
   const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
+  // The routine the open routine page's task sits in, for "Add task to …".
+  const detailRoutine = useMemo(() => {
+    if (!detailRitualId) return null;
+    const task = DAYS.flatMap((day) => schedule.activities[day] ?? []).find((t) => t.id === detailRitualId);
+    return task?.routineId ? (schedule.routines ?? []).find((r) => r.id === task.routineId && !r.archived) ?? null : null;
+  }, [detailRitualId, schedule.activities, schedule.routines]);
   const editingRitual = editRitualId ? routineData.rituals.find((r) => r.id === editRitualId) ?? null : null;
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
   // Focus mode: device-local, restored on launch if a session from today is open.
@@ -923,8 +930,9 @@ export default function IOSScheduleApp() {
   }, [schedule, todayKey, routineData]);
   const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
-  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task') {
+  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task', initialRoutineId?: string | null) {
     setTaskSheetPlanId(initialPlanId ?? null);
+    setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode('create');
     setTaskSheetDateISO('');
@@ -950,6 +958,7 @@ export default function IOSScheduleApp() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
+    setTaskSheetRoutineId(null);
     setTaskSheetDateISO('');
     setTaskSheetInitialPage(undefined);
   }
@@ -2335,6 +2344,8 @@ export default function IOSScheduleApp() {
         preferences={schedule.preferences}
         isOpen={taskSheetOpen}
         initialPlanId={taskSheetPlanId}
+        initialRoutineId={taskSheetRoutineId}
+        routines={schedule.routines ?? []}
         initialTaskType={taskSheetInitialType}
         occurrenceDateISO={taskSheetDateISO}
         initialPage={taskSheetMode === 'edit' ? taskSheetInitialPage : undefined}
@@ -2480,6 +2491,15 @@ export default function IOSScheduleApp() {
               setDetailRitualId(null);
               handleDeleteRitual(detailRitual.id);
             }}
+            routineTitle={detailRoutine?.title}
+            onAddTask={
+              detailRoutine
+                ? () => {
+                    setDetailRitualId(null);
+                    openCreateSheet(null, 'task', detailRoutine.id);
+                  }
+                : undefined
+            }
           />
         </View>
       )}
