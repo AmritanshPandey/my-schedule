@@ -1970,11 +1970,11 @@ test("buildDayBreakdown groups by category and pools commitments into held time"
     slices.map((s) => [s.id, s.minutes, s.pct]),
     // pct is a share of the 24h day now, so 180 minutes reads as 13%, not 60%.
     [["cat-code", 180, 13], [HELD_TIME_ID, 60, 4], ["cat-barbell", 60, 4], [UNSCHEDULED_ID, 1140, 79]],
-    "largest first; equal slices break the tie on label (Held time < Workout)",
+    "largest first; equal slices break the tie on label (Blocks < Workout)",
   );
   assert.equal(slices[0].label, "Coding");
   assert.equal(slices[0].color, "indigo", "wedge colour is the category's, so it matches the timeline");
-  assert.equal(slices.find((s) => s.id === HELD_TIME_ID).label, "Held time");
+  assert.equal(slices.find((s) => s.id === HELD_TIME_ID).label, "Blocks");
   assert.equal(slices.find((s) => s.id === HELD_TIME_ID).color, null, "held time has no accent");
 });
 
@@ -2367,8 +2367,15 @@ test("a commitment keeps its empty planId through normalization", () => {
   assert.equal(out.planId, "", "no plan is adopted");
   assert.equal(out.taskType, "commitment");
 
-  // A genuinely orphaned normal task still gets rescued by the fallback.
-  const orphan = { ...held, taskType: "task" };
+  // A task with an empty planId was deliberately kept out of any plan: it
+  // stays loose too.
+  const loose = { ...held, taskType: "task" };
+  const [kept] = normalizeTasks([loose], "plan-work");
+  assert.equal(kept.planId, "", "a loose task is not filed into a plan");
+
+  // A genuinely orphaned task (no planId field at all, from before plans
+  // existed) still gets rescued by the fallback.
+  const { planId: _drop, ...orphan } = loose;
   const [rescued] = normalizeTasks([orphan], "plan-work");
   assert.equal(rescued.planId, "plan-work");
 });

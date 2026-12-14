@@ -97,14 +97,6 @@ function isPerDay(val: unknown): boolean {
   return !!val && typeof val === "object" && !Array.isArray(val) && "monday" in (val as object);
 }
 
-function hasAnyTasks(activities: unknown): boolean {
-  if (!isPerDay(activities)) return false;
-  return DAYS.some((day) => {
-    const tasks = (activities as Record<string, unknown>)[day];
-    return Array.isArray(tasks) && tasks.length > 0;
-  });
-}
-
 function legacyActivityPlan(): Plan {
   return {
     id: "legacy-activities",
@@ -120,8 +112,18 @@ function legacyActivityPlan(): Plan {
   };
 }
 
+/** Some task has no planId field at all: written before plans existed. A task
+ *  with an empty planId is not an orphan; it deliberately has no plan. */
+function hasOrphanTasks(activities: unknown): boolean {
+  if (!isPerDay(activities)) return false;
+  return DAYS.some((day) => {
+    const tasks = (activities as Record<string, unknown>)[day];
+    return Array.isArray(tasks) && tasks.some((t) => !!t && typeof t === "object" && typeof (t as { planId?: unknown }).planId !== "string");
+  });
+}
+
 function ensureActivityPlans(plans: Plan[], activities: unknown): Plan[] {
-  if (plans.length > 0 || !hasAnyTasks(activities)) return plans;
+  if (plans.length > 0 || !hasOrphanTasks(activities)) return plans;
   return [legacyActivityPlan()];
 }
 
@@ -585,15 +587,6 @@ export function migrate(raw: unknown): Schedule {
       .map((plan) => normalizePlan(plan))
       .filter((plan): plan is Plan => plan !== null);
     const plans = ensureActivityPlans(normalizedPlans, r.activities);
-    // Guard: if plans is still empty but raw activities contain tasks, add the
-    // legacy plan so those tasks aren't orphaned (hasAnyTasks may miss edge cases).
-    if (plans.length === 0) {
-      const hasRawTasks = DAYS.some((day) => {
-        const dayData = (r.activities as Record<string, unknown>)?.[day];
-        return Array.isArray(dayData) && dayData.length > 0;
-      });
-      if (hasRawTasks) plans.push(legacyActivityPlan());
-    }
     const fallbackPlanId = plans[0]?.id ?? legacyActivityPlan().id;
     const progressTrackers = trackersFromPlans(
       plans,

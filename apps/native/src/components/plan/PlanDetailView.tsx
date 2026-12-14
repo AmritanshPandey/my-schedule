@@ -1817,7 +1817,7 @@ export default function PlanDetailView({
 
                 {slots.length > 1 && (
                   <View className="mb-6">
-                    <Text className={`mb-2.5 ${EYEBROW}`}>Time blocks</Text>
+                    <Text className={`mb-2.5 ${EYEBROW}`}>Times</Text>
                     <View className="gap-1.5">
                       {slots.map((slot, slotIndex) => (
                         <View

@@ -1286,7 +1286,7 @@ export default function IOSScheduleApp() {
   function handleDeleteTaskSlot(task: Task, day: DayKey, slotIndex: number) {
     setSchedule(removeTaskSlot(task.id, day, slotIndex));
     haptic('medium');
-    setToast('Time block removed');
+    setToast('Time removed');
   }
 
   function handleAddMilestone(planId: string, data: MilestoneSaveData) {

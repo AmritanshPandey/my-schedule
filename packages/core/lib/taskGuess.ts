@@ -4,8 +4,8 @@
  * A task is one id with a copy in each weekday bucket it runs on, so a
  * "block" here is all the copies of one id. A new task whose title matches a
  * weekly block borrows that block's plan, category, days, time and list; a
- * similar title borrows only plan and category; otherwise the plan the user
- * last added to, else the first plan.
+ * similar title borrows only plan and category; otherwise nothing: a task
+ * doesn't need a plan, so a new one starts with none.
  *
  * Pure and React-free, so it is unit-testable directly.
  */
@@ -29,7 +29,7 @@ export interface TaskGuess {
   perDaySlots?: Partial<Record<DayKey, TaskSlot[]>>;
   uniform?: boolean;
   subtasks?: ScheduleEntry[];
-  source: "match" | "similar" | "last-plan" | "default";
+  source: "match" | "similar" | "default";
 }
 
 export function normalizeTitle(title: string): string {
@@ -97,11 +97,7 @@ export function guessTaskDefaults(schedule: Schedule, title: string, todayISO: s
     if (similar) return { planId: similar.task.planId || undefined, categoryId: similar.task.categoryId, source: "similar" };
   }
 
-  const plans = schedule.plans ?? [];
-  const last = schedule.preferences?.lastTaskPlanId;
-  if (last && plans.some((p) => p.id === last)) return { planId: last, source: "last-plan" };
-
-  const plan = plans[0];
-  const categoryId = plan ? (schedule.categories ?? []).find((c) => c.icon === plan.emoji)?.id : undefined;
-  return { planId: plan?.id, ...(categoryId ? { categoryId } : {}), source: "default" };
+  // No block to borrow from: no plan. Filing it into whichever plan came first
+  // (or the last one used) put loose tasks like "Pay rent" into a fitness plan.
+  return { source: "default" };
 }

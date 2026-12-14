@@ -2778,7 +2778,7 @@ export default function PlanDetailView({
               {slots.length > 1 && (
                 <div className="mb-6">
                   <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
-                    Time blocks
+                    Times
                   </p>
                   <div className="space-y-1.5">
                     {slots.map((slot, slotIndex) => (

@@ -51,7 +51,7 @@ export interface CategorySelectorProps {
  * per category, not re-chosen on every task. Deliberately mirrors PlanSelector
  * so the two dropdowns in this sheet behave identically.
  */
-export function CategorySelector({ categories, selectedId, onSelect, onClear, onCreate, onEdit, onDelete, usage, optional = false, emptyLabel = "No category — counts as held time" }: CategorySelectorProps) {
+export function CategorySelector({ categories, selectedId, onSelect, onClear, onCreate, onEdit, onDelete, usage, optional = false, emptyLabel = "No category — counts as a plain block" }: CategorySelectorProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const selected = categories.find((c) => c.id === selectedId) ?? null;
@@ -114,7 +114,7 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
                   <IconMinus size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
                 </div>
                 <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
-                  No category — counts as held time
+                  No category — counts as a plain block
                 </p>
                 {!selected && (
                   <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-600 dark:bg-white/[0.12] dark:text-neutral-200">
