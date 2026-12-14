@@ -285,7 +285,8 @@ export function TaskSheet({
       put(d);
       resetTitle(d.title);
     } else {
-      const planId = initialPlanId ?? plans[0]?.id ?? '';
+      // Opened from a plan: that plan. Otherwise none; a task doesn't need one.
+      const planId = initialPlanId ?? '';
       const d = emptyDraft({ activeDay: dayKeyOfISO(baseDateISO), todayISO: baseDateISO, planId });
       d.taskType = initialTaskType ?? 'task';
       // Seed from the category matching the plan's icon, as the first plan does.
@@ -387,9 +388,7 @@ export function TaskSheet({
         : !validation.ok
           ? validation.missing === 'schedule'
             ? 'Pick at least one day to save.'
-            : validation.missing === 'plan'
-              ? 'Pick a plan to save.'
-              : validation.missing === 'range'
+            : validation.missing === 'range'
               ? 'The range has to end after it starts.'
               : validation.missing === 'end'
                 ? 'The repeat has to end after it starts.'
@@ -406,8 +405,7 @@ export function TaskSheet({
       return;
     }
     if (isOccurrenceScope) return;
-    if (!validation.ok && validation.missing === 'plan') openPage('plan');
-    else if (!validation.ok || timeError) openPage('schedule');
+    if (!validation.ok || timeError) openPage('schedule');
     else if (subtaskCheck.error) openPage('subtasks');
   }
 
@@ -659,8 +657,8 @@ export function TaskSheet({
   function setType(taskType: TaskTypeValue) {
     markTouched('type');
     const d = draftRef.current;
-    // A held block has no plan; becoming a task gives it the first, as a new one gets.
-    put({ ...d, taskType, planId: taskType !== 'commitment' && !d.planId ? (plans[0]?.id ?? '') : d.planId });
+    // A block has no plan, and becoming a task doesn't give it one.
+    put({ ...d, taskType, planId: taskType === 'commitment' ? '' : d.planId });
   }
 
   function commitDetails(next: TaskDraft) {

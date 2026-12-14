@@ -201,13 +201,13 @@ export default function MainPage(p: MainPageProps) {
               chips={p.rows.more}
               onClick={() => p.onOpen("more")}
             />
-            {/* Held time (commute, office hours): on the calendar, never checked off or counted. */}
+            {/* A block (commute, office hours): holds time on the calendar, never checked off or counted. */}
             <div className="flex min-h-[44px] items-center justify-between gap-3 px-1 pt-1">
               <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Just blocks time</p>
-                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Shows on the calendar, never checked off or counted.</p>
+                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Block</p>
+                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</p>
               </div>
-              <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Just blocks time" />
+              <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Block" />
             </div>
           </div>
         )}

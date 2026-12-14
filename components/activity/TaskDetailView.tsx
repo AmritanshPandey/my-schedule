@@ -190,7 +190,7 @@ export default function TaskDetailView({
 
   // Held time offers no completion actions — only rescheduling and editing.
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (tracked ? "Task" : "Time block");
+  const eyebrow = linkedPlan?.title ?? (tracked ? "Task" : "Block");
   const skipToggle = onSkip && canSkip ? (
     <Button
       variant="secondary"

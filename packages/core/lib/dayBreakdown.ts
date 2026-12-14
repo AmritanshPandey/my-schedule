@@ -183,7 +183,7 @@ export function taskIntervals(
  *
  * Commitments are categorised like anything else when the user gives them one —
  * "Commute" earns its own wedge rather than vanishing into an anonymous grey
- * blob. Only *uncategorised* commitments pool into the neutral "Held time"
+ * blob. Only *uncategorised* commitments pool into the neutral "Blocks"
  * slice, which is the fallback rather than the rule. Tasks with no category, or
  * one that has been deleted, are skipped rather than shown as an "Unknown"
  * wedge: a dangling id is a data artefact, not something the user would
@@ -279,7 +279,7 @@ export function buildDayBreakdown(
     .filter(([, minutes]) => minutes > 0)
     .map(([id, minutes]) => ({
       id,
-      label: id === HELD_TIME_ID ? "Held time" : categoriesById.get(id)?.title ?? "",
+      label: id === HELD_TIME_ID ? "Blocks" : categoriesById.get(id)?.title ?? "",
       color: id === HELD_TIME_ID ? null : categoriesById.get(id)?.color ?? null,
       minutes,
       pct: Math.round((minutes / SCHEDULE_DAY_MINUTES) * 100),

@@ -33,8 +33,8 @@ interface PlanCategoryPageProps {
  */
 export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
   const categoryOnly = draft.taskType === "commitment";
-  // A task always belongs to a plan; one that has none yet starts on the first.
-  const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : plans[0]?.id ?? "");
+  // A plan is optional: "No plan" is a real choice, and the one a deleted plan falls back to.
+  const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : "");
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   // The stored id is the type when one is picked, else the group; the page shows both.
   const resolved = categoryId ? groupOf(categories, categoryId) : null;
@@ -64,6 +64,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
             onChange={(e) => setPlanId(e.target.value)}
             className={`${FORM_CONTROL_CHROME} h-12 w-full appearance-none pl-4 pr-10 text-[16px] font-medium`}
           >
+            <option value="">No plan</option>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}

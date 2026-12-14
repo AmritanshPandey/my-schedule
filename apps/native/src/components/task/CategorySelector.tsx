@@ -29,7 +29,7 @@ export interface CategorySelectorProps {
  * (icon + colour) a task belongs to, with inline edit/delete and "New
  * category". Delete stays disabled for a category that's still in use.
  */
-export function CategorySelector({ categories, selectedId, onSelect, onClear, onCreate, onEdit, onDelete, usage, optional = false, emptyLabel = 'No category — counts as held time' }: CategorySelectorProps) {
+export function CategorySelector({ categories, selectedId, onSelect, onClear, onCreate, onEdit, onDelete, usage, optional = false, emptyLabel = 'No category — counts as a plain block' }: CategorySelectorProps) {
   const [open, setOpen] = useState(false);
   const selected = categories.find((c) => c.id === selectedId) ?? null;
   const showClear = optional && !!onClear;
@@ -78,7 +78,7 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
                 <View className="h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-dashed border-neutral-300 dark:border-white/20">
                   <Icon icon={IconMinus} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
                 </View>
-                <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">No category — counts as held time</Text>
+                <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">No category — counts as a plain block</Text>
                 {!selected && (
                   <View className="h-4 w-4 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-white/[0.12]">
                     <Icon icon={IconCheck} size={10} strokeWidth={3} className="text-neutral-600 dark:text-neutral-200" />

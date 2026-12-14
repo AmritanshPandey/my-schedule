@@ -159,10 +159,7 @@ export function applyGuess(
   }
   // A guessed category comes with its plan: never against a plan picked by hand.
   if (!touched.has("category") && (planGuessed || !guess.planId || guess.planId === d.planId)) {
-    const category =
-      guess.source === "last-plan"
-        ? ctx.categories?.find((c) => c.icon === ctx.plans?.find((p) => p.id === guess.planId)?.emoji)?.id ?? ""
-        : guess.categoryId ?? "";
+    const category = guess.categoryId ?? "";
     if (category !== d.categoryId) {
       next.categoryId = category;
       next.guessed.add("category");

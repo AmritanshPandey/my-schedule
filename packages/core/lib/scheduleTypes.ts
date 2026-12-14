@@ -162,7 +162,7 @@ export interface TaskSlot {
 
 /**
  * A task's kind. "task" (default) is executed and tracked; "commitment" is
- * held time that blocks the calendar but is never tracked ("Just blocks time"
+ * held time that blocks the calendar but is never tracked (shown as "Block"
  * in the task sheet). The old "session" kind is read as a task with steps
  * (scheduleNormalize.ts). Exported so UI state that mirrors it can't drift.
  */

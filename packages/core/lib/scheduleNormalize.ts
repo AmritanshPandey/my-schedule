@@ -175,11 +175,12 @@ export function normalizeTasks(
         title: task.title,
         startTime: task.startTime,
         endTime: task.endTime,
-        // A commitment deliberately has no plan, so an empty planId is its real
-        // value — the fallback only rescues genuinely orphaned tasks. Without
-        // this guard `"" || fallbackPlanId` silently adopted every commitment
-        // into the first plan on the next reload.
-        planId: taskType === "commitment" ? task.planId ?? "" : task.planId || fallbackPlanId,
+        // An empty planId is a real value: a block, or a task deliberately kept
+        // out of any plan. The fallback only rescues genuinely orphaned tasks
+        // (no planId field at all, from before plans existed). `"" ||
+        // fallbackPlanId` used to adopt every such task into the first plan on
+        // the next reload.
+        planId: typeof task.planId === "string" ? task.planId : fallbackPlanId,
       };
 
       for (const key of OPTIONAL_TASK_FIELDS) {

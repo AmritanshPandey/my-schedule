@@ -267,9 +267,9 @@ test("Week to Month to Day to Week saves as a plain weekly task again", () => {
   assert.deepEqual(week.repeatDays, ["tuesday"]);
 });
 
-test("a task or session needs a plan; a commitment does not", () => {
+test("a plan is optional: a task, a session and a block all save without one", () => {
   const d = { ...draftFor(noPlan, { mode: "once", slots: timed, dateISO: "2026-12-09", days: ["wednesday"] }), planId: "" };
-  assert.deepEqual(validateDraft(d), { ok: false, missing: "plan" });
-  assert.deepEqual(validateDraft({ ...d, taskType: "session" }), { ok: false, missing: "plan" });
+  assert.equal(validateDraft(d).ok, true);
+  assert.equal(validateDraft({ ...d, taskType: "session" }).ok, true);
   assert.equal(validateDraft({ ...d, taskType: "commitment" }).ok, true);
 });

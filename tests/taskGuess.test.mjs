@@ -107,20 +107,14 @@ test("a similar title lends only plan and category", () => {
   assert.equal(g.slots, undefined);
 });
 
-test("otherwise the plan you last added to, unless it's gone", () => {
+test("otherwise no plan: a task doesn't need one, even after adding to a plan", () => {
   const g = guessTaskDefaults(sched([], { preferences: { lastTaskPlanId: "p2" } }), "Call mum", TODAY);
-  assert.equal(g.source, "last-plan");
-  assert.equal(g.planId, "p2");
-  const gone = guessTaskDefaults(sched([], { preferences: { lastTaskPlanId: "deleted" } }), "Call mum", TODAY);
-  assert.equal(gone.source, "default");
-  assert.equal(gone.planId, "p1");
-});
-
-test("the default plan brings the category that matches its icon", () => {
-  const g = guessTaskDefaults(sched([]), "Call mum", TODAY);
   assert.equal(g.source, "default");
-  assert.equal(g.planId, "p1");
-  assert.equal(g.categoryId, "c-run");
+  assert.equal(g.planId, undefined);
+  assert.equal(g.categoryId, undefined);
+  const none = guessTaskDefaults(sched([]), "Call mum", TODAY);
+  assert.equal(none.source, "default");
+  assert.equal(none.planId, undefined);
 });
 
 test("the last plan added to survives loading; junk doesn't", () => {
