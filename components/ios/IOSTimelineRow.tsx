@@ -116,7 +116,9 @@ export default function IOSTimelineRow({
   const dotColor = category ? categoryHex(category.color) : null;
   const visibleLabel = !tracked ? category?.title ?? "" : "";
   const srLabel = linkedPlan?.title || (tracked ? category?.title : "") || "";
-  const hasMeta = !!(dotColor || duration || visibleLabel || routineTitle);
+  // A one-task routine shares its task's name; saying it twice adds nothing.
+  const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : "";
+  const hasMeta = !!(dotColor || duration || visibleLabel || routineLabel);
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a
@@ -304,8 +306,8 @@ export default function IOSTimelineRow({
             {hasMeta && (
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                 {dotColor && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />}
-                {routineTitle && <span className="truncate">{routineTitle}</span>}
-                {routineTitle && (visibleLabel || duration) && <span aria-hidden="true">·</span>}
+                {routineLabel && <span className="truncate">{routineLabel}</span>}
+                {routineLabel && (visibleLabel || duration) && <span aria-hidden="true">·</span>}
                 {visibleLabel && <span className="truncate">{visibleLabel}</span>}
                 {visibleLabel && duration && <span aria-hidden="true">·</span>}
                 {duration && <span>{duration}</span>}

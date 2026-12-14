@@ -127,7 +127,7 @@ function HalfRow({ half, readOnly, editMode, onEdit }: { half: IOSMergedTimeline
   const slot = singleSlot ? slots[slotIndex!] : slots[0];
   const duration = singleSlot ? formatSlotsDuration([slots[slotIndex!]]) : formatSlotsDuration(slots);
   const timeLabel = formatDisplayTime(slot?.startTime ?? '');
-  const label = routineTitle || linkedPlan?.title || category?.title || '';
+  const label = (routineTitle !== task.title ? routineTitle : '') || linkedPlan?.title || category?.title || '';
   const subtitle = [timeLabel, label, duration].filter(Boolean).join(' · ');
 
   return (

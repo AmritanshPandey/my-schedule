@@ -23,6 +23,7 @@ export interface AllDayItem {
 /** One routine's any-time items, or the loose ones (`routineId: null`). */
 export interface AllDayGroup {
   routineId: string | null;
+  /** The routine's name; null for everything else. */
   title: string | null;
   items: AllDayItem[];
 }
@@ -67,7 +68,8 @@ export function splitAllDay(
 /**
  * The strip's sections: each live routine's items under its name, in the
  * routines' own order, then everything else. A routine that is archived or
- * gone reads as loose, so its task never vanishes from the day.
+ * gone reads as loose, so its task never vanishes from the day, and so does
+ * a one-task routine named like its task (its heading would only repeat it).
  */
 export function groupAllDay(items: readonly AllDayItem[], routines: readonly Routine[]): AllDayGroup[] {
   const live = routines
@@ -88,11 +90,17 @@ export function groupAllDay(items: readonly AllDayItem[], routines: readonly Rou
     }
   }
   const groups: AllDayGroup[] = [];
+  const solo: AllDayItem[] = [];
   for (const r of live) {
     const list = byRoutine.get(r.id);
-    if (list) groups.push({ routineId: r.id, title: r.title, items: list });
+    if (!list) continue;
+    // A one-task routine shares its task's name: a heading would only repeat
+    // the chip, so it sits with the loose items instead.
+    if (list.length === 1 && list[0].task.title === r.title) solo.push(list[0]);
+    else groups.push({ routineId: r.id, title: r.title, items: list });
   }
-  if (loose.length > 0) groups.push({ routineId: null, title: null, items: loose });
+  const rest = [...solo, ...loose];
+  if (rest.length > 0) groups.push({ routineId: null, title: null, items: rest });
   return groups;
 }
 

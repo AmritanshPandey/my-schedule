@@ -2135,7 +2135,7 @@ export default function IOSScheduleApp() {
         </IOSMotionBoundary>
       )}
 
-      {(taskSheetOpen || addingPlan || editingPlanId || entryTracker || goalsSheetOpen || adaptingMilestoneId) && (
+      {(taskSheetOpen || addingPlan || editingPlanId || entryTracker || logTask || goalsSheetOpen || adaptingMilestoneId) && (
         <IOSMotionBoundary>
           <TaskSheet
             mode={taskSheetMode}

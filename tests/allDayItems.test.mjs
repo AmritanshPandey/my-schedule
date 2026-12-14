@@ -107,3 +107,19 @@ test("formatAmountProgress", () => {
   assert.equal(formatAmountProgress({ logged: 12, target: null, unit: "pages" }), "12 pages");
   assert.equal(formatAmountProgress({ logged: 3, target: 5, unit: "" }), "3/5");
 });
+
+test("groupAllDay files a one-task routine named like its task with the loose items", () => {
+  const items = [
+    { task: task({ id: "w", title: "Hydrate", routineId: "r-water" }), category: null, state: "pending" },
+    { task: task({ id: "s", title: "Stretch", routineId: "r-am" }), category: null, state: "pending" },
+    { task: task({ id: "j", title: "Journal", routineId: "r-am" }), category: null, state: "pending" },
+  ];
+  const groups = groupAllDay(items, [
+    { id: "r-water", title: "Hydrate", sortOrder: 0 },
+    { id: "r-am", title: "Morning routine", sortOrder: 1 },
+  ]);
+  assert.deepEqual(groups.map((g) => [g.routineId, g.title, g.items.map((i) => i.task.id)]), [
+    ["r-am", "Morning routine", ["s", "j"]],
+    [null, null, ["w"]],
+  ]);
+});

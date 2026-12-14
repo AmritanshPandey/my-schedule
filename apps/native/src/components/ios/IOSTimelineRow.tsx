@@ -111,7 +111,9 @@ function IOSTimelineRow({
   const dotColor = category ? categoryHex(category.color) : null;
   const visibleLabel = !tracked ? category?.title ?? '' : '';
   const srLabel = linkedPlan?.title || (tracked ? category?.title : '') || '';
-  const metaText = [routineTitle, visibleLabel, duration].filter(Boolean).join(' · ');
+  // A one-task routine shares its task's name; saying it twice adds nothing.
+  const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : '';
+  const metaText = [routineLabel, visibleLabel, duration].filter(Boolean).join(' · ');
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a
