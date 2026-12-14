@@ -446,7 +446,7 @@ const mdComponents = {
 const STARTER_PROMPTS: Record<"plans" | "routine", { label: string; action?: string; needsPlan?: boolean }[]> = {
   plans: [
     { label: "Create a 30-day fitness plan", action: "create_plan" },
-    { label: "Add a commitment for an appointment", action: "add_task" },
+    { label: "Add a block for an appointment", action: "add_task" },
     { label: "Add a tracker to an existing plan", action: "add_tracker" },
     { label: "Suggest milestones for an existing plan", action: "suggest_milestones", needsPlan: true },
   ],

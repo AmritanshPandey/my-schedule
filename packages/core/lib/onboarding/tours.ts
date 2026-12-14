@@ -28,7 +28,7 @@ export const TOUR_STEPS: Record<TourId, CoachMarkStep[]> = {
     {
       target: "today-timeline",
       title: "Your day, block by block",
-      body: "Every task and commitment for today lands here in order. Tap a block to see the details or mark it done.",
+      body: "Every task and block for today lands here in order. Tap one to see the details or mark it done.",
     },
     {
       target: "new-item-button",
