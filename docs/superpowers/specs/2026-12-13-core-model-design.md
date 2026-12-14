@@ -145,3 +145,35 @@ UI:
 - Native and web `useScheduleDB` go read-only: no local writes, edits/undo/restore/clear refused, and an "Update PlanR to keep going" banner.
 - An untouched copy of an older local record is kept once per starting version (`<record>:premigrate:v<n>`) before migration.
 - Limit: only builds that include Phase 0 are protected, so Phase 0 must be on every device and the web deploy before Phase 2 bumps `MODEL_VERSION`.
+
+## Phase 2 as built (decisions made while building)
+
+Findings that changed the Phase 2 plan:
+
+- **Ongoing plans move to Phase 3, not Phase 2.** The seeded Diet and Workout plans carry trackers, metric targets and milestones. None of those has an owner until Phase 3 gives goals the target and the tracker. Converting the plans now would leave that data with no home, so the plan-to-routine conversion runs in Phase 3, alongside the tracker move.
+- **History length doesn't change.** `migrate()` already keeps only 90 days of routine completions, which matches the 90 days of task history the cloud copy keeps. Moving routine history onto tasks loses nothing.
+- **"times" routines are already gone.** `retireTimesRituals` turned them into checkbox routines earlier, so there is no slot mapping to build.
+
+Data:
+
+- `Routine { id, title, icon?, color?, description?, goalId?, sortOrder?, archived? }` in `schedule.routines`. The id is `rt_<ritualId>` for migrated routines, so it never collides with a task id in sync keys.
+- `Task.routineId?`.
+- `Task.amount? { target?, unit?, quickAmounts? }` for counted tasks: water in ml, reading in pages, meditation in minutes.
+- `TaskCompletionEvent` gains `completionType: "log"`, and three optional fields: `value` (the amount logged), `followed` (1–100, on a `task` event), and `note`.
+
+How "done" is decided: a `task` event on a date means done that day, with no exceptions. Logging an amount, or ticking checklist items, adds an `auto: true` task event once the target is reached or every item is ticked. Undoing below the target removes that auto event. So every existing task reader (Today count, Overview, analytics, streaks) sees routine tasks correctly without new code paths. An explicit "Mark done" writes a non-auto task event, as a routine's "day done" mark does today.
+
+Migration (runs in `migrate()` when the stored `modelVersion` is below 2; `MODEL_VERSION` becomes 2):
+
+- Each ritual becomes one routine (title, icon, color, description, sortOrder) and one task that keeps **the ritual's own id**. Milestone `linkedRituals`, reminder ids and dismissed attention keys therefore still point at the right thing; `linkedRituals` ids move into `linkedActivities`.
+- `anyTime` becomes `allDay: true`. Otherwise `time` becomes `startTime`, and `endTime` is `time + duration` (30 minutes if unset).
+- `repeatDays` becomes the weekday buckets the task is copied into (empty means all seven days). Interval recurrence becomes `recurrence: { type: "daily", interval: N, anchorISO }`, with a copy in all seven buckets.
+- quantity, duration and count become `amount` (target, unit and quickAmounts carried over). Checklist steps become `subtasks` in checklist mode, keeping their ids. Checkbox routines' descriptive steps also become checklist subtasks: one tap on the task ticks them all, which is what it did before.
+- Completion rows become events on the copy whose weekday matches the row's date:
+  - a sentinel row becomes a `task` event, carrying `followed`, plus `subtask` events for every item;
+  - a value row becomes a `log` event with `value`;
+  - a step row becomes a `subtask` event.
+  
+  A day whose logs reach the target, or whose items are all ticked, also gets an `auto` task event. Event ids derive from the row (its id, or ritual + date + index), so the migration is idempotent and merges cleanly.
+- Today's copy gets its live `completed`, `completedSubtaskIds` and `completedAt` set from today's events.
+- `rituals` and `ritualCompletions` are left in the stored data untouched, and are read by nothing after migration. Phase 4 deletes them.

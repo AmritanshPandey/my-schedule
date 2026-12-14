@@ -93,12 +93,21 @@ export interface TaskCompletionEvent {
   id: string;
   taskId: string;
   completedAt: string; // ISO 8601 timestamp (for "missed", the timestamp it was marked)
-  completionType: "task" | "subtask" | "missed" | "slot";
+  completionType: "task" | "subtask" | "missed" | "slot" | "log";
   subtaskId?: string;  // present for subtask-level events (completed or missed)
   slotIndex?: number;  // present for slot-level events — index into getSlots(task)
   /** This completion's amount has been logged to its Finance tracker
    *  (lib/taskFields.ts) — so an entry deleted by hand isn't logged again. */
   amountLogged?: boolean;
+  /** "log" events only: the amount logged (ml, pages, minutes) toward `Task.amount.target`. */
+  value?: number;
+  /**
+   * "task" events only: how closely it was followed that day, 1–100, set when
+   * marking it done ("Protein: 75%"). Absent reads as 100. Never decides
+   * whether the day counts as done: the task event itself does that.
+   */
+  followed?: number;
+  note?: string;
   /**
    * On a "missed" event: what had been ticked when the day closed, so a partly
    * done checklist keeps its real share even if the list changes later
@@ -167,6 +176,35 @@ export interface TaskSlot {
  * (scheduleNormalize.ts). Exported so UI state that mirrors it can't drift.
  */
 export type TaskTypeValue = "task" | "commitment";
+
+/**
+ * A counted task: water in ml, reading in pages, meditation in minutes. Each
+ * "log" completion event adds its `value`; the day is done once the logs reach
+ * `target` (any log counts when there's no target).
+ */
+export interface TaskAmount {
+  target?: number;
+  unit?: string;
+  /** Quick-log presets (Water: [250, 500, 750]); absent = guessed from the unit, see lib/quickAmounts.ts. */
+  quickAmounts?: number[];
+}
+
+/**
+ * A named bundle of repeating tasks with no end date ("Morning routine":
+ * water, stretch, journal). Stands alone or serves a goal; never inside a
+ * plan. The routine holds no schedule or completion of its own: its tasks do,
+ * each via `Task.routineId`.
+ */
+export interface Routine {
+  id: string;
+  title: string;
+  icon?: string;
+  color?: RitualColor;
+  description?: string;
+  goalId?: string;
+  sortOrder?: number;
+  archived?: boolean;
+}
 
 export interface Task {
   id: string;
@@ -265,6 +303,10 @@ export interface Task {
    * fields are stored.
    */
   details?: TaskDetails;
+  /** The routine this task belongs to (`schedule.routines`). Absent = not part of a routine. */
+  routineId?: string;
+  /** Set on a counted task; see TaskAmount. */
+  amount?: TaskAmount;
 }
 
 /** Category-specific task field values — text or numbers, keyed by field. */
@@ -883,6 +925,14 @@ export interface Schedule {
   progressTrackers: ProgressTracker[];
   metricEntries: MetricEntry[];
   milestones: Milestone[];
+  /** Named bundles of repeating tasks; see Routine. */
+  routines: Routine[];
+  /**
+   * The pre-model-v2 routine store. Migration turns each ritual into a
+   * Routine plus a Task (keeping the ritual's id) and leaves these untouched,
+   * read by nothing, for one release so a backup can still be restored.
+   * Deleted in Phase 4.
+   */
   rituals: Ritual[];
   ritualCompletions: RitualCompletion[];
   notes: Note[];

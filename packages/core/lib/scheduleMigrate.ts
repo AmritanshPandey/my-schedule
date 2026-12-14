@@ -29,6 +29,7 @@ import type {
   PlanCoachMessage,
   ProgressTracker,
   Ritual,
+  Routine,
   RitualCompletion,
   Schedule,
   ScheduleEvent,
@@ -51,7 +52,10 @@ import { CategoryRegistry } from "./taskCategories";
 import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
 import { retireTimesRituals } from "./ritualMigrations";
-import { MODEL_VERSION } from "./modelVersion";
+import { MODEL_VERSION, modelVersionOf } from "./modelVersion";
+import { migrateRitualsToRoutines } from "./routineMigration";
+import { resolveWakingWindow } from "./timeline/sleepWindow";
+import { inputToDisplayTime, minutesToInputTime } from "./timeUtils";
 
 /** Where `safeMigrate` reports a rejected or corrupt payload. */
 export type MigrateErrorLogger = (source: string, error: unknown) => void;
@@ -569,6 +573,32 @@ function normalizeCategories(value: unknown): TaskCategory[] {
   }));
 }
 
+const ROUTINE_COLORS = new Set(["rose", "sky", "violet", "amber", "emerald", "fuchsia", "orange", "cyan", "indigo", "teal"]);
+
+/** Keep every well-formed routine; drop anything without an id or title. */
+export function normalizeRoutines(raw: unknown): Routine[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Routine[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.id !== "string" || !r.id || typeof r.title !== "string" || seen.has(r.id)) continue;
+    seen.add(r.id);
+    out.push({
+      id: r.id,
+      title: r.title,
+      ...(typeof r.icon === "string" && r.icon ? { icon: r.icon } : {}),
+      ...(typeof r.color === "string" && ROUTINE_COLORS.has(r.color) ? { color: r.color as Routine["color"] } : {}),
+      ...(typeof r.description === "string" && r.description ? { description: r.description } : {}),
+      ...(typeof r.goalId === "string" && r.goalId ? { goalId: r.goalId } : {}),
+      ...(typeof r.sortOrder === "number" && Number.isFinite(r.sortOrder) ? { sortOrder: r.sortOrder } : {}),
+      ...(r.archived === true ? { archived: true } : {}),
+    });
+  }
+  return out;
+}
+
 /** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */
 export function migrate(raw: unknown): Schedule {
   const empty = emptySchedule();
@@ -633,15 +663,37 @@ export function migrate(raw: unknown): Schedule {
       DAYS.map((day) => [day, normalizeTasks((r.activities as Record<string, unknown>)[day], fallbackPlanId, undefined, undefined, categories)])
     ) as DayActivities;
 
+    // Model v2: routines become bundles of tasks. Only data written before v2
+    // is converted; once a schedule is v2 its routines live on as tasks, and
+    // a routine deleted there must not come back from the old `rituals` list.
+    let routines = normalizeRoutines(r.routines);
+    let activities = applyPlanStartDates(migratedActivities, plans);
+    let milestonesOut = normalizedMilestones;
+    if (modelVersionOf(raw) < 2 && rituals.length > 0) {
+      const waking = resolveWakingWindow(preferences?.dayStartTime, preferences?.sleepHours);
+      const converted = migrateRitualsToRoutines(
+        { rituals, ritualCompletions, routines, activities, milestones: milestonesOut },
+        localISODate(new Date()),
+        {
+          startTime: inputToDisplayTime(minutesToInputTime(waking.startMinutes)),
+          endTime: inputToDisplayTime(minutesToInputTime(waking.endMinutes)),
+        },
+      );
+      routines = converted.routines;
+      activities = converted.activities;
+      milestonesOut = converted.milestones;
+    }
+
     return {
       goals: normalizeGoals(r.goals),
       goalConnections: normalizeGoalConnections(r.goalConnections, normalizeGoals(r.goals)),
       plans,
       categories: categories.all(),
-      activities: applyPlanStartDates(migratedActivities, plans),
+      activities,
       progressTrackers,
       metricEntries,
-      milestones: normalizedMilestones,
+      milestones: milestonesOut,
+      routines,
       rituals,
       ritualCompletions,
       notes,
@@ -682,6 +734,7 @@ export function migrate(raw: unknown): Schedule {
       progressTrackers,
       metricEntries,
       milestones: [],
+      routines: [],
       rituals: [],
       ritualCompletions: [],
       notes: normalizeNotes(r.notes),
@@ -730,6 +783,7 @@ export function migrate(raw: unknown): Schedule {
     progressTrackers,
     metricEntries,
     milestones: [],
+    routines: [],
     rituals: [],
     ritualCompletions: [],
     notes: normalizeNotes(r.notes),
@@ -865,6 +919,7 @@ export function emptySchedule(): Schedule {
     progressTrackers: [],
     metricEntries: [],
     milestones: [],
+    routines: [],
     rituals: [],
     ritualCompletions: [],
     notes: [],

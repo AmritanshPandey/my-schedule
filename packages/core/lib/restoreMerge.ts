@@ -78,6 +78,7 @@ export function restoreMissing(current: Schedule, backup: Schedule): Schedule {
     progressTrackers: addMissing(current.progressTrackers, backup.progressTrackers, byId),
     metricEntries: addMissing(current.metricEntries, backup.metricEntries, byId),
     milestones: addMissing(current.milestones, backup.milestones, byId),
+    routines: addMissing(current.routines ?? [], backup.routines ?? [], byId),
     rituals: addMissing(current.rituals, backup.rituals, byId),
     ritualCompletions: addMissing(current.ritualCompletions, backup.ritualCompletions, ritualCompletionKey),
     notes: addMissing(current.notes, backup.notes, byId),

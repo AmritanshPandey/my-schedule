@@ -205,9 +205,12 @@ test("every id reference resolves", () => {
     if (task.categoryId) {
       assert.ok(categoryIds.has(task.categoryId), `${task.id} → unknown category ${task.categoryId}`);
     }
-    // A commitment deliberately has no plan; everything tracked must have one.
-    if (isTrackedTask(task)) {
+    // A plan is optional ("" = loose task), but one that's named must exist.
+    if (task.planId) {
       assert.ok(planIds.has(task.planId), `${task.id} → unknown plan ${task.planId}`);
+    }
+    if (task.routineId) {
+      assert.ok(s.routines.some((r) => r.id === task.routineId), `${task.id} → unknown routine ${task.routineId}`);
     }
   }
   // A milestone whose planId matches no plan is dropped by normalizeMilestoneTimelines.
