@@ -163,6 +163,8 @@ export default function TaskDetailView({
     else onToggleComplete(task.id, allIds);
   };
   const done = state === 'completed';
+  /** On a split task, Done finishes the next block, and says which. */
+  const doneLabel = phases.isMultiPhase && !phases.allDone ? `Done · block ${phases.nextIndex + 1}` : 'Done';
   const duration = task && !task.allDay ? formatDuration(task.startTime, task.endTime) : '';
   const barPct = done && items.length === 0 ? 100 : pct;
 
@@ -247,7 +249,33 @@ export default function TaskDetailView({
         </View>
       )}
 
-      {items.length > 0 && (
+      {phases.isMultiPhase ? (
+        // A split task is finished by its blocks, so the bar is the blocks:
+        // one segment each, the tick only once every block is done.
+        <View
+          accessible
+          accessibilityLabel={`${phases.done} of ${phases.total} blocks done`}
+          className="flex-row items-center gap-3"
+        >
+          <View className="min-w-0 flex-1 flex-row gap-1.5">
+            {slots.map((slot, i) => (
+              <View
+                key={`seg-${slot.startTime}-${i}`}
+                className={`h-[10px] flex-1 rounded-full ${resolveSlotState(task, i) === 'completed' ? 'bg-green-600' : 'bg-neutral-200 dark:bg-white/10'}`}
+              />
+            ))}
+          </View>
+          {phases.allDone ? (
+            <View className="w-10 shrink-0 items-end">
+              <Icon icon={IconCircleCheckFilled} size={24} className="text-green-600 dark:text-green-500" />
+            </View>
+          ) : (
+            <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+              {phases.done}/{phases.total}
+            </Text>
+          )}
+        </View>
+      ) : items.length > 0 ? (
         <View className="flex-row items-center gap-3">
           <View className="min-w-0 flex-1">
             <ProgressBar pct={barPct} height={10} fillClassName="bg-green-600" />
@@ -261,8 +289,9 @@ export default function TaskDetailView({
             <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</Text>
           )}
         </View>
-      )}
+      ) : null}
 
+      {!phases.isMultiPhase && (
       <View className="flex-row items-center gap-3">
         {task.allDay ? (
           <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</Text>
@@ -272,11 +301,6 @@ export default function TaskDetailView({
             {task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
           </Text>
         ) : null}
-        {phases.isMultiPhase && (
-          <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">
-            {phases.done}/{phases.total} blocks done
-          </Text>
-        )}
         {duration ? (
           <Pill variant="neutral" size="md">
             {duration}
@@ -291,9 +315,16 @@ export default function TaskDetailView({
           </View>
         )}
       </View>
+      )}
 
       {phases.isMultiPhase && (
         <View className="mt-1 gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">Today's blocks</Text>
+            <Text className="text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+              {phases.done} of {phases.total} done
+            </Text>
+          </View>
           {slots.map((slot, i) => {
             const slotDone = resolveSlotState(task, i) === 'completed';
             return (
@@ -317,7 +348,11 @@ export default function TaskDetailView({
                 >
                   {formatDisplayTime(slot.startTime)} – {formatDisplayTime(slot.endTime)}
                 </Text>
-                <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Block {i + 1}</Text>
+                {!slotDone && i === phases.nextIndex ? (
+                  <Text className="text-[13px] font-bold text-[#008236] dark:text-[#2FD46E]">Next</Text>
+                ) : (
+                  <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Block {i + 1}</Text>
+                )}
               </Pressable>
             );
           })}
@@ -423,7 +458,17 @@ export default function TaskDetailView({
             ) : null;
           })
         : null}
-      {items.length > 0 && fieldTemplate && fieldTemplate.listLabel !== 'Checklist' && (
+      {items.length > 0 && phases.isMultiPhase ? (
+        <View className="-mb-1 flex-row items-center justify-between">
+          <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+            {fieldTemplate && fieldTemplate.listLabel !== 'Checklist' ? fieldTemplate.listLabel : steps ? 'Steps' : 'Checklist'}
+          </Text>
+          <Text className="text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+            {completedCount} of {totalCount} done
+          </Text>
+        </View>
+      ) : null}
+      {items.length > 0 && !phases.isMultiPhase && fieldTemplate && fieldTemplate.listLabel !== 'Checklist' && (
         <Text className="-mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">{fieldTemplate.listLabel}</Text>
       )}
       {items.length > 0 && (
@@ -508,7 +553,7 @@ export default function TaskDetailView({
           }}
           icon={<Icon icon={done ? IconArrowBackUp : IconCheck} size={18} strokeWidth={2.6} className={done ? BUTTON_TEXT.secondary : BUTTON_TEXT.cta} />}
         >
-          {done ? 'Undo done' : 'Done'}
+          {done ? 'Undo done' : doneLabel}
         </Button>
       ) : (
         <View className="flex-1" />
@@ -570,7 +615,7 @@ export default function TaskDetailView({
               }}
               icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}
             >
-              Done
+              {doneLabel}
             </Button>
           </View>
         )
