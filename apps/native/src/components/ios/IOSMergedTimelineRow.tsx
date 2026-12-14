@@ -132,7 +132,7 @@ function HalfRow({ half, readOnly, editMode, onEdit }: { half: IOSMergedTimeline
     <View className="flex-row items-center justify-between gap-3 px-4 py-2.5">
       <View className="min-w-0 flex-1">
         <Text
-          className={`truncate text-[15px] font-bold leading-tight ${
+          className={`line-clamp-2 text-[15px] font-bold leading-tight ${
             missed ? 'text-neutral-500 line-through dark:text-neutral-500' : 'text-neutral-900 dark:text-white'
           }`}
         >

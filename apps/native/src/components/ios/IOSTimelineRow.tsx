@@ -295,7 +295,7 @@ function IOSTimelineRow({
             }}
           >
             <Text
-              className={`truncate text-[16px] font-bold leading-tight ${
+              className={`line-clamp-2 text-[16px] font-bold leading-tight ${
                 !tracked || done
                   ? 'text-neutral-500 dark:text-neutral-400'
                   : missed

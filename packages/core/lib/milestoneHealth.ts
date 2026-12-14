@@ -636,6 +636,13 @@ export function calculateMilestoneHealth(input: {
   // not evidence of falling behind, so it can't read as at_risk/delayed.
   if (stillEarly && input.hasLoggedActivity === false) return "getting_started";
 
+  // Target reached: the work is done and only closing the milestone is left,
+  // so it can't read as behind (a red "Delayed" next to a full bar), whatever
+  // the day-by-day consistency or the date.
+  // This is the bar's own number: a tracker that hit its figure while linked
+  // tasks are still open is not the milestone done.
+  if ((overallProgress ?? 0) >= 100) return "on_track";
+
   // Target date passed and not completed: never reads on_track/ahead past the deadline.
   if (todayStr > milestone.plannedEndDate) return "delayed";
 
