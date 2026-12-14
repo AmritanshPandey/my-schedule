@@ -32,6 +32,7 @@ import { DockButton, DockCapsule, GlassDock } from '../ui/GlassDock';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import SetTable from '../activity/SetTable';
+import FocusRing from './FocusRing';
 import ProgressionCard from '../activity/ProgressionCard';
 import type { ProgressionSuggestion } from '@planr/core/lib/subtaskProgression';
 
@@ -159,6 +160,11 @@ export default function FocusMode({
     onFinish({ doneStepIds: settled.doneStepIds, recap: focusRecap({ state: settled, now: Date.now(), taskId: task.id, items, setLogs }) });
   }
 
+  function togglePause() {
+    haptic('light');
+    dispatch({ type: running ? 'pause' : 'resume', now: Date.now() });
+  }
+
   function primary() {
     haptic('medium');
     if (everyDone) return finish();
@@ -167,8 +173,6 @@ export default function FocusMode({
   }
 
   const targetLine = item ? [targetMin != null ? formatMinutes(targetMin) : '', formatStrengthTargets(values, { rounds })].filter(Boolean).join(' · ') : '';
-  const label = 'text-[12px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400';
-  const clock = 'text-[56px] font-extrabold leading-none text-neutral-950 dark:text-white';
 
   return (
     <View className="absolute inset-0 z-50 bg-white dark:bg-neutral-950" style={{ paddingTop: insets.top }} accessibilityViewIsModal>
@@ -228,8 +232,8 @@ export default function FocusMode({
       )}
 
       <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: dockHeight + 16 }}>
-        <View>
-          <Text className={`text-[26px] font-extrabold leading-tight ${stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}>
+        <View className={workout ? '' : 'items-center'}>
+          <Text className={`text-[26px] font-extrabold leading-tight ${workout ? '' : 'text-center'} ${stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}>
             {item?.task ?? task.title}
           </Text>
           {targetLine ? (
@@ -268,12 +272,31 @@ export default function FocusMode({
         ) : null}
 
         {!workout && (
-        <View className="items-center rounded-2xl bg-neutral-100/70 px-5 py-5 dark:bg-white/[0.04]" accessibilityLiveRegion="polite">
-          {resting ? (
-            <>
-              <Text className={label}>Rest</Text>
-              <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(restLeft * 1000)}</Text>
-              <View className="mt-3 flex-row gap-2">
+          <View>
+            {resting ? (
+              <FocusRing
+                tone="rest"
+                running={running}
+                progress={restLeft / Math.max(restTotal, restLeft, 1)}
+                label="Rest"
+                time={formatClock(restLeft * 1000)}
+                sub="Breathe, then go again"
+              />
+            ) : (
+              <FocusRing
+                tone="focus"
+                running={running}
+                // A planned length fills the ring once; an open-ended clock laps it each minute.
+                progress={countdown && targetMin ? 1 - countdown.leftMs / (targetMin * 60_000) : (stepMs % 60_000) / 60_000}
+                label={countdown ? (countdown.done ? "Time's up" : running ? 'Left' : 'Paused') : running ? 'Elapsed' : 'Paused'}
+                time={formatClock(countdown ? countdown.leftMs : stepMs)}
+                sub={countdown ? `${formatClock(stepMs)} of ${formatClock((targetMin ?? 0) * 60_000)}` : running ? 'Tap to pause' : 'Tap to resume'}
+                onToggle={togglePause}
+                toggleLabel={running ? 'Pause' : 'Resume'}
+              />
+            )}
+            {resting ? (
+              <View className="mt-2 flex-row justify-center gap-2">
                 <Button variant="secondary" size="md" accessibilityLabel="15 seconds less rest" onPress={() => adjustRest(-15)}>
                   −15s
                 </Button>
@@ -284,22 +307,8 @@ export default function FocusMode({
                   +15s
                 </Button>
               </View>
-            </>
-          ) : countdown ? (
-            <>
-              <Text className={label}>{countdown.done ? "Time's up" : running ? 'Left' : 'Paused'}</Text>
-              <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(countdown.leftMs)}</Text>
-              <Text className="mt-2 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
-                {formatClock(stepMs)} elapsed
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text className={label}>{running ? 'Elapsed' : 'Paused'}</Text>
-              <Text className={clock} style={{ fontVariant: ['tabular-nums'] }}>{formatClock(stepMs)}</Text>
-            </>
-          )}
-        </View>
+            ) : null}
+          </View>
         )}
 
         {(strength || rounds) && item ? (
@@ -317,7 +326,7 @@ export default function FocusMode({
         ) : null}
 
         {upNext && !everyDone ? (
-          <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <Text className={`text-[14px] font-semibold text-neutral-500 dark:text-neutral-400 ${workout ? '' : 'text-center'}`}>
             Up next: <Text className="text-neutral-800 dark:text-neutral-200">{upNext}</Text>
           </Text>
         ) : null}
@@ -362,7 +371,7 @@ export default function FocusMode({
                   <Icon icon={IconChevronLeft} size={22} strokeWidth={2} className="text-neutral-900 dark:text-white" />
                 </DockButton>
               )}
-              <DockButton label={running ? 'Pause' : 'Resume'} onPress={() => { haptic('light'); dispatch({ type: running ? 'pause' : 'resume', now: Date.now() }); }}>
+              <DockButton label={running ? 'Pause' : 'Resume'} onPress={togglePause}>
                 <Icon icon={running ? IconPlayerPauseFilled : IconPlayerPlayFilled} size={20} className="text-neutral-900 dark:text-white" />
               </DockButton>
               {total > 1 && (
