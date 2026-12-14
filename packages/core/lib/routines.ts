@@ -139,6 +139,23 @@ export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEv
   return rows;
 }
 
+const viewCache = new WeakMap<object, { routines: unknown; view: ReturnType<typeof routineView> }>();
+
+/**
+ * `routineView`, computed once per `activities`/`routines` pair. Schedule
+ * updates replace those objects rather than mutating them, so a new pair
+ * means new data. Every reader that used to take `schedule.rituals` and
+ * `schedule.ritualCompletions` takes these instead.
+ */
+export function routinesOf(schedule: Pick<Schedule, "activities" | "routines">): ReturnType<typeof routineView> {
+  const key = schedule.activities as unknown as object;
+  const hit = key ? viewCache.get(key) : undefined;
+  if (hit && hit.routines === schedule.routines) return hit.view;
+  const view = routineView(schedule);
+  if (key) viewCache.set(key, { routines: schedule.routines, view });
+  return view;
+}
+
 /**
  * Every routine task, shaped for the routine screens: one Ritual per task and
  * the completion rows behind it. Archived routines are left out.

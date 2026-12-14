@@ -75,7 +75,7 @@ function recurrenceOf(ritual: Ritual): TaskRecurrence | undefined {
 
 function timesOf(ritual: Ritual, wakingWindow: { startTime: string; endTime: string }) {
   if (ritual.anyTime) return { startTime: wakingWindow.startTime, endTime: wakingWindow.endTime, allDay: true as const };
-  const start = parseTimeToMinutes(ritual.time);
+  const start = typeof ritual.time === "string" ? parseTimeToMinutes(ritual.time) : null;
   if (start === null) return { startTime: wakingWindow.startTime, endTime: wakingWindow.endTime, allDay: true as const };
   const minutes = typeof ritual.duration === "number" && ritual.duration > 0 ? ritual.duration : DEFAULT_MINUTES;
   return {
@@ -289,4 +289,20 @@ export function migrateRitualsToRoutines(
   });
 
   return { routines, activities, milestones };
+}
+
+/**
+ * A whole schedule's rituals converted, for callers holding an old-shape
+ * schedule in memory (tests, fixtures, the demo). Real data goes through
+ * `migrate()`, which calls `migrateRitualsToRoutines` itself.
+ */
+export function withRoutinesConverted<S extends RoutineMigrationInput>(schedule: S, todayISO?: string): S {
+  const now = new Date();
+  const today = todayISO ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const out = migrateRitualsToRoutines(
+    { ...schedule, routines: schedule.routines ?? [] },
+    today,
+    { startTime: "06:00 AM", endTime: "10:00 PM" },
+  );
+  return { ...schedule, ...out };
 }

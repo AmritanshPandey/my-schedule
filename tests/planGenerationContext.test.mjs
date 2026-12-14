@@ -37,6 +37,7 @@ registerHooks({
 });
 
 const { buildTaskGenerationContext } = await import("@/lib/ai/context/planGenerationContext.ts");
+const { withRoutinesConverted } = await import("@/lib/routineMigration.ts");
 
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -127,10 +128,10 @@ test("an empty day produces empty context rather than dangling headings", () => 
   assert.equal(buildTaskGenerationContext(schedule(), "friday"), "");
 });
 
-test("today's rituals are included", () => {
+test("today's routine tasks are included with the rest of the day", () => {
   const ctx = buildTaskGenerationContext(
-    schedule({ rituals: [{ id: "r1", title: "Meditate", time: "07:00" }] }),
+    withRoutinesConverted(schedule({ rituals: [{ id: "r1", title: "Meditate", time: "07:00" }] })),
     "saturday",
   );
-  assert.match(ctx, /Today's rituals:[^]*Meditate at 07:00/);
+  assert.match(ctx, /Today's schedule:[^]*Meditate \(07:00 AM–07:30 AM\)/);
 });

@@ -26,6 +26,7 @@ import { calculateMilestoneState } from "./milestoneHealth";
 import { computeSlotReliability, suggestBetterBand, type BandReading } from "./slotReliability";
 import { isTaskScheduledOn } from "./taskOccurrence";
 import { isTrackedTask } from "./taskCompletion";
+import { routinesOf } from "./routines";
 import { getSlots } from "./taskMutations";
 import { milestoneOverdueKey, milestoneRiskKey, ritualAttentionKey, slotRiskKey } from "./attentionDismissal";
 
@@ -129,7 +130,8 @@ export function selectNeedsAttention(
   // ── Rituals whose run ends tonight unless acted on ───────────────────────
   const yesterdayISO = shiftISO(todayISO, -1);
   const trackingStart = trackingScope(schedule.preferences);
-  const atRiskRituals: AtRiskRitual[] = (schedule.rituals ?? [])
+  const routineData = routinesOf(schedule);
+  const atRiskRituals: AtRiskRitual[] = routineData.rituals
     .filter((r) => {
       const dueToday = ritualScheduledOnDate(r, todayISO, trackingStart);
       if (!dueToday || completedRitualIds.has(r.id)) return false;
@@ -139,7 +141,7 @@ export function selectNeedsAttention(
     // here only ever checked `repeatDays` via exact-date lookups, so a
     // Mon/Wed/Fri routine's "next scheduled day" always broke on the
     // in-between non-scheduled days and read as streak 0.
-    .map((ritual) => ({ ritual, streak: calculateRitualStats(ritual, schedule.ritualCompletions ?? [], yesterdayISO, trackingStart).streak }))
+    .map((ritual) => ({ ritual, streak: calculateRitualStats(ritual, routineData.ritualCompletions, yesterdayISO, trackingStart).streak }))
     .filter(({ streak }) => streak >= MIN_STREAK_TO_WARN)
     .sort((a, b) => b.streak - a.streak);
 
@@ -210,8 +212,8 @@ export function selectNeedsAttention(
         metricEntries: schedule.metricEntries,
         trackingStart: schedule.preferences?.startDate,
         milestones: schedule.milestones,
-        rituals: schedule.rituals,
-        ritualCompletions: schedule.ritualCompletions,
+        rituals: routineData.rituals,
+        ritualCompletions: routineData.ritualCompletions,
       });
       if (state.health !== "at_risk" && state.health !== "delayed") return [];
       return [{
@@ -246,6 +248,10 @@ export function selectNeedsAttention(
         // A recurring task shares one id across weekday buckets, so the same
         // event would otherwise be counted once per bucket it appears in.
         if (isPaused(task.planId)) continue;
+        // A routine's unfinished day is the "streak at risk" row's business,
+        // not a missed task: listing every short water day here would bury the
+        // tasks that actually slipped.
+        if (task.routineId) continue;
         const key = `${task.id}|${dateISO}`;
         if (seen.has(key) || acknowledged.has(key)) continue;
         seen.add(key);

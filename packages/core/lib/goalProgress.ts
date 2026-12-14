@@ -25,6 +25,7 @@ import { isPlanRunning } from "./planLifecycle";
 import { calculateMilestoneState, type MilestoneHealth } from "./milestoneHealth";
 import { resolveMilestoneStatus } from "./roadmapDates";
 import { localISODate, formatDateShort } from "./dateUtils";
+import { routinesOf } from "./routines";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -228,8 +229,8 @@ export function calculateGoalProgress(
       now,
       trackingStart: schedule.preferences?.startDate,
       milestones: schedule.milestones,
-      rituals: schedule.rituals,
-      ritualCompletions: schedule.ritualCompletions,
+      rituals: routinesOf(schedule).rituals,
+      ritualCompletions: routinesOf(schedule).ritualCompletions,
     }),
   }));
 

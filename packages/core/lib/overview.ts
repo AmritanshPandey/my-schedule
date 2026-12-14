@@ -37,6 +37,7 @@ import { routineGoalLabel } from "./routineDetails";
 import { buildTrackerStat, type TrackerStat } from "./trackerStats";
 import { buildCheckIn, type CheckInState } from "./trackerCadence";
 import { paceNarrative } from "./paceModel";
+import { routinesOf } from "./routines";
 
 // ── Status ramp ──────────────────────────────────────────────────────────────
 
@@ -98,7 +99,7 @@ export function selectSetupSteps(schedule: Schedule): SetupState {
       cta: "Schedule tasks",
       done: Object.values(schedule.activities).some((tasks) => (tasks?.length ?? 0) > 0),
     },
-    { key: "ritual", label: "Build a daily routine", tab: 2, cta: "Add a routine", done: (schedule.rituals?.length ?? 0) > 0 },
+    { key: "ritual", label: "Build a daily routine", tab: 2, cta: "Add a routine", done: (schedule.routines?.length ?? 0) > 0 },
   ];
   const doneCount = steps.filter((step) => step.done).length;
   return { steps, doneCount, next: steps.find((step) => !step.done) ?? steps[0], show: doneCount < 2 };
@@ -334,12 +335,12 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   let routinesDone = 0;
   for (const { dateISO } of days) {
     if (dateISO > todayISO) continue;
-    const scheduled = (schedule.rituals ?? []).filter((ritual) =>
+    const scheduled = routinesOf(schedule).rituals.filter((ritual) =>
       ritualScheduledOnDate(ritual, dateISO, trackingScope(schedule.preferences)),
     );
     routinesDue += scheduled.length;
     // trackingType-aware: a half-logged quantity routine is not done.
-    const doneOn = completedRitualIdsOn(schedule.rituals ?? [], schedule.ritualCompletions ?? [], dateISO);
+    const doneOn = completedRitualIdsOn(routinesOf(schedule).rituals, routinesOf(schedule).ritualCompletions, dateISO);
     routinesDone += scheduled.filter((ritual) => doneOn.has(ritual.id)).length;
   }
 
@@ -441,8 +442,8 @@ export function selectGoalPace(
             now,
             trackingStart: schedule.preferences?.startDate,
             milestones: allMilestones,
-            rituals: schedule.rituals ?? [],
-            ritualCompletions: schedule.ritualCompletions ?? [],
+            rituals: routinesOf(schedule).rituals,
+            ritualCompletions: routinesOf(schedule).ritualCompletions,
           })
         : null;
       const { consistency } = getPlanCardStats(
@@ -572,10 +573,11 @@ export interface TodayRoutineRow {
 
 /** The routines due today, open ones first, in their saved order otherwise. */
 export function selectTodayRoutines(schedule: Schedule, todayISO: string): { rows: TodayRoutineRow[]; done: number; total: number } {
-  const rituals = (schedule.rituals ?? []).filter((ritual) =>
+  const view = routinesOf(schedule);
+  const rituals = view.rituals.filter((ritual) =>
     ritualScheduledOnDate(ritual, todayISO, trackingScope(schedule.preferences)),
   );
-  const doneIds = completedRitualIdsOn(schedule.rituals ?? [], schedule.ritualCompletions ?? [], todayISO);
+  const doneIds = completedRitualIdsOn(view.rituals, view.ritualCompletions, todayISO);
   const rows = rituals
     .map((ritual): TodayRoutineRow => ({
       ritual,
@@ -630,8 +632,8 @@ export function selectRoutineConsistency(schedule: Schedule, todayISO: string): 
   const todayIdx = new Date(`${todayISO}T00:00:00`).getDay();
   const monday = addDaysToISO(todayISO, -((todayIdx + 6) % 7));
   const dates = DAYS.map((_, i) => addDaysToISO(monday, i));
-  const rituals = schedule.rituals ?? [];
-  const doneByDate = new Map(dates.map((dateISO) => [dateISO, completedRitualIdsOn(rituals, schedule.ritualCompletions ?? [], dateISO)]));
+  const { rituals, ritualCompletions } = routinesOf(schedule);
+  const doneByDate = new Map(dates.map((dateISO) => [dateISO, completedRitualIdsOn(rituals, ritualCompletions, dateISO)]));
   let allDue = 0;
   let allDone = 0;
   const rows = rituals.map((ritual): RoutineConsistencyRow => {
