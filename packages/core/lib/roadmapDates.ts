@@ -135,7 +135,7 @@ export function moveMilestone(
   return recalculateRoadmapTimeline(withSwap, roadmapStartDate);
 }
 
-function isValidISODate(value: unknown): value is string {
+export function isValidISODate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 

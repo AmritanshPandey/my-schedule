@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { migrateTargetsToGoals, goalIdForPlan } = await import("@/packages/core/lib/goalTargetMigration.ts");
+const { migrateTargetsToGoals, convertOngoingPlans, goalIdForPlan, routineIdForPlan } = await import("@/packages/core/lib/goalTargetMigration.ts");
 const { trackerTarget } = await import("@/packages/core/lib/goalTarget.ts");
 const { migrate, safeMigrate, emptySchedule } = await import("@/packages/core/lib/scheduleMigrate.ts");
 const { mergeSchedules } = await import("@/packages/core/lib/mergeSchedule.ts");
@@ -44,7 +44,14 @@ const { stampSchedule } = await import("@/packages/core/lib/stampSchedule.ts");
 const { validateSchedule } = await import("@/packages/core/lib/scheduleSchema.ts");
 const { updateGoal, deleteGoal } = await import("@/packages/core/lib/goalMutations.ts");
 const { MODEL_VERSION } = await import("@/packages/core/lib/modelVersion.ts");
-const { MAX_SCHEDULE_EVENTS } = await import("@/packages/core/lib/scheduleConstants.ts");
+const { calculateMilestoneState } = await import("@/packages/core/lib/milestoneHealth.ts");
+const { calculatePlanProgress } = await import("@/packages/core/lib/planProgress.ts");
+const { autoTaskIds } = await import("@/packages/core/lib/milestoneAutoLinks.ts");
+const { getTaskCheckableItems, isTaskCompleted } = await import("@/packages/core/lib/taskCompletion.ts");
+const { subtaskModeOf } = await import("@/packages/core/lib/subtaskMode.ts");
+const { isListedPlan } = await import("@/packages/core/lib/goalTarget.ts");
+const { pausePlan } = await import("@/packages/core/lib/planLifecycle.ts");
+const { MAX_SCHEDULE_EVENTS, DAYS } = await import("@/packages/core/lib/scheduleConstants.ts");
 
 // Edits are stamped relative to now: normalizeSyncMeta ages tombstones out.
 const T0 = Date.now() - 10 * 24 * 60 * 60 * 1000;
@@ -453,5 +460,308 @@ test("a tracker with neither a plan nor a goal is still rejected", () => {
     const s = { ...emptySchedule(), progressTrackers: [tracker(over)] };
     assert.equal(migrate(s).progressTrackers.length, 0);
     assert.equal(validateSchedule(s).success, false);
+  }
+});
+
+// ── Ongoing plans become routines ───────────────────────────────────────────
+// September 2026: the 1st is a Tuesday.
+
+const NOW = new Date("2026-09-20T12:00:00");
+const event = (id, date, over = {}) => ({ id, taskId: "eat", completedAt: new Date(`${date}T08:00:00`).toISOString(), completionType: "task", ...over });
+const task = (id, over = {}) => ({ id, title: id, planId: "diet", startTime: "08:00 AM", endTime: "09:00 AM", ...over });
+const milestone = (id, over = {}) => ({
+  id, planId: "diet", title: id, startDate: "2026-09-01", plannedDurationDays: 30, plannedEndDate: "2026-09-30",
+  status: "active", linkedActivities: [], linkedTrackers: [], linkedRituals: [],
+  createdAt: iso(T0), updatedAt: iso(T0), sortOrder: 0, ...over,
+});
+/** The seeded Diet plan (scheduleMigrate.ts, defaultPlans), in use: no end date. */
+const diet = (over = {}) => ({
+  id: "diet", title: "Diet", description: "Track meals, hydration, and daily nutrition.", category: "health",
+  emoji: "sleep", color: "emerald", items: [], metaFields: ["Calories", "Protein"], ...over,
+});
+const week = (byDay = {}) => ({ ...emptySchedule().activities, ...byDay });
+const dietActivities = () => week({
+  monday: [task("eat", { completionHistory: [event("e1", "2026-09-07"), event("e2", "2026-09-14")] }), task("cook")],
+  wednesday: [task("eat", { completionHistory: [event("e3", "2026-09-09")] })],
+  friday: [task("loose", { planId: "" })],
+});
+const seeded = (over = {}) => clone(v2({
+  plans: [diet()],
+  progressTrackers: [
+    tracker({ id: "diet-tracker-calories", planId: "diet", title: "Calories", goalValue: 2000 }),
+    tracker({ id: "diet-tracker-protein", planId: "diet", title: "Protein", goalValue: undefined }),
+  ],
+  activities: dietActivities(),
+  ...over,
+}));
+const allTasks = (s) => DAYS.flatMap((d) => s.activities[d].map((t) => ({ day: d, ...t })));
+const eventsByCopy = (s) => Object.fromEntries(allTasks(s).map((t) => [`${t.day}|${t.id}`, t.completionHistory]));
+const stateOf = (s, m) => calculateMilestoneState({
+  milestone: m, plan: s.plans.find((p) => p.id === m.planId), activities: s.activities,
+  trackers: s.progressTrackers, metricEntries: s.metricEntries, milestones: s.milestones, now: NOW,
+});
+
+test("seeded Diet plan converts without loss", () => {
+  const raw = seeded();
+  const out = safeMigrate(clone(raw));
+  assert.deepEqual(clone(eventsByCopy(out)), clone(eventsByCopy(raw)));
+  assert.deepEqual(allTasks(out).map((t) => [t.day, t.id, t.planId, t.routineId]), [
+    ["monday", "eat", "", "rt_diet"], ["monday", "cook", "", "rt_diet"],
+    ["wednesday", "eat", "", "rt_diet"], ["friday", "loose", "", undefined],
+  ]);
+  assert.equal(out.goals[0].target.trackerId, "diet-tracker-calories");
+  assert.deepEqual(out.progressTrackers.map((t) => [t.planId, t.goalId]), [["diet", "goal_diet"], ["diet", "goal_diet"]]);
+  assert.deepEqual(out.routines, [{
+    id: "rt_diet", title: "Diet", icon: "sleep", description: "Track meals, hydration, and daily nutrition.",
+    goalId: "goal_diet", sortOrder: 0,
+  }]);
+});
+
+test("plan without milestones is hidden and its routine sits under the goal", () => {
+  const out = migrateTargetsToGoals(seeded({ goals: [goal()], plans: [diet({ goalId: "g1" })] }));
+  assert.equal(out.plans.length, 1);
+  assert.equal(out.plans[0].convertedToRoutineId, "rt_diet");
+  assert.equal(out.plans[0].endDate, undefined);
+  assert.equal(isListedPlan(out.plans[0]), false);
+  assert.equal(out.routines[0].goalId, "g1");
+});
+
+test("plan with milestones stays dated and listed, with endDate = latest milestone end, and milestones link the moved tasks", () => {
+  const out = migrateTargetsToGoals(seeded({ milestones: [
+    milestone("late", { plannedEndDate: "2026-11-15", linkedActivities: ["eat"] }), milestone("early"),
+    milestone("bad", { plannedEndDate: "someday" }),
+  ] }));
+  assert.equal(out.plans[0].endDate, "2026-11-15");
+  assert.equal(out.plans[0].convertedToRoutineId, undefined);
+  assert.equal(isListedPlan(out.plans[0]), true);
+  assert.deepEqual(out.milestones.map((m) => m.linkedActivities), [["eat", "cook"], ["eat", "cook"], ["eat", "cook"]]);
+});
+
+test("a plan whose milestones have no valid end stays undated and listed", () => {
+  const out = migrateTargetsToGoals(seeded({ milestones: [milestone("m", { plannedEndDate: "2026-99-99" })] }));
+  assert.equal("endDate" in out.plans[0], false);
+  assert.equal(out.plans[0].convertedToRoutineId, undefined);
+  assert.equal(migrateTargetsToGoals(out), out);
+});
+
+test("a dated plan is untouched", () => {
+  const input = seeded({ plans: [diet({ endDate: "2026-12-31" })], progressTrackers: [] });
+  assert.equal(convertOngoingPlans(input), input);
+});
+
+test("paused and completed plans are untouched", () => {
+  for (const status of ["paused", "completed"]) {
+    const input = seeded({ plans: [diet({ status })], milestones: [milestone("m")] });
+    assert.equal(convertOngoingPlans(input), input);
+    assert.deepEqual(safeMigrate(clone(input)).activities.monday.map((t) => t.planId), ["diet", "diet"]);
+  }
+});
+
+test("a plan with no tasks, or only commitments, is untouched", () => {
+  for (const activities of [week(), week({ monday: [task("fast", { taskType: "commitment" })] })]) {
+    const input = seeded({ activities });
+    assert.equal(convertOngoingPlans(input), input);
+  }
+});
+
+test("commitments stay on their plan when its tasks move", () => {
+  const out = migrateTargetsToGoals(seeded({
+    activities: week({ monday: [task("fast", { taskType: "commitment" }), task("eat")] }), milestones: [milestone("m")],
+  }));
+  assert.deepEqual(out.activities.monday.map((t) => [t.planId, t.routineId]), [["diet", undefined], ["", "rt_diet"]]);
+  assert.deepEqual(out.milestones[0].linkedActivities, ["eat"]);
+});
+
+test("a task that used the plan's own steps keeps them", () => {
+  const items = [{ id: "s1", task: "Plan meals" }, { id: "s2", task: "Shop" }];
+  const input = seeded({
+    plans: [diet({ items })],
+    activities: week({ monday: [
+      task("eat", { completedSubtaskIds: ["s1", "s2"] }),
+      task("once", { recurrence: { type: "once", dateISO: "2026-09-07" }, completedSubtaskIds: ["s1"] }),
+      task("own", { subtasks: [] }),
+    ] }),
+  });
+  const out = migrateTargetsToGoals(input);
+  input.activities.monday.forEach((before, i) => {
+    const after = out.activities.monday[i];
+    assert.deepEqual(getTaskCheckableItems(after, null), getTaskCheckableItems(before, input.plans[0]));
+    assert.equal(subtaskModeOf(after), subtaskModeOf(before));
+    assert.equal(isTaskCompleted(after, getTaskCheckableItems(after, null).length), isTaskCompleted(before, getTaskCheckableItems(before, input.plans[0]).length));
+  });
+});
+
+test("a routine takes the plan's icon only when it is a known one, and sorts after the others", () => {
+  const out = convertOngoingPlans(seeded({ plans: [diet({ emoji: "🥗" })], routines: [{ id: "rt_x", title: "X", sortOrder: 4 }] }));
+  assert.deepEqual(out.routines[1], { id: "rt_diet", title: "Diet", description: diet().description, sortOrder: 5 });
+});
+
+test("converting ongoing plans is idempotent and uses no clock", (t) => {
+  const input = seeded({
+    plans: [diet(), diet({ id: "workout", title: "Workout", emoji: "barbell" })],
+    milestones: [milestone("m")],
+    activities: week({ monday: [task("eat"), task("lift", { planId: "workout" })] }),
+  });
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const once = migrateTargetsToGoals(clone(input));
+  assert.equal(migrateTargetsToGoals(once), once);
+  t.mock.timers.setTime(T0 + 5 * HOUR);
+  assert.equal(JSON.stringify(migrateTargetsToGoals(clone(input))), JSON.stringify(once));
+});
+
+test("every changed or created record is stamped under its own sync key, and nothing else", () => {
+  const out = migrateTargetsToGoals(seeded({
+    goals: [goal({ target: { kind: "done" } })], plans: [diet({ goalId: "g1" })], progressTrackers: [], milestones: [milestone("m")],
+    syncMeta: { updated: { "a|monday|eat": 100 } },
+  }));
+  assert.deepEqual(out.syncMeta.updated, {
+    "a|monday|eat": 100.5, "a|monday|cook": 0.5, "a|wednesday|eat": 0.5, "rt|rt_diet": 0.5, "m|m": 0.5, "p|diet": 0.5,
+  });
+});
+
+test("milestone progress and consistency are the same before and after conversion", () => {
+  const items = [{ id: "s1", task: "Plan meals" }, { id: "s2", task: "Shop" }];
+  for (const over of [{}, { plans: [diet({ items })] }]) {
+    const before = seeded({
+      milestones: [
+        milestone("m"),
+        milestone("next", { startDate: "2026-10-01", plannedEndDate: "2026-10-30", sortOrder: 1 }),
+        // An old hand link to another plan's task, which no figure reads.
+        milestone("other", { planId: "run", linkedActivities: ["eat"] }),
+      ],
+      ...over,
+    });
+    before.plans.push(plan({ id: "run", goalId: "g1" }));
+    before.activities.tuesday = [task("jog", { planId: "run" })];
+    const after = migrateTargetsToGoals(clone(before));
+    assert.equal(after.routines.length, 1);
+    before.milestones.forEach((m, i) => {
+      const was = stateOf(before, m);
+      assert.ok(was.hasData);
+      assert.deepEqual(stateOf(after, after.milestones[i]), was);
+    });
+    before.plans.forEach((p, i) => assert.deepEqual(
+      calculatePlanProgress(after.plans[i], after.milestones, after.activities),
+      calculatePlanProgress(p, before.milestones, before.activities),
+    ));
+    if (!over.plans) assert.ok(stateOf(before, before.milestones[0]).consistency > 0);
+  }
+});
+
+test("a task added to the routine afterwards counts toward the milestone", () => {
+  const out = migrateTargetsToGoals(seeded({ milestones: [milestone("m")] }));
+  const activities = { ...out.activities, tuesday: [task("new", { planId: "", routineId: routineIdForPlan("diet") })] };
+  assert.deepEqual(autoTaskIds(out.milestones[0], activities).sort(), ["cook", "eat", "new"]);
+});
+
+test("a milestone with a routine linked before M2 still counts it after v1 → v3", () => {
+  const raw = seeded({
+    milestones: [milestone("m", { linkedRituals: ["water"] })],
+    rituals: [{ id: "water", title: "Water", time: "09:00" }],
+    ritualCompletions: [{ id: "w1", ritualId: "water", date: "2026-12-07" }],
+    plans: [diet({ endDate: "2026-12-31" })],
+  });
+  delete raw.modelVersion;
+  const out = safeMigrate(raw);
+  assert.deepEqual(out.milestones[0].linkedActivities, ["water"]);
+  assert.deepEqual(autoTaskIds(out.milestones[0], out.activities).sort(), ["cook", "eat", "water"]);
+});
+
+test("the oldest stored shape converts too, keeping the diet list as steps", () => {
+  const activities = Object.fromEntries(DAYS.map((d) => [d, []]));
+  activities.monday = [task("eat")];
+  const out = safeMigrate({ activities, diet: [{ id: "s1", task: "Breakfast" }], workout: [] });
+  assert.equal(out.plans.find((p) => p.id === "diet").convertedToRoutineId, "rt_diet");
+  assert.equal(out.plans.find((p) => p.id === "workout").convertedToRoutineId, undefined);
+  assert.equal(out.activities.monday[0].routineId, "rt_diet");
+  assert.deepEqual(out.activities.monday[0].subtasks.map((s) => s.task), ["Breakfast"]);
+});
+
+// ── Ongoing plans on two devices ────────────────────────────────────────────
+
+const stamped = (over = {}) => seeded({
+  milestones: [milestone("m")],
+  syncMeta: { updated: {
+    "p|diet": sec(T0), "m|m": sec(T0), "a|monday|eat": sec(T0), "a|monday|cook": sec(T0), "a|wednesday|eat": sec(T0),
+  } },
+  ...over,
+});
+/** Both devices as the local side, each with either clock ahead: one result. */
+function converge(a, b) {
+  const all = [[T0, T0 + HOUR], [T0 + HOUR, T0]].flatMap(([mine, theirs]) => [
+    mergeSchedules(side(a, mine), side(b, theirs)), mergeSchedules(side(b, mine), side(a, theirs)),
+  ]);
+  const pick = (m) => clone({ plans: m.plans, routines: m.routines, milestones: m.milestones, activities: m.activities });
+  for (const m of all) assert.deepEqual(pick(m), pick(all[0]));
+  // Merging the result again with either side changes nothing.
+  for (const s of [a, b]) assert.deepEqual(pick(mergeSchedules(side(all[0], T0), side(s, T0))), pick(all[0]));
+  return all[0];
+}
+
+test("two devices converting the same ongoing plan merge to the same thing", () => {
+  const a = safeMigrate(stamped());
+  const m = converge(a, safeMigrate(stamped()));
+  assert.deepEqual(clone(m.routines), clone(a.routines));
+  assert.deepEqual(clone(m.activities), clone(a.activities));
+  assert.deepEqual(clone(m.plans), clone(a.plans));
+});
+
+test("a task edited on an unmigrated device after the other converted keeps the edit and the routine", () => {
+  const raw = stamped();
+  raw.activities.monday[0].title = "Eat well";
+  raw.activities.monday[0].completionHistory.push(event("e4", "2026-09-21"));
+  raw.syncMeta.updated["a|monday|eat"] = sec(T0 + 2 * HOUR);
+  const a0 = safeMigrate(stamped());
+  const a = stampSchedule(a0, { ...a0, activities: { ...a0.activities, wednesday: [{ ...a0.activities.wednesday[0], title: "Lunch" }] } }, T0 + HOUR);
+  const m = converge(a, safeMigrate(raw));
+  const [eat] = m.activities.monday;
+  assert.deepEqual([eat.title, eat.planId, eat.routineId], ["Eat well", "", "rt_diet"]);
+  assert.deepEqual(eat.completionHistory.map((e) => e.id), ["e1", "e2", "e4"]);
+  assert.equal(m.activities.wednesday[0].title, "Lunch");
+  assert.equal(m.routines.length, 1);
+});
+
+test("a plan renamed offline gives its new name to the routine on both devices", () => {
+  for (const title of ["A diet", "Zen diet"]) {
+    const raw = stamped({ plans: [diet({ title })] });
+    raw.syncMeta.updated["p|diet"] = sec(T0 + 2 * HOUR);
+    const m = converge(safeMigrate(stamped()), safeMigrate(raw));
+    assert.equal(m.routines[0].title, title);
+  }
+});
+
+test("a plan paused on an unmigrated device takes its tasks back, so paused work stays paused", () => {
+  for (const milestones of [[milestone("m")], []]) {
+    const raw = pausePlan(stamped({ milestones }), "diet");
+    raw.syncMeta.updated["p|diet"] = sec(T0 + 2 * HOUR);
+    const m = converge(safeMigrate(stamped({ milestones })), safeMigrate(raw));
+    assert.equal(m.plans[0].status, "paused");
+    assert.equal(isListedPlan(m.plans[0]), true);
+    for (const t of allTasks(m).filter((x) => x.id !== "loose")) assert.deepEqual([t.planId, t.routineId], ["diet", undefined]);
+  }
+});
+
+test("a milestone added on an unmigrated device keeps its plan listed and dated", () => {
+  for (const renamed of [false, true]) {
+    const rawA = stamped({ milestones: [] });
+    if (renamed) {
+      rawA.plans[0].title = "Food";
+      rawA.syncMeta.updated["p|diet"] = sec(T0 + 3 * HOUR);
+    }
+    const raw = stamped();
+    raw.syncMeta.updated["m|m"] = sec(T0 + 2 * HOUR);
+    const b = safeMigrate(raw);
+    const m = converge(safeMigrate(rawA), b);
+    assert.equal(m.plans[0].convertedToRoutineId, undefined);
+    assert.equal(m.plans[0].endDate, b.milestones[0].plannedEndDate);
+  }
+});
+
+test("a milestone moved on an unmigrated device gives the plan its new end", () => {
+  for (const days of [20, 60]) {
+    const raw = stamped({ milestones: [milestone("m", { plannedDurationDays: days })] });
+    raw.syncMeta.updated["m|m"] = sec(T0 + 2 * HOUR);
+    const m = converge(safeMigrate(stamped()), safeMigrate(raw));
+    assert.equal(m.plans[0].endDate, m.milestones[0].plannedEndDate);
   }
 });

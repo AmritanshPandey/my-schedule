@@ -43,6 +43,7 @@ import type {
   TaskCompletionEvent,
 } from "./scheduleTypes";
 import { DAYS, MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
+import { planIdOfRoutine, settleConvertedPlans } from "./goalTargetMigration";
 import { NS, entityKey, ritualCompletionKey, taskKey } from "./stampSchedule";
 import { laterMark } from "./subtaskMode";
 
@@ -183,12 +184,19 @@ function compareContent(x: unknown, y: unknown): number {
 /**
  * What a migrated record was derived from. A tracker's goal came from its plan.
  * A goal's finish line came from a tracker, and that comes first: a goal must
- * not go back to an old figure because its plan was renamed later.
+ * not go back to an old figure because its plan was renamed later. A routine
+ * made from a plan, and its tasks' steps, came from that plan; the plan's end
+ * date came from its milestones.
  */
 function tieSourcesOf(side: MergeSide, times: Times) {
   const stampOf = (ns: string, id: string | undefined) => (id ? times.updated[entityKey(ns, id)] ?? 0 : 0);
   return {
     tracker: (t: ProgressTracker) => [stampOf(NS.plan, t.planId)],
+    routine: (r: Routine) => [stampOf(NS.plan, planIdOfRoutine(r.id))],
+    task: (t: Task) => [stampOf(NS.plan, planIdOfRoutine(t.routineId))],
+    plan: (p: Plan) => [
+      Math.max(0, ...(side.schedule.milestones ?? []).filter((m) => m.planId === p.id).map((m) => stampOf(NS.milestone, m.id))),
+    ],
     goal: (g: Goal) => {
       const id = g.target?.kind === "metric" ? g.target.trackerId : undefined;
       const planId = id && side.schedule.progressTrackers?.find((t) => t.id === id)?.planId;
@@ -430,6 +438,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
         at,
         bt,
         combineTasks,
+        { a: aSources.task, b: bSources.task },
       ),
     );
   }
@@ -457,7 +466,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
         bt,
       ),
     ),
-    plans: collect(mergeKeyed<Plan>(a.schedule.plans, b.schedule.plans, byId(NS.plan), at, bt)),
+    plans: collect(
+      mergeKeyed<Plan>(a.schedule.plans, b.schedule.plans, byId(NS.plan), at, bt, undefined, {
+        a: aSources.plan,
+        b: bSources.plan,
+      }),
+    ),
     categories: collect(
       mergeKeyed<TaskCategory>(a.schedule.categories, b.schedule.categories, byId(NS.category), at, bt),
     ),
@@ -479,7 +493,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
     milestones: collect(
       mergeKeyed<Milestone>(a.schedule.milestones, b.schedule.milestones, byId(NS.milestone), at, bt),
     ),
-    routines: collect(mergeKeyed<Routine>(a.schedule.routines ?? [], b.schedule.routines ?? [], byId(NS.routine), at, bt)),
+    routines: collect(
+      mergeKeyed<Routine>(a.schedule.routines ?? [], b.schedule.routines ?? [], byId(NS.routine), at, bt, undefined, {
+        a: aSources.routine,
+        b: bSources.routine,
+      }),
+    ),
     rituals: collect(mergeKeyed<Ritual>(a.schedule.rituals, b.schedule.rituals, byId(NS.ritual), at, bt)),
     ritualCompletions: collect(
       mergeKeyed<RitualCompletion>(
@@ -511,7 +530,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
   };
 
   const syncMeta = mergeSyncMeta(at, bt, survivors);
-  return syncMeta ? { ...merged, syncMeta } : merged;
+  return settleConvertedPlans(syncMeta ? { ...merged, syncMeta } : merged);
 }
 
 /**

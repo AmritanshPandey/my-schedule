@@ -3,21 +3,36 @@
  *
  * Before v3 the figure to reach sat on a plan's tracker (`goalValue`). From v3
  * it is `Goal.target`, and a tracker names the goal it belongs to
- * (`ProgressTracker.goalId`). Nothing is removed: the old fields stay readable
- * until v4. See docs/superpowers/specs/2026-12-13-core-model-design.md,
- * "Phase 3".
+ * (`ProgressTracker.goalId`). A running plan with no end date was really a
+ * routine, so its tasks move into one. Nothing is removed: the old fields and
+ * every plan stay readable until v4. See
+ * docs/superpowers/specs/2026-12-13-core-model-design.md, "Phase 3".
  *
  * Pure, with no clock and no random ids: ids, timestamps and sync stamps all
  * come from the data, so two devices converting the same schedule write the
  * same records. Already converted data comes back untouched.
  */
-import { MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
-import { NS, entityKey } from "./stampSchedule";
-import type { Goal, Plan, ProgressTracker, Schedule, ScheduleEvent } from "./scheduleTypes";
+import { isPlanRunning } from "./planLifecycle";
+import { isValidISODate, planEffectiveEndDate } from "./roadmapDates";
+import { DAYS, MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
+import { NS, entityKey, taskKey } from "./stampSchedule";
+import { CATEGORY_LABELS } from "./taskCategories";
+import { isTrackedTask } from "./taskCompletion";
+import type { DayActivities, Goal, Milestone, Plan, ProgressTracker, Routine, Schedule, ScheduleEvent, Task } from "./scheduleTypes";
 
 /** The id of the goal created for a plan that had a target but no goal. */
 export function goalIdForPlan(planId: string): string {
   return `goal_${planId}`;
+}
+
+/** The id of the routine an ongoing plan's tasks move into. */
+export function routineIdForPlan(planId: string): string {
+  return `rt_${planId}`;
+}
+
+/** The plan a routine id would have come from. Names no plan when it came from a ritual. */
+export function planIdOfRoutine(routineId: string | undefined): string | undefined {
+  return routineId?.startsWith("rt_") ? routineId.slice(3) : undefined;
 }
 
 /** Records that the migration changed or created the entity with this sync key. */
@@ -99,6 +114,140 @@ const assignTrackersToGoals: Step = (schedule, touch) => {
   return changed ? { ...schedule, progressTrackers } : schedule;
 };
 
+/** The latest valid end among a plan's milestones, or undefined. */
+function latestEnd(planId: string, milestones: Milestone[]): string | undefined {
+  const valid = (iso: string) => isValidISODate(iso) && !Number.isNaN(Date.parse(iso));
+  return planEffectiveEndDate({}, milestones.filter((m) => m.planId === planId && valid(m.plannedEndDate)));
+}
+
+function routineFor(plan: Plan, sortOrder: number): Routine {
+  return {
+    id: routineIdForPlan(plan.id),
+    title: plan.title,
+    // Only a known icon name: anything else would show as the fallback star.
+    ...(CATEGORY_LABELS[plan.emoji] ? { icon: plan.emoji } : {}),
+    ...(plan.description ? { description: plan.description } : {}),
+    ...(plan.goalId ? { goalId: plan.goalId } : {}),
+    sortOrder,
+  };
+}
+
+/**
+ * A plan's task, in its routine. A task with no steps of its own was using the
+ * plan's list, always as a checklist, so it takes a copy along.
+ */
+function intoRoutine(task: Task, plan: Plan): Task {
+  return {
+    ...task,
+    planId: "",
+    routineId: routineIdForPlan(plan.id),
+    ...(task.subtasks === undefined && plan.items.length > 0
+      ? { subtasks: plan.items, subtaskMode: "checklist" as const }
+      : {}),
+  };
+}
+
+/**
+ * A running plan with no end date hands its tasks to a routine of its own. With
+ * milestones it stays a plan, ending when the last of them does; without, it is
+ * hidden (`convertedToRoutineId`). Left alone: paused and completed plans (their
+ * tasks would be expected again), plans with no tasks (an empty routine shows
+ * nowhere), and commitments, which are never in a routine.
+ */
+export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {}): Schedule {
+  const ongoing = new Map(
+    schedule.plans
+      .filter((p) => !p.endDate && !p.convertedToRoutineId && isPlanRunning(p))
+      .map((p) => [p.id, p] as const),
+  );
+
+  const moved = new Map<string, Set<string>>();
+  const activities = { ...schedule.activities } as DayActivities;
+  for (const day of DAYS) {
+    activities[day] = activities[day].map((task) => {
+      const plan = ongoing.get(task.planId);
+      if (!plan || !isTrackedTask(task)) return task;
+      touch(taskKey(day, task.id));
+      moved.set(plan.id, (moved.get(plan.id) ?? new Set()).add(task.id));
+      return intoRoutine(task, plan);
+    });
+  }
+  if (moved.size === 0) return schedule;
+
+  const routines = [...(schedule.routines ?? [])];
+  const plans = schedule.plans.map((plan) => {
+    if (!moved.has(plan.id)) return plan;
+    const routineId = routineIdForPlan(plan.id);
+    if (!routines.some((r) => r.id === routineId)) {
+      routines.push(routineFor(plan, Math.max(-1, ...routines.map((r) => r.sortOrder ?? -1)) + 1));
+      touch(entityKey(NS.routine, routineId));
+    }
+    const hasMilestones = schedule.milestones.some((m) => m.planId === plan.id);
+    const endDate = latestEnd(plan.id, schedule.milestones);
+    if (hasMilestones && !endDate) return plan;
+    touch(entityKey(NS.plan, plan.id));
+    return hasMilestones ? { ...plan, endDate } : { ...plan, convertedToRoutineId: routineId };
+  });
+
+  const milestones = schedule.milestones.map((m) => {
+    const own = moved.get(m.planId);
+    // An old link to another plan's task counted for nothing. Now that the task
+    // is in a routine it would (milestoneAutoLinks.ts), so it goes.
+    const kept = m.linkedActivities.filter(
+      (id) => own?.has(id) || ![...moved.values()].some((ids) => ids.has(id)),
+    );
+    const linkedActivities = [...new Set([...kept, ...(own ?? [])])];
+    if (linkedActivities.length === m.linkedActivities.length && kept.length === m.linkedActivities.length) return m;
+    touch(entityKey(NS.milestone, m.id));
+    return { ...m, linkedActivities };
+  });
+
+  return { ...schedule, activities, routines, plans, milestones };
+}
+
+/**
+ * Settle a merge where only one device converted a plan, or each converted it
+ * differently. The plan record that won decides, since the records of one
+ * conversion merge one by one:
+ *
+ * - A plan that is paused or completed, and not converted, has its tasks back:
+ *   in the routine they would be expected again.
+ * - A hidden plan that has milestones after all (added on the other device)
+ *   shows again, dated by them.
+ */
+export function settleConvertedPlans(schedule: Schedule): Schedule {
+  let out = schedule;
+
+  const resurfaced = (p: Plan) => !!p.convertedToRoutineId && !!latestEnd(p.id, schedule.milestones);
+  if (schedule.plans.some(resurfaced)) {
+    const plans = schedule.plans.map((plan) => {
+      if (!resurfaced(plan)) return plan;
+      const { convertedToRoutineId: _hidden, ...rest } = plan;
+      return { ...rest, endDate: latestEnd(plan.id, schedule.milestones) };
+    });
+    out = { ...out, plans };
+  }
+
+  const held = new Map(
+    schedule.plans
+      .filter((p) => !isPlanRunning(p) && !p.endDate && !p.convertedToRoutineId)
+      .map((p) => [routineIdForPlan(p.id), p.id] as const),
+  );
+  const isHeld = (t: Task) => !t.planId && !!t.routineId && held.has(t.routineId);
+  if (held.size > 0 && DAYS.some((day) => schedule.activities[day].some(isHeld))) {
+    const activities = { ...schedule.activities } as DayActivities;
+    for (const day of DAYS) {
+      activities[day] = activities[day].map((task) => {
+        if (!isHeld(task)) return task;
+        const { routineId, ...rest } = task;
+        return { ...rest, planId: held.get(routineId as string) as string };
+      });
+    }
+    out = { ...out, activities };
+  }
+  return out;
+}
+
 /** Dated plans first, earliest start first. Equal ones keep their list order. */
 function byStart(a: Plan, b: Plan): number {
   if (a.startDate === b.startDate) return 0;
@@ -133,7 +282,7 @@ const setFinishLines: Step = (schedule, touch) => {
   return changed ? { ...schedule, goals } : schedule;
 };
 
-const STEPS: Step[] = [createGoalsForPlans, assignTrackersToGoals, setFinishLines];
+const STEPS: Step[] = [createGoalsForPlans, assignTrackersToGoals, convertOngoingPlans, setFinishLines];
 
 /**
  * The sync stamp of a record the migration changed: its own last edit plus half
@@ -153,7 +302,7 @@ function migratedStamp(own: unknown): number {
   return (typeof own === "number" && Number.isFinite(own) ? own : 0) + 0.5;
 }
 
-/** Move targets and trackers onto goals. See the file header. */
+/** Move targets and trackers onto goals, and ongoing plans into routines. See the file header. */
 export function migrateTargetsToGoals(schedule: Schedule): Schedule {
   // Always read from the stamps the data came with, never from ones set here,
   // so a record two steps change is stamped once. `syncMeta` is unvalidated at

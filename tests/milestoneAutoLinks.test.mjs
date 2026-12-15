@@ -38,6 +38,7 @@ registerHooks({
 
 const mod = await import("@/packages/core/lib/milestoneAutoLinks.ts");
 const { autoTaskIds, autoTrackerIds, withAutoLinks } = mod;
+const { calculateMilestoneProgress } = await import("@/packages/core/lib/planProgress.ts");
 const { calculateMilestoneState } = await import("@/packages/core/lib/milestoneHealth.ts");
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -85,6 +86,30 @@ test("a one-off only counts toward the milestone whose dates hold it", () => {
 test("stored task links are ignored: the plan's own tasks always count", () => {
   const m = withAutoLinks(milestone({ linkedActivities: ["lift"] }), activities);
   assert.deepEqual([...m.linkedActivities].sort(), ["lift", "one-off-in", "run"]);
+});
+
+test("tasks in the plan's converted routine count, and a stored link counts only for a routine task", () => {
+  const acts = {
+    monday: [task("run"), task("meal", { planId: "", routineId: "rt_p1" }), task("water", { planId: "", routineId: "rt_water" })],
+    tuesday: [task("loose", { planId: "" }), task("ended", { planId: "", routineId: "rt_p1", activeUntil: "2026-08-20" })],
+    wednesday: [task("tea", { planId: "", routineId: "rt_tea" })],
+  };
+  assert.deepEqual(autoTaskIds(milestone(), acts), ["run", "meal"]);
+  // Same milestone, plan and dates with other links: not served from the cache.
+  assert.deepEqual(autoTaskIds(milestone({ linkedActivities: ["water", "loose"] }), acts), ["run", "meal", "water"]);
+  assert.deepEqual(autoTaskIds(milestone({ linkedActivities: ["tea"] }), acts), ["run", "meal", "tea"]);
+});
+
+test("a routine task linked both ways is counted once", () => {
+  const acts = { monday: [task("water", { planId: "", routineId: "rt_water" })] };
+  const m = withAutoLinks(milestone({ linkedActivities: ["water"], linkedRituals: ["water", "other"] }), acts);
+  assert.deepEqual([m.linkedActivities, m.linkedRituals], [["water"], ["other"]]);
+});
+
+test("a plan's own steps are not read into a linked routine task", () => {
+  const acts = { monday: [task("water", { planId: "", routineId: "rt_water", completed: true })] };
+  const withItems = { ...plan, items: [{ id: "s1", task: "Warm up" }] };
+  assert.equal(calculateMilestoneProgress(milestone({ linkedActivities: ["water"] }), acts, withItems).pct, 100);
 });
 
 // ── Tracker ──────────────────────────────────────────────────────────────────

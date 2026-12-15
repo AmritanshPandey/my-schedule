@@ -169,6 +169,15 @@ test("offers arrive recover → extend → pause", () => {
   ]);
 });
 
+test("misses are read from the tasks the milestone counts, with or without a stored link", () => {
+  const ms = milestone({ linkedActivities: [], plannedDurationDays: 60, plannedEndDate: "2026-09-29" });
+  for (const over of [{}, { planId: "", routineId: "rt_p1" }]) {
+    const t = task({ ...over, completionHistory: [missedEvent("t1", "2026-09-10")] });
+    const offers = propose(schedule({ milestones: [ms], activities: activitiesWith([t]) }), ms);
+    assert.equal(offers[0].adaptation.kind, "reschedule_missed");
+  }
+});
+
 test("with no recoverable misses the ladder starts at extend", () => {
   const offers = propose(schedule({ activities: activitiesWith([task()]) }));
   assert.deepEqual(offers.map((o) => o.adaptation.kind), ["extend_target", "pause_plan"]);
