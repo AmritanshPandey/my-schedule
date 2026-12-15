@@ -19,6 +19,7 @@ import type {
   GoalConnection,
   GoalConnectionType,
   GoalStatus,
+  GoalTarget,
   MetricEntry,
   ProgressionStep,
   SetLog,
@@ -188,6 +189,9 @@ function normalizePlan(value: unknown): Plan | null {
       ? (value as Plan).generator
       : undefined,
     goalId: typeof (p as Plan & { goalId?: unknown }).goalId === "string" ? (p as Plan & { goalId: string }).goalId : undefined,
+    ...(typeof p.convertedToRoutineId === "string" && p.convertedToRoutineId
+      ? { convertedToRoutineId: p.convertedToRoutineId }
+      : {}),
     // Anything unrecognised (including absent, the case for every Plan that
     // predates this field) normalizes to "active" — a stored plan must never
     // come back paused because of a typo in the payload.
@@ -207,6 +211,7 @@ function normalizeGoal(value: unknown): Goal | null {
   const now = new Date().toISOString();
   const status: GoalStatus =
     g.status === "completed" || g.status === "paused" || g.status === "archived" ? g.status : "active";
+  const target = normalizeGoalTarget(g.target);
   return {
     id: g.id,
     title: g.title,
@@ -217,7 +222,23 @@ function normalizeGoal(value: unknown): Goal | null {
     createdAt: typeof g.createdAt === "string" ? g.createdAt : now,
     updatedAt: typeof g.updatedAt === "string" ? g.updatedAt : now,
     schemaVersion: typeof g.schemaVersion === "number" ? g.schemaVersion : 1,
+    ...(target ? { target } : {}),
   };
+}
+
+function normalizeGoalTarget(raw: unknown): GoalTarget | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const t = raw as Record<string, unknown>;
+  if (t.kind === "done") return { kind: "done" };
+  if (
+    t.kind === "metric" &&
+    typeof t.trackerId === "string" && t.trackerId &&
+    typeof t.value === "number" && Number.isFinite(t.value) &&
+    (t.direction === "increase_good" || t.direction === "decrease_good")
+  ) {
+    return { kind: "metric", trackerId: t.trackerId, value: t.value, direction: t.direction };
+  }
+  return undefined;
 }
 
 function normalizeGoals(raw: unknown): Goal[] {
@@ -305,6 +326,7 @@ function normalizeTracker(value: unknown): ProgressTracker | null {
   return {
     id: t.id,
     planId: t.planId,
+    ...(typeof t.goalId === "string" && t.goalId ? { goalId: t.goalId } : {}),
     title: t.title,
     type: "number",
     unit: t.unit,

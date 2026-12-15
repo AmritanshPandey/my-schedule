@@ -45,11 +45,21 @@ export type GoalStatus = "active" | "completed" | "paused" | "archived";
  * no derived progress. Plans optionally reference a Goal via `Plan.goalId`;
  * a Goal never stores its own Plan ids (see lib/goalMutations.ts).
  */
+export type GoalTarget =
+  | { kind: "metric"; trackerId: string; value: number; direction: GoalDirection }
+  | { kind: "done" };
+
 export interface Goal {
   id: string;
   title: string;
   description?: string;
   status: GoalStatus;
+  /**
+   * The goal's finish line: a tracker figure to reach, or "done". Absent =
+   * not set yet. Owns the target that used to live on `ProgressTracker.goalValue`;
+   * read it through `trackerTarget()` (lib/goalTarget.ts).
+   */
+  target?: GoalTarget;
   startDate?: string;
   targetDate?: string;
   createdAt: string;
@@ -349,6 +359,11 @@ export interface Plan {
   metric?: { name: string; unit: string };
   coachMessages?: PlanCoachMessage[];
   /**
+   * Set on an ongoing plan whose tasks moved into this routine. Such a plan is
+   * hidden from plan lists (`isListedPlan`) but kept so old references resolve.
+   */
+  convertedToRoutineId?: string;
+  /**
    * Optional link to a first-class Goal (the outcome this plan serves).
    * Undefined = no Goal, which is the default for every existing Plan and
    * remains fully valid — never made mandatory. A Goal's plans are derived
@@ -464,6 +479,8 @@ export interface PlanAdjustment {
 export interface ProgressTracker {
   id: string;
   planId: string;
+  /** The goal that owns this tracker. Absent = not owned by a goal. */
+  goalId?: string;
   title: string;
   type: "number";
   unit?: string;
