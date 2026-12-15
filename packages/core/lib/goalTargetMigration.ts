@@ -20,8 +20,8 @@ export function goalIdForPlan(planId: string): string {
   return `goal_${planId}`;
 }
 
-/** Records that the migration changed `key`, using what the entities in `sources` say. */
-type Touch = (key: string, sources: string[]) => void;
+/** Records that the migration changed or created the entity with this sync key. */
+type Touch = (key: string) => void;
 
 /** One step of the migration. Returns `schedule` itself when it changes nothing. */
 type Step = (schedule: Schedule, touch: Touch) => Schedule;
@@ -29,8 +29,6 @@ type Step = (schedule: Schedule, touch: Touch) => Schedule;
 function hasTarget(tracker: ProgressTracker): tracker is ProgressTracker & { goalValue: number } {
   return typeof tracker.goalValue === "number" && Number.isFinite(tracker.goalValue);
 }
-
-const trackerKey = (t: ProgressTracker) => entityKey(NS.tracker, t.id);
 
 /** A plan has no creation time, so its goal counts as created at noon UTC on the day the plan starts. */
 function createdAtFor(plan: Plan): string {
@@ -46,12 +44,9 @@ const createGoalsForPlans: Step = (schedule, touch) => {
 
   const plans = schedule.plans.map((plan) => {
     if (plan.goalId) return plan;
-    const withTarget = schedule.progressTrackers.filter((t) => t.planId === plan.id && hasTarget(t));
-    if (withTarget.length === 0) return plan;
+    if (!schedule.progressTrackers.some((t) => t.planId === plan.id && hasTarget(t))) return plan;
 
     const goalId = goalIdForPlan(plan.id);
-    const planKey = entityKey(NS.plan, plan.id);
-    const sources = [planKey, ...withTarget.map(trackerKey)];
     if (!haveGoal.has(goalId)) {
       const at = createdAtFor(plan);
       // A goal with a blank title is dropped on load, which would strand the plan.
@@ -67,9 +62,9 @@ const createGoalsForPlans: Step = (schedule, touch) => {
         schemaVersion: 1,
       });
       events.push({ id: `${goalId}~created`, type: "GOAL_CREATED", entityId: goalId, timestamp: at, data: { title } });
-      touch(entityKey(NS.goal, goalId), sources);
+      touch(entityKey(NS.goal, goalId));
     }
-    touch(planKey, sources);
+    touch(entityKey(NS.plan, plan.id));
     linked = true;
     return { ...plan, goalId };
   });
@@ -97,7 +92,7 @@ const assignTrackersToGoals: Step = (schedule, touch) => {
   const progressTrackers = schedule.progressTrackers.map((tracker) => {
     const goalId = goalOfPlan.get(tracker.planId);
     if (!goalId || tracker.goalId) return tracker;
-    touch(trackerKey(tracker), [entityKey(NS.plan, tracker.planId)]);
+    touch(entityKey(NS.tracker, tracker.id));
     changed = true;
     return { ...tracker, goalId };
   });
@@ -123,7 +118,7 @@ const setFinishLines: Step = (schedule, touch) => {
       .flatMap((p) => schedule.progressTrackers.filter((t) => t.planId === p.id && t.goalId === goal.id))
       .find(hasTarget);
     if (!first) return goal;
-    touch(entityKey(NS.goal, goal.id), [trackerKey(first)]);
+    touch(entityKey(NS.goal, goal.id));
     changed = true;
     return {
       ...goal,
@@ -141,34 +136,32 @@ const setFinishLines: Step = (schedule, touch) => {
 const STEPS: Step[] = [createGoalsForPlans, assignTrackersToGoals, setFinishLines];
 
 /**
- * The sync stamp of a record the migration changed: its own last edit plus a
- * fraction of a second.
+ * The sync stamp of a record the migration changed: its own last edit plus half
+ * a second.
  *
  * - Less than a second, so any real edit made since (stamps are whole seconds)
  *   still wins, as does a deletion, however late this device migrates.
  * - More than nothing, so the converted record beats an unconverted copy of
- *   the same edit. A record never stamped, or just created, gets only the
- *   fraction: above `PLACEHOLDER_STAMP`, below every real edit.
- * - Larger for newer `sources`, so when two devices converted different data
- *   (one had an offline edit) both settle on what the newer data gave.
+ *   the same edit. A record never stamped, or just created, gets only the half:
+ *   above `PLACEHOLDER_STAMP`, below every real edit.
+ *
+ * Two devices that converted different data (one had an offline edit) therefore
+ * tie, and the merge settles that by which source records are newer: see
+ * `tieSourcesOf` in mergeSchedule.ts.
  */
-function migratedStamp(own: number | undefined, newestSource: number): number {
-  return (own ?? 0) + 0.5 + newestSource / 1e10;
+function migratedStamp(own: unknown): number {
+  return (typeof own === "number" && Number.isFinite(own) ? own : 0) + 0.5;
 }
 
 /** Move targets and trackers onto goals. See the file header. */
 export function migrateTargetsToGoals(schedule: Schedule): Schedule {
-  // Always read from the stamps the data came with, never from ones set here.
-  // `syncMeta` is unvalidated at this point in the load.
+  // Always read from the stamps the data came with, never from ones set here,
+  // so a record two steps change is stamped once. `syncMeta` is unvalidated at
+  // this point in the load.
   const stored = schedule.syncMeta?.updated;
-  const stampOf = (key: string): number | undefined => {
-    const at: unknown = stored?.[key];
-    return typeof at === "number" && Number.isFinite(at) ? at : undefined;
-  };
   const stamps: Record<string, number> = {};
-  const touch: Touch = (key, sources) => {
-    const newest = Math.max(0, ...sources.map((s) => stampOf(s) ?? 0));
-    stamps[key] = Math.max(stamps[key] ?? 0, migratedStamp(stampOf(key), newest));
+  const touch: Touch = (key) => {
+    stamps[key] = migratedStamp(stored?.[key]);
   };
 
   const out = STEPS.reduce((s, step) => step(s, touch), schedule);

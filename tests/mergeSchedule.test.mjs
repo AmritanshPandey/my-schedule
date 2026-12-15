@@ -427,6 +427,39 @@ test("identical document clocks still converge", () => {
   checkPair(side(a, T0), side(b, T0));
 });
 
+test("copies with the same stamp but different content settle the same way round", () => {
+  const key = { updated: { [taskKey("monday", "t1")]: sec(T0) } };
+  for (const syncMeta of [key, undefined]) {
+    const a = withDay("monday", [task("t1", { title: "A" })], { syncMeta });
+    const b = withDay("monday", [task("t1", { title: "B" })], { syncMeta });
+    const ab = mergeSchedules(side(a, T0), side(b, T0)).activities.monday[0];
+    const ba = mergeSchedules(side(b, T0), side(a, T0)).activities.monday[0];
+    assert.deepEqual(ab, ba);
+  }
+});
+
+test("copies that differ only in key order or undefined fields are equal: the local one stays", () => {
+  const base = task("t1");
+  const other = { note: undefined, ...Object.fromEntries(Object.entries(base).reverse()) };
+  const syncMeta = { updated: { [taskKey("monday", "t1")]: sec(T0) } };
+  for (const [x, y] of [[base, other], [other, base]]) {
+    const merged = mergeSchedules(
+      side(withDay("monday", [x], { syncMeta }), T0),
+      side(withDay("monday", [y], { syncMeta }), T0 + MIN),
+    );
+    assert.equal(merged.activities.monday[0], x);
+  }
+});
+
+test("on a tie, the copy that has a field the other lacks is kept", () => {
+  const syncMeta = { updated: { "n|n1": sec(T0) } };
+  const plain = sched({ notes: [note("n1")], syncMeta });
+  const tagged = sched({ notes: [{ ...note("n1"), tags: ["x"] }], syncMeta });
+  for (const [x, y] of [[plain, tagged], [tagged, plain]]) {
+    assert.deepEqual(mergeSchedules(side(x, T0), side(y, T0)).notes[0].tags, ["x"]);
+  }
+});
+
 // ── Stamping ────────────────────────────────────────────────────────────────
 
 test("stamping records only the entity that actually changed", () => {

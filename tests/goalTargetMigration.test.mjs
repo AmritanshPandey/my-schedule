@@ -346,6 +346,70 @@ for (const [name, over] of [
   });
 }
 
+/**
+ * What each device ends up with when it is the local side of the merge. Its
+ * own clock is the time of its last write, and the cloud's is the time of a
+ * push, so each device can see the other as the newer document, or the older.
+ */
+function settle(a, b) {
+  const results = [];
+  for (const [mine, theirs] of [[T0, T0 + HOUR], [T0 + HOUR, T0]]) {
+    results.push(mergeSchedules(side(a, mine), side(b, theirs)), mergeSchedules(side(b, mine), side(a, theirs)));
+  }
+  const pick = (m) => clone({ plans: m.plans, goals: m.goals, trackers: m.progressTrackers });
+  for (const r of results) assert.deepEqual(pick(r), pick(results[0]));
+  // The goal's finish line and the figure on its tracker say the same.
+  const [m] = results;
+  assert.equal(m.goals[0].target.value, m.progressTrackers[0].goalValue);
+  return m;
+}
+
+for (const minutes of [5, 20, 60]) {
+  test(`a figure changed ${minutes} minutes after its last edit reaches an already stamped goal on both devices`, () => {
+    const over = {
+      goals: [goal({ id: "goal_p1" })], plans: [plan({ goalId: "goal_p1" })],
+      syncMeta: { updated: { "g|goal_p1": sec(T0), "k|t1": sec(T0) } },
+    };
+    const raw = shared(over);
+    raw.progressTrackers[0].goalValue = 75;
+    raw.syncMeta.updated["k|t1"] = sec(T0) + minutes * 60;
+    assert.equal(settle(safeMigrate(shared(over)), safeMigrate(raw)).goals[0].target.value, 75);
+  });
+}
+
+test("records that were never stamped and already differ settle the same on both devices", () => {
+  for (const [title, goalValue] of [["Alpha", 75], ["Zeta", 75], ["Alpha", 7], ["Zeta", 700]]) {
+    const raw = shared({ syncMeta: undefined, plans: [plan({ title })] });
+    raw.progressTrackers[0].goalValue = goalValue;
+    settle(safeMigrate(shared({ syncMeta: undefined })), safeMigrate(raw));
+  }
+});
+
+test("a later plan rename doesn't bring back the old figure on a created goal", () => {
+  const rawA = shared();
+  rawA.plans[0].title = "Renamed on A";
+  rawA.syncMeta.updated["p|p1"] = sec(T0 + 4 * HOUR);
+  const rawB = shared();
+  rawB.progressTrackers[0].goalValue = 75;
+  rawB.syncMeta.updated["k|t1"] = sec(T0 + 3 * HOUR);
+  const m = settle(safeMigrate(rawA), safeMigrate(rawB));
+  assert.equal(m.plans[0].title, "Renamed on A");
+  assert.equal(trackerTarget(m, m.progressTrackers[0]).value, 75);
+});
+
+test("a tracker whose plan moved to another goal offline follows the newer link on both devices", () => {
+  const over = { goals: [goal(), goal({ id: "g2" })], plans: [plan({ goalId: "g2" })] };
+  const raw = shared(over);
+  raw.plans[0].goalId = "g1";
+  raw.syncMeta.updated["p|p1"] = sec(T0 + 5 * 60_000);
+  const a = safeMigrate(shared(over));
+  const b = safeMigrate(raw);
+  bothWays(side(a, T0), side(b, T0), (m) => {
+    assert.equal(m.plans[0].goalId, "g1");
+    assert.equal(m.progressTrackers[0].goalId, "g1");
+  });
+});
+
 test("an unconverted copy with the same stamps never wipes the converted one", () => {
   // cloudSync's push merges with the stored cloud document as it is.
   for (const syncMeta of [undefined, { updated: { "p|p1": sec(T0), "k|t1": sec(T0), "g|g1": sec(T0) } }]) {
