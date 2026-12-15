@@ -37,7 +37,7 @@ import { routineGoalLabel } from "./routineDetails";
 import { buildTrackerStat, type TrackerStat } from "./trackerStats";
 import { buildCheckIn, type CheckInState } from "./trackerCadence";
 import { paceNarrative } from "./paceModel";
-import { routinesOf } from "./routines";
+import { currentRituals, routinesOf } from "./routines";
 
 // ── Status ramp ──────────────────────────────────────────────────────────────
 
@@ -632,7 +632,8 @@ export function selectRoutineConsistency(schedule: Schedule, todayISO: string): 
   const todayIdx = new Date(`${todayISO}T00:00:00`).getDay();
   const monday = addDaysToISO(todayISO, -((todayIdx + 6) % 7));
   const dates = DAYS.map((_, i) => addDaysToISO(monday, i));
-  const { rituals, ritualCompletions } = routinesOf(schedule);
+  const { rituals: all, ritualCompletions } = routinesOf(schedule);
+  const rituals = currentRituals(all, monday);
   const doneByDate = new Map(dates.map((dateISO) => [dateISO, completedRitualIdsOn(rituals, ritualCompletions, dateISO)]));
   let allDue = 0;
   let allDone = 0;

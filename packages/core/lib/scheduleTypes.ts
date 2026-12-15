@@ -723,6 +723,13 @@ export interface Ritual {
   anyTime?: boolean;       // true ⇒ `time` is ignored by grouping/timeline/reminders
   icon?: string;           // key into components/SectionIcons.tsx's registry (iconGlyph/getIconPickerStyle)
   description?: string;
+  /**
+   * The task behind this ritual, per weekday it has a copy in. Set only on the
+   * rituals `routineView` builds (lib/routines.ts), never stored: it is what
+   * `ritualScheduledOnDate` and reminders read the task's own dates, repeat rule
+   * and lead time from.
+   */
+  copies?: Partial<Record<DayKey, Task>>;
 }
 
 export type Activity = Task;

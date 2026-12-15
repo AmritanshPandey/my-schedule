@@ -188,3 +188,177 @@ test("routineTitles maps live routines to their names and leaves archived ones o
   assert.equal(titles.has("r2"), false);
   assert.equal(routineTitles(undefined).size, 0);
 });
+
+// ── Each task's own dates and repeat rules ───────────────────────────────────
+
+const { ritualScheduledOnDate } = await import("../lib/consistency/calculateRitualStreak.ts");
+const { buildAllRoutinesMonthDays } = await import("../lib/consistency/ritualCalendar.ts");
+const { groupRitualsByTime } = await import("../lib/timeline/groupRitualsByTime.ts");
+const { selectNeedsAttention } = await import("../lib/needsAttention.ts");
+const { isTaskScheduledOn } = await import("../lib/taskOccurrence.ts");
+
+const rtTask = (id, over = {}) => ({ id, title: id, planId: "", routineId: "rt", startTime: "08:00 PM", endTime: "09:00 PM", ...over });
+const inRoutine = (byDay, routine = {}) => ({
+  ...base(), routines: [{ id: "rt", title: "Diet", ...routine }], activities: { ...emptyDays(), ...byDay },
+});
+const everyDay = (task) => Object.fromEntries(DAYS.map((d) => [d, [task]]));
+const shim = (s, id) => R.routineView(s).rituals.find((r) => r.id === id);
+const doneEvent = (id, iso) => ({ id: `${id}~${iso}`, taskId: id, completedAt: new Date(`${iso}T12:00:00`).toISOString(), completionType: "task" });
+
+test("a routine task is due on exactly the dates the timeline says", () => {
+  const rules = [
+    {},
+    { activeFrom: "2026-12-10" },
+    { activeUntil: "2026-12-20" },
+    { recurrence: { type: "weekly", interval: 2, anchorISO: "2026-12-01" } },
+    { recurrence: { type: "daily", interval: 3, anchorISO: "2026-12-02" } },
+    { recurrence: { type: "monthly", dayOfMonth: 31, anchorISO: "2026-11-01" } },
+    { recurrence: { type: "once", dateISO: "2026-12-16" } },
+    { exceptions: { "2026-12-15": { skipped: true } } },
+  ];
+  for (const rule of rules) {
+    const t = rtTask("t", rule);
+    const ritual = shim(inRoutine(everyDay(t)), "t");
+    for (let i = -45; i < 60; i++) {
+      const iso = dayOf(TODAY, i);
+      assert.equal(ritualScheduledOnDate(ritual, iso), isTaskScheduledOn(t, iso, true), `${JSON.stringify(rule)} ${iso}`);
+    }
+  }
+});
+
+test("each weekday's copy keeps its own dates", () => {
+  const s = inRoutine({ monday: [rtTask("t", { activeUntil: "2026-12-01" })], tuesday: [rtTask("t")] });
+  assert.equal(ritualScheduledOnDate(shim(s, "t"), "2026-12-14"), false);
+  assert.equal(ritualScheduledOnDate(shim(s, "t"), "2026-12-15"), true);
+  assert.equal(ritualScheduledOnDate(shim(s, "t"), "2026-12-16"), false);
+});
+
+test("days before a task started or after it ended are not misses, and what was done still counts", () => {
+  const history = [dayOf(TODAY, -3), dayOf(TODAY, -2), dayOf(TODAY, -1)];
+  const started = inRoutine(Object.fromEntries(DAYS.map((d) => [d, [rtTask("t", {
+    activeFrom: history[0],
+    completionHistory: history.filter((iso) => dayKeyOfISO(iso) === d).map((iso) => doneEvent("t", iso)),
+  })]])));
+  const view = R.routineView(started);
+  const stats = calculateRitualStats(view.rituals[0], view.ritualCompletions, history[2]);
+  assert.equal(stats.streak, 3);
+  assert.equal(stats.adherencePct, 100);
+
+  const ended = inRoutine(Object.fromEntries(DAYS.map((d) => [d, [rtTask("t", {
+    activeUntil: history[1],
+    completionHistory: history.slice(0, 2).filter((iso) => dayKeyOfISO(iso) === d).map((iso) => doneEvent("t", iso)),
+  })]])));
+  const ev = R.routineView(ended);
+  const days = buildAllRoutinesMonthDays(ev.rituals, ev.ritualCompletions, 2026, 11, TODAY);
+  const on = (iso) => days.find((d) => d.dateISO === iso).status;
+  assert.equal(on(history[1]), "complete");
+  assert.equal(on(history[2]), "not-scheduled");
+  assert.equal(groupRitualsByTime(ev.rituals, TODAY, 0, 1440, 0, 60).length, 0);
+});
+
+test("an ended routine's streak is not at risk", () => {
+  const history = [1, 2, 3, 4, 5].map((n) => dayOf(TODAY, -n));
+  const make = (over) => inRoutine(Object.fromEntries(DAYS.map((d) => [d, [rtTask("t", {
+    ...over, completionHistory: history.filter((iso) => dayKeyOfISO(iso) === d).map((iso) => doneEvent("t", iso)),
+  })]])));
+  const at = (s) => JSON.stringify(selectNeedsAttention(s, TODAY, dayKeyOfISO(TODAY), new Set())).includes('"t"');
+  assert.equal(at(make({})), true, "a live streak is");
+  assert.equal(at(make({ activeUntil: dayOf(TODAY, -1) })), false);
+});
+
+test("ended tasks leave the current list for a date; ones not started yet stay", () => {
+  const s = inRoutine({
+    monday: [
+      rtTask("ended", { activeUntil: "2026-12-01" }),
+      rtTask("lastDay", { activeUntil: TODAY }),
+      rtTask("later", { activeFrom: "2027-01-01" }),
+      rtTask("past", { recurrence: { type: "once", dateISO: "2026-12-07" } }),
+      rtTask("live"),
+      rtTask("half", { activeUntil: "2026-12-01" }),
+    ],
+    tuesday: [rtTask("half")],
+  });
+  const { rituals } = R.routineView(s);
+  const ids = (iso) => R.currentRituals(rituals, iso).map((r) => r.id);
+  assert.deepEqual(ids(TODAY), ["lastDay", "later", "live", "half"]);
+  assert.deepEqual(ids("2026-11-30"), ["ended", "lastDay", "later", "past", "live", "half"], "a past day still lists what ran then");
+  assert.equal(rituals.length, 6, "the view itself keeps them");
+  assert.equal(ritualScheduledOnDate(shim(s, "later"), TODAY), false);
+});
+
+// ── Editing a routine task ───────────────────────────────────────────────────
+
+/** What the routine form sends back for a ritual it was opened with (RitualSheet's fields). */
+const formOf = ({ id: _id, copies: _copies, quickAmounts: _quick, ...r }) => ({ notes: undefined, recurrence: { kind: "daily" }, ...r, trackingType: r.trackingType === "checkbox" ? undefined : r.trackingType });
+const copyOf = (s, day, id = "t") => s.activities[day].find((t) => t.id === id);
+
+test("editing a task renames its routine only when it is the only one and shared the name", () => {
+  const rename = (s, id = "t") => R.updateRoutine(id, { ...formOf(shim(s, id)), title: "New" })(s);
+  let s = rename(inRoutine({ monday: [rtTask("t")] }, { title: "t" }));
+  assert.equal(s.routines[0].title, "New");
+  s = rename(inRoutine({ monday: [rtTask("t")] }));
+  assert.equal(s.routines[0].title, "Diet", "named differently: only the task is renamed");
+  assert.equal(copyOf(s, "monday").title, "New");
+  s = rename(inRoutine({ monday: [rtTask("t"), rtTask("u")] }, { title: "t" }));
+  assert.equal(s.routines[0].title, "t", "several tasks: only the task is renamed");
+  assert.equal(copyOf(s, "monday").title, "New");
+});
+
+test("saving the form unchanged changes nothing the form can't show", () => {
+  const slots = [{ startTime: "08:00 AM", endTime: "08:30 AM" }, { startTime: "06:00 PM", endTime: "06:30 PM" }];
+  const tasks = [
+    rtTask("t", { slots, startTime: "08:00 AM", endTime: "08:30 AM", reminderLeadMinutes: 10 }),
+    rtTask("t", { recurrence: { type: "monthly", dayOfMonth: 5, anchorISO: "2026-01-01" } }),
+    rtTask("t", { recurrence: { type: "weekly", interval: 2, anchorISO: "2026-01-01" }, activeUntil: "2027-01-01" }),
+    rtTask("t", { subtaskMode: "steps", subtasks: [{ id: "a", task: "A", duration: "5 min", mark: { done: true, at: "2026-12-01T10:00:00.000Z" } }] }),
+    rtTask("t", { amount: { target: 500, unit: "ml", quickAmounts: [100] } }),
+  ];
+  for (const t of tasks) {
+    const s = inRoutine(everyDay(t));
+    assert.deepEqual(R.updateRoutine("t", formOf(shim(s, "t")))(s).activities, s.activities, JSON.stringify(t));
+  }
+  const perDay = inRoutine({ monday: [rtTask("t")], tuesday: [rtTask("t", { startTime: "06:00 AM", endTime: "07:00 AM" })] });
+  assert.deepEqual(R.updateRoutine("t", { ...formOf(shim(perDay, "t")), title: "New" })(perDay).activities.tuesday[0].startTime, "06:00 AM");
+});
+
+test("changing the time moves the first block and keeps the others", () => {
+  const slots = [{ startTime: "08:00 AM", endTime: "08:30 AM" }, { startTime: "06:00 PM", endTime: "06:30 PM" }];
+  const s = inRoutine({ monday: [rtTask("t", { slots, startTime: "08:00 AM", endTime: "08:30 AM" })] });
+  const t = copyOf(R.updateRoutine("t", { ...formOf(shim(s, "t")), time: "09:00" })(s), "monday");
+  assert.deepEqual(t.slots, [{ startTime: "09:00 AM", endTime: "09:30 AM" }, slots[1]]);
+  assert.deepEqual([t.startTime, t.endTime], ["09:00 AM", "09:30 AM"]);
+  const anytime = copyOf(R.updateRoutine("t", { ...formOf(shim(s, "t")), anyTime: true })(s), "monday");
+  assert.equal(anytime.allDay, true);
+  assert.equal(anytime.slots, undefined);
+});
+
+test("editing one item keeps the others' details", () => {
+  const s = inRoutine({ monday: [rtTask("t", { subtasks: [{ id: "a", task: "A", duration: "5 min" }, { id: "b", task: "B", duration: "9 min" }] })] });
+  const form = formOf(shim(s, "t"));
+  const t = copyOf(R.updateRoutine("t", { ...form, steps: [{ id: "a", label: "A2" }, form.steps[1], { id: "c", label: "C" }] })(s), "monday");
+  assert.deepEqual(t.subtasks, [{ id: "a", task: "A2", duration: "5 min" }, { id: "b", task: "B", duration: "9 min" }, { id: "c", task: "C" }]);
+});
+
+test("picking weekdays replaces a rule that only made sense on every day", () => {
+  const s = inRoutine(everyDay(rtTask("t", { recurrence: { type: "monthly", dayOfMonth: 5, anchorISO: "2026-01-01" } })));
+  const out = R.updateRoutine("t", { ...formOf(shim(s, "t")), repeatDays: ["monday"], recurrence: { kind: "custom", days: ["monday"] } })(s);
+  assert.deepEqual(R.daysOfTask(out, "t"), ["monday"]);
+  assert.equal(copyOf(out, "monday").recurrence, undefined);
+  assert.equal("copies" in copyOf(out, "monday"), false);
+});
+
+test("an ended routine isn't highlighted or listed this week, but its past days count", async () => {
+  const { buildRoutineInsights } = await import("../lib/consistency/routineInsights.ts");
+  const { selectRoutineConsistency } = await import("../lib/overview.ts");
+  // TODAY is a Monday: it ended on Saturday, after five done days.
+  const done = [2, 3, 4, 5, 6].map((n) => dayOf(TODAY, -n));
+  const s = inRoutine(Object.fromEntries(DAYS.map((d) => [d, [rtTask("t", {
+    activeFrom: done[4], activeUntil: done[0], completionHistory: done.filter((iso) => dayKeyOfISO(iso) === d).map((iso) => doneEvent("t", iso)),
+  })]])));
+  const view = R.routineView(s);
+  const insights = buildRoutineInsights(view.rituals, view.ritualCompletions, TODAY);
+  assert.equal(insights.overallPct, 100);
+  assert.equal(insights.mostConsistent, null);
+  assert.deepEqual(selectRoutineConsistency(s, TODAY), { rows: [], pct: 0 });
+  assert.equal(selectRoutineConsistency(s, done[0]).rows.length, 1, "the week it ended still lists it");
+});

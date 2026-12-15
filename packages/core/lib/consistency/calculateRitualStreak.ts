@@ -9,6 +9,7 @@
  * unchecked-today grace.
  */
 
+import { isTaskScheduledOn } from "../taskOccurrence";
 import { isOffTracking, type TrackingScope } from "../vacation";
 import type { DayKey, Ritual, RitualCompletion } from "../scheduleTypes";
 import { localISODate, todayISO } from "../dateUtils";
@@ -47,17 +48,23 @@ function dayDiff(anchorISO: string, dateISO: string): number {
 /**
  * The date-aware schedule check — handles `interval` recurrence (which a
  * plain weekday set can't express) and otherwise delegates straight to
- * `ritualScheduledOn`. Lives here (rather than lib/ritualRecurrence.ts, which
+ * `ritualScheduledOn`. A ritual standing for a task (`copies`) is due exactly
+ * when the timeline shows that task: same start and end dates, repeat rule and
+ * skipped days. Lives here (rather than lib/ritualRecurrence.ts, which
  * re-exports it) so the streak/adherence/dots/best-streak walks below can use
  * it directly without an import cycle. */
 export function ritualScheduledOnDate(
-  ritual: Pick<Ritual, "repeatDays" | "recurrence">,
+  ritual: Pick<Ritual, "repeatDays" | "recurrence" | "copies">,
   dateISO: string,
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate)
    *  — a schedule-wide floor. Optional and checked first so every existing
    *  call site keeps compiling and behaving identically until updated. */
   trackingStart?: TrackingScope,
 ): boolean {
+  if (ritual.copies) {
+    const copy = ritual.copies[JS_TO_DAY[new Date(`${dateISO}T00:00:00`).getDay()]];
+    return !!copy && isTaskScheduledOn(copy, dateISO, true, trackingStart);
+  }
   // Before tracking starts, or on a vacation day: not scheduled.
   if (isOffTracking(trackingStart, dateISO)) return false;
   const recurrence = ritual.recurrence;

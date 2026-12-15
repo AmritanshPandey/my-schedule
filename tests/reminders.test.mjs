@@ -385,3 +385,48 @@ test("'ending soon' still fires after the start reminder has passed, but not for
   const rs = collectReminders(schedule({ activities }), at("2026-09-21", "07:30:00"));
   assert.deepEqual(rs.map((r) => r.tag), ["planr-task-end-run-2026-09-21-0"]);
 });
+
+// ── Routine tasks keep their own dates and lead time ─────────────────────────
+
+const { collectRemindersFor } = await import("@/packages/core/lib/reminders.ts");
+const { migrateTargetsToGoals } = await import("@/packages/core/lib/goalTargetMigration.ts");
+const { emptySchedule } = await import("@/packages/core/lib/scheduleMigrate.ts");
+
+const MONDAY_9 = new Date("2026-09-14T09:00:00");
+const ALL_ON = { enabled: true, tasks: true, rituals: true, streakNudge: false, nudgeTime: "19:00", leadMinutes: 10 };
+const at20 = (id, over = {}) => ({ id, title: id, planId: "", startTime: "08:00 PM", endTime: "09:00 PM", ...over });
+const routineWith = (...monday) => {
+  const s = emptySchedule();
+  return { ...s, routines: [{ id: "rt", title: "R" }], activities: { ...s.activities, monday: monday.map((t) => ({ ...t, routineId: "rt" })) } };
+};
+const heard = (s) => collectRemindersFor(s, ALL_ON, MONDAY_9).map((r) => [r.title, new Date(r.atMs).getHours() * 60 + new Date(r.atMs).getMinutes(), r.body]);
+
+test("a converted plan's ended task and past one-off send no reminders", () => {
+  const empty = emptySchedule();
+  const s = migrateTargetsToGoals({
+    ...empty,
+    plans: [{ id: "p", title: "P", category: "health", emoji: "star", color: "cyan", items: [] }],
+    activities: { ...empty.activities, monday: [
+      at20("ended", { planId: "p", activeUntil: "2026-01-31" }),
+      at20("oneoff", { planId: "p", recurrence: { type: "once", dateISO: "2026-01-05" } }),
+      at20("live", { planId: "p", reminderLeadMinutes: 30 }),
+    ] },
+  });
+  assert.equal(s.activities.monday[2].routineId, "rt_p");
+  assert.deepEqual(heard(s), [["live", 19 * 60 + 30, "In 30 min · 8:00 PM"]]);
+});
+
+test("a routine reminder uses the task's own lead time, else fires at the start", () => {
+  assert.deepEqual(heard(routineWith(at20("own", { reminderLeadMinutes: 15 }), at20("none"), at20("zero", { reminderLeadMinutes: 0 }))), [
+    ["own", 19 * 60 + 45, "In 15 min · 8:00 PM"],
+    ["none", 20 * 60, "Routine · 8:00 PM"],
+    ["zero", 20 * 60, "Routine · 8:00 PM"],
+  ]);
+});
+
+test("a routine reminder follows that day's skip and moved time", () => {
+  assert.deepEqual(heard(routineWith(
+    at20("skipped", { exceptions: { "2026-09-14": { skipped: true } } }),
+    at20("moved", { exceptions: { "2026-09-14": { startTime: "06:00 PM", endTime: "07:00 PM" } } }),
+  )), [["moved", 18 * 60, "Routine · 6:00 PM"]]);
+});

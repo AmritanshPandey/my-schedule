@@ -1,6 +1,6 @@
 "use client";
 
-import { routinesOf } from "@/lib/routines";
+import { currentRituals, routinesOf } from "@/lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -346,7 +346,7 @@ export default function AIPlanCreatorSheet({
       existingTasksByDay,
       sustainedWeeklyMinutes: capacity.sustainedWeeklyMinutes,
       existingWeeklyMinutes: plannedWeeklyMinutes(schedule),
-      rituals: routinesOf(schedule).rituals,
+      rituals: currentRituals(routinesOf(schedule).rituals, todayISO()),
       dayStartMinutes,
       dayEndMinutes,
       planEndDate: endDate || undefined,

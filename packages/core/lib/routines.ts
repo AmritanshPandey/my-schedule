@@ -32,6 +32,7 @@ import { daysOf, routineIdForRitual, taskForRitual } from "./routineMigration";
 import { unlinkEverywhere } from "./milestoneLinks";
 import { displayToInputTime, parseTimeToMinutes } from "./timeUtils";
 import { localISODate } from "./dateUtils";
+import { retimeSlot } from "./taskMutations";
 import { uid } from "./id";
 
 type Updater = (prev: Schedule) => Schedule;
@@ -59,6 +60,16 @@ export function uniqueTasks(schedule: Pick<Schedule, "activities">, filter: (t: 
 /** The weekdays a task has a copy in. */
 export function daysOfTask(schedule: Pick<Schedule, "activities">, taskId: string): DayKey[] {
   return DAYS.filter((d) => (schedule.activities?.[d] ?? []).some((t) => t.id === taskId));
+}
+
+/** A task's copies by the weekday each sits in. */
+function copiesOfTask(schedule: Pick<Schedule, "activities">, taskId: string): Partial<Record<DayKey, Task>> {
+  const copies: Partial<Record<DayKey, Task>> = {};
+  for (const day of DAYS) {
+    const copy = (schedule.activities?.[day] ?? []).find((t) => t.id === taskId);
+    if (copy) copies[day] = copy;
+  }
+  return copies;
 }
 
 /** Every copy's history for one task, oldest first, each event once. */
@@ -175,10 +186,28 @@ export function routineView(schedule: Pick<Schedule, "activities" | "routines">)
   for (const task of uniqueTasks(schedule, (t) => !!t.routineId)) {
     const routine = routines.get(task.routineId as string);
     if (!routine || routine.archived) continue;
-    rituals.push(ritualOfTask(task, routine, daysOfTask(schedule, task.id)));
+    rituals.push({ ...ritualOfTask(task, routine, daysOfTask(schedule, task.id)), copies: copiesOfTask(schedule, task.id) });
     ritualCompletions.push(...rowsOfHistory(task.id, taskHistory(schedule, task.id)));
   }
   return { rituals, ritualCompletions };
+}
+
+/** Whether a task has nothing left on or after `dateISO`. */
+function endedBefore(task: Task, dateISO: string): boolean {
+  if (task.activeUntil && task.activeUntil < dateISO) return true;
+  return task.recurrence?.type === "once" && task.recurrence.dateISO < dateISO;
+}
+
+/**
+ * The rituals to list for `dateISO`: those that ended before it are left out.
+ * One that hasn't started yet stays, though it isn't due. For lists only: past
+ * days, stats and calendars read the whole view, so what was done still counts.
+ */
+export function currentRituals(rituals: readonly Ritual[], dateISO: string): Ritual[] {
+  return rituals.filter((r) => {
+    const copies = Object.values(r.copies ?? {});
+    return copies.length === 0 || copies.some((t) => !endedBefore(t, dateISO));
+  });
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────
@@ -346,8 +375,10 @@ export function toggleRoutineStep(taskId: string, stepId: string, dateISO: strin
 
 // ── Creating, editing, deleting ──────────────────────────────────────────────
 
-/** Fields the routine form owns; an edit replaces them wholesale, so a field turned off goes away. */
-const FORM_FIELDS = ["title", "startTime", "endTime", "allDay", "subtasks", "subtaskMode", "recurrence", "amount", "description", "sortOrder"] as const;
+/** Fields the routine form owns besides the time and the items. An edited one is replaced, so a field turned off goes away. */
+const FORM_FIELDS = ["title", "subtaskMode", "recurrence", "amount", "description", "sortOrder"] as const;
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function wakingFrom(schedule: Schedule, fallback = { startTime: "06:00 AM", endTime: "10:00 PM" }) {
   const allDay = uniqueTasks(schedule, (t) => t.allDay === true)[0];
@@ -376,23 +407,63 @@ export function addRoutine(data: Omit<Ritual, "id">, onId?: (taskId: string) => 
 }
 
 /**
- * Apply the routine form to an existing routine task: every copy takes the
- * new fields (history and today's state stay), copies are added or removed to
- * match the new days, and the routine's own name, icon and colour follow.
+ * Apply the routine form to an existing routine task: copies are added or
+ * removed to match the new days, and every copy takes the fields that were
+ * edited (history and today's state stay).
+ *
+ * Only edited fields are written. The form shows less than a task can hold:
+ * other blocks of the day, a monthly rule, a time per weekday, an item's
+ * duration and marks. Writing back all of it would drop what it can't show.
+ *
+ * The routine's icon and colour follow. Its name does only when it was the
+ * task's: one task, same title.
  */
 export function updateRoutine(taskId: string, data: Omit<Ritual, "id">): Updater {
   return (prev) => {
     const existing = uniqueTasks(prev, (t) => t.id === taskId)[0];
     if (!existing) return prev;
-    const fields = taskForRitual({ ...data, id: taskId }, wakingFrom(prev));
-    const want = new Set(daysOf(data));
+    const days = daysOfTask(prev, taskId);
+    const routine = (prev.routines ?? []).find((r) => r.id === existing.routineId);
+    const shown = ritualOfTask(existing, routine, days);
+    const waking = wakingFrom(prev);
+    const before = taskForRitual(shown, waking);
+    const after = taskForRitual(
+      // The form has no field for quick amounts; they suit the unit they were set in.
+      { ...data, id: taskId, quickAmounts: data.quickAmounts ?? (data.unit === shown.unit ? shown.quickAmounts : undefined) },
+      waking,
+    );
+    const daysEdited = !same(daysOf(shown), daysOf(data));
+    const want = new Set(daysEdited ? daysOf(data) : days);
+    const edited = FORM_FIELDS.filter((k) => !same(before[k], after[k]));
+    const timeEdited = !same([before.startTime, before.endTime, before.allDay], [after.startTime, after.endTime, after.allDay]);
+    const itemsEdited = !same(before.subtasks, after.subtasks);
+
     const apply = (copy: Task): Task => {
-      const kept = { ...copy } as Record<string, unknown>;
-      for (const k of FORM_FIELDS) delete kept[k];
-      const next = { ...(kept as unknown as Task) };
-      for (const k of FORM_FIELDS) {
-        const v = (fields as unknown as Record<string, unknown>)[k];
-        if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = v;
+      let next: Task = { ...copy };
+      for (const k of edited) {
+        delete next[k];
+        if (after[k] !== undefined) Object.assign(next, { [k]: after[k] });
+      }
+      // Weekdays were picked: a rule the form can't show that spans them all
+      // (monthly, a single date) would hide most of them.
+      if (daysEdited && after.recurrence === undefined && next.recurrence?.type !== "weekly") delete next.recurrence;
+      if (timeEdited && after.allDay) {
+        const { slots: _blocks, ...rest } = next;
+        next = { ...rest, startTime: after.startTime, endTime: after.endTime, allDay: true };
+      } else if (timeEdited) {
+        const { allDay: _day, ...rest } = next;
+        // The form shows the first block; the others stay.
+        next = retimeSlot<Task>(rest, 0, after.startTime, after.endTime);
+      }
+      if (itemsEdited) {
+        const own = new Map((copy.subtasks ?? []).map((s) => [s.id, s]));
+        delete next.subtasks;
+        if (after.subtasks) {
+          next.subtasks = after.subtasks.map((s) => {
+            const { time: _time, ...details } = own.get(s.id) ?? s;
+            return { ...details, ...s };
+          });
+        }
       }
       return next;
     };
@@ -422,13 +493,13 @@ export function updateRoutine(taskId: string, data: Omit<Ritual, "id">): Updater
       }
     }
 
-    const routineId = existing.routineId;
+    const sharedName = routine?.title === existing.title && tasksOfRoutine(prev, routine.id).length === 1;
     const routines = (prev.routines ?? []).map((r) =>
-      r.id !== routineId
+      r.id !== routine?.id
         ? r
         : (() => {
             const { icon: _i, color: _c, ...rest } = r;
-            return { ...rest, title: data.title, ...(data.icon ? { icon: data.icon } : {}), ...(data.color ? { color: data.color } : {}) };
+            return { ...rest, ...(sharedName ? { title: data.title } : {}), ...(data.icon ? { icon: data.icon } : {}), ...(data.color ? { color: data.color } : {}) };
           })(),
     );
     return { ...prev, activities, routines };

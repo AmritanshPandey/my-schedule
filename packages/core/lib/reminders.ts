@@ -177,22 +177,26 @@ export function collectRemindersFor(
     const view = routinesOf(schedule);
     const completionsToday = view.ritualCompletions.filter((c) => c.date === todayISO);
     for (const ritual of view.rituals) {
+      const copy = ritual.copies?.[dayKey];
       // "Any time" routines have no meaningful reminder moment — `time` is
       // just a leftover placeholder for readers that still need one.
-      if (ritual.anyTime) continue;
+      if (!copy || copy.allDay) continue;
       if (!ritualScheduledOnDate(ritual, todayISO, schedule.preferences?.startDate)) continue;
       // trackingType-aware: a quantity/checklist routine only cancels its
       // reminder once the day is actually complete, not on the first partial log.
       if (isRitualDayComplete(ritual, completionsToday.filter((c) => c.ritualId === ritual.id))) continue;
-      const min = parseTimeToMinutes(ritual.time);
+      const occ = resolveOccurrence(copy, todayISO);
+      const min = parseTimeToMinutes(occ.startTime);
       if (min == null) continue;
-      const atMs = msAt(todayISO, min);
+      // Only a lead set on the task itself: the Settings lead is for tasks.
+      const lead = Math.max(0, occ.reminderLeadMinutes ?? 0);
+      const atMs = msAt(todayISO, Math.max(0, min - lead));
       if (atMs <= earliestMs) continue;
       out.push({
         atMs,
         tag: `planr-ritual-${ritual.id}-${todayISO}`,
-        title: ritual.title,
-        body: `Routine · ${formatDisplayTime(ritual.time)}`,
+        title: occ.title,
+        body: lead > 0 ? startBody(lead, occ.startTime) : `Routine · ${formatDisplayTime(occ.startTime)}`,
       });
     }
   }
