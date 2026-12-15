@@ -8,7 +8,6 @@ import Button from "@/components/ui/Button";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import type { DayKey, Schedule } from "@/lib/useScheduleDB";
 import { isTaskScheduledOn, resolveOccurrence } from "@/lib/taskOccurrence";
-import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
 import { parseTimeToMinutes, formatDisplayTime } from "@/lib/timeUtils";
 import { localISODate } from "@/lib/dateUtils";
@@ -74,22 +73,10 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
       });
     }
 
-    for (const ritual of schedule.rituals ?? []) {
-      if (!ritualScheduledOnDate(ritual, todayISO, schedule.preferences?.startDate)) continue;
-      const minutes = parseTimeToMinutes(ritual.time);
-      if (minutes == null) continue;
-      rows.push({
-        id: `ritual:${ritual.id}`,
-        time: formatDisplayTime(ritual.time),
-        title: ritual.title,
-        iconName: "__ritual__",
-        iconSvg: null,
-        minutes,
-      });
-    }
+    // Routines are tasks now (model v2), so the task rows above already hold them.
 
     return rows.sort((a, b) => a.minutes - b.minutes);
-  }, [schedule.activities, schedule.rituals, todayKey, todayISO]);
+  }, [schedule.activities, todayKey, todayISO]);
 
   // Default to "everything included" each time the sheet opens.
   useEffect(() => {

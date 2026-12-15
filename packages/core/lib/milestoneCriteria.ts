@@ -23,6 +23,7 @@ import { aggregateOccurrences, type RoutineInputs } from "./milestoneHealth";
 import { milestoneTrackerTargets, withAutoLinks } from "./milestoneAutoLinks";
 import { normalizeMilestoneTimeline } from "./roadmapDates";
 import { isPlanRunning } from "./planLifecycle";
+import { routinesOf } from "./routines";
 
 export type MilestoneCriterion =
   | {
@@ -132,8 +133,8 @@ export function milestonesReadyToComplete(schedule: Schedule, now: Date = new Da
     activities: schedule.activities as unknown as Record<string, Task[]>,
     trackers: schedule.progressTrackers ?? [],
     metricEntries: schedule.metricEntries ?? [],
-    rituals: schedule.rituals,
-    ritualCompletions: schedule.ritualCompletions,
+    rituals: routinesOf(schedule).rituals,
+    ritualCompletions: routinesOf(schedule).ritualCompletions,
     trackingStart: schedule.preferences?.startDate,
   };
   return (schedule.milestones ?? []).filter((m) => {

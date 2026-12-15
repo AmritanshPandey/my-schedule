@@ -37,6 +37,8 @@ import type {
 import type { ScheduleEntry } from "./scheduleEntry";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
+import { migrateRitualsToRoutines } from "./routineMigration";
+import { MODEL_VERSION } from "./modelVersion";
 
 // ── Shape of the story ────────────────────────────────────────────────────────
 
@@ -952,18 +954,29 @@ export function buildDemoSchedule(now: Date = new Date()): Schedule {
   const plans = buildPlans(now);
   const plansById = new Map(plans.map((p) => [p.id, p]));
   const outcomes = buildOutcomes(now, plansById);
+  // Routines are written in the old ritual shape (easier to read and to vary
+  // by day) and converted exactly as a real user's are, so the demo exercises
+  // the same migration and never drifts from it.
+  const ritualCompletions = buildRitualCompletions(now);
+  const { routines, activities, milestones } = migrateRitualsToRoutines(
+    { rituals: RITUALS, ritualCompletions, routines: [], activities: buildTasks(now, outcomes), milestones: buildMilestones(now) },
+    localISODate(now),
+    { startTime: "06:00 AM", endTime: "10:00 PM" },
+  );
 
   return {
+    modelVersion: MODEL_VERSION,
     goals: [],
     goalConnections: [],
     plans,
     categories: CATEGORIES,
-    activities: buildTasks(now, outcomes),
+    activities,
     progressTrackers: TRACKERS,
     metricEntries: buildMetricEntries(now),
-    milestones: buildMilestones(now),
+    milestones,
+    routines,
     rituals: RITUALS,
-    ritualCompletions: buildRitualCompletions(now),
+    ritualCompletions,
     notes: buildNotes(now),
     events: [],
     preferences: {

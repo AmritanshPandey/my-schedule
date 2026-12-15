@@ -8,6 +8,7 @@ import { accentStyles } from "@/lib/colorSystem";
 import { iconGlyph } from "@/components/SectionIcons";
 import { childrenOf, groupOf, topLevelCategories } from "@/lib/taskCategories";
 import type { Plan, TaskCategory } from "@/lib/useScheduleDB";
+import type { Routine } from "@planr/core/lib/scheduleTypes";
 import type { TaskDraft } from "@/lib/taskDraft";
 import { PageLabel, SheetPage } from "./SheetPager";
 
@@ -19,6 +20,8 @@ const TILE_ON = "border-neutral-900 bg-white text-neutral-900 ring-1 ring-neutra
 interface PlanCategoryPageProps {
   draft: TaskDraft;
   plans: Plan[];
+  /** Live routines; a task sits in a plan or a routine, never both. */
+  routines?: readonly Routine[];
   categories: TaskCategory[];
   /** Opens the category editor; `select` picks the new category on this page. */
   onNewCategory: (select: (id: string) => void) => void;
@@ -28,19 +31,36 @@ interface PlanCategoryPageProps {
 }
 
 /**
- * Plan dropdown and the category grid, plus "+ New". Works on a local copy
- * until Save. A commitment has no plan, so it gets the category grid alone.
+ * Plan and Routine dropdowns and the category grid, plus "+ New". Works on a
+ * local copy until Save. A task sits in a plan or a routine, never both, so
+ * picking one clears the other. A commitment has neither: it gets the
+ * category grid alone.
  */
-export default function PlanCategoryPage({ draft, plans, categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
+export default function PlanCategoryPage({ draft, plans, routines = [], categories, onNewCategory, onCommit, onBack, presentation }: PlanCategoryPageProps) {
   const categoryOnly = draft.taskType === "commitment";
   // A plan is optional: "No plan" is a real choice, and the one a deleted plan falls back to.
   const [planId, setPlanId] = useState(plans.some((p) => p.id === draft.planId) ? draft.planId : "");
+  const liveRoutines = routines.filter((r) => !r.archived);
+  const [routineId, setRoutineId] = useState(liveRoutines.some((r) => r.id === draft.routineId) ? draft.routineId! : "");
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   // The stored id is the type when one is picked, else the group; the page shows both.
   const resolved = categoryId ? groupOf(categories, categoryId) : null;
   const groupId = resolved?.group.id ?? "";
   const typeId = resolved?.type?.id ?? "";
   const types = groupId ? childrenOf(categories, groupId) : [];
+  const pickPlan = (id: string) => {
+    setPlanId(id);
+    if (id) setRoutineId("");
+  };
+  const pickRoutine = (id: string) => {
+    setRoutineId(id);
+    if (id) setPlanId("");
+  };
+  const save = () => {
+    if (categoryOnly) return onCommit({ ...draft, categoryId });
+    const { routineId: _old, ...rest } = draft;
+    onCommit({ ...rest, planId, ...(routineId ? { routineId } : {}), categoryId });
+  };
 
   return (
     <SheetPage
@@ -49,7 +69,7 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
       onLeading={onBack}
       presentation={presentation}
       footer={
-        <Button size="lg" fullWidth onClick={() => onCommit({ ...draft, planId: categoryOnly ? draft.planId : planId, categoryId })}>
+        <Button size="lg" fullWidth onClick={save}>
           Save
         </Button>
       }
@@ -61,12 +81,32 @@ export default function PlanCategoryPage({ draft, plans, categories, onNewCatego
           <select
             id="task-plan"
             value={planId}
-            onChange={(e) => setPlanId(e.target.value)}
+            onChange={(e) => pickPlan(e.target.value)}
             className={`${FORM_CONTROL_CHROME} h-12 w-full appearance-none pl-4 pr-10 text-[16px] font-medium`}
           >
             <option value="">No plan</option>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>{p.title}</option>
+            ))}
+          </select>
+          <IconChevronDown size={18} strokeWidth={2} aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-700 dark:text-neutral-300" />
+        </div>
+      </div>
+      )}
+
+      {!categoryOnly && liveRoutines.length > 0 && (
+      <div>
+        <PageLabel htmlFor="task-routine">Routine</PageLabel>
+        <div className="relative">
+          <select
+            id="task-routine"
+            value={routineId}
+            onChange={(e) => pickRoutine(e.target.value)}
+            className={`${FORM_CONTROL_CHROME} h-12 w-full appearance-none pl-4 pr-10 text-[16px] font-medium`}
+          >
+            <option value="">No routine</option>
+            {liveRoutines.map((r) => (
+              <option key={r.id} value={r.id}>{r.title}</option>
             ))}
           </select>
           <IconChevronDown size={18} strokeWidth={2} aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-700 dark:text-neutral-300" />

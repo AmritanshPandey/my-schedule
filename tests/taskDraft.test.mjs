@@ -472,3 +472,20 @@ test("the Repeat every dropdown lists its units and shows a loaded unusual inter
   assert.equal(monthDayLabel("2026-12-31"), "Day 31 of the month");
   assert.equal(monthDayLabel("2026-12-05"), "Day 5 of the month");
 });
+
+test("planChips names a task's live routine, and leaves an archived one out", () => {
+  const d = draftWith({}, { planId: "", categoryId: "", routineId: "r1" });
+  const chips = planChips(d, plans, [], [{ id: "r1", title: "Morning routine", icon: "sun" }]);
+  assert.deepEqual(chips.map((c) => c.label), ["Morning routine"]);
+  assert.equal(chips[0].icon, "sun");
+  assert.deepEqual(planChips(d, plans, [], [{ id: "r1", title: "Old", archived: true }]), []);
+  assert.deepEqual(planChips(d, plans, []), []);
+});
+
+test("draftToSave writes routineId even when cleared, so an edit leaves the routine", () => {
+  const inRoutine = draftToSave(draftWith({}, { routineId: "r1" }), ctx);
+  assert.equal(inRoutine.taskDraft.routineId, "r1");
+  const cleared = draftToSave(draftWith({}, { routineId: undefined }), { ...ctx, taskId: "t1" });
+  assert.ok("routineId" in cleared.taskDraft);
+  assert.equal(cleared.taskDraft.routineId, undefined);
+});

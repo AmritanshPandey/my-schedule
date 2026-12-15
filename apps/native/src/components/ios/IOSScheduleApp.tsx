@@ -76,20 +76,27 @@ import { validateDatedTasks } from '@planr/core/lib/scheduleRules';
 import { applyTemplate, type Template } from '@planr/core/lib/templates';
 import { cascadeMilestoneDates, moveMilestone, normalizeMilestoneTimeline } from '@planr/core/lib/roadmapDates';
 import {
-  appendRitualLog,
-  markRitualDone,
-  removeRitualLog,
-  toggleRitualCompletion,
-  toggleRitualStep,
-  undoLastRitualLog,
-  unmarkRitualDone,
-} from '@planr/core/lib/ritualCompletions';
+  addRoutine,
+  deleteRoutineTask,
+  logRoutineAmount,
+  loggedOn,
+  markRoutineDone,
+  removeRoutineLog,
+  routineTitles,
+  routinesOf,
+  taskHistory,
+  toggleRoutineDay,
+  toggleRoutineStep,
+  undoLastRoutineLog,
+  unmarkRoutineDone,
+  updateRoutine,
+} from '@planr/core/lib/routines';
 import { deleteGoal } from '@planr/core/lib/goalMutations';
 import { togglePlanPaused } from '@planr/core/lib/planLifecycle';
 import { dismissAllAttention, dismissAttentionKey, dismissibleCount } from '@planr/core/lib/attentionDismissal';
 import { applyAdaptation } from '@planr/core/lib/milestoneAdaptation';
 import { calculateMilestoneState, type MilestoneState } from '@planr/core/lib/milestoneHealth';
-import { unlinkEverywhere, type MilestoneLinkKind } from '@planr/core/lib/milestoneLinks';
+import type { MilestoneLinkKind } from '@planr/core/lib/milestoneLinks';
 import { formatDisplayTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes, toScheduleDayMinutes } from '@planr/core/lib/timeUtils';
 import { completedRitualIdsOn } from '@planr/core/lib/consistency/ritualDayStatus';
 import { selectNeedsAttention, type MissedTask } from '@planr/core/lib/needsAttention';
@@ -547,6 +554,7 @@ export default function IOSScheduleApp() {
   const [taskSheetMode, setTaskSheetMode] = useState<'create' | 'edit'>('create');
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
+  const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState('');
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<'details' | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>('task');
@@ -562,8 +570,21 @@ export default function IOSScheduleApp() {
   const [ritualAddOpen, setRitualAddOpen] = useState(false);
   const [detailRitualId, setDetailRitualId] = useState<string | null>(null);
   const [editRitualId, setEditRitualId] = useState<string | null>(null);
-  const detailRitual = detailRitualId ? (schedule.rituals ?? []).find((r) => r.id === detailRitualId) ?? null : null;
-  const editingRitual = editRitualId ? (schedule.rituals ?? []).find((r) => r.id === editRitualId) ?? null : null;
+  // Routines are bundles of tasks (model v2); the routine screens read them
+  // through this view, shaped the way they were written against.
+  const routineData = useMemo(
+    () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
+    [schedule.activities, schedule.routines],
+  );
+  const routineTitleById = useMemo(() => routineTitles(schedule.routines), [schedule.routines]);
+  const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
+  // The routine the open routine page's task sits in, for "Add task to …".
+  const detailRoutine = useMemo(() => {
+    if (!detailRitualId) return null;
+    const task = DAYS.flatMap((day) => schedule.activities[day] ?? []).find((t) => t.id === detailRitualId);
+    return task?.routineId ? (schedule.routines ?? []).find((r) => r.id === task.routineId && !r.archived) ?? null : null;
+  }, [detailRitualId, schedule.activities, schedule.routines]);
+  const editingRitual = editRitualId ? routineData.rituals.find((r) => r.id === editRitualId) ?? null : null;
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
   // Focus mode: device-local, restored on launch if a session from today is open.
   const focus = useFocusSession(
@@ -610,6 +631,12 @@ export default function IOSScheduleApp() {
   const lastEntryTracker = useRef<ProgressTracker | null>(null);
   if (entryTracker) lastEntryTracker.current = entryTracker;
   const entrySheetTracker = entryTracker ?? lastEntryTracker.current;
+  // Quick log for a counted task tapped in the Any time strip. Same
+  // keep-the-last-labels trick as the tracker sheet above.
+  const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
+  const lastLogTask = useRef<{ task: Task; dateISO: string } | null>(null);
+  if (logTask) lastLogTask.current = logTask;
+  const logSheet = logTask ?? lastLogTask.current;
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [taskDeleteRequest, setTaskDeleteRequest] = useState<TaskDeleteRequest | null>(null);
   const [toastState, setToastState] = useState<ToastState | null>(null);
@@ -665,7 +692,7 @@ export default function IOSScheduleApp() {
       : activeTab === 1
         ? schedule.plans.length > 0
         : activeTab === 2
-          ? (schedule.rituals ?? []).length > 0
+          ? (schedule.routines ?? []).length > 0
           : activeTab === 8
             ? schedule.progressTrackers.length > 0
             : false;
@@ -776,13 +803,13 @@ export default function IOSScheduleApp() {
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
           milestones: schedule.milestones,
-          rituals: schedule.rituals,
-          ritualCompletions: schedule.ritualCompletions,
+          rituals: routineData.rituals,
+          ritualCompletions: routineData.ritualCompletions,
         }),
       });
     }
     return map;
-  }, [schedule.milestones, plansById, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.rituals, schedule.ritualCompletions]);
+  }, [schedule.milestones, plansById, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
 
   function performDayClear() {
     if (!dayClearRequest) return;
@@ -898,13 +925,14 @@ export default function IOSScheduleApp() {
   const needsAttention = useMemo(() => {
     // trackingType-aware — a half-logged quantity routine must still count as
     // unfinished here, or its at-risk warning is silently suppressed.
-    const doneRitualIds = completedRitualIdsOn(schedule.rituals ?? [], schedule.ritualCompletions ?? [], todayISO());
+    const doneRitualIds = completedRitualIdsOn(routineData.rituals, routineData.ritualCompletions, todayISO());
     return selectNeedsAttention(schedule, todayISO(), todayKey, doneRitualIds);
-  }, [schedule, todayKey]);
+  }, [schedule, todayKey, routineData]);
   const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
-  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task') {
+  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task', initialRoutineId?: string | null) {
     setTaskSheetPlanId(initialPlanId ?? null);
+    setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode('create');
     setTaskSheetDateISO('');
@@ -930,6 +958,7 @@ export default function IOSScheduleApp() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
+    setTaskSheetRoutineId(null);
     setTaskSheetDateISO('');
     setTaskSheetInitialPage(undefined);
   }
@@ -1079,17 +1108,11 @@ export default function IOSScheduleApp() {
   }
 
   function handleAddRitual(data: Omit<Ritual, 'id'>) {
-    setSchedule((prev) => ({
-      ...prev,
-      rituals: [...(prev.rituals ?? []), { ...data, id: uid() }],
-    }));
+    setSchedule(addRoutine(data));
   }
 
   function handleUpdateRitual(id: string, data: Omit<Ritual, 'id'>) {
-    setSchedule((prev) => ({
-      ...prev,
-      rituals: (prev.rituals ?? []).map((ritual) => (ritual.id === id ? { ...ritual, ...data, id } : ritual)),
-    }));
+    setSchedule(updateRoutine(id, data));
   }
 
   // One handler for every milestone link — task, tracker or routine, from
@@ -1102,59 +1125,35 @@ export default function IOSScheduleApp() {
   }
 
   function handleDeleteRitual(id: string) {
-    const ritual = (schedule.rituals ?? []).find((item) => item.id === id);
+    const ritual = routineData.rituals.find((item) => item.id === id);
     openConfirm({
       title: 'Delete routine?',
       description: ritual?.title ? `"${ritual.title}" will be removed from your daily practice.` : 'This routine will be removed from your daily practice.',
       confirmLabel: 'Delete',
       destructive: true,
-      onConfirm: () =>
-        setSchedule((prev) => ({
-          ...prev,
-          rituals: (prev.rituals ?? []).filter((item) => item.id !== id),
-          ritualCompletions: (prev.ritualCompletions ?? []).filter((item) => item.ritualId !== id),
-          // A deleted routine can't advance anything — drop it from every milestone.
-          milestones: unlinkEverywhere(prev.milestones, 'ritual', id),
-        })),
+      // Also drops it from every milestone: a deleted routine can't advance anything.
+      onConfirm: () => setSchedule(deleteRoutineTask(id)),
     });
   }
 
   function handleToggleRitualComplete(id: string, dateISO: string = todayISO()) {
-    setSchedule((prev) => {
-      const completions = prev.ritualCompletions ?? [];
-      return {
-        ...prev,
-        ritualCompletions: toggleRitualCompletion(completions, id, dateISO),
-      };
-    });
+    setSchedule(toggleRoutineDay(id, dateISO));
   }
 
   function handleLogRitualAmount(ritualId: string, amount: number, dateISO: string) {
-    setSchedule((prev) => ({
-      ...prev,
-      ritualCompletions: appendRitualLog(prev.ritualCompletions ?? [], ritualId, dateISO, amount),
-    }));
+    setSchedule(logRoutineAmount(ritualId, dateISO, amount));
   }
 
   function handleUndoRitualLog(ritualId: string, dateISO: string) {
-    setSchedule((prev) => ({
-      ...prev,
-      ritualCompletions: undoLastRitualLog(prev.ritualCompletions ?? [], ritualId, dateISO),
-    }));
+    setSchedule(undoLastRoutineLog(ritualId, dateISO));
   }
 
   function handleMarkRitualDone(ritualId: string, dateISO: string, followed: number) {
-    setSchedule((prev) => ({
-      ...prev,
-      ritualCompletions: markRitualDone(prev.ritualCompletions ?? [], ritualId, dateISO, followed),
-    }));
+    setSchedule(markRoutineDone(ritualId, dateISO, followed));
   }
 
   function handleUnmarkRitualDone(ritualId: string, dateISO: string) {
-    setSchedule((prev) => ({
-      ...prev,
-      ritualCompletions: unmarkRitualDone(prev.ritualCompletions ?? [], ritualId, dateISO),
-    }));
+    setSchedule(unmarkRoutineDone(ritualId, dateISO));
   }
 
   function handleSetTrackerCadence(trackerId: string, cadence: TrackerCadence) {
@@ -1165,10 +1164,7 @@ export default function IOSScheduleApp() {
   }
 
   function handleToggleRitualStep(ritualId: string, stepId: string, dateISO: string = todayISO()) {
-    setSchedule((prev) => ({
-      ...prev,
-      ritualCompletions: toggleRitualStep(prev.ritualCompletions ?? [], ritualId, dateISO, stepId),
-    }));
+    setSchedule(toggleRoutineStep(ritualId, stepId, dateISO));
   }
 
   // ── Run sessions ─────────────────────────────────────────────────────────
@@ -1473,7 +1469,7 @@ export default function IOSScheduleApp() {
 
   const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
-    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap);
+    const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap, dateISO);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows, ordered chronologically.
     const rows = tasks
@@ -1556,7 +1552,12 @@ export default function IOSScheduleApp() {
 
     return (
       <View>
-        <IOSAllDayStrip items={allDayItems} onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })} />
+        <IOSAllDayStrip
+          items={allDayItems}
+          routines={schedule.routines ?? []}
+          onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })}
+          onLog={(task) => setLogTask({ task, dateISO })}
+        />
         {showEmpty ? (
           <EmptyState
             icon={IconCalendar}
@@ -1592,6 +1593,7 @@ export default function IOSScheduleApp() {
                 slotIndex,
                 linkedPlan: task.planId ? plansById.get(task.planId) ?? null : null,
                 category: taskIdentity(task, categoryMap).category,
+                routineTitle: task.routineId ? routineTitleById.get(task.routineId) : undefined,
               });
               return (
                 <IOSMergedTimelineRow
@@ -1621,6 +1623,7 @@ export default function IOSScheduleApp() {
                 isFirst={isFirst}
                 linkedPlan={task.planId ? plansById.get(task.planId) ?? null : null}
                 category={taskIdentity(task, categoryMap).category}
+                routineTitle={task.routineId ? routineTitleById.get(task.routineId) : undefined}
                 readOnly={dateISO !== todayISO()}
                 editMode={editMode}
                 onToggleComplete={(id, ids) => handleToggleTaskComplete(id, ids, day, dateISO)}
@@ -2020,8 +2023,8 @@ export default function IOSScheduleApp() {
         <ErrorBoundary section name="Routine">
           <TourTarget id="routine-view">
             <RitualView
-              rituals={schedule.rituals ?? []}
-              ritualCompletions={schedule.ritualCompletions ?? []}
+              rituals={routineData.rituals}
+              ritualCompletions={routineData.ritualCompletions}
               trackingStart={trackingScope(schedule.preferences)}
               onMarkDone={handleMarkRitualDone}
               onUnmarkDone={handleUnmarkRitualDone}
@@ -2341,6 +2344,8 @@ export default function IOSScheduleApp() {
         preferences={schedule.preferences}
         isOpen={taskSheetOpen}
         initialPlanId={taskSheetPlanId}
+        initialRoutineId={taskSheetRoutineId}
+        routines={schedule.routines ?? []}
         initialTaskType={taskSheetInitialType}
         occurrenceDateISO={taskSheetDateISO}
         initialPage={taskSheetMode === 'edit' ? taskSheetInitialPage : undefined}
@@ -2402,8 +2407,8 @@ export default function IOSScheduleApp() {
                 metricEntries: schedule.metricEntries,
                 trackingStart: schedule.preferences?.startDate,
                 milestones: schedule.milestones,
-                rituals: schedule.rituals,
-                ritualCompletions: schedule.ritualCompletions,
+                rituals: routineData.rituals,
+                ritualCompletions: routineData.ritualCompletions,
               })}
               schedule={schedule}
               onApply={(adaptation) => setSchedule((prev) => applyAdaptation(prev, adaptation))}
@@ -2427,6 +2432,18 @@ export default function IOSScheduleApp() {
       {/* Always mounted, outside the block above: closing it clears
           entryTracker, and a native iOS sheet unmounted mid-presentation is
           never dismissed — it froze on screen after every Save. */}
+      <AddEntryModal
+        isOpen={!!logTask}
+        onClose={() => setLogTask(null)}
+        metric={logSheet ? { name: logSheet.task.title, unit: logSheet.task.amount?.unit ?? '' } : undefined}
+        quickAmounts={logSheet ? logSheet.task.amount?.quickAmounts ?? quickAmountsForUnit(logSheet.task.amount?.unit) : undefined}
+        todayTotal={logSheet ? loggedOn(taskHistory(schedule, logSheet.task.id), logSheet.dateISO) : undefined}
+        onSave={(value, date) => {
+          if (!logTask) return;
+          handleLogRitualAmount(logTask.task.id, value, date);
+          setLogTask(null);
+        }}
+      />
       <AddEntryModal
         isOpen={!!entryTracker}
         onClose={() => setEntryTracker(null)}
@@ -2457,14 +2474,14 @@ export default function IOSScheduleApp() {
         <View className="absolute inset-0 z-50 bg-[#F5F5F5] dark:bg-[#0E0E0E]" style={{ paddingTop: insets.top }}>
           <RoutineDetailView
             ritual={detailRitual}
-            ritualCompletions={schedule.ritualCompletions ?? []}
+            ritualCompletions={routineData.ritualCompletions}
             trackingStart={trackingScope(schedule.preferences)}
             onBack={() => setDetailRitualId(null)}
             onMarkDone={(followed) => handleMarkRitualDone(detailRitual.id, todayISO(), followed)}
             onUnmarkDone={() => handleUnmarkRitualDone(detailRitual.id, todayISO())}
             onLogAmount={(amount) => handleLogRitualAmount(detailRitual.id, amount, todayISO())}
             onUndoLastLog={() => handleUndoRitualLog(detailRitual.id, todayISO())}
-            onRemoveLog={(entryId) => setSchedule((prev) => ({ ...prev, ritualCompletions: removeRitualLog(prev.ritualCompletions ?? [], entryId) }))}
+            onRemoveLog={(entryId) => setSchedule(removeRoutineLog(entryId))}
             onToggleStep={(stepId) => handleToggleRitualStep(detailRitual.id, stepId)}
             onEdit={() => {
               setEditRitualId(detailRitual.id);
@@ -2474,6 +2491,15 @@ export default function IOSScheduleApp() {
               setDetailRitualId(null);
               handleDeleteRitual(detailRitual.id);
             }}
+            routineTitle={detailRoutine?.title}
+            onAddTask={
+              detailRoutine
+                ? () => {
+                    setDetailRitualId(null);
+                    openCreateSheet(null, 'task', detailRoutine.id);
+                  }
+                : undefined
+            }
           />
         </View>
       )}

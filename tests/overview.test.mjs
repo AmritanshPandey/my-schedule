@@ -58,6 +58,7 @@ const {
   selectActiveTracking,
   selectRoutineConsistency,
 } = await import("@/lib/overview.ts");
+const { withRoutinesConverted } = await import("@/lib/routineMigration.ts");
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -82,7 +83,7 @@ function task(id, overrides = {}) {
 }
 
 function schedule(overrides = {}) {
-  return {
+  return withRoutinesConverted({
     goals: [],
     goalConnections: [],
     plans: [plan()],
@@ -97,7 +98,7 @@ function schedule(overrides = {}) {
     events: [],
     preferences: {},
     ...overrides,
-  };
+  }, SATURDAY);
 }
 
 function daily(tasks) {

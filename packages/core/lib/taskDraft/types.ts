@@ -5,7 +5,7 @@
  */
 
 import type { DayKey } from "../scheduleConstants";
-import type { Plan, Task, TaskCategory, TaskRecurrence, TaskSlot, TaskTypeValue } from "../scheduleTypes";
+import type { Plan, Task, TaskAmount, TaskCategory, TaskRecurrence, TaskSlot, TaskTypeValue } from "../scheduleTypes";
 import type { ScheduleEntry } from "../scheduleEntry";
 import type { SubtaskDraft } from "../subtaskDraft";
 import type { SubtaskMode } from "../subtaskMode";
@@ -81,6 +81,9 @@ export interface TaskDraft {
   reminderLead?: number;
   streak: boolean;
   stepBuffer?: number;
+  /** Carried through an edit untouched: the sheet doesn't edit these yet, and must not drop them. */
+  routineId?: string;
+  amount?: TaskAmount;
   guessed: Set<"plan" | "category" | "time" | "days" | "list">;
 }
 

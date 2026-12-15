@@ -1238,7 +1238,7 @@ export function WeekGrid({
         {hasUntimed && (
           <div className="grid border-b border-neutral-200 dark:border-white/[0.07]" style={{ gridTemplateColumns: gridTemplate }}>
             <div className="sticky left-0 z-20 flex items-start justify-end border-r border-neutral-200 bg-white px-2 pt-2 dark:border-white/[0.07] dark:bg-neutral-950">
-              <span className="text-[9px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">All day</span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">Any time</span>
             </div>
             {days.map(({ day, tasks, dayIsToday, dateISO }) => {
               const untimed = tasks.filter((t) => t.allDay || parseTimeToMinutes(t.startTime) == null);

@@ -1,0 +1,453 @@
+/**
+ * Routines on top of tasks (model v2).
+ *
+ * A Routine is a named bundle of repeating tasks; the tasks hold the schedule
+ * and every completion. This module is the routine side of that:
+ *
+ * - **Actions** (`Updater`s) a routine screen calls: mark a day done (with how
+ *   closely it was followed), log an amount, tick a step, add, edit, delete.
+ *   They write to the task's own `completionHistory`, so Today, Overview,
+ *   analytics and streaks all read the same record.
+ * - **The routine view** (`routineView`): each routine task shaped as the
+ *   Ritual + RitualCompletion rows the Routine tab, its detail page and the
+ *   consistency maths (lib/consistency/*) were written against. Those stay as
+ *   they are; only where they get their data changed.
+ *
+ * "Done" on a date is always a `task` event on that date. Logging up to the
+ * target, or ticking every item, adds an `auto` one; going back below removes
+ * it. An explicit mark is a non-auto task event and is what "Mark not done"
+ * takes back.
+ */
+import { DAYS, dayKeyOfISO, type DayKey } from "./scheduleConstants";
+import type {
+  Ritual,
+  RitualCompletion,
+  RitualTrackingType,
+  Routine,
+  Schedule,
+  Task,
+  TaskCompletionEvent,
+} from "./scheduleTypes";
+import { daysOf, routineIdForRitual, taskForRitual } from "./routineMigration";
+import { unlinkEverywhere } from "./milestoneLinks";
+import { displayToInputTime, parseTimeToMinutes } from "./timeUtils";
+import { localISODate } from "./dateUtils";
+import { uid } from "./id";
+
+type Updater = (prev: Schedule) => Schedule;
+
+// ── Reading ──────────────────────────────────────────────────────────────────
+
+function dateOf(e: TaskCompletionEvent): string {
+  return localISODate(new Date(e.completedAt));
+}
+
+/** One task per id (the first copy found), in weekday order. */
+export function uniqueTasks(schedule: Pick<Schedule, "activities">, filter: (t: Task) => boolean = () => true): Task[] {
+  const seen = new Set<string>();
+  const out: Task[] = [];
+  for (const day of DAYS) {
+    for (const t of schedule.activities?.[day] ?? []) {
+      if (seen.has(t.id) || !filter(t)) continue;
+      seen.add(t.id);
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+/** The weekdays a task has a copy in. */
+export function daysOfTask(schedule: Pick<Schedule, "activities">, taskId: string): DayKey[] {
+  return DAYS.filter((d) => (schedule.activities?.[d] ?? []).some((t) => t.id === taskId));
+}
+
+/** Every copy's history for one task, oldest first, each event once. */
+export function taskHistory(schedule: Pick<Schedule, "activities">, taskId: string): TaskCompletionEvent[] {
+  const byId = new Map<string, TaskCompletionEvent>();
+  for (const day of DAYS) {
+    for (const t of schedule.activities?.[day] ?? []) {
+      if (t.id !== taskId) continue;
+      for (const e of t.completionHistory ?? []) if (!byId.has(e.id)) byId.set(e.id, e);
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+}
+
+/** The tasks in a routine, one per id. */
+export function tasksOfRoutine(schedule: Pick<Schedule, "activities">, routineId: string): Task[] {
+  return uniqueTasks(schedule, (t) => t.routineId === routineId);
+}
+
+/** Live routines' names by id, for labelling their tasks (archived ones left out). */
+export function routineTitles(routines: readonly Routine[] | undefined): Map<string, string> {
+  return new Map((routines ?? []).filter((r) => !r.archived).map((r) => [r.id, r.title]));
+}
+
+/** The amount logged toward a task on a date (0 when nothing is). */
+export function loggedOn(history: readonly TaskCompletionEvent[], dateISO: string): number {
+  return history.reduce((sum, e) => (e.completionType === "log" && dateOf(e) === dateISO ? sum + (e.value ?? 0) : sum), 0);
+}
+
+function trackingTypeOf(task: Task): RitualTrackingType {
+  if (task.amount) return task.amount.kind ?? "quantity";
+  if (task.subtasks && task.subtasks.length > 0) return "checklist";
+  return "checkbox";
+}
+
+function minutesBetween(start: string, end: string): number | undefined {
+  const a = parseTimeToMinutes(start);
+  const b = parseTimeToMinutes(end);
+  if (a === null || b === null) return undefined;
+  const d = b - a;
+  return d > 0 ? d : undefined;
+}
+
+/** A routine task as the Ritual the routine screens read. Its id is the task's. */
+export function ritualOfTask(task: Task, routine: Routine | undefined, days: DayKey[]): Ritual {
+  const everyDay = days.length === 0 || days.length === DAYS.length;
+  const interval = task.recurrence?.type === "daily" && task.recurrence.interval >= 2 ? task.recurrence : undefined;
+  return {
+    id: task.id,
+    title: task.title,
+    time: task.allDay ? "09:00" : displayToInputTime(task.startTime) || "09:00",
+    ...(task.allDay ? {} : (() => {
+      const m = minutesBetween(task.startTime, task.endTime);
+      return m ? { duration: m } : {};
+    })()),
+    ...(everyDay || interval ? {} : { repeatDays: days }),
+    ...(interval ? { recurrence: { kind: "interval" as const, intervalDays: interval.interval, anchorDate: interval.anchorISO } } : {}),
+    ...(task.allDay ? { anyTime: true } : {}),
+    ...(routine?.color ? { color: routine.color } : {}),
+    ...(routine?.icon ? { icon: routine.icon } : {}),
+    ...(task.description ? { description: task.description } : {}),
+    ...(typeof task.sortOrder === "number" ? { sortOrder: task.sortOrder } : typeof routine?.sortOrder === "number" ? { sortOrder: routine.sortOrder } : {}),
+    trackingType: trackingTypeOf(task),
+    ...(task.amount?.target !== undefined ? { target: task.amount.target } : {}),
+    ...(task.amount?.unit ? { unit: task.amount.unit } : {}),
+    ...(task.amount?.quickAmounts?.length ? { quickAmounts: task.amount.quickAmounts } : {}),
+    ...(task.subtasks?.length
+      ? { steps: task.subtasks.map((s) => ({ id: s.id, label: s.task, ...(s.time ? { time: s.time } : {}) })) }
+      : {}),
+  };
+}
+
+/** A task's history as the completion rows the routine maths reads. Derived (auto) events are left out: the maths derives them itself. */
+export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEvent[]): RitualCompletion[] {
+  const rows: RitualCompletion[] = [];
+  for (const e of history) {
+    if (e.auto) continue;
+    const base = { ritualId: taskId, date: dateOf(e), id: e.id, timestamp: e.completedAt, ...(e.note ? { note: e.note } : {}) };
+    if (e.completionType === "task") rows.push({ ...base, ...(e.followed !== undefined ? { followed: e.followed } : {}) });
+    else if (e.completionType === "log" && typeof e.value === "number") rows.push({ ...base, value: e.value });
+    else if (e.completionType === "subtask" && e.subtaskId) rows.push({ ...base, stepId: e.subtaskId });
+  }
+  return rows;
+}
+
+const viewCache = new WeakMap<object, { routines: unknown; view: ReturnType<typeof routineView> }>();
+
+/**
+ * `routineView`, computed once per `activities`/`routines` pair. Schedule
+ * updates replace those objects rather than mutating them, so a new pair
+ * means new data. Every reader that used to take `schedule.rituals` and
+ * `schedule.ritualCompletions` takes these instead.
+ */
+export function routinesOf(schedule: Pick<Schedule, "activities" | "routines">): ReturnType<typeof routineView> {
+  const key = schedule.activities as unknown as object;
+  const hit = key ? viewCache.get(key) : undefined;
+  if (hit && hit.routines === schedule.routines) return hit.view;
+  const view = routineView(schedule);
+  if (key) viewCache.set(key, { routines: schedule.routines, view });
+  return view;
+}
+
+/**
+ * Every routine task, shaped for the routine screens: one Ritual per task and
+ * the completion rows behind it. Archived routines are left out.
+ */
+export function routineView(schedule: Pick<Schedule, "activities" | "routines">): {
+  rituals: Ritual[];
+  ritualCompletions: RitualCompletion[];
+} {
+  const routines = new Map((schedule.routines ?? []).map((r) => [r.id, r]));
+  const rituals: Ritual[] = [];
+  const ritualCompletions: RitualCompletion[] = [];
+  for (const task of uniqueTasks(schedule, (t) => !!t.routineId)) {
+    const routine = routines.get(task.routineId as string);
+    if (!routine || routine.archived) continue;
+    rituals.push(ritualOfTask(task, routine, daysOfTask(schedule, task.id)));
+    ritualCompletions.push(...rowsOfHistory(task.id, taskHistory(schedule, task.id)));
+  }
+  return { rituals, ritualCompletions };
+}
+
+// ── Writing ──────────────────────────────────────────────────────────────────
+
+function noonOf(dateISO: string): string {
+  return new Date(`${dateISO}T12:00:00`).toISOString();
+}
+
+/** When an event for `dateISO` happened: now for today, local noon otherwise. */
+function stampFor(dateISO: string, now: Date): string {
+  return localISODate(now) === dateISO ? now.toISOString() : noonOf(dateISO);
+}
+
+/** The copy holding `dateISO`'s occurrence: that weekday's, else the first. */
+function copyFor(schedule: Schedule, taskId: string, dateISO: string): { day: DayKey; task: Task } | null {
+  const own = dayKeyOfISO(dateISO);
+  const here = (schedule.activities[own] ?? []).find((t) => t.id === taskId);
+  if (here) return { day: own, task: here };
+  for (const day of DAYS) {
+    const t = (schedule.activities[day] ?? []).find((x) => x.id === taskId);
+    if (t) return { day, task: t };
+  }
+  return null;
+}
+
+const autoDoneId = (taskId: string, dateISO: string) => `${taskId}~${dateISO}~done`;
+
+/**
+ * Bring one date's derived state in line with its events: the auto "done"
+ * event exists exactly when nothing marked the day done by hand but the logs
+ * reached the target or every item is ticked; and for today, the live flags
+ * agree.
+ */
+export function settleDay(task: Task, dateISO: string, todayISO: string): Task {
+  const history = task.completionHistory ?? [];
+  const onDate = history.filter((e) => dateOf(e) === dateISO);
+  const manual = onDate.some((e) => e.completionType === "task" && !e.auto);
+  const subIds = (task.subtasks ?? []).map((s) => s.id);
+  const ticked = new Set(onDate.filter((e) => e.completionType === "subtask" && e.subtaskId).map((e) => e.subtaskId as string));
+  const logged = loggedOn(onDate, dateISO);
+  const target = task.amount?.target;
+  const amountDone = !!task.amount && (typeof target === "number" && target > 0 ? logged >= target : logged > 0);
+  const itemsDone = subIds.length > 0 && subIds.every((id) => ticked.has(id));
+  const wantAuto = !manual && (amountDone || itemsDone);
+
+  let next = history.filter((e) => !(dateOf(e) === dateISO && e.completionType === "task" && e.auto));
+  if (wantAuto) next = [...next, { id: autoDoneId(task.id, dateISO), taskId: task.id, completedAt: noonOf(dateISO), completionType: "task", auto: true }];
+  const out: Task = { ...task, completionHistory: next };
+  if (dateISO !== todayISO) return out;
+
+  const done = next.filter((e) => dateOf(e) === dateISO && e.completionType === "task");
+  if (done.length > 0) {
+    out.completed = true;
+    out.completedAt = done[done.length - 1].completedAt;
+  } else {
+    delete out.completed;
+    delete out.completedAt;
+  }
+  if (ticked.size > 0) out.completedSubtaskIds = subIds.filter((id) => ticked.has(id));
+  else delete out.completedSubtaskIds;
+  return out;
+}
+
+/** Rewrite one task's history for a date, on the copy that holds that date, then settle the day. */
+function onDay(taskId: string, dateISO: string, change: (history: TaskCompletionEvent[], task: Task) => TaskCompletionEvent[], now: Date): Updater {
+  return (prev) => {
+    const found = copyFor(prev, taskId, dateISO);
+    if (!found) return prev;
+    const history = change(found.task.completionHistory ?? [], found.task);
+    const settled = settleDay({ ...found.task, completionHistory: history }, dateISO, localISODate(now));
+    return {
+      ...prev,
+      activities: { ...prev.activities, [found.day]: prev.activities[found.day].map((t) => (t.id === taskId ? settled : t)) },
+    };
+  };
+}
+
+const isOn = (dateISO: string) => (e: TaskCompletionEvent) => dateOf(e) === dateISO;
+
+/** Mark a day done by hand, recording how closely it was followed (1–100). Re-marking updates the rating. Every item is ticked with it. */
+export function markRoutineDone(taskId: string, dateISO: string, followed = 100, now: Date = new Date()): Updater {
+  const pct = Math.max(1, Math.min(100, Math.round(Number.isFinite(followed) ? followed : 100)));
+  return onDay(taskId, dateISO, (history, task) => {
+    const on = isOn(dateISO);
+    const mark = history.find((e) => on(e) && e.completionType === "task" && !e.auto);
+    if (mark) {
+      return history.map((e) => {
+        if (e !== mark) return e;
+        const { followed: _old, ...rest } = e;
+        return pct === 100 ? rest : { ...rest, followed: pct };
+      });
+    }
+    const at = stampFor(dateISO, now);
+    const id = uid();
+    const ticked = new Set(history.filter((e) => on(e) && e.completionType === "subtask").map((e) => e.subtaskId));
+    const items: TaskCompletionEvent[] = (task.subtasks ?? [])
+      .filter((s) => !ticked.has(s.id))
+      .map((s) => ({ id: `${id}~${s.id}`, taskId, completedAt: at, completionType: "subtask", subtaskId: s.id, auto: true }));
+    return [...history, { id, taskId, completedAt: at, completionType: "task", ...(pct === 100 ? {} : { followed: pct }) }, ...items];
+  }, now);
+}
+
+/** Take back a hand mark, and the items it ticked. Logged amounts and items ticked one by one stay: they happened. */
+export function unmarkRoutineDone(taskId: string, dateISO: string, now: Date = new Date()): Updater {
+  return onDay(taskId, dateISO, (history) => {
+    const on = isOn(dateISO);
+    return history.filter((e) => !(on(e) && ((e.completionType === "task" && !e.auto) || (e.completionType === "subtask" && e.auto))));
+  }, now);
+}
+
+/** The plain checkbox: done → clear the whole day; not done → mark it done. */
+export function toggleRoutineDay(taskId: string, dateISO: string, now: Date = new Date()): Updater {
+  return (prev) => {
+    const found = copyFor(prev, taskId, dateISO);
+    if (!found) return prev;
+    const done = (found.task.completionHistory ?? []).some((e) => isOn(dateISO)(e) && e.completionType === "task");
+    if (!done) return markRoutineDone(taskId, dateISO, 100, now)(prev);
+    return onDay(taskId, dateISO, (history) => history.filter((e) => !(isOn(dateISO)(e) && e.completionType !== "missed")), now)(prev);
+  };
+}
+
+export function logRoutineAmount(taskId: string, dateISO: string, value: number, now: Date = new Date()): Updater {
+  if (!Number.isFinite(value) || value === 0) return (prev) => prev;
+  return onDay(taskId, dateISO, (history) => [
+    ...history,
+    { id: uid(), taskId, completedAt: stampFor(dateISO, now), completionType: "log", value },
+  ], now);
+}
+
+export function undoLastRoutineLog(taskId: string, dateISO: string, now: Date = new Date()): Updater {
+  return onDay(taskId, dateISO, (history) => {
+    const on = isOn(dateISO);
+    let last = -1;
+    history.forEach((e, i) => {
+      if (on(e) && e.completionType === "log") last = i;
+    });
+    return last === -1 ? history : history.filter((_, i) => i !== last);
+  }, now);
+}
+
+/** Remove one logged entry by its id, wherever it is. */
+export function removeRoutineLog(eventId: string, now: Date = new Date()): Updater {
+  return (prev) => {
+    for (const day of DAYS) {
+      for (const t of prev.activities[day] ?? []) {
+        const e = (t.completionHistory ?? []).find((x) => x.id === eventId);
+        if (!e) continue;
+        const dateISO = dateOf(e);
+        const settled = settleDay({ ...t, completionHistory: (t.completionHistory ?? []).filter((x) => x.id !== eventId) }, dateISO, localISODate(now));
+        return { ...prev, activities: { ...prev.activities, [day]: prev.activities[day].map((x) => (x === t ? settled : x)) } };
+      }
+    }
+    return prev;
+  };
+}
+
+export function toggleRoutineStep(taskId: string, stepId: string, dateISO: string, now: Date = new Date()): Updater {
+  return onDay(taskId, dateISO, (history) => {
+    const on = isOn(dateISO);
+    const has = history.some((e) => on(e) && e.completionType === "subtask" && e.subtaskId === stepId);
+    if (has) return history.filter((e) => !(on(e) && e.completionType === "subtask" && e.subtaskId === stepId));
+    return [...history, { id: uid(), taskId, completedAt: stampFor(dateISO, now), completionType: "subtask", subtaskId: stepId }];
+  }, now);
+}
+
+// ── Creating, editing, deleting ──────────────────────────────────────────────
+
+/** Fields the routine form owns; an edit replaces them wholesale, so a field turned off goes away. */
+const FORM_FIELDS = ["title", "startTime", "endTime", "allDay", "subtasks", "subtaskMode", "recurrence", "amount", "description", "sortOrder"] as const;
+
+function wakingFrom(schedule: Schedule, fallback = { startTime: "06:00 AM", endTime: "10:00 PM" }) {
+  const allDay = uniqueTasks(schedule, (t) => t.allDay === true)[0];
+  return allDay ? { startTime: allDay.startTime, endTime: allDay.endTime } : fallback;
+}
+
+/** Add a routine with its one task, from the routine form's fields. Returns the new task id through `onId`. */
+export function addRoutine(data: Omit<Ritual, "id">, onId?: (taskId: string) => void): Updater {
+  return (prev) => {
+    const id = uid();
+    onId?.(id);
+    const ritual: Ritual = { ...data, id };
+    const task = taskForRitual(ritual, wakingFrom(prev));
+    const days = daysOf(ritual);
+    const routine: Routine = {
+      id: routineIdForRitual(id),
+      title: data.title,
+      ...(data.icon ? { icon: data.icon } : {}),
+      ...(data.color ? { color: data.color } : {}),
+      ...(typeof data.sortOrder === "number" ? { sortOrder: data.sortOrder } : {}),
+    };
+    const activities = { ...prev.activities };
+    for (const day of days) activities[day] = [...(activities[day] ?? []), { ...task }];
+    return { ...prev, activities, routines: [...(prev.routines ?? []), routine] };
+  };
+}
+
+/**
+ * Apply the routine form to an existing routine task: every copy takes the
+ * new fields (history and today's state stay), copies are added or removed to
+ * match the new days, and the routine's own name, icon and colour follow.
+ */
+export function updateRoutine(taskId: string, data: Omit<Ritual, "id">): Updater {
+  return (prev) => {
+    const existing = uniqueTasks(prev, (t) => t.id === taskId)[0];
+    if (!existing) return prev;
+    const fields = taskForRitual({ ...data, id: taskId }, wakingFrom(prev));
+    const want = new Set(daysOf(data));
+    const apply = (copy: Task): Task => {
+      const kept = { ...copy } as Record<string, unknown>;
+      for (const k of FORM_FIELDS) delete kept[k];
+      const next = { ...(kept as unknown as Task) };
+      for (const k of FORM_FIELDS) {
+        const v = (fields as unknown as Record<string, unknown>)[k];
+        if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = v;
+      }
+      return next;
+    };
+
+    const activities = { ...prev.activities };
+    let orphaned: TaskCompletionEvent[] = [];
+    for (const day of DAYS) {
+      const list = activities[day] ?? [];
+      const has = list.some((t) => t.id === taskId);
+      if (has && !want.has(day)) {
+        orphaned = [...orphaned, ...(list.find((t) => t.id === taskId)?.completionHistory ?? [])];
+        activities[day] = list.filter((t) => t.id !== taskId);
+      } else if (has) {
+        activities[day] = list.map((t) => (t.id === taskId ? apply(t) : t));
+      } else if (want.has(day)) {
+        const { completionHistory: _h, completed: _c, completedAt: _a, completedSubtaskIds: _s, missed: _m, missedAt: _ma, ...template } = existing;
+        activities[day] = [...list, apply(template as Task)];
+      }
+    }
+    // A day dropped from the routine keeps its history on the first remaining copy.
+    if (orphaned.length) {
+      const first = DAYS.find((d) => (activities[d] ?? []).some((t) => t.id === taskId));
+      if (first) {
+        activities[first] = activities[first].map((t) =>
+          t.id === taskId ? { ...t, completionHistory: [...(t.completionHistory ?? []), ...orphaned] } : t,
+        );
+      }
+    }
+
+    const routineId = existing.routineId;
+    const routines = (prev.routines ?? []).map((r) =>
+      r.id !== routineId
+        ? r
+        : (() => {
+            const { icon: _i, color: _c, ...rest } = r;
+            return { ...rest, title: data.title, ...(data.icon ? { icon: data.icon } : {}), ...(data.color ? { color: data.color } : {}) };
+          })(),
+    );
+    return { ...prev, activities, routines };
+  };
+}
+
+/** Delete a routine task everywhere; the routine goes with its last task. */
+export function deleteRoutineTask(taskId: string): Updater {
+  return (prev) => {
+    const existing = uniqueTasks(prev, (t) => t.id === taskId)[0];
+    if (!existing) return prev;
+    const activities = Object.fromEntries(DAYS.map((d) => [d, (prev.activities[d] ?? []).filter((t) => t.id !== taskId)])) as Schedule["activities"];
+    const routineId = existing.routineId;
+    const stillUsed = routineId ? uniqueTasks({ activities }, (t) => t.routineId === routineId).length > 0 : true;
+    return {
+      ...prev,
+      activities,
+      routines: stillUsed ? prev.routines : (prev.routines ?? []).filter((r) => r.id !== routineId),
+      milestones: unlinkEverywhere(unlinkEverywhere(prev.milestones, "task", taskId), "ritual", taskId),
+    };
+  };
+}

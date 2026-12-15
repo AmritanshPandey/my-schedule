@@ -38,6 +38,8 @@ interface IOSTimelineRowProps {
   task: Task;
   linkedPlan: Plan | null;
   category: TaskCategory | null;
+  /** The routine this task belongs to, shown first in the meta line. */
+  routineTitle?: string;
   /** When set, this row is one slot of a multi-slot task. */
   slotIndex?: number;
   /** True when this row's slot window contains "now" (today only). */
@@ -67,6 +69,7 @@ export default function IOSTimelineRow({
   task,
   linkedPlan,
   category,
+  routineTitle,
   slotIndex,
   isCurrent = false,
   isPast = false,
@@ -113,7 +116,9 @@ export default function IOSTimelineRow({
   const dotColor = category ? categoryHex(category.color) : null;
   const visibleLabel = !tracked ? category?.title ?? "" : "";
   const srLabel = linkedPlan?.title || (tracked ? category?.title : "") || "";
-  const hasMeta = !!(dotColor || duration || visibleLabel);
+  // A one-task routine shares its task's name; saying it twice adds nothing.
+  const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : "";
+  const hasMeta = !!(dotColor || duration || visibleLabel || routineLabel);
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a
@@ -301,6 +306,8 @@ export default function IOSTimelineRow({
             {hasMeta && (
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                 {dotColor && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />}
+                {routineLabel && <span className="truncate">{routineLabel}</span>}
+                {routineLabel && (visibleLabel || duration) && <span aria-hidden="true">·</span>}
                 {visibleLabel && <span className="truncate">{visibleLabel}</span>}
                 {visibleLabel && duration && <span aria-hidden="true">·</span>}
                 {duration && <span>{duration}</span>}

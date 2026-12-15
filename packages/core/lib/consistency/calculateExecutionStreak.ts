@@ -38,14 +38,13 @@ export function buildActiveDates(schedule: Schedule): Set<string> {
   for (const day of ORDERED_DAYS) {
     for (const task of activities[day] ?? []) {
       for (const ev of task.completionHistory ?? []) {
-        if (ev.completionType === "task" || ev.completionType === "subtask") {
+        // A logged amount is activity too (a glass of water counts), as any
+        // routine entry always did.
+        if (ev.completionType === "task" || ev.completionType === "subtask" || ev.completionType === "log") {
           dates.add(localISODate(new Date(ev.completedAt)));
         }
       }
     }
-  }
-  for (const c of schedule.ritualCompletions ?? []) {
-    if (c?.date) dates.add(c.date);
   }
   for (const s of schedule.sessions ?? []) {
     if (s.status === "done") dates.add(s.dateISO);

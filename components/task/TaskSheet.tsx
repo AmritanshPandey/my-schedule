@@ -16,6 +16,7 @@ import BuilderHints from "@/components/intelligence/BuilderHints";
 import { haptic } from "@/lib/haptics";
 import { getReminderSettings } from "@/lib/reminders";
 import type { DayKey, Plan, ProgressTracker, Schedule, Task, TaskCategory, TaskSlot, TaskTypeValue } from "@/lib/useScheduleDB";
+import type { Routine } from "@planr/core/lib/scheduleTypes";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
 import { findAvailableSlots, suggestSlots } from "@/lib/availableSlots";
 import { mergeCandidates, findMergePartner } from "@/lib/taskMerge";
@@ -71,6 +72,8 @@ export interface TaskSheetProps {
   mode: "create" | "edit";
   task?: Task | null;
   plans: Plan[];
+  /** Routines, for the Routine picker. */
+  routines?: Routine[];
   /** Owns every task's icon and colour; see lib/taskCategories.ts. */
   categories: TaskCategory[];
   /** Every tracker, for a Finance task's "Log amount to" (filtered to the plan). */
@@ -85,6 +88,8 @@ export interface TaskSheetProps {
   preferences?: Schedule["preferences"];
   isOpen: boolean;
   initialPlanId?: string | null;
+  /** Opened from a routine: a new task starts in it. */
+  initialRoutineId?: string | null;
   initialTaskType?: TaskTypeValue;
   /** Pre-fill start time on create (HH:MM 24-hour format, e.g. "09:30"). */
   initialStartTime?: string;
@@ -166,6 +171,7 @@ export function TaskSheet({
   mode,
   task,
   plans,
+  routines = [],
   categories,
   trackers = [],
   onCreateCategory,
@@ -175,6 +181,7 @@ export function TaskSheet({
   preferences,
   isOpen,
   initialPlanId,
+  initialRoutineId,
   initialTaskType,
   initialStartTime,
   initialEndTime,
@@ -281,6 +288,11 @@ export function TaskSheet({
       }
       // A plan the sheet was opened from is pinned: guesses leave it.
       if (initialPlanId) touchedRef.current.add("plan");
+      // Opened from a routine: the task starts in it, and no guess moves it.
+      if (initialRoutineId && !initialPlanId) {
+        d.routineId = initialRoutineId;
+        touchedRef.current.add("plan");
+      }
       setDraft(d);
     }
     // "Add details" on the task page lands on that page; Back goes to the main page.
@@ -547,7 +559,7 @@ export function TaskSheet({
   // ── Sub-page commits ───────────────────────────────────────────────────────
   function commitPlan(next: TaskDraft) {
     const fields: ("plan" | "category")[] = [];
-    if (next.planId !== draft.planId) fields.push("plan");
+    if (next.planId !== draft.planId || next.routineId !== draft.routineId) fields.push("plan");
     if (next.categoryId !== draft.categoryId) fields.push("category");
     if (fields.length) {
       markTouched(...fields);
@@ -579,7 +591,7 @@ export function TaskSheet({
     markTouched("type");
     // A held block has no plan; becoming a task gives it the first, as a new one gets.
     // A block has no plan, and becoming a task doesn't give it one.
-    setDraft((d) => ({ ...d, taskType, planId: taskType === "commitment" ? "" : d.planId }));
+    setDraft((d) => ({ ...d, taskType, planId: taskType === "commitment" ? "" : d.planId, routineId: taskType === "commitment" ? undefined : d.routineId }));
   }
 
   function commitDetails(next: TaskDraft) {
@@ -688,7 +700,7 @@ export function TaskSheet({
   // ── Rendering ──────────────────────────────────────────────────────────────
   const rows: MainPageRows = {
     // A commitment has no plan, so its row shows the category alone.
-    plan: planChips(draft, draft.taskType === "commitment" ? [] : plans, categories),
+    plan: planChips(draft, draft.taskType === "commitment" ? [] : plans, categories, draft.taskType === "commitment" ? [] : routines),
     schedule: scheduleChips(draft),
     scheduleSet: s.touched,
     details: fieldTemplate && fieldTemplate.fields.length > 0 ? detailChips(draft, fieldTemplate) : null,
@@ -789,6 +801,7 @@ export function TaskSheet({
           <PlanCategoryPage
             draft={draft}
             plans={plans}
+            routines={routines}
             categories={categories}
             onNewCategory={(select) => { selectNewCategoryRef.current = select; setCategorySheetOpen(true); }}
             onCommit={commitPlan}

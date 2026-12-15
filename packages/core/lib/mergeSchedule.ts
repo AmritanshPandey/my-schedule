@@ -33,6 +33,7 @@ import type {
   ProgressTracker,
   Ritual,
   RitualCompletion,
+  Routine,
   Schedule,
   ScheduleEvent,
   SchedulePreferences,
@@ -388,6 +389,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
     milestones: collect(
       mergeKeyed<Milestone>(a.schedule.milestones, b.schedule.milestones, byId(NS.milestone), at, bt),
     ),
+    routines: collect(mergeKeyed<Routine>(a.schedule.routines ?? [], b.schedule.routines ?? [], byId(NS.routine), at, bt)),
     rituals: collect(mergeKeyed<Ritual>(a.schedule.rituals, b.schedule.rituals, byId(NS.ritual), at, bt)),
     ritualCompletions: collect(
       mergeKeyed<RitualCompletion>(

@@ -17,6 +17,7 @@ import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { headline, sessionsForDate } from "./sessions";
 import { getConfiguredDayStartMinutes } from "./timeline/displayWindow";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
+import { routinesOf } from "./routines";
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -108,6 +109,8 @@ export function collectRemindersFor(
 
   if (settings.tasks) {
     for (const task of schedule.activities[dayKey] ?? []) {
+      // Routine tasks remind through the routine block below, under its own setting.
+      if (task.routineId) continue;
       if (taskIsDone(task)) continue;
       if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
       const occ = resolveOccurrence(task, todayISO);
@@ -171,8 +174,9 @@ export function collectRemindersFor(
   }
 
   if (settings.rituals) {
-    const completionsToday = (schedule.ritualCompletions ?? []).filter((c) => c.date === todayISO);
-    for (const ritual of schedule.rituals ?? []) {
+    const view = routinesOf(schedule);
+    const completionsToday = view.ritualCompletions.filter((c) => c.date === todayISO);
+    for (const ritual of view.rituals) {
       // "Any time" routines have no meaningful reminder moment — `time` is
       // just a leftover placeholder for readers that still need one.
       if (ritual.anyTime) continue;

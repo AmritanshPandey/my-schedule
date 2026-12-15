@@ -39,6 +39,10 @@ interface RoutineDetailViewProps {
   onToggleStep: (stepId: string) => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Add another task to this task's routine. Absent: no action. */
+  onAddTask?: () => void;
+  /** The routine's name, for the add action's label. */
+  routineTitle?: string;
   /** Every milestone — shows which ones this item advances. Absent = hidden. */
 }
 
@@ -67,6 +71,8 @@ export default function RoutineDetailView({
   onToggleStep,
   onEdit,
   onDelete,
+  onAddTask,
+  routineTitle,
 }: RoutineDetailViewProps) {
   const insets = useSafeAreaInsets();
   const [customValue, setCustomValue] = useState('');
@@ -121,6 +127,7 @@ export default function RoutineDetailView({
         title={ritual.title}
         onBack={onBack}
         actions={[
+          ...(onAddTask ? [{ icon: IconPlus, label: routineTitle ? `Add task to ${routineTitle}` : 'Add task to routine', onClick: onAddTask }] : []),
           { icon: IconEdit, label: 'Edit routine', onClick: onEdit },
           { icon: IconTrash, label: 'Delete routine', onClick: onDelete, destructive: true },
         ]}

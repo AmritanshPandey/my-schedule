@@ -74,12 +74,23 @@ const completionEvent = z.object({
   id: nonEmptyId,
   taskId: nonEmptyId,
   completedAt: isoDateTime,
-  completionType: z.enum(["task", "subtask", "missed", "slot"]),
+  completionType: z.enum(["task", "subtask", "missed", "slot", "log"]),
   subtaskId: z.string().optional(),
   slotIndex: z.number().int().nonnegative().optional(),
   amountLogged: z.boolean().optional(),
   credit: z.object({ done: z.number().int().nonnegative(), total: z.number().int().nonnegative() }).passthrough().optional(),
   auto: z.boolean().optional(),
+  value: z.number().finite().optional(),
+  // Range-clamped where it is read, like RitualCompletion.followed.
+  followed: z.number().finite().optional(),
+  note: z.string().optional(),
+}).passthrough();
+
+const taskAmount = z.object({
+  kind: z.enum(["quantity", "duration", "count"]).optional(),
+  target: z.number().finite().nonnegative().optional(),
+  unit: z.string().optional(),
+  quickAmounts: z.array(z.number().finite()).optional(),
 }).passthrough();
 
 export const TaskSchema = z.object({
@@ -111,6 +122,8 @@ export const TaskSchema = z.object({
   activeUntil: isoDate.optional(),
   mergeGroupId: z.string().optional(),
   details: z.record(z.string(), z.union([z.string(), z.number().finite()])).optional(),
+  routineId: z.string().optional(),
+  amount: taskAmount.optional(),
 }).passthrough();
 
 const planMetricGoal = z.object({
@@ -263,6 +276,17 @@ export const RitualSchema = z.object({
   anyTime: z.boolean().optional(),
   icon: z.string().optional(),
   description: z.string().optional(),
+}).passthrough();
+
+export const RoutineSchema = z.object({
+  id: nonEmptyId,
+  title: z.string(),
+  icon: z.string().optional(),
+  color: z.enum(["rose", "sky", "violet", "amber", "emerald", "fuchsia", "orange", "cyan", "indigo", "teal"]).optional(),
+  description: z.string().optional(),
+  goalId: z.string().optional(),
+  sortOrder: z.number().finite().optional(),
+  archived: z.boolean().optional(),
 }).passthrough();
 
 export const RitualCompletionSchema = z.object({
@@ -422,6 +446,8 @@ export const ScheduleSchema = z.object({
   progressTrackers: z.array(ProgressTrackerSchema),
   metricEntries: z.array(MetricEntrySchema),
   milestones: z.array(MilestoneSchema),
+  // Optional: every schedule written before model v2 has none.
+  routines: z.array(RoutineSchema).optional(),
   rituals: z.array(RitualSchema),
   ritualCompletions: z.array(RitualCompletionSchema),
   // Optional for the same reason as goalConnections: older schedules lack them.

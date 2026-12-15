@@ -54,6 +54,8 @@ const {
   DISMISSAL_RETENTION_DAYS,
 } = await import("@/lib/attentionDismissal.ts");
 const { selectNeedsAttention } = await import("@/lib/needsAttention.ts");
+const { withRoutinesConverted } = await import("@/lib/routineMigration.ts");
+const { markRoutineDone } = await import("@/lib/routines.ts");
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -124,7 +126,7 @@ function schedule(overrides = {}) {
 
 /** A schedule with one of each dismissible row type live. */
 function busySchedule() {
-  return schedule({
+  return withRoutinesConverted(schedule({
     milestones: [
       milestone({ id: "late", plannedEndDate: "2026-08-20" }),
     ],
@@ -139,7 +141,7 @@ function busySchedule() {
       ...emptyActivities(),
       thursday: [task({ completionHistory: [missedEvent("t1", "2026-09-17")] })],
     },
-  });
+  }), TODAY);
 }
 
 // ── Key scoping ──────────────────────────────────────────────────────────────
@@ -243,7 +245,7 @@ test("a dismissed routine warning returns the next day", () => {
   const after = dismissAllAttention(before, selectNeedsAttention(before, TODAY), TODAY);
   // Same routine, still unfinished, but a new day: the key no longer matches.
   const tomorrow = selectNeedsAttention(
-    { ...after, ritualCompletions: [...after.ritualCompletions, { ritualId: "r1", date: TODAY }] },
+    markRoutineDone("r1", TODAY, 100, new Date(`${TODAY}T20:00:00`))(after),
     "2026-09-20",
   );
   assert.equal(tomorrow.atRiskRituals.length, 1);

@@ -44,6 +44,8 @@ interface IOSTimelineRowProps {
   task: Task;
   linkedPlan: Plan | null;
   category: TaskCategory | null;
+  /** The routine this task belongs to, shown first in the meta line. */
+  routineTitle?: string;
   slotIndex?: number;
   isCurrent?: boolean;
   isPast?: boolean;
@@ -69,6 +71,7 @@ function IOSTimelineRow({
   task,
   linkedPlan,
   category,
+  routineTitle,
   slotIndex,
   isCurrent = false,
   isPast = false,
@@ -108,7 +111,9 @@ function IOSTimelineRow({
   const dotColor = category ? categoryHex(category.color) : null;
   const visibleLabel = !tracked ? category?.title ?? '' : '';
   const srLabel = linkedPlan?.title || (tracked ? category?.title : '') || '';
-  const metaText = [visibleLabel, duration].filter(Boolean).join(' · ');
+  // A one-task routine shares its task's name; saying it twice adds nothing.
+  const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : '';
+  const metaText = [routineLabel, visibleLabel, duration].filter(Boolean).join(' · ');
 
   const hasItems = itemCount > 0;
   // Any tracked task opens its detail — that's where focus mode starts, and a

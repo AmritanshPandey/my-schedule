@@ -1,5 +1,6 @@
 "use client";
 
+import { routinesOf } from "@/lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -579,12 +580,12 @@ export default function PlanDetailView({
         metricEntries: schedule.metricEntries,
         trackingStart: schedule.preferences?.startDate,
         milestones: schedule.milestones,
-        rituals: schedule.rituals,
-        ritualCompletions: schedule.ritualCompletions,
+        rituals: routinesOf(schedule).rituals,
+        ritualCompletions: routinesOf(schedule).ritualCompletions,
       }));
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.rituals, schedule.ritualCompletions, plan]);
+  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
 
   const roadmapStats = useMemo(
     () =>
@@ -2357,8 +2358,8 @@ export default function PlanDetailView({
             activities: schedule.activities as unknown as Record<string, Task[]>,
             trackers: schedule.progressTrackers ?? [],
             metricEntries: schedule.metricEntries ?? [],
-            rituals: schedule.rituals,
-            ritualCompletions: schedule.ritualCompletions,
+            rituals: routinesOf(schedule).rituals,
+            ritualCompletions: routinesOf(schedule).ritualCompletions,
             trackingStart: schedule.preferences?.startDate,
           });
           const criteriaAllMet = criteriaMet(criteria);
@@ -2375,7 +2376,7 @@ export default function PlanDetailView({
           // Planned checkpoints are fractional (78.7857…); show them at the
           // precision this tracker is logged in.
           const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
-          const routines = schedule.rituals ?? [];
+          const routines = routinesOf(schedule).rituals;
           const linkedRoutineIds = m.linkedRituals ?? [];
           const linkableRoutines = routines.filter((r) => !linkedRoutineIds.includes(r.id));
 
@@ -2591,7 +2592,7 @@ export default function PlanDetailView({
                         const r = routines.find((x) => x.id === rid);
                         const follow = linkedRoutineFollowThrough(
                           m,
-                          { rituals: routines, completions: schedule.ritualCompletions ?? [], trackingStart: schedule.preferences?.startDate },
+                          { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: schedule.preferences?.startDate },
                           rid,
                           todayISO(),
                         );

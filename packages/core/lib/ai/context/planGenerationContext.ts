@@ -42,11 +42,6 @@ export function buildTaskGenerationContext(schedule: Schedule, todayKey: DayKey)
     .map((t) => `- ${t.title} (${t.startTime}–${t.endTime})`);
   if (todayTasks.length > 0) parts.push(`Today's schedule:\n${todayTasks.join("\n")}`);
 
-  const todayRituals = (schedule.rituals ?? [])
-    .filter((r) => !r.repeatDays?.length || r.repeatDays.includes(todayKey))
-    .slice(0, 6)
-    .map((r) => `- ${r.title} at ${r.time}`);
-  if (todayRituals.length > 0) parts.push(`Today's rituals:\n${todayRituals.join("\n")}`);
 
   const today = todayISO();
   const soonDate = new Date();

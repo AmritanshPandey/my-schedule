@@ -53,6 +53,8 @@ const OPTIONAL_TASK_FIELDS = [
   "reminderLeadMinutes",
   "details",
   "allDay",
+  "routineId",
+  "amount",
 ] as const;
 
 /** Exposed for the round-trip test that guards against silent field loss. */
@@ -87,8 +89,11 @@ function keepField(key: (typeof OPTIONAL_TASK_FIELDS)[number], value: unknown): 
       return Array.isArray(value);
     case "recurrence":
       return isValidRecurrence(value);
+    case "routineId":
+      return typeof value === "string" && value.length > 0;
     case "exceptions":
     case "details":
+    case "amount":
       return isPlainObject(value);
     case "allDay":
       return value === true;

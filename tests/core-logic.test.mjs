@@ -97,6 +97,10 @@ const { acknowledgeMiss, rescheduleMissedTaskOnce, missKey } = await import("../
 const { CategoryRegistry, categoryUsageCounts, canDeleteCategory } = await import("../lib/taskCategories.ts");
 const { taskIdentity, categoriesById } = await import("../lib/taskIdentity.ts");
 const { calculateExecutionStreak } = await import("../lib/consistency/calculateExecutionStreak.ts");
+const { withRoutinesConverted } = await import("../lib/routineMigration.ts");
+/** An empty schedule holding one routine "r", done on each of `dates`. */
+const withRoutineDays = (dates, today) =>
+  withRoutinesConverted({ ...emptySchedule(), rituals: [{ id: "r", title: "R", time: "07:00" }], ritualCompletions: dates.map((date) => ({ ritualId: "r", date })) }, today);
 const { localISODate, addDaysToISO, normalizeTrackingStart } = await import("../lib/dateUtils.ts");
 const { parseTimeToMinutes, toScheduleDayMinutes, displayToInputTime, inputToDisplayTime, formatDisplayTime, punctuateTimeDigits } = await import("../lib/timeUtils.ts");
 const { DAYS } = await import("../lib/scheduleConstants.ts");
@@ -878,29 +882,25 @@ test("per-date exceptions: scheduling, resolution, and mutations", () => {
 test("execution streak unifies tasks and rituals", () => {
   const today = localISODate(new Date());
   const d = (n) => addDaysToISO(today, n);
-  const sched = emptySchedule();
-
-  // Three consecutive days of ritual activity ending today.
-  sched.ritualCompletions = [
-    { ritualId: "r", date: d(0) },
-    { ritualId: "r", date: d(-1) },
-    { ritualId: "r", date: d(-2) },
-  ];
+  // Three consecutive days of routine activity ending today.
+  const sched = withRoutineDays([d(0), d(-1), d(-2)], today);
   const s1 = calculateExecutionStreak(sched, today);
   assert.equal(s1.streak, 3);
   assert.equal(s1.doneToday, true);
   assert.equal(s1.atRisk, false);
 
   // A task completion 3 days ago extends the run to 4.
-  sched.activities.monday = [{
+  const taskT = {
     id: "t", title: "T", startTime: "9:00 AM", endTime: "10:00 AM", icon: "star", color: "amber", planId: "p",
     completionHistory: [event("t", "task", new Date(`${d(-3)}T12:00:00`).toISOString())],
-  }];
+  };
+  sched.activities.monday = [...sched.activities.monday, taskT];
   assert.equal(calculateExecutionStreak(sched, today).streak, 4);
 
   // Removing today's activity → at risk, streak anchored at yesterday.
-  sched.ritualCompletions = sched.ritualCompletions.filter((c) => c.date !== d(0));
-  const s3 = calculateExecutionStreak(sched, today);
+  const without = withRoutineDays([d(-1), d(-2)], today);
+  without.activities.monday = [...without.activities.monday, taskT];
+  const s3 = calculateExecutionStreak(without, today);
   assert.equal(s3.doneToday, false);
   assert.equal(s3.atRisk, true);
   assert.equal(s3.streak, 3);
@@ -1141,9 +1141,8 @@ test("tracking start date floors streak and trend analytics", () => {
   const today = localISODate(new Date());
   const d = (n) => addDaysToISO(today, n);
 
-  // Five consecutive ritual days ending today.
-  const sched = emptySchedule();
-  sched.ritualCompletions = [0, -1, -2, -3, -4].map((n) => ({ ritualId: "r", date: d(n) }));
+  // Five consecutive routine days ending today.
+  const sched = withRoutineDays([0, -1, -2, -3, -4].map(d), today);
 
   // Unset → the full run counts.
   assert.equal(calculateExecutionStreak(sched, today).streak, 5, "no floor -> full streak");
@@ -2552,7 +2551,7 @@ test("taskIdentity resolves colour from the category, neutral otherwise", () => 
 function attentionSchedule({ tasks = [], plans = [], milestones = [], rituals = [], ritualCompletions = [], dayKey } = {}) {
   const activities = Object.fromEntries(DAYS.map((d) => [d, []]));
   if (dayKey) activities[dayKey] = tasks;
-  return { plans, categories: [], activities, progressTrackers: [], metricEntries: [], milestones, rituals, ritualCompletions, notes: [], preferences: {} };
+  return withRoutinesConverted({ plans, categories: [], activities, progressTrackers: [], metricEntries: [], milestones, routines: [], rituals, ritualCompletions, notes: [], preferences: {} }, "2026-08-02");
 }
 
 const isoShift = (iso, days) => addDaysToISO(iso, days);
