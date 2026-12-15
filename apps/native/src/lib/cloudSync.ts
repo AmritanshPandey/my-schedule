@@ -50,7 +50,8 @@ import { localISODate } from '@planr/core/lib/dateUtils';
 import { trimSetLogsForSync } from '@planr/core/lib/setLogs';
 import { schedulePayloadBytes, validateSchedule } from '@planr/core/lib/scheduleSchema';
 import { baseRevAfterHandoff, pushIsSafe, type SnapshotDoc } from '@planr/core/lib/syncRevision';
-import { mergeSchedules, PLACEHOLDER_STAMP } from '@planr/core/lib/mergeSchedule';
+import { PLACEHOLDER_STAMP } from '@planr/core/lib/mergeSchedule';
+import { mergeCloudCopy } from '@planr/core/lib/mergeStored';
 import { NS } from '@planr/core/lib/stampSchedule';
 import { isAppOutdated, noteModelVersion } from '@planr/core/lib/modelVersion';
 
@@ -512,10 +513,16 @@ async function pushWithCas(
     let merged: Schedule | null = null;
     let source: Schedule = local;
     if (!pushIsSafe(data, baseRev, localLastUpdated) && data?.schedule) {
-      merged = mergeSchedules(
+      // Converted first, as a pull does: an older build may have written it.
+      const result = mergeCloudCopy(
         { schedule: local, lastUpdated: localLastUpdated },
         { schedule: data.schedule, lastUpdated: data.lastUpdated ?? 0 },
       );
+      if ('rejected' in result) {
+        outcome = { ...NO_PUSH, invalid: result.rejected };
+        return; // nothing is written: the cloud copy stays as it is
+      }
+      merged = result.merged;
       source = merged;
     }
 
