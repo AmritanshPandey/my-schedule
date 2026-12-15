@@ -79,10 +79,19 @@ test("trackerTarget is null with neither", () => {
   assert.equal(trackerTarget({ goals: [goal()] }, tracker()), null);
 });
 
-test("a done target gives null for every tracker", () => {
+test("trackerTarget defaults the direction to increase_good", () => {
+  const t = tracker({ goalValue: 90 });
+  assert.deepEqual(trackerTarget({ goals: [goal()] }, t), { value: 90, direction: "increase_good" });
+});
+
+test("a done target gives null for every tracker the goal owns", () => {
   const schedule = { goals: [goal({ target: { kind: "done" } })] };
-  assert.equal(trackerTarget(schedule, tracker()), null);
-  assert.equal(trackerTarget(schedule, tracker({ id: "tr2" })), null);
+  const owned = tracker({ goalId: "g1", goalValue: 90, goalDirection: "increase_good" });
+  const owned2 = tracker({ id: "tr2", goalId: "g1", goalValue: 5 });
+  const unowned = tracker({ id: "tr3", goalValue: 40, goalDirection: "decrease_good" });
+  assert.equal(trackerTarget(schedule, owned), null);
+  assert.equal(trackerTarget(schedule, owned2), null);
+  assert.deepEqual(trackerTarget(schedule, unowned), { value: 40, direction: "decrease_good" });
 });
 
 test("goalFinishTracker and trackersForGoal follow the goal", () => {
