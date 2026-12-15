@@ -530,7 +530,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
   };
 
   const syncMeta = mergeSyncMeta(at, bt, survivors);
-  return settleConvertedPlans(syncMeta ? { ...merged, syncMeta } : merged);
+  return settleConvertedPlans(syncMeta ? { ...merged, syncMeta } : merged, [a.schedule, b.schedule]);
 }
 
 /**

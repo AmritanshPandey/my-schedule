@@ -572,13 +572,53 @@ test("commitments stay on their plan when its tasks move", () => {
   assert.deepEqual(out.milestones[0].linkedActivities, ["eat"]);
 });
 
+const oneOff = (id, over = {}) => task(id, { recurrence: { type: "once", dateISO: "2026-09-07" }, ...over });
+const finished = (id) => oneOff(id, { completionHistory: [event(`${id}-done`, "2026-09-07", { taskId: id })] });
+
+test("one-off tasks stay on their plan; only repeating ones move", () => {
+  const out = migrateTargetsToGoals(seeded({ activities: week({ monday: [oneOff("party"), task("eat")] }), milestones: [milestone("m")] }));
+  assert.deepEqual(out.activities.monday.map((t) => [t.planId, t.routineId]), [["diet", undefined], ["", "rt_diet"]]);
+  assert.equal(out.plans[0].endDate, out.milestones[0].plannedEndDate, "a plan with milestones is dated whatever stays on it");
+});
+
+test("a plan holding only one-offs and commitments is untouched, finished or not", () => {
+  for (const monday of [[oneOff("a")], [finished("a")], [finished("a"), task("fast", { taskType: "commitment" })]]) {
+    const input = seeded({ activities: week({ monday }) });
+    assert.equal(convertOngoingPlans(input), input);
+  }
+});
+
+test("a plan is hidden only when all that stays on it is finished one-offs", () => {
+  const steps = (done) => oneOff("s", { subtasks: [{ id: "x", task: "X", mark: { done, at: "2026-09-07T10:00:00.000Z" } }] });
+  const cases = [
+    [[finished("a")], true],
+    [[steps(true)], true],
+    [[oneOff("a", { completed: true })], true],
+    [[steps(false)], false],
+    [[oneOff("a")], false],
+    [[oneOff("a", { recurrence: { type: "once", dateISO: "2020-01-01" } })], false],
+    [[oneOff("a", { completionHistory: [event("m", "2026-09-07", { completionType: "missed" })] })], false],
+    [[finished("a"), oneOff("b")], false],
+    [[task("fast", { taskType: "commitment" })], false],
+  ];
+  for (const [left, hidden] of cases) {
+    const input = seeded({ activities: week({ monday: [task("eat"), ...left] }) });
+    const out = migrateTargetsToGoals(clone(input));
+    assert.equal(out.activities.monday[0].routineId, "rt_diet");
+    assert.equal(out.plans[0].convertedToRoutineId, hidden ? "rt_diet" : undefined, JSON.stringify(left));
+    if (!hidden) assert.equal(convertOngoingPlans(input).plans[0], input.plans[0], "the plan stays as it was: listed and undated");
+    assert.equal(migrateTargetsToGoals(out), out);
+    assert.equal(convertOngoingPlans(out), out);
+  }
+});
+
 test("a task that used the plan's own steps keeps them", () => {
   const items = [{ id: "s1", task: "Plan meals" }, { id: "s2", task: "Shop" }];
   const input = seeded({
     plans: [diet({ items })],
     activities: week({ monday: [
       task("eat", { completedSubtaskIds: ["s1", "s2"] }),
-      task("once", { recurrence: { type: "once", dateISO: "2026-09-07" }, completedSubtaskIds: ["s1"] }),
+      task("some", { completedSubtaskIds: ["s1"] }),
       task("own", { subtasks: [] }),
     ] }),
   });
@@ -755,6 +795,49 @@ test("a milestone added on an unmigrated device keeps its plan listed and dated"
     assert.equal(m.plans[0].convertedToRoutineId, undefined);
     assert.equal(m.plans[0].endDate, b.milestones[0].plannedEndDate);
   }
+});
+
+test("pausing a plan that stayed listed after converting leaves its routine alone", () => {
+  const raw = () => {
+    const s = stamped({ milestones: [] });
+    s.activities.monday.push(oneOff("party"));
+    return s;
+  };
+  const a = safeMigrate(raw());
+  const b = pausePlan(safeMigrate(raw()), "diet");
+  b.syncMeta.updated["p|diet"] = sec(T0 + 2 * HOUR);
+  const m = converge(a, b);
+  assert.equal(m.plans[0].status, "paused");
+  assert.equal(m.activities.monday.find((t) => t.id === "eat").routineId, "rt_diet");
+  assert.equal(m.activities.monday.find((t) => t.id === "party").planId, "diet");
+});
+
+test("an unfinished one-off or commitment added offline brings its hidden plan back, undated", () => {
+  for (const added of [oneOff("party"), task("fast", { taskType: "commitment" })]) {
+    const raw = stamped({ milestones: [] });
+    raw.activities.monday.push(added);
+    raw.syncMeta.updated[`a|monday|${added.id}`] = sec(T0 + 2 * HOUR);
+    const m = converge(safeMigrate(stamped({ milestones: [] })), safeMigrate(raw));
+    assert.equal(isListedPlan(m.plans[0]), true);
+    assert.equal(m.plans[0].endDate, undefined);
+    assert.equal(m.activities.monday.find((t) => t.id === "eat").routineId, "rt_diet");
+  }
+});
+
+test("a plan stays hidden when the other copy only lost an old completion to the cloud's history trim", () => {
+  const raw = (left) => {
+    const s = stamped({ milestones: [] });
+    s.activities.monday.push(left);
+    return s;
+  };
+  const full = safeMigrate(raw(finished("party")));
+  const trimmed = safeMigrate(raw(oneOff("party")));
+  assert.equal(full.plans[0].convertedToRoutineId, "rt_diet");
+  assert.equal(converge(full, trimmed).plans[0].convertedToRoutineId, "rt_diet");
+  // The same, on a device that only ever sees trimmed copies.
+  const hiddenTrimmed = clone(full);
+  for (const t of hiddenTrimmed.activities.monday) if (t.id === "party") delete t.completionHistory;
+  assert.equal(converge(hiddenTrimmed, trimmed).plans[0].convertedToRoutineId, "rt_diet");
 });
 
 test("a milestone moved on an unmigrated device gives the plan its new end", () => {

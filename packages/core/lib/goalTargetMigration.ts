@@ -4,7 +4,7 @@
  * Before v3 the figure to reach sat on a plan's tracker (`goalValue`). From v3
  * it is `Goal.target`, and a tracker names the goal it belongs to
  * (`ProgressTracker.goalId`). A running plan with no end date was really a
- * routine, so its tasks move into one. Nothing is removed: the old fields and
+ * routine, so its repeating tasks move into one. Nothing is removed: the old fields and
  * every plan stay readable until v4. See
  * docs/superpowers/specs/2026-12-13-core-model-design.md, "Phase 3".
  *
@@ -16,8 +16,9 @@ import { isPlanRunning } from "./planLifecycle";
 import { isValidISODate, planEffectiveEndDate } from "./roadmapDates";
 import { DAYS, MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
 import { NS, entityKey, taskKey } from "./stampSchedule";
+import { allStepsDone, isOneOffTask } from "./subtaskMode";
 import { CATEGORY_LABELS } from "./taskCategories";
-import { isTrackedTask } from "./taskCompletion";
+import { isMultiSlot, isTrackedTask } from "./taskCompletion";
 import type { DayActivities, Goal, Milestone, Plan, ProgressTracker, Routine, Schedule, ScheduleEvent, Task } from "./scheduleTypes";
 
 /** The id of the goal created for a plan that had a target but no goal. */
@@ -148,11 +149,27 @@ function intoRoutine(task: Task, plan: Plan): Task {
 }
 
 /**
- * A running plan with no end date hands its tasks to a routine of its own. With
- * milestones it stays a plan, ending when the last of them does; without, it is
- * hidden (`convertedToRoutineId`). Left alone: paused and completed plans (their
- * tasks would be expected again), plans with no tasks (an empty routine shows
- * nowhere), and commitments, which are never in a routine.
+ * Whether a one-off was done. It happens once, so any record of finishing it
+ * counts, whatever its date: the answer can't change with today's date or the
+ * device's time zone.
+ */
+function isFinishedOneOff(task: Task): boolean {
+  if (!isOneOffTask(task)) return false;
+  return (
+    !!task.completed ||
+    (task.completionHistory ?? []).some((e) => e.completionType === "task") ||
+    (!isMultiSlot(task) && allStepsDone(task))
+  );
+}
+
+/**
+ * A running plan with no end date hands its repeating tasks to a routine of its
+ * own. With milestones it stays a plan, ending when the last of them does.
+ * Without, it is hidden (`convertedToRoutineId`), unless something that still
+ * needs the plan stays on it: an unfinished one-off or a commitment. Then it
+ * stays listed and undated. Left alone: paused and completed plans (their tasks
+ * would be expected again) and plans with nothing that repeats (an empty routine
+ * shows nowhere).
  */
 export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {}): Schedule {
   const ongoing = new Map(
@@ -162,11 +179,16 @@ export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {})
   );
 
   const moved = new Map<string, Set<string>>();
+  const stillNeeded = new Set<string>();
   const activities = { ...schedule.activities } as DayActivities;
   for (const day of DAYS) {
     activities[day] = activities[day].map((task) => {
       const plan = ongoing.get(task.planId);
-      if (!plan || !isTrackedTask(task)) return task;
+      if (!plan) return task;
+      if (!isTrackedTask(task) || isOneOffTask(task)) {
+        if (!isFinishedOneOff(task)) stillNeeded.add(plan.id);
+        return task;
+      }
       touch(taskKey(day, task.id));
       moved.set(plan.id, (moved.get(plan.id) ?? new Set()).add(task.id));
       return intoRoutine(task, plan);
@@ -184,7 +206,7 @@ export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {})
     }
     const hasMilestones = schedule.milestones.some((m) => m.planId === plan.id);
     const endDate = latestEnd(plan.id, schedule.milestones);
-    if (hasMilestones && !endDate) return plan;
+    if (hasMilestones ? !endDate : stillNeeded.has(plan.id)) return plan;
     touch(entityKey(NS.plan, plan.id));
     return hasMilestones ? { ...plan, endDate } : { ...plan, convertedToRoutineId: routineId };
   });
@@ -210,37 +232,62 @@ export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {})
  * differently. The plan record that won decides, since the records of one
  * conversion merge one by one:
  *
- * - A plan that is paused or completed, and not converted, has its tasks back:
- *   in the routine they would be expected again.
- * - A hidden plan that has milestones after all (added on the other device)
- *   shows again, dated by them.
+ * - A plan that is paused or completed, and not converted, has its tasks back
+ *   if a device still held them on it that way: in the routine they would be
+ *   expected again. A plan stopped after it converted keeps its routine.
+ * - A hidden plan shows again when it has milestones after all (dated by them),
+ *   or an unfinished task that no device hiding it knew about. One they did know
+ *   was finished when they hid it, even if its record has since been trimmed.
+ *
+ * `sides` are the two schedules that were merged.
  */
-export function settleConvertedPlans(schedule: Schedule): Schedule {
-  let out = schedule;
+export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[]): Schedule {
+  let out = merged;
+  // A side can come from a partial snapshot (see mergeSchedules).
+  const tasksOf = (s: Schedule) => DAYS.flatMap((day) => s.activities?.[day] ?? []);
 
-  const resurfaced = (p: Plan) => !!p.convertedToRoutineId && !!latestEnd(p.id, schedule.milestones);
-  if (schedule.plans.some(resurfaced)) {
-    const plans = schedule.plans.map((plan) => {
+  const known = new Map<string, Set<string>>();
+  for (const side of sides) {
+    const hiding = new Set((side.plans ?? []).filter((p) => p.convertedToRoutineId).map((p) => p.id));
+    for (const t of tasksOf(side)) {
+      if (hiding.has(t.planId)) known.set(t.planId, (known.get(t.planId) ?? new Set()).add(t.id));
+    }
+  }
+  const needed = new Set(
+    tasksOf(merged)
+      .filter((t) => t.planId && !known.get(t.planId)?.has(t.id) && !isFinishedOneOff(t))
+      .map((t) => t.planId),
+  );
+  const resurfaced = (p: Plan) => !!p.convertedToRoutineId && (needed.has(p.id) || !!latestEnd(p.id, merged.milestones));
+  if (merged.plans.some(resurfaced)) {
+    const plans = merged.plans.map((plan) => {
       if (!resurfaced(plan)) return plan;
       const { convertedToRoutineId: _hidden, ...rest } = plan;
-      return { ...rest, endDate: latestEnd(plan.id, schedule.milestones) };
+      const endDate = latestEnd(plan.id, merged.milestones);
+      return endDate ? { ...rest, endDate } : rest;
     });
     out = { ...out, plans };
   }
 
-  const held = new Map(
-    schedule.plans
-      .filter((p) => !isPlanRunning(p) && !p.endDate && !p.convertedToRoutineId)
-      .map((p) => [routineIdForPlan(p.id), p.id] as const),
-  );
-  const isHeld = (t: Task) => !t.planId && !!t.routineId && held.has(t.routineId);
-  if (held.size > 0 && DAYS.some((day) => schedule.activities[day].some(isHeld))) {
-    const activities = { ...schedule.activities } as DayActivities;
+  const stopped = (s: Schedule) =>
+    new Set((s.plans ?? []).filter((p) => !isPlanRunning(p) && !p.endDate && !p.convertedToRoutineId).map((p) => p.id));
+  const heldBy = sides.map((side) => {
+    const ids = stopped(side);
+    return new Set(tasksOf(side).filter((t) => ids.has(t.planId)).map((t) => `${t.planId}|${t.id}`));
+  });
+  const stoppedNow = stopped(merged);
+  const planToRejoin = (t: Task): string | undefined => {
+    const planId = t.planId ? undefined : planIdOfRoutine(t.routineId);
+    return planId && stoppedNow.has(planId) && heldBy.some((held) => held.has(`${planId}|${t.id}`)) ? planId : undefined;
+  };
+  if (stoppedNow.size > 0 && tasksOf(merged).some(planToRejoin)) {
+    const activities = { ...merged.activities } as DayActivities;
     for (const day of DAYS) {
       activities[day] = activities[day].map((task) => {
-        if (!isHeld(task)) return task;
-        const { routineId, ...rest } = task;
-        return { ...rest, planId: held.get(routineId as string) as string };
+        const planId = planToRejoin(task);
+        if (!planId) return task;
+        const { routineId: _left, ...rest } = task;
+        return { ...rest, planId };
       });
     }
     out = { ...out, activities };
