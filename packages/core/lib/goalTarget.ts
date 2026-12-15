@@ -4,8 +4,8 @@ import type { GoalDirection, Plan, ProgressTracker, Schedule } from "./scheduleT
  * The target a tracker is measured against. The owning goal's metric target
  * wins when it names this tracker; otherwise the tracker's legacy `goalValue`
  * and `goalDirection` (default increase_good) still apply. A goal whose target
- * is "done" gives no figure for the trackers it owns. Every reader goes through here so the legacy fields
- * can be dropped without touching readers again.
+ * is "done" gives no figure for the trackers it owns. Every reader goes through
+ * here so the legacy fields can be dropped without touching readers again.
  */
 export function trackerTarget(
   schedule: Pick<Schedule, "goals">,

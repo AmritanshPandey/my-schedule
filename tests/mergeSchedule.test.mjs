@@ -530,7 +530,7 @@ test("a merged schedule survives serialization and validation intact", () => {
 
 // ── The unguarded seam ──────────────────────────────────────────────────────
 // `syncMeta` is a top-level Schedule field. Zod's .passthrough() carries it,
-// but `migrate()` rebuilds the schedule from explicit object literals, so a
+// but `migrate()` (its `normalizeStored`) rebuilds the schedule from literals, so a
 // field missing from ANY of them is silently dropped on every single load —
 // which for this field means every tombstone disappears and deleted entities
 // come back. Nothing else in the codebase catches that, hence this source
@@ -540,8 +540,8 @@ test("every migrate() return literal carries syncMeta forward", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../packages/core/lib/scheduleMigrate.ts", import.meta.url), "utf8");
 
-  const start = source.indexOf("function migrate(raw: unknown): Schedule {");
-  assert.ok(start > -1, "migrate() was renamed — update this guard");
+  const start = source.indexOf("function normalizeStored(raw: unknown): Schedule {");
+  assert.ok(start > -1, "normalizeStored() was renamed — update this guard");
   const rest = source.slice(start + 10);
   const nextTopLevel = rest.search(/\n(?:function|const|export) /);
   const body = rest.slice(0, nextTopLevel === -1 ? undefined : nextTopLevel);
@@ -551,7 +551,7 @@ test("every migrate() return literal carries syncMeta forward", async () => {
   assert.equal(
     carried,
     returns,
-    `migrate() has ${returns} return literal(s) but only ${carried} carry syncMeta — ` +
+    `normalizeStored() has ${returns} return literal(s) but only ${carried} carry syncMeta — ` +
       "the ones that don't will silently drop every tombstone on load",
   );
 });

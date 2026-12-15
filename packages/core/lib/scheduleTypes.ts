@@ -39,16 +39,17 @@ export interface PlanMetricGoal {
  * states (at-risk, overdue, blocked) belong to a future intelligence layer. */
 export type GoalStatus = "active" | "completed" | "paused" | "archived";
 
+/** A goal's finish line: reach a figure on a tracker, or just get it done. */
+export type GoalTarget =
+  | { kind: "metric"; trackerId: string; value: number; direction: GoalDirection }
+  | { kind: "done" };
+
 /**
  * A first-class outcome the user is ultimately trying to achieve — the "why"
  * above a Plan's "what". Purely descriptive for now: no health/risk/score,
  * no derived progress. Plans optionally reference a Goal via `Plan.goalId`;
  * a Goal never stores its own Plan ids (see lib/goalMutations.ts).
  */
-export type GoalTarget =
-  | { kind: "metric"; trackerId: string; value: number; direction: GoalDirection }
-  | { kind: "done" };
-
 export interface Goal {
   id: string;
   title: string;
@@ -478,6 +479,7 @@ export interface PlanAdjustment {
 
 export interface ProgressTracker {
   id: string;
+  /** "" = no plan; such a tracker always has a `goalId`. */
   planId: string;
   /** The goal that owns this tracker. Absent = not owned by a goal. */
   goalId?: string;

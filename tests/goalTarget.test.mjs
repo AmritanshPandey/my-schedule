@@ -75,6 +75,12 @@ test("trackerTarget falls back to goalValue", () => {
   assert.deepEqual(trackerTarget(schedule, t), { value: 90, direction: "increase_good" });
 });
 
+test("a tracker keeps its own goalValue when its goal's finish line is another tracker", () => {
+  const schedule = { goals: [goal({ target: metric({ trackerId: "other" }) })] };
+  const owned = tracker({ goalId: "g1", goalValue: 90, goalDirection: "increase_good" });
+  assert.deepEqual(trackerTarget(schedule, owned), { value: 90, direction: "increase_good" });
+});
+
 test("trackerTarget is null with neither", () => {
   assert.equal(trackerTarget({ goals: [goal()] }, tracker()), null);
 });

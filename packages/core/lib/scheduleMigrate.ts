@@ -53,6 +53,7 @@ import { CategoryRegistry } from "./taskCategories";
 import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
 import { retireTimesRituals } from "./ritualMigrations";
+import { migrateTargetsToGoals } from "./goalTargetMigration";
 import { MODEL_VERSION, modelVersionOf } from "./modelVersion";
 import { migrateRitualsToRoutines } from "./routineMigration";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
@@ -321,7 +322,10 @@ function defaultTrackerId(planId: string): string {
 function normalizeTracker(value: unknown): ProgressTracker | null {
   if (!value || typeof value !== "object") return null;
   const t = value as ProgressTracker;
-  if (!t.id || !t.planId || !t.title) return null;
+  if (!t.id || !t.title) return null;
+  // "" means no plan, which only a goal-owned tracker may have.
+  const ownedByGoal = typeof t.goalId === "string" && t.goalId !== "";
+  if (!t.planId && !(t.planId === "" && ownedByGoal)) return null;
   const gd = (t as ProgressTracker & { goalDirection?: unknown }).goalDirection;
   return {
     id: t.id,
@@ -484,7 +488,9 @@ function normalizeProgressionSteps(value: unknown): ProgressionStep[] {
 function normalizeMetricEntry(value: unknown, trackers: ProgressTracker[]): MetricEntry | null {
   if (!value || typeof value !== "object") return null;
   const e = value as MetricEntry;
-  if (!e.id || !e.planId || typeof e.value !== "number" || !e.date) return null;
+  if (!e.id || typeof e.value !== "number" || !e.date) return null;
+  // An entry on a goal-owned tracker has no plan (""), so it must name its tracker.
+  if (!e.planId && !(e.planId === "" && e.trackerId)) return null;
   const fallbackTracker = trackers.find((tracker) => tracker.planId === e.planId);
   const trackerId = e.trackerId || fallbackTracker?.id;
   if (!trackerId) return null;
@@ -621,8 +627,16 @@ export function normalizeRoutines(raw: unknown): Routine[] {
   return out;
 }
 
-/** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */
+/** Any stored schedule, whatever wrote it, in this build's shape. */
 export function migrate(raw: unknown): Schedule {
+  const schedule = normalizeStored(raw);
+  // Model v3: targets and trackers move onto goals. Once a schedule is v3, a
+  // target or goal the user removed must not come back from the old fields.
+  return modelVersionOf(raw) < 3 ? migrateTargetsToGoals(schedule) : schedule;
+}
+
+/** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */
+function normalizeStored(raw: unknown): Schedule {
   const empty = emptySchedule();
   if (!raw || typeof raw !== "object") return empty;
   const r = raw as Record<string, unknown>;
