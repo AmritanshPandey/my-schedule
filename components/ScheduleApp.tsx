@@ -2835,7 +2835,7 @@ export default function ScheduleApp() {
       const date = addDaysToISO(today, i - 6);
       const jsDay = new Date(date + "T00:00:00").getDay();
       const due = rituals.filter((r) => ritualScheduledOnDate(r, date, schedule.preferences?.startDate)).length;
-      const done = completions.filter((c) => c.date === date).length;
+      const done = completedRitualIdsOn(rituals, completions, date).size;
       return { date, label: SHORT[jsDay], isToday: date === today, completedCount: done, dueCount: due };
     });
   }, [routineData, todayKey, schedule.preferences?.startDate]);

@@ -362,3 +362,60 @@ test("an ended routine isn't highlighted or listed this week, but its past days 
   assert.deepEqual(selectRoutineConsistency(s, TODAY), { rows: [], pct: 0 });
   assert.equal(selectRoutineConsistency(s, done[0]).rows.length, 1, "the week it ended still lists it");
 });
+
+// ── Steps tasks: the day's task event is what "done" means ──────────────────
+
+const { toggleSubtaskCompleteForDate } = await import("../lib/taskCompletion.ts");
+const { convertOngoingPlans } = await import("../packages/core/lib/goalTargetMigration.ts");
+const { completedRitualIdsOn } = await import("../lib/consistency/ritualDayStatus.ts");
+const twoSteps = { subtasks: [{ id: "a", task: "Read" }, { id: "b", task: "Write" }] };
+/** Tick item "a" on each date, the way the timeline does. */
+const tickA = (s, id, dates) => dates.reduce((acc, iso) => {
+  const day = dayKeyOfISO(iso);
+  return { ...acc, activities: { ...acc.activities, [day]: acc.activities[day].map((t) => (t.id === id ? { ...t, ...toggleSubtaskCompleteForDate(t, "a", ["a", "b"], iso) } : t)) } };
+}, s);
+const doneDays = (s, id) => {
+  const { rituals, ritualCompletions } = R.routineView(s);
+  return Array.from({ length: 14 }, (_, i) => dayOf(TODAY, i - 13)).filter((iso) => completedRitualIdsOn(rituals, ritualCompletions, iso).has(id));
+};
+
+test("a Steps task's done days and streak survive its plan becoming a routine", () => {
+  const ticked = [1, 2, 3, 5].map((n) => dayOf(TODAY, -n)).sort();
+  for (const [subtaskMode, days, streak] of [["steps", ticked, 3], ["checklist", [], 0]]) {
+    const task = rtTask("t", { planId: "p1", routineId: undefined, activeFrom: dayOf(TODAY, -13), subtaskMode, ...twoSteps });
+    const before = tickA({ ...base(), plans: [{ id: "p1", title: "Book", category: "x", emoji: "x", color: "x", items: [] }], activities: everyDay(task) }, "t", ticked);
+    assert.deepEqual(Array.from({ length: 14 }, (_, i) => dayOf(TODAY, i - 13)).filter((iso) => doneOn(before, "t", iso)), days, `${subtaskMode} before`);
+    const after = convertOngoingPlans(before);
+    assert.equal(after.activities.monday[0].routineId, "rt_p1");
+    assert.deepEqual(doneDays(after, "t"), days, `${subtaskMode} after`);
+    const { rituals, ritualCompletions } = R.routineView(after);
+    assert.equal(calculateRitualStats(rituals[0], ritualCompletions, dayOf(TODAY, -1)).streak, streak, subtaskMode);
+  }
+});
+
+test("a Steps day reads as done, not as marked by hand, and shows the steps ticked", () => {
+  const yesterday = dayOf(TODAY, -1);
+  const s = tickA(inRoutine(everyDay(rtTask("t", { subtaskMode: "steps", ...twoSteps }))), "t", [yesterday]);
+  const p = ritualDayProgress(shim(s, "t"), R.routineView(s).ritualCompletions.filter((c) => c.date === yesterday));
+  assert.deepEqual([p.complete, p.markedDone, p.followed, p.stepsDone, p.stepsTotal], [true, false, 100, 1, 2]);
+});
+
+test("one tick settles a repeating Steps day; unticking it takes that back", () => {
+  let s = inRoutine(everyDay(rtTask("t", { subtaskMode: "steps", ...twoSteps })));
+  s = R.toggleRoutineStep("t", "a", TODAY, NOW)(s);
+  assert.equal(doneOn(s, "t", TODAY), true);
+  assert.deepEqual(doneDays(s, "t"), [TODAY]);
+  s = R.toggleRoutineStep("t", "b", TODAY, NOW)(s);
+  s = R.toggleRoutineStep("t", "a", TODAY, NOW)(s);
+  assert.deepEqual(doneDays(s, "t"), [TODAY], "b is still ticked");
+  s = R.toggleRoutineStep("t", "b", TODAY, NOW)(s);
+  assert.deepEqual(doneDays(s, "t"), []);
+});
+
+test("settling a split Steps day keeps what its blocks finished", () => {
+  const auto = { ...doneEvent("t", TODAY), auto: true };
+  const task = rtTask("t", { subtaskMode: "steps", ...twoSteps, slots: [{ startTime: "08:00 AM", endTime: "09:00 AM" }, { startTime: "08:00 PM", endTime: "09:00 PM" }], completionHistory: [auto] });
+  const count = (t) => t.completionHistory.filter((e) => e.completionType === "task").length;
+  assert.equal(count(R.settleDay(task, TODAY, TODAY)), 1);
+  assert.equal(count(R.settleDay({ ...task, completionHistory: [] }, TODAY, TODAY)), 0);
+});

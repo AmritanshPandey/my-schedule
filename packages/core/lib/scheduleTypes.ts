@@ -770,6 +770,12 @@ export interface RitualCompletion {
    * `ritualDayProgress` in lib/consistency/ritualDayStatus.ts.
    */
   followed?: number;
+  /**
+   * The day is done by the task's own rule, not by a mark made by hand: a Steps
+   * task, where any step finishes the day. Only in the rows built from tasks
+   * (`rowsOfHistory`, lib/routines.ts), never stored.
+   */
+  auto?: true;
 }
 
 export interface Note {

@@ -774,7 +774,7 @@ export default function IOSScheduleApp() {
       const date = addDaysToISO(today, i - 6);
       const jsDay = new Date(`${date}T00:00:00`).getDay();
       const dueCount = rituals.filter((ritual) => ritualScheduledOnDate(ritual, date, schedule.preferences?.startDate)).length;
-      const completedCount = completions.filter((item) => item.date === date).length;
+      const completedCount = completedRitualIdsOn(rituals, completions, date).size;
       return { date, label: labels[jsDay], isToday: date === today, completedCount, dueCount };
     });
   }, [routineData, todayKey, schedule.preferences?.startDate]);

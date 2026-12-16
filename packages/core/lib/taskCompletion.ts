@@ -243,7 +243,7 @@ export function resolveTaskState(task: Task, totalSubtasks: number): TaskState {
  * is done once any step was finished today; a one-off needs every step, since
  * no later block picks up the rest. A split task is done by its phases.
  */
-function stepsDayDone(task: Task): boolean {
+export function stepsDayDone(task: Task): boolean {
   const oneOff = isOneOffTask(task);
   if (isMultiSlot(task)) return slotsAllDone(task) && (!oneOff || allStepsDone(task));
   return oneOff ? allStepsDone(task) : (task.completedSubtaskIds?.length ?? 0) > 0;

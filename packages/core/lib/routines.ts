@@ -33,6 +33,8 @@ import { unlinkEverywhere } from "./milestoneLinks";
 import { displayToInputTime, parseTimeToMinutes } from "./timeUtils";
 import { localISODate } from "./dateUtils";
 import { retimeSlot } from "./taskMutations";
+import { isStepsTask } from "./subtaskMode";
+import { isMultiSlot, stepsDayDone } from "./taskCompletion";
 import { uid } from "./id";
 
 type Updater = (prev: Schedule) => Schedule;
@@ -142,12 +144,20 @@ export function ritualOfTask(task: Task, routine: Routine | undefined, days: Day
   };
 }
 
-/** A task's history as the completion rows the routine maths reads. Derived (auto) events are left out: the maths derives them itself. */
-export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEvent[]): RitualCompletion[] {
+/**
+ * A task's history as the completion rows the routine maths reads. Derived
+ * (auto) events are left out, since the maths derives them itself, except a
+ * Steps task's (`steps`): which steps finish its day isn't in the rows, so its
+ * task event is what says the day is done.
+ */
+export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEvent[], steps = false): RitualCompletion[] {
   const rows: RitualCompletion[] = [];
   for (const e of history) {
-    if (e.auto) continue;
     const base = { ritualId: taskId, date: dateOf(e), id: e.id, timestamp: e.completedAt, ...(e.note ? { note: e.note } : {}) };
+    if (e.auto) {
+      if (steps && e.completionType === "task") rows.push({ ...base, auto: true });
+      continue;
+    }
     if (e.completionType === "task") rows.push({ ...base, ...(e.followed !== undefined ? { followed: e.followed } : {}) });
     else if (e.completionType === "log" && typeof e.value === "number") rows.push({ ...base, value: e.value });
     else if (e.completionType === "subtask" && e.subtaskId) rows.push({ ...base, stepId: e.subtaskId });
@@ -187,7 +197,7 @@ export function routineView(schedule: Pick<Schedule, "activities" | "routines">)
     const routine = routines.get(task.routineId as string);
     if (!routine || routine.archived) continue;
     rituals.push({ ...ritualOfTask(task, routine, daysOfTask(schedule, task.id)), copies: copiesOfTask(schedule, task.id) });
-    ritualCompletions.push(...rowsOfHistory(task.id, taskHistory(schedule, task.id)));
+    ritualCompletions.push(...rowsOfHistory(task.id, taskHistory(schedule, task.id), isStepsTask(task)));
   }
   return { rituals, ritualCompletions };
 }
@@ -238,8 +248,8 @@ const autoDoneId = (taskId: string, dateISO: string) => `${taskId}~${dateISO}~do
 /**
  * Bring one date's derived state in line with its events: the auto "done"
  * event exists exactly when nothing marked the day done by hand but the logs
- * reached the target or every item is ticked; and for today, the live flags
- * agree.
+ * reached the target or the items finish it (every one, or for a Steps task
+ * what `stepsDayDone` asks); and for today, the live flags agree.
  */
 export function settleDay(task: Task, dateISO: string, todayISO: string): Task {
   const history = task.completionHistory ?? [];
@@ -251,7 +261,11 @@ export function settleDay(task: Task, dateISO: string, todayISO: string): Task {
   const target = task.amount?.target;
   const amountDone = !!task.amount && (typeof target === "number" && target > 0 ? logged >= target : logged > 0);
   const itemsDone = subIds.length > 0 && subIds.every((id) => ticked.has(id));
-  const wantAuto = !manual && (amountDone || itemsDone);
+  // A split task's blocks finish its day, and they aren't settled here.
+  const stepsDone = isStepsTask(task) && (isMultiSlot(task)
+    ? onDate.some((e) => e.completionType === "task" && e.auto)
+    : stepsDayDone({ ...task, completedSubtaskIds: subIds.filter((id) => ticked.has(id)) }));
+  const wantAuto = !manual && (amountDone || itemsDone || stepsDone);
 
   let next = history.filter((e) => !(dateOf(e) === dateISO && e.completionType === "task" && e.auto));
   if (wantAuto) next = [...next, { id: autoDoneId(task.id, dateISO), taskId: task.id, completedAt: noonOf(dateISO), completionType: "task", auto: true }];
