@@ -227,25 +227,148 @@ export function convertOngoingPlans(schedule: Schedule, touch: Touch = () => {})
   return { ...schedule, activities, routines, plans, milestones };
 }
 
+/** Where a task lives: the plan and the routine it names. */
+type Home = Pick<Task, "planId" | "routineId">;
+
+const homeKey = (t: Home) => JSON.stringify([t.planId, t.routineId ?? ""]);
+
 /**
- * Settle a merge where only one device converted a plan, or each converted it
- * differently. The plan record that won decides, since the records of one
- * conversion merge one by one:
+ * A copy moved to another home. One that leaves a plan for a routine takes the
+ * plan's steps along, as in `intoRoutine`.
+ */
+function withHome(task: Task, home: Home, plansById: Map<string, Plan>): Task {
+  const { routineId: _left, ...rest } = task;
+  const left = task.planId !== home.planId ? plansById.get(task.planId) : undefined;
+  return {
+    ...rest,
+    planId: home.planId,
+    ...(home.routineId ? { routineId: home.routineId } : {}),
+    ...(home.routineId && left?.items.length && task.subtasks === undefined
+      ? { subtasks: left.items, subtaskMode: "checklist" as const }
+      : {}),
+  };
+}
+
+/**
+ * The stamp of a record a merge repaired: above the copy it came from, so a
+ * device still holding that copy can't undo the repair, and below the next whole
+ * second, so any later edit wins.
+ */
+function repairedStamp(own: number): number {
+  return own + (Math.floor(own) + 1 - own) / 2;
+}
+
+/**
+ * Settle what a record-by-record merge can't see. A plan, its routine and each
+ * weekday copy of its tasks merge separately, so one device's conversion and the
+ * other's offline edits can leave them contradicting each other. In order:
  *
- * - A plan that is paused or completed, and not converted, has its tasks back
- *   if a device still held them on it that way: in the routine they would be
- *   expected again. A plan stopped after it converted keeps its routine.
- * - A hidden plan shows again when it has milestones after all (dated by them),
- *   or an unfinished task that no device hiding it knew about. One they did know
- *   was finished when they hid it, even if its record has since been trimmed.
+ * 1. Copies of one task name one plan and routine: those of the copy edited last.
+ * 2. A routine a task still names is kept, though the other device deleted it.
+ *    If neither device has it, the task goes back to the plan the routine came
+ *    from, or stands alone: a missing routine would silence it.
+ * 3. A plan that is paused or completed takes its tasks back from its routine,
+ *    where they would be expected again, if a device stopped it while they were
+ *    still on it. Not when the other device, its plan stopped too, has moved them
+ *    to the routine since.
+ * 4. A hidden plan shows again when it has milestones after all (dated by them),
+ *    or an unfinished task that no device hiding it knew about. One they did
+ *    know was finished when they hid it, even if its record has since been
+ *    trimmed.
  *
- * `sides` are the two schedules that were merged.
+ * Every repaired record is stamped (`repairedStamp`). `sides` are the two
+ * schedules that were merged; their order doesn't matter.
  */
 export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[]): Schedule {
-  let out = merged;
   // A side can come from a partial snapshot (see mergeSchedules).
   const tasksOf = (s: Schedule) => DAYS.flatMap((day) => s.activities?.[day] ?? []);
+  const stampIn = (s: Schedule, key: string) => s.syncMeta?.updated?.[key] ?? 0;
+  const plansById = new Map(merged.plans.map((p) => [p.id, p]));
+  const stamps: Record<string, number> = {};
+  const touch = (key: string, over = 0) => {
+    stamps[key] = repairedStamp(Math.max(stampIn(merged, key), over));
+  };
 
+  let activities = merged.activities;
+  const rehome = (homeFor: (task: Task) => Home | undefined) => {
+    const next = { ...activities } as DayActivities;
+    let changed = false;
+    for (const day of DAYS) {
+      next[day] = activities[day].map((task) => {
+        const home = homeFor(task);
+        if (!home || homeKey(home) === homeKey(task)) return task;
+        changed = true;
+        touch(taskKey(day, task.id));
+        return withHome(task, home, plansById);
+      });
+    }
+    if (changed) activities = next;
+  };
+
+  // 1. One home per task.
+  const newest = new Map<string, { home: Home; at: number }>();
+  for (const day of DAYS) {
+    for (const t of merged.activities[day]) {
+      const at = stampIn(merged, taskKey(day, t.id));
+      const best = newest.get(t.id);
+      if (!best || at > best.at || (at === best.at && homeKey(t) < homeKey(best.home))) newest.set(t.id, { home: t, at });
+    }
+  }
+  rehome((t) => newest.get(t.id)?.home);
+
+  // 2. No task names a routine that isn't there.
+  let routines = merged.routines ?? [];
+  const have = new Set(routines.map((r) => r.id));
+  const missing = new Set(DAYS.flatMap((d) => activities[d]).flatMap((t) => (t.routineId && !have.has(t.routineId) ? [t.routineId] : [])));
+  for (const id of [...missing].sort()) {
+    const side = sides.find((s) => s.routines?.some((r) => r.id === id));
+    const routine = side?.routines?.find((r) => r.id === id);
+    if (!side || !routine) continue;
+    const key = entityKey(NS.routine, id);
+    routines = [...routines, routine];
+    missing.delete(id);
+    touch(key, Math.max(stampIn(side, key), ...sides.map((s) => s.syncMeta?.deleted?.[key] ?? 0)));
+  }
+  if (missing.size > 0) {
+    rehome((t) => {
+      if (!t.routineId || !missing.has(t.routineId)) return undefined;
+      const planId = planIdOfRoutine(t.routineId) ?? "";
+      return { planId: t.planId || (plansById.has(planId) ? planId : "") };
+    });
+  }
+
+  // 3. A stopped plan's tasks are not expected.
+  const stoppedIn = (s: Schedule, planId: string) => {
+    const plan = s.plans?.find((p) => p.id === planId);
+    return !!plan && !isPlanRunning(plan);
+  };
+  // Moving a task to a routine writes every weekday copy; a tick or a one-day
+  // edit writes one. Only an edit leaves a whole-second stamp: a conversion or a
+  // repair doesn't.
+  const movedSince = (s: Schedule, id: string, routineId: string, since: number) => {
+    const held = DAYS.flatMap((day) =>
+      (s.activities?.[day] ?? []).filter((t) => t.id === id).map((t) => ({ t, at: stampIn(s, taskKey(day, id)) })));
+    return held.every(({ t, at }) => t.routineId === routineId && at > since) && held.some(({ at }) => Number.isInteger(at));
+  };
+  const stillStopped = (t: Task): string | undefined => {
+    const planId = t.planId ? undefined : planIdOfRoutine(t.routineId);
+    if (!planId || !stoppedIn(merged, planId)) return undefined;
+    const held = sides.some((side) => {
+      if (!stoppedIn(side, planId) || !tasksOf(side).some((x) => x.id === t.id && x.planId === planId)) return false;
+      const stoppedAt = stampIn(side, entityKey(NS.plan, planId));
+      return !sides.some((other) =>
+        other !== side
+        && stoppedIn(other, planId)
+        && movedSince(other, t.id, t.routineId as string, stoppedAt));
+    });
+    return held ? planId : undefined;
+  };
+  rehome((t) => {
+    const planId = stillStopped(t);
+    return planId ? { planId } : undefined;
+  });
+
+  // 4. A hidden plan with something left on it is shown.
   const known = new Map<string, Set<string>>();
   for (const side of sides) {
     const hiding = new Set((side.plans ?? []).filter((p) => p.convertedToRoutineId).map((p) => p.id));
@@ -254,45 +377,42 @@ export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[
     }
   }
   const needed = new Set(
-    tasksOf(merged)
+    DAYS.flatMap((day) => activities[day])
       .filter((t) => t.planId && !known.get(t.planId)?.has(t.id) && !isFinishedOneOff(t))
       .map((t) => t.planId),
   );
+  let plans = merged.plans;
   const resurfaced = (p: Plan) => !!p.convertedToRoutineId && (needed.has(p.id) || !!latestEnd(p.id, merged.milestones));
-  if (merged.plans.some(resurfaced)) {
-    const plans = merged.plans.map((plan) => {
+  if (plans.some(resurfaced)) {
+    plans = plans.map((plan) => {
       if (!resurfaced(plan)) return plan;
+      touch(entityKey(NS.plan, plan.id));
       const { convertedToRoutineId: _hidden, ...rest } = plan;
       const endDate = latestEnd(plan.id, merged.milestones);
       return endDate ? { ...rest, endDate } : rest;
     });
-    out = { ...out, plans };
   }
 
-  const stopped = (s: Schedule) =>
-    new Set((s.plans ?? []).filter((p) => !isPlanRunning(p) && !p.endDate && !p.convertedToRoutineId).map((p) => p.id));
-  const heldBy = sides.map((side) => {
-    const ids = stopped(side);
-    return new Set(tasksOf(side).filter((t) => ids.has(t.planId)).map((t) => `${t.planId}|${t.id}`));
-  });
-  const stoppedNow = stopped(merged);
-  const planToRejoin = (t: Task): string | undefined => {
-    const planId = t.planId ? undefined : planIdOfRoutine(t.routineId);
-    return planId && stoppedNow.has(planId) && heldBy.some((held) => held.has(`${planId}|${t.id}`)) ? planId : undefined;
-  };
-  if (stoppedNow.size > 0 && tasksOf(merged).some(planToRejoin)) {
-    const activities = { ...merged.activities } as DayActivities;
-    for (const day of DAYS) {
-      activities[day] = activities[day].map((task) => {
-        const planId = planToRejoin(task);
-        if (!planId) return task;
-        const { routineId: _left, ...rest } = task;
-        return { ...rest, planId };
-      });
-    }
-    out = { ...out, activities };
+  // One that won only a tie against a copy that hides it must not lose the next.
+  for (const plan of plans) {
+    const key = entityKey(NS.plan, plan.id);
+    if (plan.convertedToRoutineId || key in stamps) continue;
+    const tied = sides.some((s) => stampIn(s, key) === stampIn(merged, key) && s.plans?.some((p) => p.id === plan.id && p.convertedToRoutineId));
+    if (tied) touch(key);
   }
-  return out;
+
+  if (Object.keys(stamps).length === 0) return merged;
+  const deleted = Object.fromEntries(Object.entries(merged.syncMeta?.deleted ?? {}).filter(([key]) => !(key in stamps)));
+  return {
+    ...merged,
+    activities,
+    plans,
+    ...(routines === merged.routines ? {} : { routines }),
+    syncMeta: {
+      updated: { ...merged.syncMeta?.updated, ...stamps },
+      ...(Object.keys(deleted).length > 0 ? { deleted } : {}),
+    },
+  };
 }
 
 /** Dated plans first, earliest start first. Equal ones keep their list order. */
