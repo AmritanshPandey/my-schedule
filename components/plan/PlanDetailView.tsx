@@ -90,7 +90,7 @@ import AIActionSheet, { type ResultItem } from "@/components/ai/AIActionSheet";
 import { detectMeasurableGoal, type MeasurableGoal } from "@/lib/milestoneIntelligence";
 import { getSlots, uid } from "@/lib/taskMutations";
 import { typography } from "@/components/ui/Typography";
-import { milestoneTrackerTargets, withAutoLinks } from "@/lib/milestoneAutoLinks";
+import { milestoneRoutineLinks, milestoneTrackerTargets, withAutoLinks } from "@/lib/milestoneAutoLinks";
 import { criteriaMet, formatCriterionFigure, milestoneCriteria } from "@/lib/milestoneCriteria";
 
 
@@ -2377,8 +2377,9 @@ export default function PlanDetailView({
           // precision this tracker is logged in.
           const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
           const routines = routinesOf(schedule).rituals;
-          const linkedRoutineIds = m.linkedRituals ?? [];
-          const linkableRoutines = routines.filter((r) => !linkedRoutineIds.includes(r.id));
+          const routineLinks = milestoneRoutineLinks(m, schedule.activities as unknown as Record<string, Task[]>, routines.map((r) => r.id));
+          const linkedRoutineIds = routineLinks.linked;
+          const linkableRoutines = routines.filter((r) => routineLinks.linkable.includes(r.id));
 
           return (
             <div className="px-5 pb-8 pt-4">
@@ -2581,7 +2582,7 @@ export default function PlanDetailView({
               {/* Linked routines — their due days count toward consistency
                   and pace like task occurrences, and their follow-through
                   is one of the sources the headline blends. */}
-              {onSetMilestoneLink && (linkedRoutineIds.length > 0 || routines.length > 0) && (
+              {onSetMilestoneLink && (linkedRoutineIds.length > 0 || linkableRoutines.length > 0) && (
                 <div className="mb-5" data-testid="milestone-routines">
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
                     Linked routines

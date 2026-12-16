@@ -57,7 +57,7 @@ import { Icon } from '../ui/Icon';
 import { Text, TextInput } from '../ui/Text';
 import AccuracyCalendar from './AccuracyCalendar';
 import MilestoneSheet, { type MilestoneSaveData } from './MilestoneSheet';
-import { milestoneTrackerTargets, withAutoLinks } from '@planr/core/lib/milestoneAutoLinks';
+import { milestoneRoutineLinks, milestoneTrackerTargets, withAutoLinks } from '@planr/core/lib/milestoneAutoLinks';
 import { criteriaMet, formatCriterionFigure, milestoneCriteria } from '@planr/core/lib/milestoneCriteria';
 
 // ── Local constants ───────────────────────────────────────────────────────────
@@ -1440,8 +1440,9 @@ export default function PlanDetailView({
             // this tracker is logged in.
             const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
             const routines = routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals;
-            const linkedRoutineIds = m.linkedRituals ?? [];
-            const linkableRoutines = routines.filter((r) => !linkedRoutineIds.includes(r.id));
+            const routineLinks = milestoneRoutineLinks(m, schedule.activities as unknown as Record<string, Task[]>, routines.map((r) => r.id));
+            const linkedRoutineIds = routineLinks.linked;
+            const linkableRoutines = routines.filter((r) => routineLinks.linkable.includes(r.id));
 
             const chip = 'min-h-11 justify-center rounded-full border border-neutral-200 px-3.5 active:bg-neutral-50 dark:border-white/10 dark:active:bg-white/[0.04]';
             const chipText = 'text-[13px] font-semibold text-neutral-600 dark:text-neutral-300';
@@ -1619,7 +1620,7 @@ export default function PlanDetailView({
 
                 {/* Linked routines — due days count toward consistency and
                     pace; follow-through is one of the blended sources. */}
-                {onSetMilestoneLink && (linkedRoutineIds.length > 0 || routines.length > 0) && (
+                {onSetMilestoneLink && (linkedRoutineIds.length > 0 || linkableRoutines.length > 0) && (
                   <View className="mb-5" testID="milestone-routines">
                     <Text className={`mb-2 ${EYEBROW}`}>Linked routines</Text>
                     {linkedRoutineIds.length > 0 && (

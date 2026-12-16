@@ -151,10 +151,35 @@ export function withAutoLinks(
 }
 
 /**
+ * The routines to list on a milestone as linked, and those still to offer
+ * (`routineTaskIds`: every routine task shown, in order). A link is in
+ * `linkedRituals`, or in `linkedActivities` when the routine was linked before
+ * it became a task. Tasks in the plan's own routine are in neither list: they
+ * count because of the plan, so there is nothing to link or unlink.
+ */
+export function milestoneRoutineLinks(
+  milestone: Milestone,
+  activities: Activities,
+  routineTaskIds: readonly string[],
+): { linked: string[]; linkable: string[] } {
+  const planRoutineId = routineIdForPlan(milestone.planId);
+  const own = new Set<string>();
+  for (const day of DAYS) {
+    for (const task of activities[day] ?? []) {
+      if (task.planId === milestone.planId || task.routineId === planRoutineId) own.add(task.id);
+    }
+  }
+  const stored = (milestone.linkedActivities ?? []).filter((id) => routineTaskIds.includes(id));
+  const linked = [...new Set([...(milestone.linkedRituals ?? []), ...stored])].filter((id) => !own.has(id));
+  return { linked, linkable: routineTaskIds.filter((id) => !own.has(id) && !linked.includes(id)) };
+}
+
+/**
  * Link or unlink an item on a milestone by hand. Only routines are linked
  * this way (a routine doesn't belong to a plan); a tracker counts by its
  * target and tasks by their dates and plan. A stored tracker link is never
- * read for progress; a task link only when it names a routine task.
+ * read for progress; a task link only when it names a routine task, so
+ * unlinking a routine drops that one too.
  */
 export function setMilestoneLink(
   schedule: { milestones?: Milestone[] },
@@ -163,5 +188,8 @@ export function setMilestoneLink(
   itemId: string,
   linked: boolean,
 ): Milestone[] {
-  return (linked ? linkItem : unlinkItem)(schedule.milestones ?? [], milestoneId, kind, itemId);
+  const milestones = schedule.milestones ?? [];
+  if (linked) return linkItem(milestones, milestoneId, kind, itemId);
+  const next = unlinkItem(milestones, milestoneId, kind, itemId);
+  return kind === "ritual" ? unlinkItem(next, milestoneId, "task", itemId) : next;
 }
