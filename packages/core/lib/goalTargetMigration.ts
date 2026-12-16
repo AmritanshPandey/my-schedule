@@ -263,7 +263,11 @@ function repairedStamp(own: number): number {
  * weekday copy of its tasks merge separately, so one device's conversion and the
  * other's offline edits can leave them contradicting each other. In order:
  *
- * 1. Copies of one task name one plan and routine: those of the copy edited last.
+ * 1. Copies of one task name one plan and routine. A move writes every weekday
+ *    copy and a tick writes one, so it is the side whose whole task was written
+ *    later (by its oldest stamp) that decides, not the copy edited last. A side
+ *    whose own copies disagree counts as holding its newest copy's. A plan or
+ *    routine that is gone never wins over one that isn't.
  * 2. A routine a task still names is kept, though the other device deleted it.
  *    If neither device has it, the task goes back to the plan the routine came
  *    from, or stands alone: a missing routine would silence it.
@@ -306,15 +310,30 @@ export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[
   };
 
   // 1. One home per task.
-  const newest = new Map<string, { home: Home; at: number }>();
-  for (const day of DAYS) {
-    for (const t of merged.activities[day]) {
-      const at = stampIn(merged, taskKey(day, t.id));
-      const best = newest.get(t.id);
-      if (!best || at > best.at || (at === best.at && homeKey(t) < homeKey(best.home))) newest.set(t.id, { home: t, at });
+  const routineIds = new Set([merged, ...sides].flatMap((s) => (s.routines ?? []).map((r) => r.id)));
+  const exists = (t: Home) => (!t.planId || plansById.has(t.planId)) && (!t.routineId || routineIds.has(t.routineId));
+  type Claim = { home: Home; oldest: number; newest: number };
+  const strongest = (claims: Claim[]) =>
+    claims.reduce((a, b) => {
+      const order = Number(exists(b.home)) - Number(exists(a.home)) || b.oldest - a.oldest || b.newest - a.newest;
+      return order > 0 || (order === 0 && homeKey(b.home) < homeKey(a.home)) ? b : a;
+    });
+  const claims = new Map<string, Claim[]>();
+  for (const side of sides) {
+    const copies = new Map<string, Claim[]>();
+    for (const day of DAYS) {
+      for (const t of side.activities?.[day] ?? []) {
+        const at = stampIn(side, taskKey(day, t.id));
+        copies.set(t.id, [...(copies.get(t.id) ?? []), { home: t, oldest: at, newest: at }]);
+      }
+    }
+    for (const [id, own] of copies) {
+      const claim = { home: strongest(own).home, oldest: Math.min(...own.map((c) => c.oldest)), newest: Math.max(...own.map((c) => c.newest)) };
+      claims.set(id, [...(claims.get(id) ?? []), claim]);
     }
   }
-  rehome((t) => newest.get(t.id)?.home);
+  const homes = new Map([...claims].map(([id, both]) => [id, strongest(both).home]));
+  rehome((t) => homes.get(t.id));
 
   // 2. No task names a routine that isn't there.
   let routines = merged.routines ?? [];

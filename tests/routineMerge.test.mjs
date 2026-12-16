@@ -134,26 +134,78 @@ test("ticking or editing one day after the other device's stop is not a choice t
 
 // ── One membership per task ─────────────────────────────────────────────────
 
-test("every weekday copy follows the newest one", () => {
-  const monday = (minute) => (s) => edit(s, setCopy("monday", "T", { title: "Lift" }), minute);
-  const dated = load(monday(6)(edit(v2(), setPlan({ endDate: "2027-01-31" }), 5)));
-  assert.deepEqual(homes(settle(load(v2()), dated), "T"), ["p1/-"]);
+const dated = { ...cut, endDate: "2027-01-31" };
+const twoPlans = (over = {}) => load(v2({ plans: [dated, { ...dated, id: "p2", title: "Bulk" }], routines: [{ id: "rt_W", title: "Water" }], ...over }));
+const move = (id, planId, routineId) => setCopies(id, ({ routineId: _r, ...t }) => ({ ...t, planId, ...(routineId ? { routineId } : {}) }));
+const tick = (day, id, minute) => (s) => edit(s, setCopies(id, (t) => (t === s.activities[day].find((x) => x.id === id)
+  ? { ...t, completionHistory: [...(t.completionHistory ?? []), { id: `e${minute}`, taskId: id, completedAt: new Date(T0 + minute * MIN).toISOString(), completionType: "task" }] }
+  : t)), minute);
+const ticks = (s, id) => copies(s, id).flatMap((t) => t.completionHistory ?? []).map((e) => e.id);
 
-  const paused = load(edit(v2(), (s) => pausePlan(s, "p1"), 5));
-  const resumed = monday(11)(edit(paused, (s) => resumePlan(s, "p1"), 10));
-  assert.deepEqual(homes(settle(load(v2()), resumed), "T"), ["p1/-"]);
-
-  // The routine's copy is the newer one.
-  const later = edit(load(v2()), setCopy("tuesday", "T", { title: "Run" }), 20);
-  const m = settle(later, dated);
-  assert.deepEqual(homes(m, "T"), ["-/rt_p1"]);
-  assert.deepEqual(copies(m, "T").map((t) => t.title), ["Lift", "Run", "T"], "only the membership is shared");
+test("a stale tick doesn't undo moving a task to another plan", () => {
+  const m = settle(edit(twoPlans(), move("T", "p2"), 10), tick("monday", "T", 20)(twoPlans()));
+  assert.deepEqual(homes(m, "T"), ["p2/-"]);
+  assert.deepEqual(ticks(m, "T"), ["e20"], "the tick is kept");
 });
 
-test("copies edited in the same second settle the same way on both devices", () => {
-  const a = edit(load(v2()), setCopy("tuesday", "T", { title: "Run" }), 6);
-  const b = load(edit(edit(v2(), setPlan({ endDate: "2027-01-31" }), 5), setCopy("monday", "T", { title: "Lift" }), 6));
-  assert.equal(homes(settle(a, b), "T").length, 1);
+test("a stale tick doesn't undo moving a task out of a routine", () => {
+  const raw = twoPlans({ activities: { monday: [at("T", { planId: "", routineId: "rt_W" })], tuesday: [at("T", { planId: "", routineId: "rt_W" })] } });
+  for (const [planId, home] of [["p1", "p1/-"], ["", "-/-"]]) {
+    const m = settle(edit(raw, move("T", planId), 10), tick("monday", "T", 20)(raw));
+    assert.deepEqual(homes(m, "T"), [home]);
+    assert.deepEqual(ticks(m, "T"), ["e20"]);
+  }
+});
+
+test("a move made after the other device's tick holds too", () => {
+  const m = settle(edit(twoPlans(), move("T", "p2"), 20), tick("monday", "T", 10)(twoPlans()));
+  assert.deepEqual(homes(m, "T"), ["p2/-"]);
+});
+
+// With one copy, a tick and a move each write the whole task, so the later wins.
+test("a one-weekday task follows whichever device wrote it last, even if that was a tick", () => {
+  const raw = twoPlans({ activities: { monday: [at("T")] } });
+  assert.deepEqual(homes(settle(edit(raw, move("T", "p2"), 10), tick("monday", "T", 20)(raw)), "T"), ["p1/-"]);
+  assert.deepEqual(homes(settle(edit(raw, move("T", "p2"), 20), tick("monday", "T", 10)(raw)), "T"), ["p2/-"]);
+});
+
+test("a task doesn't follow its other copies to a plan that was deleted", () => {
+  const converted = edit(load(v2()), (s) => ({ ...s, plans: [] }), 10);
+  const b = edit(v2(), setPlan({ endDate: "2027-01-31" }), 5);
+  const one = load(edit(b, setCopy("monday", "T", { title: "Lift" }), 20));
+  const all = load(edit(b, setCopies("T", (t) => ({ ...t, title: "Lift" })), 20));
+  for (const other of [one, all]) {
+    const m = settle(converted, other);
+    assert.deepEqual(m.plans, []);
+    assert.deepEqual(homes(m, "T"), ["-/rt_p1"]);
+    assert.equal(copies(m, "T")[0].title, "Lift");
+  }
+});
+
+// A device whose own copies disagree counts as holding its newest copy's home.
+test("copies that already disagree on one device settle on its newest", () => {
+  const split = edit(edit(twoPlans(), setCopy("monday", "T", { planId: "p2" }), 10), setCopy("tuesday", "T", { title: "Run" }), 5);
+  assert.deepEqual(homes(settle(split, split), "T"), ["p2/-"]);
+  assert.deepEqual(homes(settle(split, edit(twoPlans(), move("T", "", "rt_W"), 3)), "T"), ["-/rt_W"], "its oldest stamp still decides between devices");
+});
+
+test("a plan dated offline doesn't take back a task from the routine for one edited day", () => {
+  const offline = load(edit(edit(v2(), setPlan({ endDate: "2027-01-31" }), 5), setCopy("monday", "T", { title: "Lift" }), 6));
+  const m = settle(load(v2()), offline);
+  assert.deepEqual(homes(m, "T"), ["-/rt_p1"]);
+  assert.deepEqual(copies(m, "T").map((t) => t.title), ["Lift", "T", "T"], "only the membership is shared");
+  assert.deepEqual([isListedPlan(planOf(m)), planOf(m).endDate], [true, "2027-01-31"], "the dated plan is listed, with no tasks");
+  // Writing the whole task does take it back.
+  const whole = load(edit(edit(v2(), setPlan({ endDate: "2027-01-31" }), 5), setCopies("T", (t) => ({ ...t, title: "Lift" })), 6));
+  assert.deepEqual(homes(settle(load(v2()), whole), "T"), ["p1/-"]);
+});
+
+test("two moves in the same second settle the same way on both devices", () => {
+  const a = edit(twoPlans(), move("T", "p2"), 6);
+  const b = edit(twoPlans(), move("T", "", "rt_W"), 6);
+  assert.deepEqual(homes(settle(a, b), "T"), ["-/rt_W"]);
+  // Same oldest stamp: the newer copy decides.
+  assert.deepEqual(homes(settle(edit(a, setCopy("monday", "T", { title: "Lift" }), 9), b), "T"), ["p2/-"]);
 });
 
 test("a copy that joins the routine late brings the plan's own steps", () => {
@@ -165,11 +217,11 @@ test("a copy that joins the routine late brings the plan's own steps", () => {
   for (const t of copies(m, "T")) assert.deepEqual(t.subtasks?.map((s) => s.id), ["i"]);
 });
 
-test("the settled membership outlives the copy it came from", () => {
-  const a = load(v2());
-  const m = settle(a, load(edit(edit(v2(), setPlan({ endDate: "2027-01-31" }), 5), setCopy("monday", "T", { title: "Lift" }), 6)));
-  const trimmed = edit(m, (s) => ({ ...s, activities: { ...s.activities, monday: [] } }), 50);
-  assert.deepEqual(homes(settle(trimmed, a), "T"), ["p1/-"]);
+test("the settled membership outlives the copies it came from", () => {
+  const stale = tick("monday", "T", 20)(twoPlans());
+  const m = settle(edit(twoPlans(), move("T", "p2"), 10), stale);
+  const trimmed = edit(m, (s) => ({ ...s, activities: { ...s.activities, tuesday: [], wednesday: [] } }), 50);
+  assert.deepEqual(homes(settle(trimmed, stale), "T"), ["p2/-"]);
 });
 
 // ── Routines a task still names ─────────────────────────────────────────────
@@ -243,19 +295,19 @@ test("a routine chosen by hand holds when the other device had edited one day si
 
 // ── Random edits on two devices ─────────────────────────────────────────────
 
-test("random old- and new-build edits on two devices settle with nothing lost", () => {
+test("random edits on two devices: both end equal, one home per task (a real one if either had it), no task or completion lost", () => {
   let seed = 20261215;
   const rnd = (n) => {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return (seed >>> 8) % n;
   };
   const start = v2({
-    plans: [{ ...cut, items: [{ id: "i", task: "Warm up" }] }],
+    plans: [{ ...cut, items: [{ id: "i", task: "Warm up" }] }, { ...dated, id: "p2", title: "Bulk" }],
     routines: [{ id: "rt_W", title: "Water" }],
     activities: {
       monday: [at("T"), at("W", { planId: "", routineId: "rt_W" })],
-      tuesday: [at("T"), at("S")],
-      wednesday: [at("T")],
+      tuesday: [at("T"), at("S"), at("Q", { planId: "p2" })],
+      wednesday: [at("T"), at("Q", { planId: "p2" })],
       friday: [at("S"), at("W", { planId: "", routineId: "rt_W" })],
     },
   });
@@ -265,19 +317,19 @@ test("random old- and new-build edits on two devices settle with nothing lost", 
     let clock = 0;
     let made = 0;
     const events = []; // [day, task, event id]
-    const alive = new Set(["T", "S", "W"]);
+    const alive = new Set(["T", "S", "W", "Q"]);
     const deleted = new Set();
     let lastStop = null;
 
     const act = (s, who) => {
       const minute = ++clock;
       const plan = planOf(s);
-      const shown = isListedPlan(plan);
+      const shown = !!plan && isListedPlan(plan);
       const ids = [...new Set(DAYS.flatMap((d) => s.activities[d].map((t) => t.id)))];
       const id = ids.length ? ids[rnd(ids.length)] : null;
       const day = id && DAYS.filter((d) => s.activities[d].some((t) => t.id === id))[0];
       const isNew = s.modelVersion !== 2;
-      const op = rnd(13);
+      const op = rnd(15);
       log.push(`${minute}:${who}${isNew ? "3" : "2"}:${op}:${id}`);
       const stop = (f) => {
         const next = edit(s, (x) => f(x, "p1"), minute);
@@ -298,6 +350,19 @@ test("random old- and new-build edits on two devices settle with nothing lost", 
       if (op === 12 && shown && s.milestones.length === 0) {
         const m = { id: "m", planId: "p1", title: "M", startDate: "2026-11-01", plannedDurationDays: 28, plannedEndDate: "2026-11-28", targetDate: "2026-11-28", estimatedDays: 28, status: "delayed", completionStatus: "pending", linkedActivities: [], linkedTrackers: [], linkedRituals: [], sortOrder: 0, createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z" };
         return edit(s, (x) => ({ ...x, milestones: [...x.milestones, m] }), minute);
+      }
+      const targets = s.plans.filter(isListedPlan).map((p) => p.id);
+      if (op === 13 && id && targets.length) return edit(s, move(id, targets[rnd(targets.length)]), minute);
+      if (op === 14 && targets.length) {
+        // As the app does: the plan's tasks go with it.
+        const gone = targets[rnd(targets.length)];
+        for (const x of ids) if (copies(s, x).some((t) => t.planId === gone)) deleted.add(x);
+        return edit(s, (x) => ({
+          ...x,
+          plans: x.plans.filter((p) => p.id !== gone),
+          milestones: x.milestones.filter((m) => m.planId !== gone),
+          activities: Object.fromEntries(DAYS.map((d) => [d, x.activities[d].filter((t) => t.planId !== gone)])),
+        }), minute);
       }
       if (op === 6 && id) {
         deleted.add(id);
@@ -328,13 +393,23 @@ test("random old- and new-build edits on two devices settle with nothing lost", 
         devices[who] = act(devices[who], "AB"[who]);
       }
     };
+    let before = devices;
+    // Loading has always dropped a milestone whose plan the other device deleted.
+    const withoutOrphans = (s) => ({ ...pick(s), milestones: pick(s).milestones.filter((m) => s.plans.some((p) => p.id === m.planId)) });
     const sync = () => {
       let [a, b] = devices;
+      before = devices;
       const now = () => T0 + (5000 + ++clock) * MIN;
       a = mergeSchedules({ schedule: a, lastUpdated: now() }, { schedule: b, lastUpdated: now() });
       b = mergeSchedules({ schedule: b, lastUpdated: now() }, { schedule: a, lastUpdated: now() });
+      const tasksAndPlans = (s) => clone({ plans: s.plans, activities: s.activities });
+      assert.deepEqual(tasksAndPlans(a), tasksAndPlans(b), `same tasks and plans after one exchange: ${log.join(" ")}`);
+      // A routine's title can take one more, when the plan it came from was
+      // renamed on one device and deleted on the other.
+      a = mergeSchedules({ schedule: a, lastUpdated: now() }, { schedule: b, lastUpdated: now() });
+      b = mergeSchedules({ schedule: b, lastUpdated: now() }, { schedule: a, lastUpdated: now() });
       assert.deepEqual(pick(a), pick(b), `both devices equal: ${log.join(" ")}`);
-      assert.deepEqual(pick(load(a)), pick(a), `reloading changes nothing: ${log.join(" ")}`);
+      assert.deepEqual(withoutOrphans(load(a)), withoutOrphans(a), `reloading changes nothing: ${log.join(" ")}`);
       devices = [a, b];
     };
     const check = () => {
@@ -344,7 +419,9 @@ test("random old- and new-build edits on two devices settle with nothing lost", 
       const ids = new Set(DAYS.flatMap((d) => s.activities[d].map((t) => t.id)));
       for (const id of ids) {
         assert.equal(homes(s, id).length, 1, `one home for ${id}. ${why}`);
-        const { routineId } = copies(s, id)[0];
+        const { planId, routineId } = copies(s, id)[0];
+        const real = (t) => !t.planId || s.plans.some((p) => p.id === t.planId);
+        if (!real({ planId })) assert.ok(!before.some((x) => copies(x, id).some(real)), `${id} names a deleted plan only when neither device had it elsewhere. ${why}`);
         if (routineId) assert.ok(known.has(routineId), `${id} names a real routine. ${why}`);
       }
       for (const id of alive) if (!deleted.has(id)) assert.ok(ids.has(id), `${id} is still there. ${why}`);
