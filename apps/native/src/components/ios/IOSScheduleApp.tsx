@@ -94,6 +94,8 @@ import {
 import { deleteGoal } from '@planr/core/lib/goalMutations';
 import { addTracker, deleteTrackers, updateTracker } from '@planr/core/lib/trackerMutations';
 import { togglePlanPaused } from '@planr/core/lib/planLifecycle';
+import { deletePlan, keptRoutineDeletionCopy } from '@planr/core/lib/planDeletion';
+import { isPlanTask } from '@planr/core/lib/planTasks';
 import { dismissAllAttention, dismissAttentionKey, dismissibleCount } from '@planr/core/lib/attentionDismissal';
 import { applyAdaptation } from '@planr/core/lib/milestoneAdaptation';
 import { calculateMilestoneState, type MilestoneState } from '@planr/core/lib/milestoneHealth';
@@ -160,7 +162,6 @@ import TourTarget from '../onboarding/TourTarget';
 import { setMilestoneLink } from '@planr/core/lib/milestoneAutoLinks';
 import {
   actualFor,
-  deletePlanSessions,
   logSessionRun,
   markSessionDone,
   moveSession,
@@ -574,8 +575,8 @@ export default function IOSScheduleApp() {
   // Routines are bundles of tasks (model v2); the routine screens read them
   // through this view, shaped the way they were written against.
   const routineData = useMemo(
-    () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
-    [schedule.activities, schedule.routines],
+    () => routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }),
+    [schedule.activities, schedule.routines, schedule.plans],
   );
   const routineTitleById = useMemo(() => routineTitles(schedule.routines), [schedule.routines]);
   const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
@@ -1193,23 +1194,11 @@ export default function IOSScheduleApp() {
     const plan = schedule.plans.find((item) => item.id === planId);
     openConfirm({
       title: 'Delete plan?',
-      description: plan?.title ? `"${plan.title}" and its linked tasks, trackers, and entries will be deleted.` : 'This plan and linked data will be deleted.',
+      description: keptRoutineDeletionCopy(schedule, planId) ?? (plan?.title ? `"${plan.title}" and its linked tasks, trackers, and entries will be deleted.` : 'This plan and linked data will be deleted.'),
       confirmLabel: 'Delete',
       destructive: true,
       onConfirm: () => {
-        setSchedule((current) => {
-          const prev = deleteTrackers(
-            deletePlanSessions(current, planId),
-            current.progressTrackers.filter((item) => item.planId === planId).map((item) => item.id),
-          );
-          return {
-          ...prev,
-          plans: prev.plans.filter((item) => item.id !== planId),
-          activities: Object.fromEntries(DAYS.map((day) => [day, prev.activities[day].filter((task) => task.planId !== planId)])) as Schedule['activities'],
-          metricEntries: prev.metricEntries.filter((item) => item.planId !== planId),
-          milestones: prev.milestones.filter((item) => item.planId !== planId),
-          };
-        });
+        setSchedule((current) => deletePlan(current, planId, todayISO()));
         setSelectedPlanId((current) => (current === planId ? null : current));
       },
     });
@@ -1974,7 +1963,7 @@ export default function IOSScheduleApp() {
               />
             ) : (
               schedule.plans.map((plan) => {
-                const taskCount = DAYS.reduce((sum, day) => sum + schedule.activities[day].filter((task) => task.planId === plan.id).length, 0);
+                const taskCount = DAYS.reduce((sum, day) => sum + schedule.activities[day].filter((task) => isPlanTask(task, plan.id)).length, 0);
                 const range =
                   plan.startDate || plan.endDate ? `${plan.startDate ? formatDate(plan.startDate) : 'Anytime'}${plan.endDate ? ` - ${formatDate(plan.endDate)}` : ''}` : 'No date range';
                 const planGlyph = (SECTION_ICONS.find((entry) => entry.name === plan.emoji) ?? SECTION_ICONS[0]).icon;

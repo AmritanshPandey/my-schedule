@@ -4,7 +4,7 @@ import type { Plan, Schedule, Goal } from '@planr/core/lib/scheduleTypes';
 import { categoryFromIcon, type AccentColor } from '@planr/core/lib/colorSystem';
 import { daysBetween as daysBetweenUtil } from '@planr/core/lib/dateUtils';
 import { recalculateRoadmapTimeline } from '@planr/core/lib/roadmapDates';
-import { constrainTaskToPlanWindow } from '@planr/core/lib/planTaskWindow';
+import { setPlanWindow } from '@planr/core/lib/planTaskWindow';
 import { SECTION_ICONS } from '../SectionIcons';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
@@ -85,9 +85,7 @@ export default function EditPlanSheet({
               }
             : p,
         ),
-        activities: Object.fromEntries(
-          Object.entries(prev.activities).map(([day, tasks]) => [day, tasks.map((task) => (task.planId === planId ? constrainTaskToPlanWindow(task, updatedPlan) : task))]),
-        ) as Schedule['activities'],
+        activities: setPlanWindow(prev.activities, planId, updatedPlan),
         milestones: [
           ...(prev.milestones ?? []).filter((m) => m.planId !== planId),
           ...recalculateRoadmapTimeline(

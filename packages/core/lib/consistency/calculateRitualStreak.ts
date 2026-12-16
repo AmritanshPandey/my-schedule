@@ -54,13 +54,15 @@ function dayDiff(anchorISO: string, dateISO: string): number {
  * re-exports it) so the streak/adherence/dots/best-streak walks below can use
  * it directly without an import cycle. */
 export function ritualScheduledOnDate(
-  ritual: Pick<Ritual, "repeatDays" | "recurrence" | "copies">,
+  ritual: Pick<Ritual, "repeatDays" | "recurrence" | "copies" | "expectedUntil">,
   dateISO: string,
   /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate)
    *  — a schedule-wide floor. Optional and checked first so every existing
    *  call site keeps compiling and behaving identically until updated. */
   trackingStart?: TrackingScope,
 ): boolean {
+  // Its plan is paused: nothing is expected after the day it stopped.
+  if (ritual.expectedUntil !== undefined && dateISO > ritual.expectedUntil) return false;
   if (ritual.copies) {
     const copy = ritual.copies[JS_TO_DAY[new Date(`${dateISO}T00:00:00`).getDay()]];
     return !!copy && isTaskScheduledOn(copy, dateISO, true, trackingStart);

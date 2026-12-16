@@ -7,6 +7,7 @@ import type { DayKey, Task } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
 import { isTaskScheduledOn } from "../taskOccurrence";
 import { isTrackedTask } from "../taskCompletion";
+import { isPlanTask } from "../planTasks";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -91,7 +92,7 @@ export function calculateCurrentWeekStats(
     const isFuture = date > today;
 
     const tasks = (activities[dayKey] ?? []).filter(
-      (t) => t.planId === planId && isTaskScheduledOn(t, dateISO, true) && isTrackedTask(t)
+      (t) => isPlanTask(t, planId) && isTaskScheduledOn(t, dateISO, true) && isTrackedTask(t)
     );
     const scheduled = tasks.length;
     const completed = scheduled > 0 && !isFuture ? completedOnDate(tasks, dateISO, isToday) : 0;
@@ -112,7 +113,7 @@ export function buildPlanCompletionDates(
   const dates = new Set<string>();
   for (const day of ORDERED_DAYS) {
     for (const task of activities[day] ?? []) {
-      if (task.planId !== planId) continue;
+      if (!isPlanTask(task, planId)) continue;
       if (Array.isArray(task.completionHistory)) {
         for (const e of task.completionHistory) {
           if (e.completionType === "task") dates.add(localISODate(new Date(e.completedAt)));

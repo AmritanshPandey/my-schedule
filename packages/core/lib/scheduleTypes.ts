@@ -730,6 +730,11 @@ export interface Ritual {
    * and lead time from.
    */
   copies?: Partial<Record<DayKey, Task>>;
+  /**
+   * The last day this was expected, when the plan its task answers to is paused
+   * or completed ("" when it never was). View only, like `copies`.
+   */
+  expectedUntil?: string;
 }
 
 export type Activity = Task;

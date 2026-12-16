@@ -237,6 +237,8 @@ import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
 import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
+import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
+import { isPlanTask } from "@/lib/planTasks";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
@@ -256,7 +258,7 @@ import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/Foc
 import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
 import SessionDetailSheet from "@/components/session/SessionDetailSheet";
 import RunPlanSetupSheet from "@/components/session/RunPlanSetupSheet";
-import { actualFor, deletePlanSessions, sessionState } from "@/lib/sessions";
+import { actualFor, sessionState } from "@/lib/sessions";
 import { createRunPlan, updateRunInputs } from "@/lib/runPlan";
 import { decideAdjustment, evaluateFinishedWeeks } from "@/lib/runAdjustments";
 import type { RunPlanInputs } from "@/lib/useScheduleDB";
@@ -1006,8 +1008,8 @@ export default function ScheduleApp() {
   // Routines are bundles of tasks (model v2); the routine screens read them
   // through this view, shaped the way they were written against.
   const routineData = useMemo(
-    () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
-    [schedule.activities, schedule.routines],
+    () => routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }),
+    [schedule.activities, schedule.routines, schedule.plans],
   );
   const completedRitualIds = useMemo(
     () => completedRitualIdsOn(routineData.rituals, routineData.ritualCompletions, todayISO()),
@@ -2226,24 +2228,10 @@ export default function ScheduleApp() {
     openConfirm(
       buildDeleteConfirmationCopy("plan", {
         name: plan?.title,
-        description: "All tasks, trackers, and entries linked to this plan will also be deleted.",
+        description: keptRoutineDeletionCopy(schedule, planId) ?? "All tasks, trackers, and entries linked to this plan will also be deleted.",
       }),
       () => {
-        setSchedule((current) => {
-          const prev = deleteTrackers(
-            deletePlanSessions(current, planId),
-            current.progressTrackers.filter((t) => t.planId === planId).map((t) => t.id),
-          );
-          return {
-          ...prev,
-          plans: prev.plans.filter((p) => p.id !== planId),
-          activities: Object.fromEntries(
-            DAYS.map((day) => [day, prev.activities[day].filter((t) => t.planId !== planId)])
-          ) as typeof prev.activities,
-          metricEntries: prev.metricEntries.filter((e) => e.planId !== planId),
-          milestones: prev.milestones.filter((m) => m.planId !== planId),
-          };
-        });
+        setSchedule((current) => deletePlan(current, planId, todayISO()));
         setSelectedPlanId((cur) => (cur === planId ? null : cur));
       }
     );
@@ -3261,7 +3249,7 @@ export default function ScheduleApp() {
       const seen = new Map<string, { task: Task; activeDays: DayKey[] }>();
       for (const day of DAYS) {
         for (const task of schedule.activities[day]) {
-          if (task.planId !== planId) continue;
+          if (!isPlanTask(task, planId)) continue;
           const key = `${task.title.trim().toLowerCase()}|${task.startTime}|${task.endTime}`;
           if (!seen.has(key)) seen.set(key, { task, activeDays: [day] });
           else seen.get(key)!.activeDays.push(day);

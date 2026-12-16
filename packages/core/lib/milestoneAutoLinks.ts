@@ -27,7 +27,7 @@ import { DAYS } from "./scheduleConstants";
 import { isTaskScheduledOn } from "./taskOccurrence";
 import { isTrackedTask } from "./taskCompletion";
 import { addDaysToISO } from "./dateUtils";
-import { routineIdForPlan } from "./goalTargetMigration";
+import { isPlanTask } from "./planTasks";
 import { linkItem, unlinkItem, type MilestoneLinkKind } from "./milestoneLinks";
 
 /** Which of a milestone's links are derived rather than hand-made. */
@@ -69,9 +69,7 @@ export function autoTaskIds(milestone: Milestone, activities: Activities): strin
   const ids: string[] = [];
   const seen = new Set<string>();
   const linked = new Set(stored);
-  const planRoutineId = routineIdForPlan(milestone.planId);
-  const counts = (task: Task) =>
-    task.planId === milestone.planId || (!!task.routineId && (task.routineId === planRoutineId || linked.has(task.id)));
+  const counts = (task: Task) => isPlanTask(task, milestone.planId) || (!!task.routineId && linked.has(task.id));
   for (const day of DAYS) {
     for (const task of activities[day] ?? []) {
       if (seen.has(task.id) || !counts(task) || !isTrackedTask(task)) continue;
@@ -162,11 +160,10 @@ export function milestoneRoutineLinks(
   activities: Activities,
   routineTaskIds: readonly string[],
 ): { linked: string[]; linkable: string[] } {
-  const planRoutineId = routineIdForPlan(milestone.planId);
   const own = new Set<string>();
   for (const day of DAYS) {
     for (const task of activities[day] ?? []) {
-      if (task.planId === milestone.planId || task.routineId === planRoutineId) own.add(task.id);
+      if (isPlanTask(task, milestone.planId)) own.add(task.id);
     }
   }
   const stored = (milestone.linkedActivities ?? []).filter((id) => routineTaskIds.includes(id));

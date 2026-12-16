@@ -20,6 +20,7 @@
  */
 import { DAYS, dayKeyOfISO, type DayKey } from "./scheduleConstants";
 import type {
+  Plan,
   Ritual,
   RitualCompletion,
   RitualTrackingType,
@@ -31,10 +32,11 @@ import type {
 import { daysOf, routineIdForRitual, taskForRitual } from "./routineMigration";
 import { unlinkEverywhere } from "./milestoneLinks";
 import { displayToInputTime, parseTimeToMinutes } from "./timeUtils";
-import { localISODate } from "./dateUtils";
+import { localISODate, todayISO } from "./dateUtils";
 import { retimeSlot } from "./taskMutations";
 import { isStepsTask } from "./subtaskMode";
 import { isMultiSlot, stepsDayDone } from "./taskCompletion";
+import { isTaskRunning } from "./planTasks";
 import { uid } from "./id";
 
 type Updater = (prev: Schedule) => Schedule;
@@ -165,39 +167,71 @@ export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEv
   return rows;
 }
 
-const viewCache = new WeakMap<object, { routines: unknown; view: ReturnType<typeof routineView> }>();
+/** What the routine view is built from. */
+type RoutineSource = Pick<Schedule, "activities" | "routines" | "plans">;
 
 /**
- * `routineView`, computed once per `activities`/`routines` pair. Schedule
- * updates replace those objects rather than mutating them, so a new pair
- * means new data. Every reader that used to take `schedule.rituals` and
+ * The last day a task was expected, when the plan it answers to is paused or
+ * completed; undefined while it is running.
+ *
+ * A plan doesn't record when it was paused, but the history does: while it ran,
+ * every day ended up done or missed (consistency/autoMiss.ts), and during the
+ * pause none does. So it is the last day with either, and "" when there is
+ * none. Today counts only if it was done: a pause today takes back the rest.
+ */
+function expectedUntil(task: Task, history: readonly TaskCompletionEvent[], plansById: ReadonlyMap<string, Plan>, today: string): string | undefined {
+  if (isTaskRunning(task, plansById)) return undefined;
+  let last = "";
+  for (const e of history) {
+    const date = dateOf(e);
+    const settles = e.completionType === "task" ? date <= today : e.completionType === "missed" && !e.subtaskId && date < today;
+    if (settles && date > last) last = date;
+  }
+  return last;
+}
+
+const viewCache = new WeakMap<object, { routines: unknown; plans: unknown; today: string; view: ReturnType<typeof routineView> }>();
+
+/**
+ * `routineView`, computed once per `activities`/`routines`/`plans` (and day).
+ * Schedule updates replace those objects rather than mutating them, so a new
+ * one means new data. Every reader that used to take `schedule.rituals` and
  * `schedule.ritualCompletions` takes these instead.
  */
-export function routinesOf(schedule: Pick<Schedule, "activities" | "routines">): ReturnType<typeof routineView> {
+export function routinesOf(schedule: RoutineSource): ReturnType<typeof routineView> {
   const key = schedule.activities as unknown as object;
+  const today = todayISO();
   const hit = key ? viewCache.get(key) : undefined;
-  if (hit && hit.routines === schedule.routines) return hit.view;
-  const view = routineView(schedule);
-  if (key) viewCache.set(key, { routines: schedule.routines, view });
+  if (hit && hit.routines === schedule.routines && hit.plans === schedule.plans && hit.today === today) return hit.view;
+  const view = routineView(schedule, today);
+  if (key) viewCache.set(key, { routines: schedule.routines, plans: schedule.plans, today, view });
   return view;
 }
 
 /**
  * Every routine task, shaped for the routine screens: one Ritual per task and
- * the completion rows behind it. Archived routines are left out.
+ * the completion rows behind it. Archived routines are left out. One whose plan
+ * is paused carries the day it stopped being expected (`expectedUntil`).
  */
-export function routineView(schedule: Pick<Schedule, "activities" | "routines">): {
+export function routineView(schedule: RoutineSource, today: string = todayISO()): {
   rituals: Ritual[];
   ritualCompletions: RitualCompletion[];
 } {
   const routines = new Map((schedule.routines ?? []).map((r) => [r.id, r]));
+  const plansById = new Map((schedule.plans ?? []).map((p) => [p.id, p]));
   const rituals: Ritual[] = [];
   const ritualCompletions: RitualCompletion[] = [];
   for (const task of uniqueTasks(schedule, (t) => !!t.routineId)) {
     const routine = routines.get(task.routineId as string);
     if (!routine || routine.archived) continue;
-    rituals.push({ ...ritualOfTask(task, routine, daysOfTask(schedule, task.id)), copies: copiesOfTask(schedule, task.id) });
-    ritualCompletions.push(...rowsOfHistory(task.id, taskHistory(schedule, task.id), isStepsTask(task)));
+    const history = taskHistory(schedule, task.id);
+    const until = expectedUntil(task, history, plansById, today);
+    rituals.push({
+      ...ritualOfTask(task, routine, daysOfTask(schedule, task.id)),
+      copies: copiesOfTask(schedule, task.id),
+      ...(until === undefined ? {} : { expectedUntil: until }),
+    });
+    ritualCompletions.push(...rowsOfHistory(task.id, history, isStepsTask(task)));
   }
   return { rituals, ritualCompletions };
 }
@@ -209,12 +243,14 @@ function endedBefore(task: Task, dateISO: string): boolean {
 }
 
 /**
- * The rituals to list for `dateISO`: those that ended before it are left out.
+ * The rituals to list for `dateISO`: those that ended before it, or whose plan
+ * was paused before it, are left out.
  * One that hasn't started yet stays, though it isn't due. For lists only: past
  * days, stats and calendars read the whole view, so what was done still counts.
  */
 export function currentRituals(rituals: readonly Ritual[], dateISO: string): Ritual[] {
   return rituals.filter((r) => {
+    if (r.expectedUntil !== undefined && r.expectedUntil < dateISO) return false;
     const copies = Object.values(r.copies ?? {});
     return copies.length === 0 || copies.some((t) => !endedBefore(t, dateISO));
   });

@@ -35,6 +35,7 @@ import { IconLock } from "@tabler/icons-react";
 import { AIThinkingDots, AIStreamingCursor } from "@/components/ai/AIThinkingStatus";
 import { AIErrorBanner } from "@/components/ai/AIErrorBanner";
 import { analyzeExecution } from "@/lib/intelligence/patterns";
+import { isPlanTask } from "@/lib/planTasks";
 import { buildPlanWeekContext } from "@/lib/intelligence/progressFacts";
 import IconButton from "@/components/ui/IconButton";
 
@@ -340,7 +341,7 @@ export default function AIAssistant({
 
     const hasMilestones = planMilestones.length > 0;
     const planTaskCount = DAYS.reduce(
-      (acc, d) => acc + (schedule.activities[d] ?? []).filter((t) => t.planId === selectedPlan.id).length,
+      (acc, d) => acc + (schedule.activities[d] ?? []).filter((t) => isPlanTask(t, selectedPlan.id)).length,
       0,
     );
 

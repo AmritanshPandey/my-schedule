@@ -12,7 +12,7 @@ import { DAYS } from "./scheduleConstants";
 import { addDaysToISO } from "./dateUtils";
 import { buildDayBreakdown, taskIntervals } from "./dayBreakdown";
 import { isTaskScheduledOn, resolveOccurrence } from "./taskOccurrence";
-import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { categoriesById, taskIdentity } from "./taskIdentity";
 import { categoryHex, resolveAccentColor } from "./colorSystem";
 import { DEFAULT_TIMELINE_START_MINUTES } from "./timeline/displayWindow";
@@ -59,7 +59,7 @@ export function selectDayShape(schedule: Schedule, todayISO: string, todayKey: D
   const tasks: Task[] = (schedule.activities[todayKey] ?? [])
     .filter((task) =>
       isTaskScheduledOn(task, todayISO, true, trackingStart)
-      && isPlanRunning(task.planId ? plansById.get(task.planId) : undefined))
+      && isTaskRunning(task, plansById))
     .map((task) => resolveOccurrence(task, todayISO));
 
   const blocks: DayBlock[] = [];

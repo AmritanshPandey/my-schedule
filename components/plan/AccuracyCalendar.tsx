@@ -5,6 +5,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { IconChevronLeft, IconChevronRight, IconLayoutGrid, IconPlus } from "@tabler/icons-react";
 import type { DayKey, Task } from "@/lib/useScheduleDB";
 import { todayISO, localISODate } from "@/lib/dateUtils";
+import { isPlanTask } from "@/lib/planTasks";
 import { completedOnDate } from "@/lib/consistency/calculateDailyStats";
 import { completionForDate, isTrackedTask } from "@/lib/taskCompletion";
 import { isTaskScheduledOn } from "@/lib/taskOccurrence";
@@ -58,7 +59,7 @@ function buildCalendarDays(
     }
 
     const tasks = (activities[dayKey] ?? []).filter(
-      (t) => t.planId === planId && isTrackedTask(t) && isTaskScheduledOn(t, iso, true, trackingStart),
+      (t) => isPlanTask(t, planId) && isTrackedTask(t) && isTaskScheduledOn(t, iso, true, trackingStart),
     );
 
     if (!tasks.length) {
@@ -149,7 +150,7 @@ export default function AccuracyCalendar({
   const firstDow = new Date(year, month, 1).getDay(); // 0 = Sunday
 
   const hasTasks = useMemo(
-    () => Object.values(activities).some((tasks) => tasks.some((t) => t.planId === planId)),
+    () => Object.values(activities).some((tasks) => tasks.some((t) => isPlanTask(t, planId))),
     [activities, planId],
   );
 

@@ -18,6 +18,7 @@ import { isOneOffTask, isStepsTask } from "./subtaskMode";
 import { isOffTracking, trackingScope } from "./vacation";
 import type { Milestone, Plan, Ritual, Schedule, Task, DayKey } from "./scheduleTypes";
 import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
 import { resolveMilestoneStatus } from "./roadmapDates";
@@ -118,8 +119,7 @@ export function selectNeedsAttention(
   // Nothing from a paused plan belongs here. Pausing is the user telling the
   // app to stop expecting this work; continuing to list its overdue
   // milestones and missed tasks would be the app arguing with that.
-  const isPaused = (planId: string | undefined) =>
-    !!planId && !isPlanRunning(plansById.get(planId));
+  const isPaused = (planId: string) => !isPlanRunning(plansById.get(planId));
 
   // Rows the user has explicitly waved away. Keyed per instance (see
   // lib/attentionDismissal.ts), so dismissing today's warning never silences
@@ -156,7 +156,7 @@ export function selectNeedsAttention(
   const unreliableSlotTasks: UnreliableSlotTask[] = !reliabilityModel ? [] : (schedule.activities[todayKey!] ?? [])
     .filter((t) => isTaskScheduledOn(t, todayISO, true, trackingStart))
     .flatMap((task) => {
-      if (!isTrackedTask(task) || isPaused(task.planId)) return [];
+      if (!isTrackedTask(task) || !isTaskRunning(task, plansById)) return [];
       // Already resolved today (checked off or marked missed) — nothing left
       // to move. suggestBetterBand only ever looks at the first slot, so only
       // that slot's own resolution is what matters here.
@@ -248,7 +248,7 @@ export function selectNeedsAttention(
         if (isOffTracking(trackingStart, dateISO)) continue;
         // A recurring task shares one id across weekday buckets, so the same
         // event would otherwise be counted once per bucket it appears in.
-        if (isPaused(task.planId)) continue;
+        if (!isTaskRunning(task, plansById)) continue;
         // A routine's unfinished day is the "streak at risk" row's business,
         // not a missed task: listing every short water day here would bury the
         // tasks that actually slipped.

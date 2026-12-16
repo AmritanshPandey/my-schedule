@@ -15,7 +15,7 @@
  */
 
 import type { Schedule, Task } from "../scheduleTypes";
-import { isPlanRunning } from "../planLifecycle";
+import { isTaskRunning } from "../planTasks";
 import { DAYS } from "../scheduleConstants";
 import { localISODate, addDaysToISO } from "../dateUtils";
 import { getConfiguredDayStartMinutes, DEFAULT_TIMELINE_START_MINUTES } from "../timeline/displayWindow";
@@ -79,11 +79,7 @@ export function applyAutoMissed(schedule: Schedule, now: Date): Schedule {
   // Paused plans accrue no misses. This is the rule that makes pausing a real
   // recovery option rather than a cosmetic one: a user who steps away from a
   // plan for two weeks must not come back to fourteen days of manufactured
-  // failure. Resolved once here rather than per task per day.
-  const pausedPlanIds = new Set(
-    schedule.plans.filter((plan) => !isPlanRunning(plan)).map((plan) => plan.id),
-  );
-
+  // failure.
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
 
   for (let d = startISO; d <= endISO; d = addDaysToISO(d, 1)) {
@@ -96,7 +92,7 @@ export function applyAutoMissed(schedule: Schedule, now: Date): Schedule {
     let bucketChanged = false;
     const next: Task[] = bucket.map((task) => {
       if (!isTrackedTask(task)) return task; // commitments/held time never miss
-      if (task.planId && pausedPlanIds.has(task.planId)) return task; // held plan — nothing was expected
+      if (!isTaskRunning(task, plansById)) return task; // held plan — nothing was expected
       if (!isTaskScheduledOn(task, d, true)) return task; // honors recurrence/skips/active window
       const state = completionForDate(task, d);
       if (state.completed || state.missed || hasMissedEvent(task, d)) return task; // already resolved for that date

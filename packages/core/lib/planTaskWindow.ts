@@ -1,4 +1,4 @@
-import type { Plan, Task } from "./scheduleTypes";
+import type { DayActivities, Plan, Task } from "./scheduleTypes";
 
 type TaskWindow = Pick<Task, "activeFrom" | "activeUntil">;
 
@@ -23,4 +23,21 @@ export function constrainTaskToPlanWindow<T extends TaskWindow>(
     activeFrom: laterDate(task.activeFrom, plan.startDate),
     activeUntil: earlierDate(task.activeUntil, plan.endDate),
   };
+}
+
+/**
+ * Every task on the plan, kept inside its dates. Only tasks that name the plan:
+ * the ones in its routine repeat without an end, so its dates don't bound them.
+ */
+export function setPlanWindow(
+  activities: DayActivities,
+  planId: string,
+  plan: Pick<Plan, "startDate" | "endDate">,
+): DayActivities {
+  return Object.fromEntries(
+    Object.entries(activities).map(([day, tasks]) => [
+      day,
+      tasks.map((task) => (task.planId === planId ? constrainTaskToPlanWindow(task, plan) : task)),
+    ]),
+  ) as DayActivities;
 }

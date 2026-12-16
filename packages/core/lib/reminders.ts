@@ -18,6 +18,7 @@ import { headline, sessionsForDate } from "./sessions";
 import { getConfiguredDayStartMinutes } from "./timeline/displayWindow";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
 import { routinesOf } from "./routines";
+import { isTaskRunning } from "./planTasks";
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -106,12 +107,15 @@ export function collectRemindersFor(
   const nowMs = now.getTime();
   const earliestMs = nowMs - graceMs;
   const out: PendingReminder[] = [];
+  // A paused plan's work isn't expected, so nothing about it rings.
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
 
   if (settings.tasks) {
     for (const task of schedule.activities[dayKey] ?? []) {
       // Routine tasks remind through the routine block below, under its own setting.
       if (task.routineId) continue;
       if (taskIsDone(task)) continue;
+      if (!isTaskRunning(task, plansById)) continue;
       if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
       const occ = resolveOccurrence(task, todayISO);
       if (occ.allDay) {
@@ -209,7 +213,7 @@ export function collectRemindersFor(
       // you can't close is exactly the kind of noise this nudge must avoid.
       // Their start-time reminders above still fire — that part is useful.
       const openCount = (schedule.activities[dayKey] ?? []).filter(
-        (t) => !taskIsDone(t) && isTaskScheduledOn(t, todayISO, true, schedule.preferences?.startDate) && isTrackedTask(t),
+        (t) => !taskIsDone(t) && isTaskRunning(t, plansById) && isTaskScheduledOn(t, todayISO, true, schedule.preferences?.startDate) && isTrackedTask(t),
       ).length;
       if (atMs > earliestMs && openCount > 0) {
         out.push({

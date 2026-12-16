@@ -19,6 +19,7 @@ import { addDaysToISO, localISODate } from "../dateUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { computeTaskStats } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
+import { isPlanTask } from "../planTasks";
 import { formatMinutes } from "../categoryAnalysis";
 import type { PartOfDay } from "./assistantBuild";
 
@@ -56,7 +57,7 @@ export function freeMinutesIn(schedule: SnapshotSchedule, day: DayKey, part: Par
 
 function sessionsPerWeekOf(schedule: SnapshotSchedule, planId: string): number {
   let n = 0;
-  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter((t) => t.planId === planId).length;
+  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter((t) => isPlanTask(t, planId)).length;
   return n;
 }
 

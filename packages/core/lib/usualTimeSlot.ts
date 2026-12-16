@@ -18,6 +18,7 @@ import { DAYS } from "./scheduleConstants";
 import type { DayKey, Task } from "./scheduleTypes";
 import { getSlots } from "./taskMutations";
 import { parseTimeToMinutes } from "./timeUtils";
+import { isPlanTask } from "./planTasks";
 
 export interface UsualTimeSlot {
   /** Schedule-day minutes (may exceed 1440 for a slot past midnight). */
@@ -63,7 +64,7 @@ export function computeUsualTimeSlot(
       if (task.id === excludeTaskId || seen.has(task.id)) continue;
       const matches = key.categoryId
         ? task.categoryId === key.categoryId
-        : task.planId === key.planId;
+        : key.planId ? isPlanTask(task, key.planId) : !task.planId;
       if (!matches) continue;
       seen.add(task.id);
       if (task.allDay) continue; // no time of day to learn from

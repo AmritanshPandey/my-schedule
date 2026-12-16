@@ -295,7 +295,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       }
     }
     return map;
-  }, [planRows, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines]);
+  }, [planRows, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans]);
 
   // Scroll so today is roughly 1/3 from the left on mount
   useEffect(() => {

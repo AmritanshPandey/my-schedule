@@ -20,7 +20,7 @@
  */
 
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
-import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { getTaskSubtaskSummary, isTaskCompleted, isTrackedTask } from "./taskCompletion";
 import { isTaskScheduledOn, resolveOccurrence } from "./taskOccurrence";
 import { sortTasksByTime } from "./taskMutations";
@@ -49,7 +49,7 @@ export function selectTodayTasks(
         // A paused plan's work is deliberately not expected today. Leaving it
         // on the list would make pausing cosmetic — the user would still see
         // the same undone rows and still feel behind.
-        && isPlanRunning(task.planId ? plansById.get(task.planId) : undefined))
+        && isTaskRunning(task, plansById))
       .map((task) => resolveOccurrence(task, todayISO)),
   );
 

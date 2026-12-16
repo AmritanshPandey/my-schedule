@@ -352,7 +352,7 @@ export default function AIPlanCreatorSheet({
       planEndDate: endDate || undefined,
       todayISO: todayISO(),
     });
-  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.routines, tasks]);
+  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.routines, schedule.plans, tasks]);
 
   const displayedRuleIssues = [...ruleIssues, ...businessRuleIssues];
   const hasBlockingIssues = displayedRuleIssues.some((i) => i.severity === "error");

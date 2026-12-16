@@ -11,7 +11,7 @@ import Input, { FORM_LABEL } from "@/components/ui/Input";
 import { STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
 import { daysBetween as daysBetweenUtil } from "@/lib/dateUtils";
 import { recalculateRoadmapTimeline } from "@/lib/roadmapDates";
-import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
+import { setPlanWindow } from "@/lib/planTaskWindow";
 import { typography } from "@/components/ui/Typography";
 import {
   PLAN_TITLE_MAX,
@@ -89,14 +89,7 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goal
               }
             : p
         ),
-        activities: Object.fromEntries(
-          Object.entries(prev.activities).map(([day, tasks]) => [
-            day,
-            tasks.map((task) =>
-              task.planId === planId ? constrainTaskToPlanWindow(task, updatedPlan) : task
-            ),
-          ])
-        ) as Schedule["activities"],
+        activities: setPlanWindow(prev.activities, planId, updatedPlan),
         milestones: [
           ...(prev.milestones ?? []).filter((m) => m.planId !== planId),
           ...recalculateRoadmapTimeline(

@@ -24,6 +24,7 @@ import { selectTodayTasks } from "../todayTasks";
 import { getSlots, updateTaskDays } from "../taskMutations";
 import { taskDurationMinutes } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
+import { isPlanTask } from "../planTasks";
 import { displayTime, firstFreeStart, spreadDays, type PartOfDay, type Taken } from "./assistantBuild";
 import { PART_WINDOWS } from "./assistantContext";
 
@@ -147,7 +148,7 @@ export function planTasks(schedule: Schedule, planId: string, todayISO: string):
   const byId = new Map<string, PlanTask>();
   for (const day of DAYS) {
     for (const t of schedule.activities[day] ?? []) {
-      if (t.planId !== planId || t.allDay || t.recurrence?.type === "once") continue;
+      if (!isPlanTask(t, planId) || t.allDay || t.recurrence?.type === "once") continue;
       if (t.activeUntil && t.activeUntil < todayISO) continue;
       const start = parseTimeToMinutes(getSlots(t)[0]?.startTime ?? t.startTime);
       if (start === null) continue;

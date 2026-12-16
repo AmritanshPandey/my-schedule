@@ -49,6 +49,7 @@ import type { MilestoneLinkKind } from "@/lib/milestoneLinks";
 import { trackerDirection, trackerTarget } from "@/lib/goalTarget";
 import { formatTrackerFigure, milestoneSpan } from "@/lib/milestoneTargets";
 import { isPlanRunning, planLifecycleLabel } from "@/lib/planLifecycle";
+import { isPlanTask } from "@/lib/planTasks";
 import { valueForDate } from "@/lib/metricEntries";
 import { planEffectiveEndDate, resolveMilestoneStatus } from "@/lib/roadmapDates";
 import { computeTrend } from "@/lib/trendUtils";
@@ -124,7 +125,7 @@ function getUniquePlanTasks(
   const seen = new Map<string, { task: Task; activeDays: DayKey[] }>();
   for (const day of DAYS) {
     for (const task of activities[day]) {
-      if (task.planId !== planId) continue;
+      if (!isPlanTask(task, planId)) continue;
 
       if (!seen.has(task.id)) seen.set(task.id, { task, activeDays: [day] });
       else seen.get(task.id)!.activeDays.push(day);
@@ -587,7 +588,7 @@ export default function PlanDetailView({
       }));
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
+  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans, plan]);
 
   const roadmapStats = useMemo(
     () =>
