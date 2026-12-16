@@ -148,7 +148,7 @@ test("an unlinked milestone now has data, and says its links are automatic", () 
   const done = { id: "e1", completedAt: "2026-09-02T08:00:00", completionType: "task" };
   const acts = { ...activities, wednesday: [task("lift", { completionHistory: [done] })] };
   const state = calculateMilestoneState({
-    milestone: milestone(), plan, activities: acts, trackers: [tracker("w")], metricEntries: [], now: new Date("2026-09-15T12:00:00"),
+    milestone: milestone(), plan, activities: acts, goals: [], trackers: [tracker("w")], metricEntries: [], now: new Date("2026-09-15T12:00:00"),
   });
   assert.equal(state.hasData, true);
   assert.deepEqual(state.autoLinked, { tasks: true, tracker: true });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type { Milestone, ProgressTracker, GoalDirection } from '@planr/core/lib/scheduleTypes';
+import type { Goal, Milestone, ProgressTracker, GoalDirection } from '@planr/core/lib/scheduleTypes';
 import {
   calculateMilestoneEndDate,
   calculateNextMilestoneStart,
@@ -10,6 +10,7 @@ import {
 } from '@planr/core/lib/roadmapDates';
 import { formatDate, todayISO } from '@planr/core/lib/dateUtils';
 import { uid } from '@planr/core/lib/id';
+import { trackerDirection } from '@planr/core/lib/goalTarget';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
 import { reviewMilestoneDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
@@ -74,6 +75,8 @@ interface MilestoneSheetProps {
   /** The plan's existing trackers — offered as a pick for this milestone's
    *  success metric, alongside defining a brand-new one. */
   trackers: ProgressTracker[];
+  /** Where those trackers' targets are read from. */
+  goals: readonly Goal[];
   planStartDate?: string;
   isOpen: boolean;
   onClose: () => void;
@@ -189,6 +192,7 @@ export default function MilestoneSheet({
   milestone,
   milestones,
   trackers,
+  goals,
   planStartDate,
   isOpen,
   onClose,
@@ -258,8 +262,8 @@ export default function MilestoneSheet({
       sortOrder: milestone?.sortOrder ?? milestones.length,
     } as Milestone;
     const siblings = [...milestones.filter((m) => m.id !== self.id), self];
-    return milestoneSpan(self, only, siblings, [])?.to ?? null;
-  }, [trackers, draft.startDate, plannedEndDate, milestone, milestones]);
+    return milestoneSpan(self, only, goals, siblings, [])?.to ?? null;
+  }, [trackers, goals, draft.startDate, plannedEndDate, milestone, milestones]);
 
   const newTrackerTitle = draft.newTrackerTitle.trim();
   const willCreateNewTracker = draft.addingTracker && newTrackerTitle.length > 0;
@@ -409,7 +413,7 @@ export default function MilestoneSheet({
                         {t.title}
                       </Text>
                       <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-                        {t.goalDirection === 'decrease_good' ? 'Reach or go below' : 'Reach or pass'}
+                        {trackerDirection({ goals }, t) === 'decrease_good' ? 'Reach or go below' : 'Reach or pass'}
                         {t.unit ? ` · ${t.unit}` : ''}
                       </Text>
                     </View>
@@ -418,7 +422,7 @@ export default function MilestoneSheet({
                       keyboardType="decimal-pad"
                       value={draft.targets[t.id] ?? ''}
                       onChangeText={(v) => setDraft((d) => ({ ...d, targets: { ...d.targets, [t.id]: v } }))}
-                      placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t) : 'No target'}
+                      placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t, goals) : 'No target'}
                       className="h-11 w-28 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
                     />
                   </View>

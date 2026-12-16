@@ -1,4 +1,12 @@
-import type { GoalDirection, Plan, ProgressTracker, Schedule } from "./scheduleTypes";
+import type { Goal, GoalDirection, Plan, ProgressTracker, Schedule } from "./scheduleTypes";
+
+/** Where a tracker's target is looked up. A whole `Schedule` fits. */
+export interface GoalsSource {
+  goals: readonly Goal[];
+}
+
+/** The fields a target or direction is read from. */
+export type TargetedTracker = Pick<ProgressTracker, "id" | "goalId" | "goalValue" | "goalDirection">;
 
 /**
  * The target a tracker is measured against. The owning goal's metric target
@@ -8,8 +16,8 @@ import type { GoalDirection, Plan, ProgressTracker, Schedule } from "./scheduleT
  * here so the legacy fields can be dropped without touching readers again.
  */
 export function trackerTarget(
-  schedule: Pick<Schedule, "goals">,
-  tracker: ProgressTracker,
+  schedule: GoalsSource,
+  tracker: TargetedTracker,
 ): { value: number; direction: GoalDirection } | null {
   for (const goal of schedule.goals) {
     const target = goal.target;
@@ -25,6 +33,26 @@ export function trackerTarget(
     return { value: tracker.goalValue, direction: tracker.goalDirection ?? "increase_good" };
   }
   return null;
+}
+
+/**
+ * Which way is good for this tracker, figure or not: the goal's direction when
+ * its metric target names this tracker, else the tracker's own, else undefined
+ * (nobody has said, so each reader keeps its own default).
+ *
+ * A tracker with a `goalValue` but no direction was copied onto its goal as
+ * increase_good (goalTargetMigration.ts). That default was nobody's choice, so
+ * while the copied figure is unedited it still reads as undefined.
+ */
+export function trackerDirection(schedule: GoalsSource, tracker: TargetedTracker): GoalDirection | undefined {
+  for (const goal of schedule.goals) {
+    const target = goal.target;
+    if (target?.kind !== "metric" || target.trackerId !== tracker.id) continue;
+    const defaulted =
+      !tracker.goalDirection && target.direction === "increase_good" && tracker.goalValue === target.value;
+    return defaulted ? undefined : target.direction;
+  }
+  return tracker.goalDirection;
 }
 
 /** The tracker a goal's metric finish line measures, or null. */

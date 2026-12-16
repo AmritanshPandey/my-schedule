@@ -15,12 +15,13 @@
  *    resets at midnight. Progress is today's summed entries over the target.
  *  - **point-in-time** (weight, a test score): each entry replaces the last as
  *    the truth. Progress, if any, is distance travelled from `startingValue`
- *    toward `goalValue` — the same shape lib/milestoneHealth.ts already uses.
+ *    toward its target — the same shape lib/milestoneHealth.ts already uses.
  *
  * Pure and dependency-light so it can be unit-tested directly.
  */
 
-import type { MetricEntry, ProgressTracker } from "./scheduleTypes";
+import type { Goal, MetricEntry, ProgressTracker } from "./scheduleTypes";
+import { trackerDirection, trackerTarget } from "./goalTarget";
 import { dailyLatest, dailyTotals, sumEntriesForDate } from "./metricEntries";
 import { computeTrend, type TrendResult } from "./trendUtils";
 
@@ -43,11 +44,13 @@ export interface TrackerStat {
   trend: TrendResult | null;
   /**
    * 0–100, clamped, or null when the tracker has no target of either kind.
-   * Daily: today vs `dailyTarget`. Point-in-time: `startingValue` → `goalValue`.
+   * Daily: today vs `dailyTarget`. Point-in-time: `startingValue` → `overallTarget`.
    */
   percent: number | null;
   /** The target `percent` is measured against, for the "500 / 2000 ml" label. */
   targetValue: number | null;
+  /** The figure it moves toward overall, from `trackerTarget()`. Known before anything is logged. */
+  overallTarget: number | null;
   /** Daily metrics only: whether today's total has reached the target. */
   metToday: boolean;
   /** Per-day totals, oldest first — the sparkline's data. */
@@ -99,13 +102,17 @@ export function visibleEntries(
  * tracker: an unset `startingValue` falls back to the earliest logged entry, and
  * a zero-width span reports 100 or 0 rather than dividing by it.
  */
-function goalProgress(tracker: ProgressTracker, sorted: readonly MetricEntry[]): number | null {
-  if (tracker.goalValue === undefined || sorted.length === 0) return null;
+function goalProgress(
+  tracker: ProgressTracker,
+  goal: ReturnType<typeof trackerTarget>,
+  sorted: readonly MetricEntry[],
+): number | null {
+  if (!goal || sorted.length === 0) return null;
   const current = sorted[sorted.length - 1].value;
   const start = tracker.startingValue ?? sorted[0].value;
-  const target = tracker.goalValue;
+  const target = goal.value;
 
-  if (tracker.goalDirection === "decrease_good") {
+  if (goal.direction === "decrease_good") {
     const span = start - target;
     return span !== 0 ? ((start - current) / span) * 100 : current <= target ? 100 : 0;
   }
@@ -115,10 +122,13 @@ function goalProgress(tracker: ProgressTracker, sorted: readonly MetricEntry[]):
 
 export function buildTrackerStat(
   tracker: ProgressTracker,
+  goals: readonly Goal[],
   entries: readonly MetricEntry[],
   todayISO: string,
   trackingStart?: string,
 ): TrackerStat {
+  const goal = trackerTarget({ goals }, tracker);
+  const direction = trackerDirection({ goals }, tracker);
   const mine = visibleEntries(entries, tracker.id, trackingStart);
   // Ascending, with a stable tiebreak: several entries can share a date, and
   // "the latest value" must not depend on array order.
@@ -146,7 +156,7 @@ export function buildTrackerStat(
           current: totals[totals.length - 1].value,
           // An unclassified tracker gets a neutral read rather than an assumed
           // "up is good" — the same call the Overview card already makes.
-          goalDirection: tracker.goalDirection ?? "increase_good",
+          goalDirection: direction ?? "increase_good",
         })
       : null;
 
@@ -156,9 +166,9 @@ export function buildTrackerStat(
     targetValue = tracker.dailyTarget!;
     percent = Math.max(0, Math.min(100, (todayTotal / targetValue) * 100));
   } else {
-    const raw = goalProgress(tracker, sorted);
+    const raw = goalProgress(tracker, goal, sorted);
     if (raw !== null) {
-      targetValue = tracker.goalValue!;
+      targetValue = goal!.value;
       percent = Math.max(0, Math.min(100, raw));
     }
   }
@@ -170,9 +180,10 @@ export function buildTrackerStat(
     todayCount,
     latestValue: latest ? latest.value : null,
     latestDate: latest ? latest.date : null,
-    trend: tracker.goalDirection ? trend : trend ? { ...trend, state: "neutral" } : null,
+    trend: direction ? trend : trend ? { ...trend, state: "neutral" } : null,
     percent,
     targetValue,
+    overallTarget: goal?.value ?? null,
     metToday: isDaily && todayTotal >= tracker.dailyTarget!,
     series: totals.slice(-TRACKER_SERIES_LENGTH).map((t) => t.value),
     points: totals,

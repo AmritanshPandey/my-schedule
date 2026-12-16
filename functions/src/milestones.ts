@@ -31,6 +31,7 @@ export function computeAllMilestoneStates(schedule: Schedule, now = new Date()):
       milestone,
       plan,
       activities: schedule.activities,
+      goals: schedule.goals ?? [],
       trackers: schedule.progressTrackers,
       metricEntries: schedule.metricEntries,
       now,

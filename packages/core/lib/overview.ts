@@ -437,6 +437,7 @@ export function selectGoalPace(
             milestone,
             plan,
             activities: schedule.activities,
+            goals: schedule.goals ?? [],
             trackers: schedule.progressTrackers ?? [],
             metricEntries: schedule.metricEntries ?? [],
             now,
@@ -605,7 +606,7 @@ export function selectActiveTracking(schedule: Schedule, todayISO: string): Acti
   const trackingStart = schedule.preferences?.startDate;
   return (schedule.progressTrackers ?? [])
     .map((tracker, index) => ({
-      stat: buildTrackerStat(tracker, entries, todayISO, trackingStart),
+      stat: buildTrackerStat(tracker, schedule.goals ?? [], entries, todayISO, trackingStart),
       checkIn: buildCheckIn(tracker, entries, todayISO, trackingStart),
       index,
     }))

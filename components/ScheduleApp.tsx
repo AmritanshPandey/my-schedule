@@ -235,6 +235,7 @@ import AddPlanSheet from "@/components/plan/AddPlanSheet";
 import EditPlanSheet from "@/components/plan/EditPlanSheet";
 import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
+import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
@@ -2151,6 +2152,7 @@ export default function ScheduleApp() {
           milestone: m,
           plan,
           activities: schedule.activities,
+          goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
@@ -2161,7 +2163,7 @@ export default function ScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
 
   const handleOpenLinkedTask = useCallback((taskId: string) => {
     const task = DAYS.flatMap((d) => scheduleRef.current.activities[d] ?? []).find((t) => t.id === taskId);
@@ -2228,7 +2230,10 @@ export default function ScheduleApp() {
       }),
       () => {
         setSchedule((current) => {
-          const prev = deletePlanSessions(current, planId);
+          const prev = deleteTrackers(
+            deletePlanSessions(current, planId),
+            current.progressTrackers.filter((t) => t.planId === planId).map((t) => t.id),
+          );
           return {
           ...prev,
           plans: prev.plans.filter((p) => p.id !== planId),
@@ -2236,7 +2241,6 @@ export default function ScheduleApp() {
             DAYS.map((day) => [day, prev.activities[day].filter((t) => t.planId !== planId)])
           ) as typeof prev.activities,
           metricEntries: prev.metricEntries.filter((e) => e.planId !== planId),
-          progressTrackers: prev.progressTrackers.filter((t) => t.planId !== planId),
           milestones: prev.milestones.filter((m) => m.planId !== planId),
           };
         });
@@ -2587,10 +2591,7 @@ export default function ScheduleApp() {
         goalDirection: action.payload.goalDirection,
         goalValue: action.payload.goalValue,
       };
-      setSchedule((prev) => ({
-        ...prev,
-        progressTrackers: [...prev.progressTrackers, tracker],
-      }));
+      setSchedule((prev) => addTracker(prev, tracker));
       setToastMessage(`Added tracker "${action.payload.title}" to "${targetPlan.title}"`);
       setActiveTab(1);
       setSelectedPlanId(targetPlan.id);
@@ -2690,11 +2691,7 @@ export default function ScheduleApp() {
         name: tracker?.title,
         description: "All logged entries for this tracker will also be deleted.",
       }),
-      () => setSchedule((prev) => ({
-        ...prev,
-        progressTrackers: prev.progressTrackers.filter((t) => t.id !== trackerId),
-        metricEntries: prev.metricEntries.filter((e) => e.trackerId !== trackerId),
-      }))
+      () => setSchedule((prev) => deleteTrackers(prev, [trackerId]))
     );
   }
 
@@ -4589,34 +4586,21 @@ export default function ScheduleApp() {
               onDeleteLinkedTask={handleDeleteLinkedTask}
               onDeleteTaskSlot={handleDeleteTaskSlot}
               onAddTracker={(planId, title, unit, goalDirection, id, goalValue, startingValue, dailyTarget, cadence) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: [
-                    ...prev.progressTrackers,
-                    {
-                      id: id ?? uid(),
-                      planId,
-                      title,
-                      type: "number",
-                      unit: unit || undefined,
-                      goalDirection,
-                      goalValue,
-                      startingValue,
-                      dailyTarget,
-                      cadence,
-                    },
-                  ],
+                setSchedule((prev) => addTracker(prev, {
+                  id: id ?? uid(),
+                  planId,
+                  title,
+                  type: "number",
+                  unit: unit || undefined,
+                  goalDirection,
+                  goalValue,
+                  startingValue,
+                  dailyTarget,
+                  cadence,
                 }));
               }}
               onUpdateTracker={(trackerId, data) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: prev.progressTrackers.map((t) =>
-                    t.id === trackerId
-                      ? { ...t, ...data, unit: data.unit || undefined }
-                      : t
-                  ),
-                }));
+                setSchedule((prev) => updateTracker(prev, trackerId, data));
               }}
               onDeleteTracker={handleDeleteTracker}
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
@@ -4676,6 +4660,7 @@ export default function ScheduleApp() {
               schedule={schedule}
               milestones={schedule.milestones}
               trackers={schedule.progressTrackers}
+              goals={schedule.goals}
               metricEntries={schedule.metricEntries}
               plans={schedule.plans}
               trackingStart={schedule.preferences?.startDate}
@@ -4813,6 +4798,7 @@ export default function ScheduleApp() {
                   milestone: adaptingMilestone,
                   plan: adaptingMilestonePlan,
                   activities: schedule.activities,
+                  goals: schedule.goals,
                   trackers: schedule.progressTrackers,
                   metricEntries: schedule.metricEntries,
                   trackingStart: schedule.preferences?.startDate,

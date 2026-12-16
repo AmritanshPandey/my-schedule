@@ -92,6 +92,7 @@ import {
   updateRoutine,
 } from '@planr/core/lib/routines';
 import { deleteGoal } from '@planr/core/lib/goalMutations';
+import { addTracker, deleteTrackers, updateTracker } from '@planr/core/lib/trackerMutations';
 import { togglePlanPaused } from '@planr/core/lib/planLifecycle';
 import { dismissAllAttention, dismissAttentionKey, dismissibleCount } from '@planr/core/lib/attentionDismissal';
 import { applyAdaptation } from '@planr/core/lib/milestoneAdaptation';
@@ -799,6 +800,7 @@ export default function IOSScheduleApp() {
           milestone: m,
           plan,
           activities: schedule.activities,
+          goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
@@ -809,7 +811,7 @@ export default function IOSScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, plansById, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, plansById, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
 
   function performDayClear() {
     if (!dayClearRequest) return;
@@ -1196,13 +1198,15 @@ export default function IOSScheduleApp() {
       destructive: true,
       onConfirm: () => {
         setSchedule((current) => {
-          const prev = deletePlanSessions(current, planId);
+          const prev = deleteTrackers(
+            deletePlanSessions(current, planId),
+            current.progressTrackers.filter((item) => item.planId === planId).map((item) => item.id),
+          );
           return {
           ...prev,
           plans: prev.plans.filter((item) => item.id !== planId),
           activities: Object.fromEntries(DAYS.map((day) => [day, prev.activities[day].filter((task) => task.planId !== planId)])) as Schedule['activities'],
           metricEntries: prev.metricEntries.filter((item) => item.planId !== planId),
-          progressTrackers: prev.progressTrackers.filter((item) => item.planId !== planId),
           milestones: prev.milestones.filter((item) => item.planId !== planId),
           };
         });
@@ -1923,26 +1927,13 @@ export default function IOSScheduleApp() {
               onDeleteLinkedTask={handleDeleteLinkedTask}
               onDeleteTaskSlot={handleDeleteTaskSlot}
               onAddTracker={(planId, title, unit, goalDirection, id, goalValue, startingValue, dailyTarget, cadence) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: [
-                    ...prev.progressTrackers,
-                    { id: id ?? uid(), planId, title, type: 'number', unit: unit || undefined, goalDirection, goalValue, startingValue, dailyTarget, cadence },
-                  ],
-                }));
+                setSchedule((prev) => addTracker(prev, { id: id ?? uid(), planId, title, type: 'number', unit: unit || undefined, goalDirection, goalValue, startingValue, dailyTarget, cadence }));
               }}
               onUpdateTracker={(trackerId, data) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: prev.progressTrackers.map((tracker) => (tracker.id === trackerId ? { ...tracker, ...data, unit: data.unit || undefined } : tracker)),
-                }));
+                setSchedule((prev) => updateTracker(prev, trackerId, data));
               }}
               onDeleteTracker={(trackerId) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: prev.progressTrackers.filter((tracker) => tracker.id !== trackerId),
-                  metricEntries: prev.metricEntries.filter((entry) => entry.trackerId !== trackerId),
-                }));
+                setSchedule((prev) => deleteTrackers(prev, [trackerId]));
               }}
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
               onDeleteEntry={handleDeleteEntry}
@@ -2087,6 +2078,7 @@ export default function IOSScheduleApp() {
               schedule={schedule}
               milestones={schedule.milestones}
               trackers={schedule.progressTrackers}
+              goals={schedule.goals}
               metricEntries={schedule.metricEntries}
               plans={schedule.plans}
               trackingStart={schedule.preferences?.startDate}
@@ -2403,6 +2395,7 @@ export default function IOSScheduleApp() {
                 milestone: adaptingMilestone,
                 plan: adaptingMilestonePlan,
                 activities: schedule.activities,
+                goals: schedule.goals,
                 trackers: schedule.progressTrackers,
                 metricEntries: schedule.metricEntries,
                 trackingStart: schedule.preferences?.startDate,
@@ -2454,8 +2447,7 @@ export default function IOSScheduleApp() {
           if (!entryTracker) return;
           const entry: MetricEntry = { id: uid(), planId: entryTracker.planId, trackerId: entryTracker.id, value, date };
           setSchedule((prev) => ({
-            ...prev,
-            progressTrackers: prev.progressTrackers.some((tracker) => tracker.id === entryTracker.id) ? prev.progressTrackers : [...prev.progressTrackers, entryTracker],
+            ...addTracker(prev, entryTracker),
             metricEntries: [...prev.metricEntries, entry],
           }));
         }}

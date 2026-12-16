@@ -31,7 +31,7 @@
  * Pure and React-free, so it is unit-testable directly.
  */
 
-import type { Milestone, MetricEntry, ProgressTracker, Task } from "./scheduleTypes";
+import type { GoalDirection, Milestone, MetricEntry, ProgressTracker, Task } from "./scheduleTypes";
 import { localISODate, addDaysToISO } from "./dateUtils";
 
 // ── Tuning ───────────────────────────────────────────────────────────────────
@@ -176,7 +176,9 @@ function levelFor(ratio: number | null, actualPerWeek: number): PaceLevel {
  * null rather than a projection with nothing to judge it by.
  */
 export function trackerPace(params: {
-  tracker: Pick<ProgressTracker, "id" | "goalValue" | "goalDirection" | "unit">;
+  tracker: Pick<ProgressTracker, "id" | "unit">;
+  /** The figure to reach: `trackerTarget()` (lib/goalTarget.ts), or a milestone's own. */
+  target: { value: number; direction: GoalDirection } | null;
   entries: readonly MetricEntry[];
   deadlineISO: string;
   now?: Date;
@@ -185,7 +187,7 @@ export function trackerPace(params: {
   const { tracker, entries, deadlineISO, trackingStart } = params;
   const now = params.now ?? new Date();
   const todayISO = localISODate(now);
-  if (tracker.goalValue === undefined) return null;
+  if (!params.target) return null;
 
   const scoped = entries
     .filter((e) => e.trackerId === tracker.id && e.date <= todayISO && (!trackingStart || e.date >= trackingStart))
@@ -196,8 +198,8 @@ export function trackerPace(params: {
 
   const sorted = [...scoped].sort((a, b) => a.dateISO.localeCompare(b.dateISO));
   const current = sorted[sorted.length - 1].value;
-  const decreasing = (tracker.goalDirection ?? "increase_good") === "decrease_good";
-  const target = tracker.goalValue;
+  const decreasing = params.target.direction === "decrease_good";
+  const target = params.target.value;
 
   // Signed so positive always means "toward the goal", whichever way that is.
   const remaining = decreasing ? current - target : target - current;

@@ -4,7 +4,7 @@
  *
  * Several milestones commonly share one tracker ("Base building", "Half
  * distance", "30km long run" all on "Long run distance"). Measuring each of
- * them against the tracker's single overall `goalValue` made every early
+ * them against the tracker's single overall target made every early
  * milestone look hopelessly behind, and left the Tracking page with no idea
  * what "on plan" means today. Here each milestone owns a checkpoint — its
  * explicit `targetValue`, or one implied by spreading the goal across the
@@ -16,7 +16,8 @@
  * Pure and React-free, like lib/milestoneHealth.ts which reads it.
  */
 
-import type { Milestone, MetricEntry, ProgressTracker } from "./scheduleTypes";
+import type { Goal, Milestone, MetricEntry, ProgressTracker } from "./scheduleTypes";
+import { trackerDirection, trackerTarget, type TargetedTracker } from "./goalTarget";
 
 export interface TrackerCheckpoint {
   date: string;   // ISO "YYYY-MM-DD"
@@ -77,6 +78,7 @@ export function milestonesOnTracker(trackerId: string, milestones: readonly Mile
  */
 export function plannedTrackerPath(
   tracker: ProgressTracker,
+  goals: readonly Goal[],
   milestones: readonly Milestone[],
   entries: readonly MetricEntry[],
   trackingStart?: string,
@@ -93,8 +95,9 @@ export function plannedTrackerPath(
   // the last milestone when that one doesn't say otherwise.
   const known: Array<number | undefined> = mine.map((m) => milestoneTargetFor(m, tracker.id));
   const lastIndex = mine.length - 1;
-  const goalOnLast = known[lastIndex] === undefined && tracker.goalValue !== undefined;
-  if (goalOnLast) known[lastIndex] = tracker.goalValue;
+  const goalValue = trackerTarget({ goals }, tracker)?.value;
+  const goalOnLast = known[lastIndex] === undefined && goalValue !== undefined;
+  if (goalOnLast) known[lastIndex] = goalValue;
 
   const points: TrackerCheckpoint[] = [{ date: originDate, value: originValue, explicit: false }];
   let prev = { date: originDate, value: originValue };
@@ -119,27 +122,29 @@ export function plannedTrackerPath(
 
 /**
  * The span a milestone measures its tracker over. Falls back to the tracker's
- * own `startingValue` → `goalValue` (the behaviour before milestones had
+ * own `startingValue` → its overall target (the behaviour before milestones had
  * figures of their own) when the milestone isn't on a drawable path — e.g. no
  * sibling milestones were supplied, or it isn't the tracker's primary.
  */
 export function milestoneSpan(
   milestone: Milestone,
   tracker: ProgressTracker,
+  goals: readonly Goal[],
   milestones: readonly Milestone[] | undefined,
   entries: readonly MetricEntry[],
   trackingStart?: string,
 ): MilestoneSpan | null {
   const all = milestones && milestones.some((m) => m.id === milestone.id) ? milestones : [...(milestones ?? []), milestone];
-  const path = plannedTrackerPath(tracker, all, entries, trackingStart);
+  const path = plannedTrackerPath(tracker, goals, all, entries, trackingStart);
   const index = path?.points.findIndex((p) => p.milestoneId === milestone.id) ?? -1;
   if (path && index > 0) {
     return { from: path.points[index - 1].value, to: path.points[index].value };
   }
-  if (tracker.goalValue === undefined) return null;
+  const target = trackerTarget({ goals }, tracker);
+  if (!target) return null;
   const from = tracker.startingValue ?? sortedEntries(tracker.id, entries, trackingStart)[0]?.value;
   if (from === undefined) return null;
-  return { from, to: tracker.goalValue };
+  return { from, to: target.value };
 }
 
 /** The figure the path expects on `dateISO` — linear between checkpoints, held flat beyond either end. */
@@ -171,7 +176,8 @@ export interface PlanGap {
 
 /** Actual vs planned today — "Plan: 24 km by today · you're at 21 km". Null without a path or an entry. */
 export function planGap(
-  tracker: Pick<ProgressTracker, "id" | "goalDirection">,
+  tracker: TargetedTracker,
+  goals: readonly Goal[],
   path: PlannedTrackerPath | null,
   entries: readonly MetricEntry[],
   todayISO: string,
@@ -183,7 +189,7 @@ export function planGap(
   const actual = logged[logged.length - 1].value;
   const expected = expectedValueOn(path, todayISO);
   const delta = Math.round((actual - expected) * 100) / 100;
-  const ahead = tracker.goalDirection === "decrease_good" ? delta <= 0 : delta >= 0;
+  const ahead = trackerDirection({ goals }, tracker) === "decrease_good" ? delta <= 0 : delta >= 0;
   return { expected, actual, delta, ahead };
 }
 
@@ -203,11 +209,12 @@ function decimalsOf(value: number): number {
  */
 export function formatTrackerFigure(
   value: number,
-  tracker: Pick<ProgressTracker, "id" | "startingValue" | "goalValue">,
+  tracker: TargetedTracker & Pick<ProgressTracker, "startingValue">,
+  goals: readonly Goal[],
   metricEntries: readonly MetricEntry[] = [],
 ): string {
   let places = 0;
-  for (const v of [tracker.startingValue, tracker.goalValue]) {
+  for (const v of [tracker.startingValue, trackerTarget({ goals }, tracker)?.value]) {
     if (typeof v === "number") places = Math.max(places, decimalsOf(v));
   }
   for (const e of metricEntries) {

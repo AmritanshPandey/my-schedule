@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { IconPlus, IconX } from '@tabler/icons-react-native';
 import type { SummaryConfig, ProgressTracker, Plan, Schedule, Goal } from '@planr/core/lib/scheduleTypes';
 import { uid } from '@planr/core/lib/id';
+import { addTracker } from '@planr/core/lib/trackerMutations';
 import { categoryFromIcon, colorFromIcon, type AccentColor } from '@planr/core/lib/colorSystem';
 import { stableFieldHash } from '@planr/core/lib/hash';
 import { SECTION_ICONS } from '../SectionIcons';
@@ -109,7 +110,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
         type: 'number',
         unit: inferUnit(field),
       }));
-      return { ...prev, plans: [...prev.plans, plan], progressTrackers: [...prev.progressTrackers, ...trackers] };
+      return trackers.reduce(addTracker, { ...prev, plans: [...prev.plans, plan] });
     });
     reset();
     onClose();

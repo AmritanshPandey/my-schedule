@@ -1,5 +1,6 @@
-import type { DayKey, Plan, RitualColor, RitualTrackingType, TaskTypeValue } from "./useScheduleDB";
+import type { DayKey, Goal, Plan, ProgressTracker, RitualColor, RitualTrackingType, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
+import { trackerDirection, trackerTarget } from "./goalTarget";
 import { getAIInstructions } from "./ai/instructions";
 import { CATEGORY_LABELS } from "./taskCategories";
 import {
@@ -162,6 +163,8 @@ export function buildPlanContext(plan: Plan | undefined): string {
 export function buildCoachContext(
   plan: Plan,
   opts: {
+    /** A tracker's target is read from the goal it belongs to (lib/goalTarget.ts). */
+    goals: readonly Goal[];
     tasks?: Array<{ task: { title: string; startTime: string; endTime: string }; activeDays: string[] }>;
     milestones?: Array<{
       title: string;
@@ -171,8 +174,8 @@ export function buildCoachContext(
       linkedActivities?: string[];
       linkedTrackers?: string[];
     }>;
-    trackers?: Array<{ title: string; unit?: string; goalDirection?: string; goalValue?: number }>;
-  } = {},
+    trackers?: ProgressTracker[];
+  },
 ): string {
   const parts: string[] = [`Today's date: ${todayISO()}`];
 
@@ -205,9 +208,10 @@ export function buildCoachContext(
 
   if (opts.trackers && opts.trackers.length > 0) {
     const lines = opts.trackers.map((t) => {
-      const goal = t.goalValue !== undefined
-        ? `goal ${t.goalValue}${t.unit ? ` ${t.unit}` : ""}`
-        : t.goalDirection === "increase_good" ? "trending up" : "trending down";
+      const target = trackerTarget(opts, t);
+      const goal = target
+        ? `goal ${target.value}${t.unit ? ` ${t.unit}` : ""}`
+        : trackerDirection(opts, t) === "increase_good" ? "trending up" : "trending down";
       return `- ${t.title}${t.unit ? ` (${t.unit})` : ""}: ${goal}`;
     });
     parts.push(`Trackers:\n${lines.join("\n")}`);

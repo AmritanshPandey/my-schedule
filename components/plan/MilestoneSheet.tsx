@@ -6,7 +6,7 @@ import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import type { Milestone, ProgressTracker, GoalDirection } from "@/lib/useScheduleDB";
+import type { Goal, Milestone, ProgressTracker, GoalDirection } from "@/lib/useScheduleDB";
 import {
   calculateMilestoneEndDate,
   calculateNextMilestoneStart,
@@ -22,6 +22,7 @@ import { milestoneTrackerTargets } from "@/lib/milestoneAutoLinks";
 import { typography } from "@/components/ui/Typography";
 import BuilderHints from "@/components/intelligence/BuilderHints";
 import { reviewMilestoneDraft } from "@/lib/intelligence/builderChecks";
+import { trackerDirection } from "@/lib/goalTarget";
 import { formatTrackerFigure, milestoneSpan } from "@/lib/milestoneTargets";
 import DateInput from "@/components/ui/DateInput";
 
@@ -72,6 +73,8 @@ interface MilestoneSheetProps {
   /** The plan's existing trackers — each can be given a target for this
    *  milestone, alongside defining a brand-new one. */
   trackers: ProgressTracker[];
+  /** Where those trackers' targets are read from. */
+  goals: readonly Goal[];
   planStartDate?: string;
   isOpen: boolean;
   onClose: () => void;
@@ -179,6 +182,7 @@ export default function MilestoneSheet({
   milestone,
   milestones,
   trackers,
+  goals,
   planStartDate,
   isOpen,
   onClose,
@@ -273,8 +277,8 @@ export default function MilestoneSheet({
       sortOrder: milestone?.sortOrder ?? milestones.length,
     } as Milestone;
     const siblings = [...milestones.filter((m) => m.id !== self.id), self];
-    return milestoneSpan(self, only, siblings, [])?.to ?? null;
-  }, [trackers, draft.startDate, plannedEndDate, milestone, milestones]);
+    return milestoneSpan(self, only, goals, siblings, [])?.to ?? null;
+  }, [trackers, goals, draft.startDate, plannedEndDate, milestone, milestones]);
 
   // A brand-new tracker only gets created on save when the draft actually
   // named one — an empty title means "didn't fill this in", not "create a
@@ -459,7 +463,7 @@ export default function MilestoneSheet({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</p>
                       <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
-                        {t.goalDirection === "decrease_good" ? "Reach or go below" : "Reach or pass"}
+                        {trackerDirection({ goals }, t) === "decrease_good" ? "Reach or go below" : "Reach or pass"}
                         {t.unit ? ` · ${t.unit}` : ""}
                       </p>
                     </div>
@@ -469,7 +473,7 @@ export default function MilestoneSheet({
                       aria-label={`${t.title} target`}
                       value={draft.targets[t.id] ?? ""}
                       onChange={(e) => setDraft((d) => ({ ...d, targets: { ...d.targets, [t.id]: e.target.value } }))}
-                      placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t) : "No target"}
+                      placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t, goals) : "No target"}
                       className="h-11 w-28 shrink-0 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-white/20"
                     />
                   </div>

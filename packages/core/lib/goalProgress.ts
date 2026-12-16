@@ -224,6 +224,7 @@ export function calculateGoalProgress(
       milestone,
       plan: plansById.get(milestone.planId)!,
       activities: schedule.activities,
+      goals: schedule.goals ?? [],
       trackers: schedule.progressTrackers ?? [],
       metricEntries: schedule.metricEntries ?? [],
       now,

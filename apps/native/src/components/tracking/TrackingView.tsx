@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
 import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-react-native';
-import type { MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from '@planr/core/lib/scheduleTypes';
+import type { Goal, MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from '@planr/core/lib/scheduleTypes';
 import { categorySummaries, formatDelta, type CategorySummary } from '@planr/core/lib/categoryAnalysis';
 import { accentStyles } from '@planr/core/lib/colorSystem';
 import { iconGlyph } from '../SectionIcons';
@@ -40,6 +40,8 @@ const RING_STROKES = {
 
 export interface TrackingViewProps {
   trackers: readonly ProgressTracker[];
+  /** Where the trackers' targets are read from (lib/goalTarget.ts). */
+  goals: readonly Goal[];
   metricEntries: readonly MetricEntry[];
   plans: readonly Plan[];
   /** `preferences.startDate` — history before it is not this page's business. */
@@ -250,9 +252,9 @@ function MetricCard({
     if (stat.isDaily) {
       return { entries, goalValue: tracker.dailyTarget, startingValue: undefined };
     }
-    const startingValue = tracker.goalValue !== undefined && stat.startingValue !== null ? stat.startingValue : undefined;
+    const startingValue = stat.overallTarget !== null && stat.startingValue !== null ? stat.startingValue : undefined;
     if (entries.length === 0 && startingValue === undefined && !planned) return null;
-    return { entries, goalValue: tracker.goalValue, startingValue };
+    return { entries, goalValue: stat.overallTarget ?? undefined, startingValue };
   }, [stat, tracker, planned]);
 
   const pace = milestoneLink ? paceNarrative(milestoneLink.state.paceGap) : null;
@@ -431,6 +433,7 @@ function MetricCard({
  */
 export default function TrackingView({
   trackers,
+  goals,
   metricEntries,
   plans,
   trackingStart,
@@ -452,16 +455,16 @@ export default function TrackingView({
     const map = new Map<string, { path: PlannedTrackerPath; gap: PlanGap | null }>();
     if (!milestones) return map;
     for (const t of trackers) {
-      const path = plannedTrackerPath(t, milestones, metricEntries, trackingStart);
-      if (path) map.set(t.id, { path, gap: planGap(t, path, metricEntries, today, trackingStart) });
+      const path = plannedTrackerPath(t, goals, milestones, metricEntries, trackingStart);
+      if (path) map.set(t.id, { path, gap: planGap(t, goals, path, metricEntries, today, trackingStart) });
     }
     return map;
-  }, [milestones, trackers, metricEntries, today, trackingStart]);
+  }, [milestones, trackers, goals, metricEntries, today, trackingStart]);
 
   const groups = useMemo(() => {
-    const stats = trackers.map((t) => buildTrackerStat(t, metricEntries, today, trackingStart));
+    const stats = trackers.map((t) => buildTrackerStat(t, goals, metricEntries, today, trackingStart));
     return groupTrackerStatsByPlan(stats, plansById);
-  }, [trackers, metricEntries, today, trackingStart, plansById]);
+  }, [trackers, goals, metricEntries, today, trackingStart, plansById]);
 
   const checkIns = useMemo(
     () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart)])),

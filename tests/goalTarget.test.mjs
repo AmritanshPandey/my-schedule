@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { trackerTarget, goalFinishTracker, trackersForGoal, isListedPlan } =
+const { trackerTarget, trackerDirection, goalFinishTracker, trackersForGoal, isListedPlan } =
   await import("@/packages/core/lib/goalTarget.ts");
 const { migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
 const { mergeSchedules } = await import("@/packages/core/lib/mergeSchedule.ts");
@@ -144,4 +144,23 @@ test("mergeSchedules keeps a goal target set on either side", () => {
   for (const [x, y] of [[older, unset], [unset, older]]) {
     assert.equal(mergeSchedules(x, y).goals[0].target.value, 80);
   }
+});
+
+test("trackerDirection: the goal's when it names the tracker, else the tracker's own, else undefined", () => {
+  const schedule = { goals: [goal({ target: metric() })] };
+  assert.equal(trackerDirection(schedule, tracker({ goalDirection: "increase_good" })), "decrease_good");
+  assert.equal(trackerDirection(schedule, tracker({ id: "tr2", goalDirection: "increase_good" })), "increase_good");
+  assert.equal(trackerDirection(schedule, tracker({ id: "tr2" })), undefined);
+  // A direction with no figure still counts, under a "done" goal too.
+  const done = { goals: [goal({ target: { kind: "done" } })] };
+  assert.equal(trackerDirection(done, tracker({ goalId: "g1", goalDirection: "decrease_good" })), "decrease_good");
+});
+
+test("trackerDirection stays undefined when the migration only filled in the default", () => {
+  // goalValue with no goalDirection: the copied target says increase_good,
+  // but nobody chose it, so the trend stays neutral.
+  const schedule = { goals: [goal({ target: metric({ direction: "increase_good" }) })] };
+  assert.equal(trackerDirection(schedule, tracker({ goalValue: 70 })), undefined);
+  assert.equal(trackerDirection(schedule, tracker({ goalValue: 60 })), "increase_good", "the figure was set since");
+  assert.equal(trackerDirection(schedule, tracker()), "increase_good", "no legacy fields: the goal is all there is");
 });

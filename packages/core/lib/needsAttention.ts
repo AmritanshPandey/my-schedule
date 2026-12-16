@@ -208,6 +208,7 @@ export function selectNeedsAttention(
         milestone,
         plan,
         activities: schedule.activities,
+        goals: schedule.goals ?? [],
         trackers: schedule.progressTrackers,
         metricEntries: schedule.metricEntries,
         trackingStart: schedule.preferences?.startDate,

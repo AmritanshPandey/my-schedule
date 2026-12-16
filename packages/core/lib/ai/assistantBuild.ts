@@ -346,6 +346,7 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
       ? {
           id: uid(),
           planId,
+          ...(goalId ? { goalId } : {}),
           title: build.measure.label,
           type: "number",
           unit: build.measure.unit,

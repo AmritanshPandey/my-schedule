@@ -66,7 +66,7 @@ const thirty = milestone({ id: "thirty", startDate: "2026-08-30", plannedEndDate
 // ── Planned path / implied targets ───────────────────────────────────────────
 
 test("goal-only: targets are implied by spreading the goal across milestones by date", () => {
-  const path = plannedTrackerPath(distance, [base, half, thirty], []);
+  const path = plannedTrackerPath(distance, [], [base, half, thirty], []);
   assert.deepEqual(path.points.map((p) => [p.milestoneId ?? "origin", p.value]), [
     ["origin", 5], ["base", 14.78], ["half", 24.89], ["thirty", 35],
   ]);
@@ -74,7 +74,7 @@ test("goal-only: targets are implied by spreading the goal across milestones by 
 });
 
 test("explicit targets are kept and gaps interpolate between them", () => {
-  const path = plannedTrackerPath(distance, [{ ...base, targetValue: 15 }, half, { ...thirty, targetValue: 30 }], []);
+  const path = plannedTrackerPath(distance, [], [{ ...base, targetValue: 15 }, half, { ...thirty, targetValue: 30 }], []);
   assert.deepEqual(path.points.map((p) => p.value), [5, 15, 22.5, 30]);
   assert.equal(path.points[1].explicit, true);
   assert.equal(path.points[2].explicit, false);
@@ -82,34 +82,34 @@ test("explicit targets are kept and gaps interpolate between them", () => {
 
 test("no goal and no targets after a milestone: that milestone gets no checkpoint", () => {
   const noGoal = { ...distance, goalValue: undefined };
-  const path = plannedTrackerPath(noGoal, [{ ...base, targetValue: 15 }, half], []);
+  const path = plannedTrackerPath(noGoal, [], [{ ...base, targetValue: 15 }, half], []);
   assert.deepEqual(path.points.map((p) => p.milestoneId ?? "origin"), ["origin", "base"]);
-  assert.equal(plannedTrackerPath(noGoal, [half], []), null);
+  assert.equal(plannedTrackerPath(noGoal, [], [half], []), null);
 });
 
 test("origin falls back to the earliest entry, and no origin means no path", () => {
   const noStart = { ...distance, startingValue: undefined };
-  assert.equal(plannedTrackerPath(noStart, [base], []), null);
-  const path = plannedTrackerPath(noStart, [base], [entry("2026-07-03", 8), entry("2026-07-02", 6)]);
+  assert.equal(plannedTrackerPath(noStart, [], [base], []), null);
+  const path = plannedTrackerPath(noStart, [], [base], [entry("2026-07-03", 8), entry("2026-07-02", 6)]);
   assert.equal(path.points[0].value, 6);
 });
 
 test("a milestone takes part when it targets the tracker, even second; a bare link doesn't", () => {
   const bare = milestone({ id: "x", linkedTrackers: ["other", "t1"] });
-  assert.deepEqual(plannedTrackerPath(distance, [base, bare], []).points.map((p) => p.milestoneId ?? "origin"), ["origin", "base"]);
+  assert.deepEqual(plannedTrackerPath(distance, [], [base, bare], []).points.map((p) => p.milestoneId ?? "origin"), ["origin", "base"]);
   const targeted = milestone({ id: "y", linkedTrackers: ["other", "t1"], trackerTargets: { other: 1, t1: 12 } });
-  assert.deepEqual(plannedTrackerPath(distance, [base, targeted], []).points.map((p) => p.milestoneId ?? "origin"), ["origin", "base", "y"]);
+  assert.deepEqual(plannedTrackerPath(distance, [], [base, targeted], []).points.map((p) => p.milestoneId ?? "origin"), ["origin", "base", "y"]);
 });
 
 test("milestoneSpan: each milestone measures from the previous checkpoint", () => {
   const all = [{ ...base, targetValue: 15 }, { ...half, targetValue: 21 }, { ...thirty, targetValue: 30 }];
-  assert.deepEqual(milestoneSpan(all[1], distance, all, []), { from: 15, to: 21 });
+  assert.deepEqual(milestoneSpan(all[1], distance, [], all, []), { from: 15, to: 21 });
   // Without siblings it falls back to the tracker's own goal.
-  assert.deepEqual(milestoneSpan(half, distance, undefined, []), { from: 5, to: 35 });
+  assert.deepEqual(milestoneSpan(half, distance, [], undefined, []), { from: 5, to: 35 });
 });
 
 test("expectedValueOn interpolates and holds flat outside the path", () => {
-  const path = plannedTrackerPath(distance, [{ ...base, targetValue: 15 }], []);
+  const path = plannedTrackerPath(distance, [], [{ ...base, targetValue: 15 }], []);
   assert.equal(expectedValueOn(path, "2026-06-01"), 5);
   assert.equal(expectedValueOn(path, "2026-07-30"), 15);
   assert.ok(expectedValueOn(path, "2026-07-15") > 9.8 && expectedValueOn(path, "2026-07-15") < 9.9);
@@ -117,13 +117,13 @@ test("expectedValueOn interpolates and holds flat outside the path", () => {
 });
 
 test("planGap compares the latest entry with the plan, direction-aware", () => {
-  const path = plannedTrackerPath(distance, [{ ...base, targetValue: 15 }], []);
-  const gap = planGap(distance, path, [entry("2026-07-20", 10), entry("2026-07-30", 12)], "2026-07-30");
+  const path = plannedTrackerPath(distance, [], [{ ...base, targetValue: 15 }], []);
+  const gap = planGap(distance, [], path, [entry("2026-07-20", 10), entry("2026-07-30", 12)], "2026-07-30");
   assert.deepEqual(gap, { expected: 15, actual: 12, delta: -3, ahead: false });
   const weight = { ...distance, goalDirection: "decrease_good" };
-  assert.equal(planGap(weight, path, [entry("2026-07-30", 12)], "2026-07-30").ahead, true);
-  assert.equal(planGap(distance, path, [], "2026-07-30"), null);
-  assert.equal(planGap(distance, null, [entry("2026-07-30", 12)], "2026-07-30"), null);
+  assert.equal(planGap(weight, [], path, [entry("2026-07-30", 12)], "2026-07-30").ahead, true);
+  assert.equal(planGap(distance, [], path, [], "2026-07-30"), null);
+  assert.equal(planGap(distance, [], null, [entry("2026-07-30", 12)], "2026-07-30"), null);
 });
 
 // ── Milestone state against its own figure ──────────────────────────────────
@@ -132,14 +132,14 @@ test("a later milestone is measured over its own span, not the overall goal", ()
   const all = [{ ...base, targetValue: 15 }, { ...half, targetValue: 21 }, { ...thirty, targetValue: 30 }];
   const entries = [entry("2026-07-29", 15), entry("2026-08-14", 18)];
   const state = calculateMilestoneState({
-    milestone: all[1], plan, activities: {}, trackers: [distance], metricEntries: entries,
+    milestone: all[1], plan, activities: {}, goals: [], trackers: [distance], metricEntries: entries,
     now: new Date("2026-08-15T12:00:00"), milestones: all,
   });
   assert.equal(state.metricProgress, 50); // 15 → 21, at 18
   assert.equal(state.metricTargetValue, 21);
   // Without siblings (and no figure of its own) it falls back to the overall goal.
   const legacy = calculateMilestoneState({
-    milestone: half, plan, activities: {}, trackers: [distance], metricEntries: entries,
+    milestone: half, plan, activities: {}, goals: [], trackers: [distance], metricEntries: entries,
     now: new Date("2026-08-15T12:00:00"),
   });
   assert.equal(legacy.metricProgress, 43); // 5 → 35, at 18
@@ -168,7 +168,7 @@ test("a routine-only milestone has data, consistency and a routine progress sour
   const m = milestone({ startDate: "2026-09-01", plannedEndDate: "2026-09-10", linkedRituals: ["r1"] });
   const completions = ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"].map((d) => done(d));
   const now = new Date("2026-09-05T12:00:00");
-  const state = calculateMilestoneState({ milestone: m, plan, activities: {}, trackers: [], metricEntries: [], now, rituals: [daily], ritualCompletions: completions });
+  const state = calculateMilestoneState({ milestone: m, plan, activities: {}, goals: [], trackers: [], metricEntries: [], now, rituals: [daily], ritualCompletions: completions });
   assert.equal(state.hasData, true);
   assert.equal(state.routineProgress, 40); // 4 of 10 due days
   assert.deepEqual(state.progressSources, [{ kind: "routines", pct: 40 }]);
@@ -181,7 +181,7 @@ test("the headline blends metric and routines with equal weight", () => {
   const m = milestone({ startDate: "2026-09-01", plannedEndDate: "2026-09-10", linkedTrackers: ["t1"], linkedRituals: ["r1"], targetValue: 15 });
   const completions = ["2026-09-01", "2026-09-02"].map((d) => done(d));
   const state = calculateMilestoneState({
-    milestone: m, plan, activities: {}, trackers: [distance], metricEntries: [entry("2026-09-04", 10)],
+    milestone: m, plan, activities: {}, goals: [], trackers: [distance], metricEntries: [entry("2026-09-04", 10)],
     now: new Date("2026-09-05T12:00:00"), milestones: [m], rituals: [daily], ritualCompletions: completions,
   });
   assert.deepEqual(state.progressSources, [{ kind: "metric", pct: 50 }, { kind: "routines", pct: 20 }]);
@@ -192,7 +192,7 @@ test("every targeted tracker joins the metric average against its own target", (
   const pages = { id: "t2", planId: "p1", title: "Pages", type: "number", startingValue: 0, goalValue: 100 };
   const m = milestone({ trackerTargets: { t1: 15, t2: 60 } });
   const state = calculateMilestoneState({
-    milestone: m, plan, activities: {}, trackers: [distance, pages],
+    milestone: m, plan, activities: {}, goals: [], trackers: [distance, pages],
     metricEntries: [entry("2026-09-04", 10), entry("2026-09-04", 30, "t2")],
     now: new Date("2026-09-05T12:00:00"), milestones: [m],
   });
@@ -257,7 +257,7 @@ test("a routine-limited status message names routines, not tasks", () => {
   // Metric well ahead of pace, routine done 1 day in 10 → consistency limits health.
   const entries = [entry("2026-09-01", 5), entry("2026-09-05", 9), entry("2026-09-10", 14)];
   const state = calculateMilestoneState({
-    milestone: m, plan, activities: {}, trackers: [distance], metricEntries: entries,
+    milestone: m, plan, activities: {}, goals: [], trackers: [distance], metricEntries: entries,
     now: new Date("2026-09-10T12:00:00"), milestones: [m], rituals: [daily], ritualCompletions: [done("2026-09-01")],
   });
   assert.match(state.statusMessage, /routine consistency/);
@@ -270,7 +270,7 @@ test("behind a milestone's planned start is not 'moved away from the target' whi
   // on where the tracker began, so it has not moved the wrong way.
   const all = [base, half, thirty];
   const state = calculateMilestoneState({
-    milestone: half, plan, activities: {}, trackers: [distance],
+    milestone: half, plan, activities: {}, goals: [], trackers: [distance],
     metricEntries: [entry("2026-07-01", 5), entry("2026-08-05", 14)],
     now: new Date("2026-08-05T12:00:00"), milestones: all,
   });
@@ -279,7 +279,7 @@ test("behind a milestone's planned start is not 'moved away from the target' whi
 
   // Dropping below the real starting figure is moving the wrong way.
   const worse = calculateMilestoneState({
-    milestone: half, plan, activities: {}, trackers: [distance],
+    milestone: half, plan, activities: {}, goals: [], trackers: [distance],
     metricEntries: [entry("2026-07-01", 5), entry("2026-08-05", 4)],
     now: new Date("2026-08-05T12:00:00"), milestones: all,
   });
@@ -302,10 +302,10 @@ test("plan progress is the mean of milestone headlines, a completed one counting
 test("planned figures round to the precision the tracker is logged in", () => {
   const tracker = { id: "w", startingValue: 82, goalValue: 72 };
   const entries = [{ trackerId: "w", value: 81.2 }, { trackerId: "other", value: 1.234 }];
-  assert.equal(formatTrackerFigure(78.7857, tracker, entries), "78.8");
-  assert.equal(formatTrackerFigure(75.45, tracker, entries), "75.5");
+  assert.equal(formatTrackerFigure(78.7857, tracker, [], entries), "78.8");
+  assert.equal(formatTrackerFigure(75.45, tracker, [], entries), "75.5");
   // Whole-number tracker: whole-number figures.
-  assert.equal(formatTrackerFigure(21.6, { id: "km", startingValue: 5, goalValue: 35 }), "22");
+  assert.equal(formatTrackerFigure(21.6, { id: "km", startingValue: 5, goalValue: 35 }, []), "22");
 });
 
 test("a linked routine's follow-through counts its due days so far, not the whole window", () => {
@@ -324,4 +324,30 @@ test("a linked routine's follow-through counts its due days so far, not the whol
   assert.equal(f.pct, 50);
   // Before the milestone starts there is nothing to report.
   assert.equal(linkedRoutineFollowThrough(milestone, routines, "r", "2026-10-20"), null);
+});
+
+// ── The goal owns the target ─────────────────────────────────────────────────
+
+test("milestoneTargets read the goal's metric target when the tracker has no goalValue", () => {
+  const bare = { ...distance, goalValue: undefined, goalDirection: undefined };
+  const goal = (value, direction) => ({
+    id: "g1", title: "G", status: "active", createdAt: "", updatedAt: "", schemaVersion: 1,
+    target: { kind: "metric", trackerId: "t1", value, direction },
+  });
+  const up = [goal(35, "increase_good")];
+  const path = plannedTrackerPath(bare, up, [base, half, thirty], []);
+  assert.deepEqual(path, plannedTrackerPath(distance, [], [base, half, thirty], []));
+  // Off the path, it falls back to the tracker's whole goal.
+  assert.deepEqual(milestoneSpan(half, bare, up, undefined, []), { from: 5, to: 35 });
+  // Below the plan is ahead when the goal says lower is better.
+  const below = [entry("2026-07-30", 12)];
+  assert.equal(planGap(bare, up, path, below, "2026-07-30").ahead, false);
+  assert.equal(planGap(bare, [goal(2, "decrease_good")], path, below, "2026-07-30").ahead, true);
+  assert.equal(formatTrackerFigure(21.66, bare, [goal(35.5, "increase_good")]), "21.7");
+});
+
+test("planGap keeps the direction of a tracker with no figure", () => {
+  const path = plannedTrackerPath(distance, [], [{ ...base, targetValue: 15 }], []);
+  const t = { ...distance, goalValue: undefined, goalDirection: "decrease_good" };
+  assert.equal(planGap(t, [], path, [entry("2026-07-30", 12)], "2026-07-30").ahead, true);
 });

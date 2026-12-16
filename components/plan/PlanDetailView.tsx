@@ -46,6 +46,7 @@ import { calculateMilestoneProgress, type MilestoneProgress } from "@/lib/planPr
 import { calculateMilestoneState, linkedRoutineFollowThrough, planProgressFromMilestones, type MilestoneState } from "@/lib/milestoneHealth";
 import { paceNarrative } from "@/lib/paceModel";
 import type { MilestoneLinkKind } from "@/lib/milestoneLinks";
+import { trackerDirection, trackerTarget } from "@/lib/goalTarget";
 import { formatTrackerFigure, milestoneSpan } from "@/lib/milestoneTargets";
 import { isPlanRunning, planLifecycleLabel } from "@/lib/planLifecycle";
 import { valueForDate } from "@/lib/metricEntries";
@@ -576,6 +577,7 @@ export default function PlanDetailView({
         milestone: m,
         plan,
         activities: schedule.activities as unknown as Record<string, Task[]>,
+        goals: schedule.goals,
         trackers: schedule.progressTrackers,
         metricEntries: schedule.metricEntries,
         trackingStart: schedule.preferences?.startDate,
@@ -585,7 +587,7 @@ export default function PlanDetailView({
       }));
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
+  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
 
   const roadmapStats = useMemo(
     () =>
@@ -728,7 +730,7 @@ export default function PlanDetailView({
       const systemPrompt = [
         PLAN_COACH_PROMPT,
         skillPrompt,
-        buildCoachContext(plan, { tasks: uniqueTasks, milestones: planMilestones, trackers }),
+        buildCoachContext(plan, { goals: schedule.goals, tasks: uniqueTasks, milestones: planMilestones, trackers }),
       ].filter(Boolean).join("\n\n");
       // Strip JSON blocks from assistant messages so milestone JSON doesn't leak into context
       const history = newMessages.map((m) => ({
@@ -953,7 +955,7 @@ export default function PlanDetailView({
       .filter((e) => e.trackerId === tracker.id)
       .sort((a, b) => a.date.localeCompare(b.date));
     const lastTwo = entries.slice(-2);
-    const goalDir = tracker.goalDirection ?? "increase_good";
+    const goalDir = trackerDirection(schedule, tracker) ?? "increase_good";
     const trendResult =
       lastTwo.length === 2
         ? computeTrend({
@@ -1075,8 +1077,8 @@ export default function PlanDetailView({
                       setEditTrackerDraft({
                         title: tracker.title,
                         unit: tracker.unit ?? "",
-                        goalDirection: tracker.goalDirection ?? "increase_good",
-                        goalValue: tracker.goalValue,
+                        goalDirection: trackerDirection(schedule, tracker) ?? "increase_good",
+                        goalValue: trackerTarget(schedule, tracker)?.value,
                         startingValue: tracker.startingValue,
                         dailyTarget: tracker.dailyTarget,
                         cadence: trackerCadence(tracker),
@@ -1109,7 +1111,7 @@ export default function PlanDetailView({
                   entries={entries}
                   color={plan.color}
                   metric={{ name: tracker.title, unit: tracker.unit ?? "" }}
-                  goalValue={tracker.goalValue}
+                  goalValue={trackerTarget(schedule, tracker)?.value}
                 />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
@@ -2217,6 +2219,7 @@ export default function PlanDetailView({
         milestone={editingMilestone}
         milestones={planMilestones}
         trackers={trackers}
+        goals={schedule.goals}
         planStartDate={plan.startDate}
         isOpen={milestoneSheetOpen}
         onClose={() => {
@@ -2356,6 +2359,7 @@ export default function PlanDetailView({
           const autoTracker = Object.keys(milestoneTrackerTargets(m)).length === 0 && (em.linkedTrackers?.length ?? 0) > 0;
           const criteria = milestoneCriteria(m, {
             activities: schedule.activities as unknown as Record<string, Task[]>,
+            goals: schedule.goals,
             trackers: schedule.progressTrackers ?? [],
             metricEntries: schedule.metricEntries ?? [],
             rituals: routinesOf(schedule).rituals,
@@ -2371,11 +2375,11 @@ export default function PlanDetailView({
           // This milestone's own stretch of the tracker's planned path —
           // the figure it's measured against, not the tracker's overall goal.
           const linkedSpan = linkedTracker
-            ? milestoneSpan(m, linkedTracker, schedule.milestones, schedule.metricEntries, schedule.preferences?.startDate)
+            ? milestoneSpan(m, linkedTracker, schedule.goals, schedule.milestones, schedule.metricEntries, schedule.preferences?.startDate)
             : null;
           // Planned checkpoints are fractional (78.7857…); show them at the
           // precision this tracker is logged in.
-          const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
+          const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.goals, schedule.metricEntries) : String(v));
           const routines = routinesOf(schedule).rituals;
           const routineLinks = milestoneRoutineLinks(m, schedule.activities as unknown as Record<string, Task[]>, routines.map((r) => r.id));
           const linkedRoutineIds = routineLinks.linked;
@@ -2686,7 +2690,7 @@ export default function PlanDetailView({
                   </div>
                 ) : autoTracker && linkedTracker ? (
                   <p className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                    {linkedTracker.title}: {linkedSpan ? fig(linkedSpan.from) : linkedTracker.startingValue ?? "–"} → {linkedSpan ? fig(linkedSpan.to) : linkedTracker.goalValue ?? "–"}
+                    {linkedTracker.title}: {linkedSpan ? fig(linkedSpan.from) : linkedTracker.startingValue ?? "–"} → {linkedSpan ? fig(linkedSpan.to) : trackerTarget(schedule, linkedTracker)?.value ?? "–"}
                     {linkedTracker.unit ? ` ${linkedTracker.unit}` : ""}, implied by the plan. Set a target in Edit to have this milestone complete itself.
                   </p>
                 ) : (

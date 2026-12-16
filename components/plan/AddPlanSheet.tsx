@@ -10,6 +10,7 @@ import {
   type Goal,
 } from "@/lib/useScheduleDB";
 import { uid } from "@/lib/id";
+import { addTracker } from "@/lib/trackerMutations";
 import { colorFromIcon, type AccentColor } from "@/lib/colorSystem";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import { IconPlus, IconSparkles, IconX } from "@tabler/icons-react";
@@ -117,11 +118,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
         type: "number",
         unit: inferUnit(field),
       }));
-      return {
-        ...prev,
-        plans: [...prev.plans, plan],
-        progressTrackers: [...prev.progressTrackers, ...trackers],
-      };
+      return trackers.reduce(addTracker, { ...prev, plans: [...prev.plans, plan] });
     });
     reset();
     onClose();

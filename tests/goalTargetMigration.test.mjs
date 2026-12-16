@@ -498,7 +498,7 @@ const allTasks = (s) => DAYS.flatMap((d) => s.activities[d].map((t) => ({ day: d
 const eventsByCopy = (s) => Object.fromEntries(allTasks(s).map((t) => [`${t.day}|${t.id}`, t.completionHistory]));
 const stateOf = (s, m) => calculateMilestoneState({
   milestone: m, plan: s.plans.find((p) => p.id === m.planId), activities: s.activities,
-  trackers: s.progressTrackers, metricEntries: s.metricEntries, milestones: s.milestones, now: NOW,
+  goals: s.goals, trackers: s.progressTrackers, metricEntries: s.metricEntries, milestones: s.milestones, now: NOW,
 });
 
 test("seeded Diet plan converts without loss", () => {
@@ -847,4 +847,71 @@ test("a milestone moved on an unmigrated device gives the plan its new end", () 
     const m = converge(safeMigrate(stamped()), safeMigrate(raw));
     assert.equal(m.plans[0].endDate, m.milestones[0].plannedEndDate);
   }
+});
+
+// ── Readers: unedited data looks the same after migrating ───────────────────
+
+test("migrated, unedited data gives the same figures, colours, pace and milestone health", async () => {
+  const { buildTrackerStat } = await import("@/packages/core/lib/trackerStats.ts");
+  const { plannedTrackerPath, planGap } = await import("@/packages/core/lib/milestoneTargets.ts");
+  const { milestoneCriteria } = await import("@/packages/core/lib/milestoneCriteria.ts");
+  const today = "2026-09-29";
+  const now = new Date(`${today}T12:00:00`);
+  const log = (trackerId, values) => values.map((value, i) => ({
+    id: `${trackerId}-${i}`, planId: "p1", trackerId, value, date: `2026-09-${String(1 + i * 7).padStart(2, "0")}`,
+  }));
+  const before = v2({
+    plans: [plan()],
+    progressTrackers: [
+      // The finish line, a second target, a direction only, and no direction at all.
+      tracker({ startingValue: 80 }),
+      tracker({ id: "t2", title: "Protein", unit: "g", goalValue: 150, goalDirection: "increase_good" }),
+      tracker({ id: "t3", title: "Waist", unit: "cm", goalValue: undefined }),
+      tracker({ id: "t4", title: "Steps", goalValue: undefined, goalDirection: undefined }),
+    ],
+    metricEntries: [
+      ...log("t1", [80, 79, 78, 77.5, 77]), ...log("t2", [90, 100, 110, 120, 125]),
+      ...log("t3", [90, 89, 88, 87, 86]), ...log("t4", [5, 6, 7, 8, 9]),
+    ],
+    milestones: [
+      milestone("m1", { planId: "p1", startDate: "2026-09-01", plannedEndDate: "2026-10-15", trackerTargets: { t1: 75, t2: 120 }, linkedTrackers: ["t1", "t2"] }),
+      milestone("m2", { planId: "p1", startDate: "2026-10-16", plannedEndDate: "2026-12-31", linkedTrackers: ["t1"], trackerTargets: { t1: 71, t3: 80 } }),
+    ],
+  });
+  const read = (s) => ({
+    trackers: s.progressTrackers.map((t) => {
+      const path = plannedTrackerPath(t, s.goals, s.milestones, s.metricEntries);
+      const { tracker: _, ...stat } = buildTrackerStat(t, s.goals, s.metricEntries, today);
+      return { target: trackerTarget(s, t), stat, path, gap: planGap(t, s.goals, path, s.metricEntries, today) };
+    }),
+    milestones: s.milestones.map((m) => ({
+      state: calculateMilestoneState({
+        milestone: m, plan: s.plans[0], activities: s.activities, goals: s.goals, trackers: s.progressTrackers,
+        metricEntries: s.metricEntries, milestones: s.milestones, now,
+      }),
+      criteria: milestoneCriteria(m, { activities: s.activities, goals: s.goals, trackers: s.progressTrackers, metricEntries: s.metricEntries }, now),
+    })),
+  });
+  const after = migrateTargetsToGoals(before);
+  assert.equal(after.goals[0].target.trackerId, "t1");
+  const legacy = read(before);
+  assert.deepEqual(read(after), legacy);
+  // Guards against comparing nothing with nothing.
+  assert.equal(legacy.trackers[0].stat.trend.state, "positive");
+  assert.equal(legacy.trackers[3].stat.trend.state, "neutral");
+  assert.ok(legacy.milestones[0].state.paceGap);
+
+  // The plan's only tracker, whose overall figure is what the milestones spread.
+  const bare = before.milestones.map((m) => ({ ...m, linkedTrackers: [], trackerTargets: undefined }));
+  const only = v2({ ...before, progressTrackers: [tracker({ startingValue: 80 })], milestones: bare });
+  assert.deepEqual(read(migrateTargetsToGoals(only)), read(only));
+  assert.equal(read(only).milestones[1].state.metricTargetValue, 70);
+  assert.ok(read(only).milestones[0].state.paceGap);
+
+  // A finish-line tracker whose direction was never chosen stays neutral too.
+  const undirected = v2({ ...only, progressTrackers: [tracker({ goalValue: 200, goalDirection: undefined })] });
+  const moved = migrateTargetsToGoals(undirected);
+  assert.equal(moved.goals[0].target.direction, "increase_good");
+  assert.deepEqual(read(moved), read(undirected));
+  assert.equal(read(moved).trackers[0].stat.trend.state, "neutral");
 });

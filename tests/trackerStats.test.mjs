@@ -70,7 +70,7 @@ const entry = (date, value, trackerId = "t1") => ({
 
 test("several logs on one day sum into a single daily total", () => {
   const t = tracker({ dailyTarget: 2000 });
-  const stat = buildTrackerStat(t, [entry(TODAY, 500), entry(TODAY, 500), entry(TODAY, 250)], TODAY);
+  const stat = buildTrackerStat(t, [], [entry(TODAY, 500), entry(TODAY, 500), entry(TODAY, 250)], TODAY);
 
   assert.equal(stat.isDaily, true);
   assert.equal(stat.todayTotal, 1250, "three logs, one total — this is the whole point of increments");
@@ -83,7 +83,7 @@ test("several logs on one day sum into a single daily total", () => {
 
 test("percent clamps at 100 and the target is treated as met", () => {
   const t = tracker({ dailyTarget: 1000 });
-  const stat = buildTrackerStat(t, [entry(TODAY, 900), entry(TODAY, 600)], TODAY);
+  const stat = buildTrackerStat(t, [], [entry(TODAY, 900), entry(TODAY, 600)], TODAY);
 
   assert.equal(stat.todayTotal, 1500);
   assert.equal(stat.percent, 100, "the ring can never overfill");
@@ -95,6 +95,7 @@ test("a day-over-day trend compares totals, not individual entries", () => {
   // Two logs yesterday totalling 1000, one today of 1500.
   const stat = buildTrackerStat(
     t,
+    [],
     [entry("2026-08-31", 400), entry("2026-08-31", 600), entry(TODAY, 1500)],
     TODAY,
   );
@@ -108,7 +109,7 @@ test("a day-over-day trend compares totals, not individual entries", () => {
 
 test("a tracker with no dailyTarget reports point-in-time shape, not a ring", () => {
   const t = tracker({ id: "w", title: "Weight", unit: "kg" });
-  const stat = buildTrackerStat(t, [entry("2026-08-30", 80, "w"), entry(TODAY, 78, "w")], TODAY);
+  const stat = buildTrackerStat(t, [], [entry("2026-08-30", 80, "w"), entry(TODAY, 78, "w")], TODAY);
 
   assert.equal(stat.isDaily, false);
   assert.equal(stat.percent, null, "no target of either kind means no progress claim");
@@ -120,7 +121,7 @@ test("a tracker with no dailyTarget reports point-in-time shape, not a ring", ()
 
 test("a zero dailyTarget is not a daily metric", () => {
   // Guards the `> 0` in the isDaily check: dividing by it would yield Infinity.
-  const stat = buildTrackerStat(tracker({ dailyTarget: 0 }), [entry(TODAY, 10)], TODAY);
+  const stat = buildTrackerStat(tracker({ dailyTarget: 0 }), [], [entry(TODAY, 10)], TODAY);
   assert.equal(stat.isDaily, false);
   assert.equal(stat.percent, null);
 });
@@ -128,6 +129,7 @@ test("a zero dailyTarget is not a daily metric", () => {
 test("goal progress measures distance travelled, both directions", () => {
   const up = buildTrackerStat(
     tracker({ id: "g", title: "Score", unit: "", startingValue: 500, goalValue: 700, goalDirection: "increase_good" }),
+    [],
     [entry(TODAY, 600, "g")],
     TODAY,
   );
@@ -135,6 +137,7 @@ test("goal progress measures distance travelled, both directions", () => {
 
   const down = buildTrackerStat(
     tracker({ id: "d", title: "Weight", unit: "kg", startingValue: 90, goalValue: 70, goalDirection: "decrease_good" }),
+    [],
     [entry(TODAY, 80, "d")],
     TODAY,
   );
@@ -146,6 +149,7 @@ test("an unset startingValue falls back to the earliest logged entry", () => {
   // disagree about the same tracker.
   const stat = buildTrackerStat(
     tracker({ id: "g", goalValue: 100, goalDirection: "increase_good" }),
+    [],
     [entry("2026-08-20", 0, "g"), entry(TODAY, 40, "g")],
     TODAY,
   );
@@ -155,6 +159,7 @@ test("an unset startingValue falls back to the earliest logged entry", () => {
 test("a direction-less tracker gets a neutral trend, not an assumed one", () => {
   const stat = buildTrackerStat(
     tracker({ id: "n" }),
+    [],
     [entry("2026-08-31", 10, "n"), entry(TODAY, 5, "n")],
     TODAY,
   );
@@ -165,7 +170,7 @@ test("a direction-less tracker gets a neutral trend, not an assumed one", () => 
 // ── Empty and edge cases ────────────────────────────────────────────────────
 
 test("a tracker with no entries reports nothing rather than zero", () => {
-  const stat = buildTrackerStat(tracker({ dailyTarget: 2000 }), [], TODAY);
+  const stat = buildTrackerStat(tracker({ dailyTarget: 2000 }), [], [], TODAY);
   assert.equal(stat.latestValue, null, "null, not 0 — never logged is not the same as logged zero");
   assert.equal(stat.trend, null);
   assert.equal(stat.todayTotal, 0);
@@ -177,14 +182,14 @@ test("the sparkline series is capped and oldest-first", () => {
   const entries = Array.from({ length: 12 }, (_, i) =>
     entry(`2026-08-${String(i + 1).padStart(2, "0")}`, i + 1),
   );
-  const stat = buildTrackerStat(tracker(), entries, TODAY);
+  const stat = buildTrackerStat(tracker(), [], entries, TODAY);
 
   assert.equal(stat.series.length, TRACKER_SERIES_LENGTH);
   assert.deepEqual(stat.series, [5, 6, 7, 8, 9, 10, 11, 12], "the most recent 8, in time order");
 });
 
 test("another tracker's entries are never counted", () => {
-  const stat = buildTrackerStat(tracker(), [entry(TODAY, 500), entry(TODAY, 900, "other")], TODAY);
+  const stat = buildTrackerStat(tracker(), [], [entry(TODAY, 500), entry(TODAY, 900, "other")], TODAY);
   assert.equal(stat.todayTotal, 500);
 });
 
@@ -195,10 +200,10 @@ test("entries before trackingStart are excluded", () => {
   // entries were the one thing that never actually honoured it.
   const entries = [entry("2026-07-01", 999), entry("2026-08-31", 10), entry(TODAY, 20)];
 
-  const unfiltered = buildTrackerStat(tracker(), entries, TODAY);
+  const unfiltered = buildTrackerStat(tracker(), [], entries, TODAY);
   assert.equal(unfiltered.series.length, 3);
 
-  const filtered = buildTrackerStat(tracker(), entries, TODAY, "2026-08-01");
+  const filtered = buildTrackerStat(tracker(), [], entries, TODAY, "2026-08-01");
   assert.equal(filtered.series.length, 2, "the July entry is out of the window");
   assert.equal(filtered.series[0], 10);
 
@@ -207,7 +212,7 @@ test("entries before trackingStart are excluded", () => {
 });
 
 test("trackingStart is inclusive of its own day", () => {
-  const stat = buildTrackerStat(tracker(), [entry("2026-08-01", 5)], TODAY, "2026-08-01");
+  const stat = buildTrackerStat(tracker(), [], [entry("2026-08-01", 5)], TODAY, "2026-08-01");
   assert.equal(stat.series.length, 1, "the start date itself counts");
 });
 
@@ -216,6 +221,7 @@ test("trackingStart is inclusive of its own day", () => {
 test("points are daily totals with their dates, oldest first", () => {
   const stat = buildTrackerStat(
     tracker({ dailyTarget: 2000 }),
+    [],
     [entry("2026-08-31", 400), entry("2026-08-31", 600), entry(TODAY, 250)],
     TODAY,
   );
@@ -232,6 +238,7 @@ test("a point-in-time metric logged twice in a day plots the later reading, not 
   const t = tracker({ id: "w", title: "Weight", unit: "kg", goalDirection: "decrease_good" });
   const stat = buildTrackerStat(
     t,
+    [],
     [entry("2026-08-31", 79.1, "w"), entry(TODAY, 78.5, "w"), entry(TODAY, 78.2, "w")],
     TODAY,
   );
@@ -252,6 +259,7 @@ test("the later reading wins by log order when two share a date", () => {
   const t = tracker({ id: "w", unit: "kg" });
   const stat = buildTrackerStat(
     t,
+    [],
     [entry(TODAY, 80, "w"), entry("2026-08-31", 81, "w"), entry(TODAY, 79, "w")],
     TODAY,
   );
@@ -274,13 +282,13 @@ test("valueForDate sums a daily metric but reads a point-in-time one's last log"
 });
 
 test("startingValue falls back to the first entry, and is null with neither", () => {
-  const explicit = buildTrackerStat(tracker({ startingValue: 110 }), [entry(TODAY, 107)], TODAY);
+  const explicit = buildTrackerStat(tracker({ startingValue: 110 }), [], [entry(TODAY, 107)], TODAY);
   assert.equal(explicit.startingValue, 110, "the configured value wins");
 
-  const inferred = buildTrackerStat(tracker(), [entry("2026-08-20", 99), entry(TODAY, 90)], TODAY);
+  const inferred = buildTrackerStat(tracker(), [], [entry("2026-08-20", 99), entry(TODAY, 90)], TODAY);
   assert.equal(inferred.startingValue, 99, "otherwise the earliest log");
 
-  const neither = buildTrackerStat(tracker(), [], TODAY);
+  const neither = buildTrackerStat(tracker(), [], [], TODAY);
   assert.equal(neither.startingValue, null, "nothing to anchor a reference line to");
 });
 
@@ -290,11 +298,11 @@ test("todayEntries honours trackingStart, like every other stat", () => {
   // start date excluded that very entry.
   const entries = [entry(TODAY, 107)];
 
-  const visible = buildTrackerStat(tracker(), entries, TODAY, "2026-08-01");
+  const visible = buildTrackerStat(tracker(), [], entries, TODAY, "2026-08-01");
   assert.equal(visible.todayEntries.length, 1);
   assert.equal(visible.latestValue, 107);
 
-  const excluded = buildTrackerStat(tracker(), entries, TODAY, "2026-09-15");
+  const excluded = buildTrackerStat(tracker(), [], entries, TODAY, "2026-09-15");
   assert.equal(excluded.latestValue, null, "the stat says nothing is logged…");
   assert.deepEqual(excluded.todayEntries, [], "…so the today list must agree");
 });
@@ -302,6 +310,7 @@ test("todayEntries honours trackingStart, like every other stat", () => {
 test("todayEntries excludes other days and other trackers", () => {
   const stat = buildTrackerStat(
     tracker(),
+    [],
     [entry(TODAY, 1), entry("2026-08-30", 2), entry(TODAY, 3, "other")],
     TODAY,
   );
@@ -312,9 +321,9 @@ test("todayEntries excludes other days and other trackers", () => {
 
 test("trackers group under their plan, in first-seen order", () => {
   const stats = [
-    buildTrackerStat(tracker({ id: "a", planId: "p1" }), [], TODAY),
-    buildTrackerStat(tracker({ id: "b", planId: "p2" }), [], TODAY),
-    buildTrackerStat(tracker({ id: "c", planId: "p1" }), [], TODAY),
+    buildTrackerStat(tracker({ id: "a", planId: "p1" }), [], [], TODAY),
+    buildTrackerStat(tracker({ id: "b", planId: "p2" }), [], [], TODAY),
+    buildTrackerStat(tracker({ id: "c", planId: "p1" }), [], [], TODAY),
   ];
   const plans = new Map([["p1", { id: "p1", title: "Fitness" }]]);
   const groups = groupTrackerStatsByPlan(stats, plans);
@@ -333,4 +342,37 @@ test("the ramp bands match the DESIGN.md instruments", () => {
   assert.equal(trackerRampTone(69.9), "at-risk");
   assert.equal(trackerRampTone(70), "on-track");
   assert.equal(trackerRampTone(100), "on-track");
+});
+
+// ── The goal owns the target ────────────────────────────────────────────────
+
+const goalFor = (trackerId, value, direction) => ({ id: "g1", title: "G", status: "active", createdAt: "", updatedAt: "", schemaVersion: 1, target: { kind: "metric", trackerId, value, direction } });
+
+test("a tracker with no goalValue uses its goal's target and direction", () => {
+  const stat = buildTrackerStat(
+    tracker({ id: "w", startingValue: 90 }),
+    [goalFor("w", 70, "decrease_good")],
+    [entry("2026-08-31", 82, "w"), entry(TODAY, 80, "w")],
+    TODAY,
+  );
+  assert.equal(stat.percent, 50, "90 → 70, sitting at 80");
+  assert.equal(stat.targetValue, 70);
+  assert.equal(stat.overallTarget, 70);
+  assert.equal(stat.trend.state, "positive", "down is good here");
+});
+
+test("overallTarget is known before anything is logged, and null without a target", () => {
+  assert.equal(buildTrackerStat(tracker({ goalValue: 70 }), [], [], TODAY).overallTarget, 70);
+  assert.equal(buildTrackerStat(tracker(), [], [], TODAY).overallTarget, null);
+});
+
+test("a tracker with a direction but no figure keeps its trend colours", () => {
+  const stat = buildTrackerStat(
+    tracker({ id: "w", goalDirection: "decrease_good" }),
+    [goalFor("other", 5, "increase_good")],
+    [entry("2026-08-31", 82, "w"), entry(TODAY, 80, "w")],
+    TODAY,
+  );
+  assert.equal(stat.trend.state, "positive");
+  assert.equal(stat.percent, null);
 });

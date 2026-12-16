@@ -52,6 +52,11 @@ const {
   MIN_TRUSTWORTHY_FIT,
   ON_PACE_RATIO,
 } = await import("@/lib/paceModel.ts");
+const { trackerTarget } = await import("@/packages/core/lib/goalTarget.ts");
+
+/** trackerPace with the target every caller passes: the one trackerTarget reads. */
+const pace = ({ tracker, goals = [], ...rest }) =>
+  trackerPace({ tracker, target: trackerTarget({ goals }, tracker), ...rest });
 
 const NOW = new Date("2026-09-20T12:00:00");
 const TODAY = "2026-09-20";
@@ -133,7 +138,7 @@ test("points are sorted before fitting, so input order can't change the answer",
 // ── Tracker pace: direction ──────────────────────────────────────────────────
 
 test("an increasing goal treats rising values as progress", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([70, 75, 80, 85])),
     deadlineISO: "2026-10-18", // 4 weeks out
@@ -145,7 +150,7 @@ test("an increasing goal treats rising values as progress", () => {
 });
 
 test("a decreasing goal treats falling values as progress", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 75, goalDirection: "decrease_good" }),
     entries: entries(weekly([90, 88, 86, 84])),
     deadlineISO: "2026-10-18",
@@ -156,7 +161,7 @@ test("a decreasing goal treats falling values as progress", () => {
 });
 
 test("moving the wrong way is called that, not reported as a negative pace", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 75, goalDirection: "decrease_good" }),
     entries: entries(weekly([80, 83, 86, 89])), // gaining, goal is to lose
     deadlineISO: "2026-10-18",
@@ -170,7 +175,7 @@ test("moving the wrong way is called that, not reported as a negative pace", () 
 // ── Tracker pace: the gap ────────────────────────────────────────────────────
 
 test("behind pace quotes both rates", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100, unit: "kg" }),
     entries: entries(weekly([70, 71, 72, 73])), // 1/week
     deadlineISO: "2026-10-18", // needs 27 over 4 weeks ≈ 6.75/week
@@ -183,7 +188,7 @@ test("behind pace quotes both rates", () => {
 });
 
 test("ahead of pace reads as ahead", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([80, 85, 90, 95])), // 5/week
     deadlineISO: "2026-11-15", // 5 → needs 1/week
@@ -195,7 +200,7 @@ test("ahead of pace reads as ahead", () => {
 
 test("the on-pace band is where it claims to be", () => {
   // Required ≈ 5/week; actual 5/week → ratio 1.
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([65, 70, 75, 80])),
     deadlineISO: "2026-10-18",
@@ -206,7 +211,7 @@ test("the on-pace band is where it claims to be", () => {
 });
 
 test("a target already met is reported as reached, not as infinitely ahead", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([95, 98, 101, 104])),
     deadlineISO: "2026-10-18",
@@ -219,7 +224,7 @@ test("a target already met is reported as reached, not as infinitely ahead", () 
 });
 
 test("a deadline already past is behind, and says so in plain words", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100, unit: "kg" }),
     entries: entries(weekly([70, 72, 74, 76])),
     deadlineISO: "2026-09-13", // last week
@@ -238,7 +243,7 @@ test("a deadline already past is behind, and says so in plain words", () => {
 });
 
 test("a past deadline with the target already met is still 'reached', not 'behind'", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([95, 98, 101, 104])),
     deadlineISO: "2026-09-13",
@@ -250,7 +255,7 @@ test("a past deadline with the target already met is still 'reached', not 'behin
 });
 
 test("the projection follows the fitted rate", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([80, 85, 90, 95])), // 5/week, 5 remaining
     deadlineISO: "2026-11-15",
@@ -265,7 +270,7 @@ test("entries for other trackers, the future, and pre-tracking are excluded", ()
   const theirs = entries(weekly([1, 2, 3, 4]), "other");
   const future = [{ id: "f", planId: "p1", trackerId: "tr1", value: 999, date: "2026-12-01" }];
 
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: [...mine, ...theirs, ...future],
     deadlineISO: "2026-10-18",
@@ -273,7 +278,7 @@ test("entries for other trackers, the future, and pre-tracking are excluded", ()
   });
   assert.equal(gap.remaining, 15, "the 999 must not be treated as current");
 
-  const scoped = trackerPace({
+  const scoped = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: mine,
     deadlineISO: "2026-10-18",
@@ -284,7 +289,7 @@ test("entries for other trackers, the future, and pre-tracking are excluded", ()
 });
 
 test("no goal value means no required pace to compare against", () => {
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: undefined }),
     entries: entries(weekly([70, 75, 80, 85])),
     deadlineISO: "2026-10-18",
@@ -297,7 +302,7 @@ test("no goal value means no required pace to compare against", () => {
 
 test("a scattered series says nothing rather than quoting a meaningless slope", () => {
   // Deliberately noisy: no trend a line can describe.
-  const gap = trackerPace({
+  const gap = pace({
     tracker: tracker({ goalValue: 100 }),
     entries: entries(weekly([70, 95, 66, 99, 68, 97])),
     deadlineISO: "2026-10-18",
@@ -360,4 +365,19 @@ test("occurrence counts are exact, so milestone pace is always trusted", () => {
   const gap = milestonePace({ milestone: milestone(), expectedTotal: 20, completedSoFar: 6, now: NOW });
   assert.equal(gap.fit, 1, "there is no scatter to explain in a count");
   assert.ok(paceNarrative(gap) !== null);
+});
+
+// ── The goal owns the target ─────────────────────────────────────────────────
+
+test("a tracker with no goalValue is paced against its goal's metric target", () => {
+  const goal = { id: "g1", title: "G", status: "active", createdAt: "", updatedAt: "", schemaVersion: 1, target: { kind: "metric", trackerId: "tr1", value: 75, direction: "decrease_good" } };
+  const gap = pace({
+    tracker: tracker({ goalValue: undefined, goalDirection: undefined }),
+    goals: [goal],
+    entries: entries(weekly([90, 88, 86, 84])),
+    deadlineISO: "2026-10-18",
+    now: NOW,
+  });
+  assert.equal(gap.remaining, 9, "84 → 75");
+  assert.equal(gap.actualPerWeek, 2, "falling values are progress");
 });

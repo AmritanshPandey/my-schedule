@@ -135,7 +135,7 @@ function stateFor(sched, ms = milestone(), pl = plan()) {
     milestone: ms,
     plan: pl,
     activities: sched.activities,
-    trackers: sched.progressTrackers,
+    goals: [], trackers: sched.progressTrackers,
     metricEntries: sched.metricEntries,
     now: NOW,
   });
