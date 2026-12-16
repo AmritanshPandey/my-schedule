@@ -731,7 +731,7 @@ export default function PlanDetailView({
       const systemPrompt = [
         PLAN_COACH_PROMPT,
         skillPrompt,
-        buildCoachContext(plan, { goals: schedule.goals, tasks: uniqueTasks, milestones: planMilestones, trackers }),
+        buildCoachContext(plan, { goals: schedule.goals, tasks: uniqueTasks, milestones: planMilestones, activities: schedule.activities, trackers }),
       ].filter(Boolean).join("\n\n");
       // Strip JSON blocks from assistant messages so milestone JSON doesn't leak into context
       const history = newMessages.map((m) => ({

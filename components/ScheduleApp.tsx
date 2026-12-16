@@ -238,7 +238,8 @@ import { deleteGoal } from "@/lib/goalMutations";
 import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
-import { isPlanTask } from "@/lib/planTasks";
+import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { isListedPlan, listedPlans } from "@/lib/goalTarget";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
@@ -249,7 +250,7 @@ import { haptic } from "@/lib/haptics";
 import { buildDeleteConfirmationCopy } from "@/lib/deleteConfirm";
 import { resolveCustomVisibleDates } from "@/lib/customView";
 import { typography } from "@/components/ui/Typography";
-import { setMilestoneLink } from "@/lib/milestoneAutoLinks";
+import { milestonesByTask, setMilestoneLink } from "@/lib/milestoneAutoLinks";
 import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
@@ -334,7 +335,7 @@ function IOSSafeDashboard({
     return isTaskCompleted(task, getTaskSubtaskSummary(task, linkedPlan).totalCount);
   }).length;
   const total = trackedToday.length;
-  const plans = schedule.plans.length;
+  const plans = listedPlans(schedule.plans).length;
   const rituals = schedule.routines?.length ?? 0;
   // Hoisted out of the task loop below — one Map per render, not per row.
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
@@ -1928,7 +1929,7 @@ export default function ScheduleApp() {
             const plan =
               (t.planRef ? refToPlan.get(t.planRef) : null) ??
               prev.plans.find((p) => p.id === t.planId) ??
-              prev.plans[0] ??
+              listedPlans(prev.plans)[0] ??
               null;
             const subtasks = t.subtasks?.map((s) => ({
               id: uid(),
@@ -2068,11 +2069,9 @@ export default function ScheduleApp() {
   function handleCreateTaskFromNote(input: CreateTaskFromNoteInput): string | undefined {
     const current = scheduleRef.current;
     const note = current.notes.find((item) => item.id === input.noteId);
-    const linkedPlanId = note?.linkedTaskIds
-      ?.map((taskId) => DAYS.flatMap((day) => current.activities[day] ?? []).find((task) => task.id === taskId)?.planId)
-      .find(Boolean);
-    const plan = current.plans.find((item) => item.id === (input.planId ?? linkedPlanId)) ?? current.plans[0];
-    if (!plan) {
+    const plan = planForNoteTask(current, note?.linkedTaskIds ?? [], input.planId);
+    // With nothing but converted plans there is none to join, and it stays loose.
+    if (!plan && current.plans.length === 0) {
       setToastMessage("Create a plan first");
       return undefined;
     }
@@ -2086,8 +2085,8 @@ export default function ScheduleApp() {
         title: input.title,
         description: "Created from note",
         ...quickTaskTimeRange(),
-        categoryId: ensureCategoryIn(categoryDraft, plan.emoji),
-        planId: plan.id,
+        categoryId: plan ? ensureCategoryIn(categoryDraft, plan.emoji) : "",
+        planId: plan?.id ?? "",
         taskType: "task",
       };
       return {
@@ -2221,6 +2220,14 @@ export default function ScheduleApp() {
       ...prev,
       milestones: setMilestoneLink(prev, milestoneId, "tracker", trackerId, true),
     }));
+  }
+
+  /** Open a plan's page. A plan converted to a routine has none, so its routine opens instead. */
+  function openPlan(planId: string) {
+    const plan = plansById.get(planId);
+    const hidden = !!plan && !isListedPlan(plan);
+    setActiveTab(hidden ? 2 : 1);
+    setSelectedPlanId(hidden ? null : planId);
   }
 
   function handleDeletePlan(planId: string) {
@@ -3019,20 +3026,6 @@ export default function ScheduleApp() {
     [plansById]
   );
 
-  // Trackers to surface on Today tab — only plans with an active milestone, or plans with no milestones at all
-  const activePlanTrackers = useMemo(() => {
-    const activePlanIds = new Set(
-      schedule.plans
-        .filter((p) => {
-          const planMilestones = schedule.milestones.filter((m) => m.planId === p.id);
-          if (planMilestones.length === 0) return true; // no milestones → still show
-          return planMilestones.some((m) => m.status === "active");
-        })
-        .map((p) => p.id)
-    );
-    return schedule.progressTrackers.filter((t) => activePlanIds.has(t.planId));
-  }, [schedule.plans, schedule.milestones, schedule.progressTrackers]);
-
   const dayProgress = useMemo(() => {
     // Count only tracked work. dayTasksView itself must keep commitments —
     // it also drives the rendered list and timeline, which do show them.
@@ -3047,15 +3040,10 @@ export default function ScheduleApp() {
   // ── Today Command Center derived data ──────────────────────────────────────
 
   /** Reverse map: task ID → the Milestone it's linked to (if any) */
-  const taskToMilestoneMap = useMemo(() => {
-    const map = new Map<string, Milestone>();
-    for (const m of schedule.milestones ?? []) {
-      for (const taskId of m.linkedActivities ?? []) {
-        map.set(taskId, m);
-      }
-    }
-    return map;
-  }, [schedule.milestones]);
+  const taskToMilestoneMap = useMemo(
+    () => milestonesByTask(schedule.milestones ?? [], schedule.activities, activeDateISO),
+    [schedule.milestones, schedule.activities, activeDateISO],
+  );
 
   const taskDeleteDetails = useMemo(() => {
     if (!taskDeleteRequest) return null;
@@ -3235,8 +3223,9 @@ export default function ScheduleApp() {
 
 
   const selectedPlan = useMemo(
-    () => (selectedPlanId ? plansById.get(selectedPlanId) ?? null : null),
-    [selectedPlanId, plansById]
+    // A plan converted to a routine has no page, so it can't be the open one.
+    () => listedPlans(schedule.plans).find((p) => p.id === selectedPlanId) ?? null,
+    [selectedPlanId, schedule.plans]
   );
 
   const sessionLinkedPlan = useMemo(
@@ -3608,7 +3597,7 @@ export default function ScheduleApp() {
   // ─── Plan list ─────────────────────────────────────────────────────────────
 
   function renderPlanList() {
-    const planRows = schedule.plans.map((plan) => {
+    const planRows = listedPlans(schedule.plans).map((plan) => {
       const uniqueTasks = getUniquePlanTasks(plan.id);
       const trackerCount = schedule.progressTrackers.filter((t) => t.planId === plan.id).length;
       const planIconEntry = SECTION_ICONS.find((e) => e.name === plan.emoji) ?? SECTION_ICONS[0];
@@ -3660,7 +3649,7 @@ export default function ScheduleApp() {
           />
 
           {/* Empty state */}
-          {schedule.plans.length === 0 && (
+          {planRows.length === 0 && (
             <EmptyState
               icon={IconClipboardList}
               title="No plans yet"
@@ -3670,7 +3659,7 @@ export default function ScheduleApp() {
             />
           )}
 
-          {schedule.plans.length > 0 && (
+          {planRows.length > 0 && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
               <section className="min-w-0">
                 <button
@@ -3944,7 +3933,7 @@ export default function ScheduleApp() {
               plans={schedule.plans}
               onOpenTask={handleOpenLinkedTask}
               onCreateTaskFromNote={handleCreateTaskFromNote}
-              onOpenPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+              onOpenPlan={openPlan}
               onTurnIntoPlan={aiEnabled && aiAvailable && !iosSafeMode ? handleTurnNoteIntoPlan : undefined}
               todayDateISO={todayISO()}
               disableMotion={iosSafeMode}
@@ -4224,7 +4213,12 @@ export default function ScheduleApp() {
                 metricEntries={schedule.metricEntries}
                 trackingStart={schedule.preferences?.startDate}
                 onLog={setEntryTracker}
-                onNavigate={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+                onNavigate={(planId) => {
+                  // A tracker with no plan page behind it opens where it is logged.
+                  const plan = plansById.get(planId);
+                  if (plan && isListedPlan(plan)) openPlan(planId);
+                  else setActiveTab(8);
+                }}
               />
               <div className="flex min-h-0 flex-1 flex-col">
               <ViewPresence mode="wait" initial={false}>
@@ -4693,7 +4687,7 @@ export default function ScheduleApp() {
                 onMarkTaskDone={(id, subtaskIds) => handleToggleTaskComplete(id, subtaskIds, todayKey)}
                 onToggleSlot={(id, slotIndex) => handleToggleSlot(id, slotIndex, todayKey, todayISO())}
                 onOpenSubtasks={(id) => setSubtasksRef({ id, day: todayKey, dateISO: todayISO() })}
-                onOpenPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+                onOpenPlan={openPlan}
                 completedRitualIds={completedRitualIds}
                 onLogTracker={(tracker) => setEntryTracker(tracker)}
                 onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
@@ -4827,7 +4821,7 @@ export default function ScheduleApp() {
           open={aiPlanCreating}
           onClose={() => { setAiPlanCreating(false); setNotePlanSeed(null); }}
           onCreatePlan={handleCreateAIPlan}
-          existingPlans={schedule.plans.map((p) => ({ title: p.title, category: p.category, description: p.description }))}
+          existingPlans={listedPlans(schedule.plans).map((p) => ({ title: p.title, category: p.category, description: p.description }))}
           schedule={schedule}
           todayKey={todayKey}
           initialGoal={notePlanSeed?.goal}
@@ -4859,7 +4853,7 @@ export default function ScheduleApp() {
       {bulkImportOpen && (
         <BulkImportSheet
           open={bulkImportOpen}
-          plans={schedule.plans}
+          plans={listedPlans(schedule.plans)}
           fallbackDay={activeDay}
           onClose={() => setBulkImportOpen(false)}
           onCommit={handleBulkImport}
@@ -5242,12 +5236,12 @@ export default function ScheduleApp() {
           <AIAssistant
             open={aiOpen}
             onClose={() => { setAiOpen(false); setAiInitialMessage(""); }}
-            plans={schedule.plans}
+            plans={listedPlans(schedule.plans)}
             schedule={schedule}
             initialPlanId={selectedPlanId}
             onAddGeneratedTasks={handleAddGeneratedTasks}
             onApplyAction={handleApplyAction}
-            onNavigateToPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); setAiOpen(false); }}
+            onNavigateToPlan={(planId) => { openPlan(planId); setAiOpen(false); }}
             onOpenAISettings={() => { setAiOpen(false); setActiveTab(7); }}
           />
         </ErrorBoundary>
@@ -5258,7 +5252,7 @@ export default function ScheduleApp() {
         <ErrorBoundary section name="AI Chat">
           <AIFab
             context="plans"
-            plans={schedule.plans}
+            plans={listedPlans(schedule.plans)}
             rituals={routineData.rituals}
             schedule={schedule}
             activePlan={selectedPlan ?? undefined}

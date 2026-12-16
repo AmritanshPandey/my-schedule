@@ -71,3 +71,24 @@ export function trackersForGoal(schedule: Schedule, goalId: string): ProgressTra
 export function isListedPlan(plan: Plan): boolean {
   return !plan.convertedToRoutineId;
 }
+
+const listedCache = new WeakMap<readonly Plan[], Plan[]>();
+
+/**
+ * The plans to show in a list, a count, a search or an AI prompt. Look a plan up
+ * by id in the full list instead: old items still name converted ones. The same
+ * input gives the same array, so it is safe in a hook's dependencies.
+ */
+export function listedPlans(plans: Plan[]): Plan[] {
+  if (plans.every(isListedPlan)) return plans;
+  let listed = listedCache.get(plans);
+  if (!listed) listedCache.set(plans, (listed = plans.filter(isListedPlan)));
+  return listed;
+}
+
+/** The plans a picker offers: the listed ones, plus the one already chosen, so it isn't silently cleared. */
+export function offeredPlans(plans: Plan[], selectedId?: string | null): Plan[] {
+  const listed = listedPlans(plans);
+  const chosen = selectedId && !listed.some((p) => p.id === selectedId) ? plans.find((p) => p.id === selectedId) : undefined;
+  return chosen ? [...listed, chosen] : listed;
+}

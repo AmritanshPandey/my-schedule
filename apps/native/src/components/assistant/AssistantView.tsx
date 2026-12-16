@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
+import { listedPlans } from '@planr/core/lib/goalTarget';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { applySuggestion, dismissInsight } from '@planr/core/lib/intelligence/suggestions';
@@ -337,9 +338,11 @@ export default function AssistantView({
   // Text the model already judged unclear: don't ask it again.
   const unclearTexts = useRef(new Set<string>());
 
+  // A plan converted to a routine is neither offered nor named to the model.
+  const plans = listedPlans(schedule.plans);
   const examples = useMemo(
-    () => exampleGoals(schedule.categories.map((x) => x.title), schedule.plans.map((p) => p.title)),
-    [schedule.categories, schedule.plans],
+    () => exampleGoals(schedule.categories.map((x) => x.title), plans.map((p) => p.title)),
+    [schedule.categories, plans],
   );
 
   /** Not understood: ask what they want to work toward, with goals to tap. No model call. */
@@ -445,7 +448,7 @@ export default function AssistantView({
       case 'catchUp':
         return showCatchUp();
       case 'checkIn':
-        return onOpenPlan(a.planId);
+        return a.planId ? onOpenPlan(a.planId) : onNavigate(8);
       case 'today':
         return onNavigate(0);
     }
@@ -480,7 +483,7 @@ export default function AssistantView({
 
   async function route(text: string) {
     // Plain rules first: most messages never need the model to say what they are.
-    const t = triage(text, { plans: schedule.plans });
+    const t = triage(text, { plans });
     if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
     if (t.kind === 'intent') {
       say({ unclearCount: 0 });
@@ -492,8 +495,8 @@ export default function AssistantView({
     }
     const key = text.toLowerCase();
     if (unclearTexts.current.has(key)) return clarify('unknown');
-    const planIds = schedule.plans.map((p) => p.id);
-    const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join('; ');
+    const planIds = plans.map((p) => p.id);
+    const list = plans.map((p) => `${p.id} = ${p.title}`).join('; ');
     const r = await ask<unknown>('route', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
     const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
@@ -520,7 +523,7 @@ export default function AssistantView({
       case 'progress':
         return void showProgress();
       case 'adjustPlan': {
-        const active = schedule.plans.filter((p) => planTasks(schedule, p.id, todayISO).length);
+        const active = plans.filter((p) => planTasks(schedule, p.id, todayISO).length);
         if (planId && active.some((p) => p.id === planId)) return pickPlan(planId, text);
         if (!active.length) return say({ stage: 'start' }, { from: 'planr', text: "You don't have a plan with weekly sessions to change yet." });
         return say({ stage: 'adjustPick', request: text }, { from: 'planr', text: 'Which plan should change?' });
@@ -546,7 +549,7 @@ export default function AssistantView({
     const q = s.intake?.[s.intakeIndex ?? 0];
     if (!q) return;
     if (answer !== null) {
-      const t = triage(answer, { plans: schedule.plans });
+      const t = triage(answer, { plans });
       if (t.kind === 'intent') {
         say({}, { from: 'you', text: answer });
         park();
@@ -725,7 +728,7 @@ export default function AssistantView({
     const s = cRef.current;
     if (s.stage !== 'start') {
       // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
-      const t = triage(text, { plans: schedule.plans });
+      const t = triage(text, { plans });
       if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
       const adjusting = s.stage === 'adjustAsk' || s.stage === 'adjustReview';
       if (t.kind === 'intent' && !(adjusting && t.intent === 'adjustPlan' && (!t.planId || t.planId === s.adjustPlanId))) {
@@ -972,7 +975,7 @@ export default function AssistantView({
       case 'adjustPick':
         return (
           <>
-            {schedule.plans
+            {plans
               .filter((p) => planTasks(schedule, p.id, todayISO).length)
               .slice(0, 6)
               .map((p) => (

@@ -17,6 +17,7 @@
 
 import type { Schedule } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
+import { isListedPlan } from "../goalTarget";
 import { analyzeExecution } from "../intelligence/patterns";
 import type { Insight } from "../intelligence/types";
 import { isAppliable } from "../intelligence/types";
@@ -26,6 +27,7 @@ import { catchUpMoves, todayFacts } from "./assistantIntents";
 export type NoticeAction =
   | { kind: "apply"; label: string }
   | { kind: "catchUp"; label: string }
+  /** `planId` is "" when the tracker's plan has no page: it is logged in Tracking. */
   | { kind: "checkIn"; label: string; planId: string }
   | { kind: "today"; label: string };
 
@@ -93,7 +95,7 @@ export function pickNotice(schedule: Schedule, now: Date = new Date(), seen: rea
     const text = due.state.overdue
       ? `${due.tracker.title}${where} hasn't been logged in a while. A quick check-in keeps the trend honest.`
       : `${due.tracker.title}${where} is due a check-in.`;
-    return { id: `checkin:${due.tracker.id}:${due.state.periodStart}`, text, fact: text, action: { kind: "checkIn", label: "Log it", planId: due.tracker.planId } };
+    return { id: `checkin:${due.tracker.id}:${due.state.periodStart}`, text, fact: text, action: { kind: "checkIn", label: "Log it", planId: plan && isListedPlan(plan) ? plan.id : "" } };
   });
 
   candidates.push(() => {

@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
 import { archiveGoal, completeGoal, plansForGoal } from "@/lib/goalMutations";
-import { calculateGoalProgress, type GoalProgressState } from "@/lib/goalProgress";
+import { calculateGoalProgress, goalWorkLabel, showsGoalHealth, type GoalProgressState } from "@/lib/goalProgress";
+import { routinesForGoal } from "@/lib/planTasks";
+import { todayISO } from "@/lib/dateUtils";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -163,7 +165,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
               <div>
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <StatusPill status={selectedGoal.status} />
-                  {selectedGoal.status === "active" && (
+                  {selectedGoal.status === "active" && showsGoalHealth(progressByGoal.get(selectedGoal.id)!) && (
                     <HealthBadge health={progressByGoal.get(selectedGoal.id)!.health} />
                   )}
                   {formatDate(selectedGoal.targetDate) && (
@@ -239,33 +241,39 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
 
               <GoalConnectionsSection goal={selectedGoal} schedule={schedule} setSchedule={setSchedule} />
 
-              <div>
-                <p className={`mb-2 ${typography.eyebrow}`}>
-                  Plans
-                </p>
-                {(() => {
-                  const linkedPlans = plansForGoal(schedule, selectedGoal.id);
-                  if (linkedPlans.length === 0) {
-                    return (
+              {(() => {
+                const linkedPlans = plansForGoal(schedule, selectedGoal.id);
+                const routines = routinesForGoal(schedule, selectedGoal.id, todayISO());
+                const groups = [
+                  { label: "Plans", items: linkedPlans },
+                  { label: "Routines", items: routines },
+                ].filter((g) => g.items.length > 0);
+                if (groups.length === 0) {
+                  return (
+                    <div>
+                      <p className={`mb-2 ${typography.eyebrow}`}>Plans</p>
                       <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
                         No plans linked yet — link one from a Plan&apos;s Goal field.
                       </p>
-                    );
-                  }
-                  return (
+                    </div>
+                  );
+                }
+                return groups.map((group) => (
+                  <div key={group.label}>
+                    <p className={`mb-2 ${typography.eyebrow}`}>{group.label}</p>
                     <div className="space-y-1.5">
-                      {linkedPlans.map((p) => (
+                      {group.items.map((item) => (
                         <div
-                          key={p.id}
+                          key={item.id}
                           className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] font-medium text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300"
                         >
-                          {p.title}
+                          {item.title}
                         </div>
                       ))}
                     </div>
-                  );
-                })()}
-              </div>
+                  </div>
+                ));
+              })()}
             </>
           ) : (
             <>
@@ -295,7 +303,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                               <p className="truncate text-[14px] font-bold text-neutral-950 dark:text-white">{goal.title}</p>
                               {/* Only graded goals carry a health badge — an
                                   archived or paused goal isn't being measured. */}
-                              {goal.status === "active" && <HealthBadge health={progress.health} />}
+                              {goal.status === "active" && showsGoalHealth(progress) && <HealthBadge health={progress.health} />}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-2">
                               <StatusPill status={goal.status} />
@@ -305,7 +313,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                                 </span>
                               )}
                               <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                                {progress.planCount} {progress.planCount === 1 ? "plan" : "plans"}
+                                {goalWorkLabel(progress)}
                               </span>
                             </div>
                             <GoalProgressBlock state={progress} compact />

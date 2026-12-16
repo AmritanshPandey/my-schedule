@@ -127,7 +127,8 @@ import { deleteGoal } from "@/lib/goalMutations";
 import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
-import { isPlanTask } from "@/lib/planTasks";
+import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { listedPlans } from "@/lib/goalTarget";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
 import { calculateMilestoneState, type MilestoneState } from "@/lib/milestoneHealth";
@@ -548,7 +549,7 @@ export default function IOSScheduleApp() {
     activeTab === 0
       ? DAYS.some((day) => (schedule.activities[day] ?? []).length > 0)
       : activeTab === 1
-        ? schedule.plans.length > 0
+        ? listedPlans(schedule.plans).length > 0
         : activeTab === 2
           ? (schedule.routines ?? []).length > 0
           : activeTab === 8
@@ -747,7 +748,9 @@ export default function IOSScheduleApp() {
         }),
     [activeDateISO, dayTasks, isViewingToday, schedule.preferences?.startDate]
   );
-  const selectedPlan = selectedPlanId ? plansById.get(selectedPlanId) ?? null : null;
+  const visiblePlans = listedPlans(schedule.plans);
+  // A plan converted to a routine has no page, so it can't be the open one.
+  const selectedPlan = visiblePlans.find((p) => p.id === selectedPlanId) ?? null;
   const taskSheetActiveDays = useMemo(() => {
     if (taskSheetMode !== "edit" || !taskSheetTask) return [activeDay];
     const days = DAYS.filter((day) => schedule.activities[day].some((task) => task.id === taskSheetTask.id));
@@ -1281,11 +1284,9 @@ export default function IOSScheduleApp() {
   function handleCreateTaskFromNote(input: CreateTaskFromNoteInput): string | undefined {
     const current = scheduleRef.current;
     const note = current.notes.find((item) => item.id === input.noteId);
-    const linkedPlanId = note?.linkedTaskIds
-      ?.map((taskId) => notesLinkableTasks.find((task) => task.id === taskId)?.planId)
-      .find(Boolean);
-    const plan = current.plans.find((item) => item.id === (input.planId ?? linkedPlanId)) ?? current.plans[0];
-    if (!plan) {
+    const plan = planForNoteTask(current, note?.linkedTaskIds ?? [], input.planId);
+    // With nothing but converted plans there is none to join, and it stays loose.
+    if (!plan && current.plans.length === 0) {
       setToast("Create a plan first");
       return undefined;
     }
@@ -1299,9 +1300,9 @@ export default function IOSScheduleApp() {
         title: input.title,
         description: "Created from note",
         ...quickTaskTimeRange(),
-        categoryId: ensureCategoryIn(categoryDraft, plan.emoji),
-        planId: plan.id,
-        ...constrainTaskToPlanWindow({}, plan),
+        categoryId: plan ? ensureCategoryIn(categoryDraft, plan.emoji) : "",
+        planId: plan?.id ?? "",
+        ...(plan ? constrainTaskToPlanWindow({}, plan) : {}),
         taskType: "task",
       };
       return {
@@ -1774,14 +1775,14 @@ export default function IOSScheduleApp() {
           <div className="space-y-3 px-4 pt-5" data-tour="plans-list">
             <PageHeading
               title="Plans"
-              subtitle={schedule.plans.length ? `${schedule.plans.length} ${schedule.plans.length === 1 ? "plan" : "plans"}` : undefined}
+              subtitle={visiblePlans.length ? `${visiblePlans.length} ${visiblePlans.length === 1 ? "plan" : "plans"}` : undefined}
               actions={[
                 { icon: IconTemplate, label: "Browse templates", onClick: () => { haptic("light"); setTemplatesOpen(true); } },
                 { icon: IconTargetArrow, label: "Goals", onClick: () => { haptic("light"); setGoalsSheetOpen(true); } },
                 { icon: IconPlus, label: "New plan", tour: "new-item-button", onClick: () => { haptic("light"); setAddingPlan(true); } },
               ]}
             />
-            {schedule.plans.length === 0 ? (
+            {visiblePlans.length === 0 ? (
               <EmptyState
                 icon={IconClipboardData}
                 title="No plans yet"
@@ -1790,7 +1791,7 @@ export default function IOSScheduleApp() {
                 secondaryAction={{ label: "Browse templates", onClick: () => setTemplatesOpen(true), icon: IconTemplate }}
               />
             ) : (
-              schedule.plans.map((plan) => {
+              visiblePlans.map((plan) => {
                 const taskCount = DAYS.reduce((sum, day) => sum + schedule.activities[day].filter((task) => isPlanTask(task, plan.id)).length, 0);
                 const range = plan.startDate || plan.endDate
                   ? `${plan.startDate ? formatDate(plan.startDate) : "Anytime"}${plan.endDate ? ` - ${formatDate(plan.endDate)}` : ""}`

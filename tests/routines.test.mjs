@@ -64,7 +64,9 @@ test("the demo's routines read the same through the new view as from the old sto
   const s = buildDemoSchedule(NOW);
   assert.ok(s.rituals.length > 0);
   const view = R.routineView(s);
-  assert.equal(view.rituals.length, s.rituals.length);
+  // The demo's plans without an end bring routines of their own.
+  const fromPlans = view.rituals.filter((r) => r.id.startsWith("demo-task-"));
+  assert.equal(view.rituals.length - fromPlans.length, s.rituals.length);
   for (const old of s.rituals) {
     const now = view.rituals.find((r) => r.id === old.id);
     assert.ok(now, old.id);

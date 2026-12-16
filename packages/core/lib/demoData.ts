@@ -38,6 +38,7 @@ import type { ScheduleEntry } from "./scheduleEntry";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
 import { migrateRitualsToRoutines } from "./routineMigration";
+import { migrateTargetsToGoals } from "./goalTargetMigration";
 import { MODEL_VERSION } from "./modelVersion";
 
 // ── Shape of the story ────────────────────────────────────────────────────────
@@ -164,6 +165,9 @@ function buildPlans(now: Date): Plan[] {
       title: "Marathon Training",
       description: "Sixteen weeks to a sub-4 marathon. Base, build, peak, taper.",
       startDate: isoDaysAgo(now, HISTORY_DAYS),
+      // The race, as the last milestone has it. The one plan with an end, so its
+      // tasks stay on it; the other two keep theirs in a routine.
+      endDate: isoDaysAgo(now, -22),
       category: "fitness",
       emoji: "run",
       color: "orange",
@@ -964,7 +968,9 @@ export function buildDemoSchedule(now: Date = new Date()): Schedule {
     { startTime: "06:00 AM", endTime: "10:00 PM" },
   );
 
-  return {
+  // The same for targets and plans without an end: goals, dates and routines as
+  // a real user gets them (lib/goalTargetMigration.ts).
+  return migrateTargetsToGoals({
     modelVersion: MODEL_VERSION,
     goals: [],
     goalConnections: [],
@@ -988,5 +994,5 @@ export function buildDemoSchedule(now: Date = new Date()): Schedule {
       // before `resetStaleCompletions` and back-fills up to 31 days of missed
       // marks on top of the history authored above.
     },
-  };
+  });
 }

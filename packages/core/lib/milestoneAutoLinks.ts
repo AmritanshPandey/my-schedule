@@ -90,6 +90,16 @@ export function autoTaskIds(milestone: Milestone, activities: Activities): strin
   return ids;
 }
 
+/** The milestone each task counts toward on `dateISO`, by task id; the later one when two overlap. */
+export function milestonesByTask(milestones: readonly Milestone[], activities: Activities, dateISO: string): Map<string, Milestone> {
+  const map = new Map<string, Milestone>();
+  for (const m of [...milestones].sort((a, b) => a.sortOrder - b.sortOrder)) {
+    if (m.startDate > dateISO || m.plannedEndDate < dateISO) continue;
+    for (const id of autoTaskIds(m, activities)) map.set(id, m);
+  }
+  return map;
+}
+
 /** The plan's only tracker, or none when it has zero or several. */
 export function autoTrackerIds(milestone: Milestone, trackers: readonly ProgressTracker[]): string[] {
   const own = trackers.filter((t) => t.planId === milestone.planId);

@@ -10,6 +10,7 @@
  */
 import type { Goal, GoalStatus, Plan, Schedule } from "./scheduleTypes";
 import { pushEvent } from "./scheduleEvents";
+import { listedPlans } from "./goalTarget";
 import { uid } from "./id";
 
 export interface CreateGoalInput {
@@ -124,8 +125,8 @@ export function deleteGoal(schedule: Schedule, goalId: string): Schedule {
   };
 }
 
-/** Derives a Goal's Plans — the authoritative relationship is Plan.goalId,
+/** Derives a Goal's listed Plans — the authoritative relationship is Plan.goalId,
  * never a reverse list stored on Goal. */
 export function plansForGoal(schedule: Schedule, goalId: string): Plan[] {
-  return schedule.plans.filter((p) => p.goalId === goalId);
+  return listedPlans(schedule.plans).filter((p) => p.goalId === goalId);
 }

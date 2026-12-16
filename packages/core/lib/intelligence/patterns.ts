@@ -31,6 +31,7 @@
 import type { DayKey, Schedule } from "../scheduleTypes";
 import { DAYS, DAY_FULL_LABELS } from "../scheduleConstants";
 import { localISODate, addDaysToISO } from "../dateUtils";
+import { listedPlans } from "../goalTarget";
 import { formatDisplayTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes, toScheduleDayMinutes } from "../timeUtils";
 import { findAvailableSlots } from "../availableSlots";
 import {
@@ -337,7 +338,7 @@ function detectStalledPlans(schedule: Schedule, allStats: TaskExecutionStats[], 
     allStats.some((s) => s.plan?.id !== planId && inWindow(s).some((o) => o.done));
 
   const out: Insight[] = [];
-  for (const plan of schedule.plans) {
+  for (const plan of listedPlans(schedule.plans)) {
     if ((plan.status ?? "active") !== "active") continue;
     const outcomes = allStats.filter((s) => s.plan?.id === plan.id).flatMap(inWindow);
     if (outcomes.length < STALL_MIN_RESOLVED || outcomes.some((o) => o.done)) continue;

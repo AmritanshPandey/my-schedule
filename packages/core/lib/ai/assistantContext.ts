@@ -20,6 +20,7 @@ import { findAvailableSlots } from "../availableSlots";
 import { computeTaskStats } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
 import { isPlanTask } from "../planTasks";
+import { listedPlans } from "../goalTarget";
 import { formatMinutes } from "../categoryAnalysis";
 import type { PartOfDay } from "./assistantBuild";
 
@@ -77,7 +78,7 @@ export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = n
     if (g.status !== "active") continue;
     lines.push(`Goal: ${g.title}${g.targetDate ? `, by ${g.targetDate}` : ""}`);
   }
-  for (const p of schedule.plans) {
+  for (const p of listedPlans(schedule.plans)) {
     if (p.endDate && p.endDate < today) continue;
     const weeksLeft = p.endDate ? Math.max(0, Math.ceil((Date.parse(`${p.endDate}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / (7 * 86_400_000))) : null;
     const n = sessionsPerWeekOf(schedule, p.id);

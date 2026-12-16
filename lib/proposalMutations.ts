@@ -20,6 +20,7 @@ import { validateProposal } from "./ai/validation/proposalSchema";
 import type { Schedule, Task } from "./useScheduleDB";
 import type { DayKey } from "./scheduleConstants";
 import { createTask } from "./taskMutations";
+import { listedPlans } from "./goalTarget";
 import { ensureCategoryIn } from "./taskCategories";
 import { pushEvent } from "./scheduleEvents";
 import { uid } from "./id";
@@ -98,7 +99,7 @@ export function executeCreateTaskProposal(schedule: Schedule, proposal: AIPropos
   }
 
   const { data } = proposal;
-  if (data.planId && !schedule.plans.some((p) => p.id === data.planId)) {
+  if (data.planId && !listedPlans(schedule.plans).some((p) => p.id === data.planId)) {
     return { ok: false, schedule, error: "The plan this task was going to attach to no longer exists." };
   }
 

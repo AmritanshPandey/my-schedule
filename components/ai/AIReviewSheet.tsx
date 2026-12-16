@@ -12,6 +12,7 @@ import type { Plan, Schedule } from "@/lib/useScheduleDB";
 import { describeAction, canConfirm, actionNoun, type ReviewField } from "@/lib/ai/checklist";
 import { describeBreaches, type CreationCounts } from "@/lib/ai/limits";
 import type { TaskCandidate } from "@/lib/ai/targets";
+import { listedPlans } from "@/lib/goalTarget";
 import { DAYS, DAY_LABELS, type DayKey } from "@/lib/scheduleConstants";
 import DateInput from "@/components/ui/DateInput";
 import Button from "@/components/ui/Button";
@@ -129,7 +130,7 @@ export default function AIReviewSheet({
   // Candidates to choose between when the target didn't resolve on its own.
   const candidates: Array<{ key: string; label: string }> =
     review.target.kind === "plan" && review.target.match.status !== "resolved"
-      ? planCandidates(review.target.match, schedule.plans)
+      ? planCandidates(review.target.match, listedPlans(schedule.plans))
       : review.target.kind === "task" && review.target.match.status !== "resolved"
       ? taskCandidateOptions(review.target.match)
       : [];

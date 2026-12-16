@@ -1,6 +1,7 @@
-import type { DayKey, Goal, Plan, ProgressTracker, RitualColor, RitualTrackingType, TaskTypeValue } from "./useScheduleDB";
+import type { DayKey, Goal, Milestone, Plan, ProgressTracker, RitualColor, RitualTrackingType, Schedule, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
 import { trackerDirection, trackerTarget } from "./goalTarget";
+import { withAutoLinks } from "./milestoneAutoLinks";
 import { getAIInstructions } from "./ai/instructions";
 import { CATEGORY_LABELS } from "./taskCategories";
 import {
@@ -166,14 +167,9 @@ export function buildCoachContext(
     /** A tracker's target is read from the goal it belongs to (lib/goalTarget.ts). */
     goals: readonly Goal[];
     tasks?: Array<{ task: { title: string; startTime: string; endTime: string }; activeDays: string[] }>;
-    milestones?: Array<{
-      title: string;
-      status: string;
-      plannedEndDate?: string;
-      targetDate?: string;
-      linkedActivities?: string[];
-      linkedTrackers?: string[];
-    }>;
+    milestones?: Milestone[];
+    /** What a milestone counts is worked out from these, not from its stored links (lib/milestoneAutoLinks.ts). */
+    activities: Schedule["activities"];
     trackers?: ProgressTracker[];
   },
 ): string {
@@ -193,7 +189,8 @@ export function buildCoachContext(
   }
 
   if (opts.milestones && opts.milestones.length > 0) {
-    const lines = opts.milestones.map((m) => {
+    const lines = opts.milestones.map((stored) => {
+      const m = withAutoLinks(stored, opts.activities, opts.trackers);
       const date = m.plannedEndDate || m.targetDate || "";
       const taskCount = m.linkedActivities?.length ?? 0;
       const trackerCount = m.linkedTrackers?.length ?? 0;

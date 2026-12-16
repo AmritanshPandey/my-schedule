@@ -21,7 +21,9 @@
  */
 
 import type { Goal, Milestone, Plan, Schedule } from "./scheduleTypes";
+import { plansForGoal } from "./goalMutations";
 import { isPlanRunning } from "./planLifecycle";
+import { routinesForGoal } from "./planTasks";
 import { calculateMilestoneState, type MilestoneHealth } from "./milestoneHealth";
 import { resolveMilestoneStatus } from "./roadmapDates";
 import { localISODate, formatDateShort } from "./dateUtils";
@@ -48,7 +50,7 @@ export interface GoalNextMilestone {
 export interface GoalProgressState {
   goalId: string;
   health: GoalHealth;
-  /** Plans pointing at this goal via `Plan.goalId`, paused ones included. */
+  /** Listed plans pointing at this goal via `Plan.goalId`, paused ones included. */
   planCount: number;
   /**
    * How many of those are paused. Paused plans contribute no milestones to
@@ -57,6 +59,12 @@ export interface GoalProgressState {
    * `planCount` factually honest.
    */
   pausedPlanCount: number;
+  /**
+   * Routines working toward this goal with no listed plan behind them
+   * (`routinesForGoal`). They have no milestones to measure, but a goal that
+   * has one isn't waiting to be set up.
+   */
+  routineCount: number;
   /** Milestones across all those plans. */
   milestoneTotal: number;
   milestonesCompleted: number;
@@ -125,6 +133,16 @@ function buildStatusMessage(
   if (goal.status === "paused") return "Paused — nothing is being tracked while this is on hold.";
 
   if (health === "no_plans") {
+    const { routineCount } = state;
+    if (routineCount > 0 && state.pausedPlanCount === planCount) {
+      const next =
+        planCount === 0
+          ? "Link a plan with milestones to measure progress."
+          : planCount === 1
+            ? "Its only plan is paused."
+            : `All ${planCount} linked plans are paused.`;
+      return `${routineCount} ongoing routine${routineCount === 1 ? "" : "s"} working toward this goal. ${next}`;
+    }
     if (planCount === 0) return "No plans linked yet — link a plan to start tracking this goal.";
     // Every linked plan is on hold. Saying "no milestones yet" here would be a
     // lie about the cause and would push the user to add milestones they
@@ -174,6 +192,19 @@ function buildStatusMessage(
     : `${pace} — ${done}.${targetClause}`;
 }
 
+/** What is linked to the goal, for a goal row: "2 plans", "1 routine", "1 plan · 1 routine". */
+export function goalWorkLabel({ planCount, routineCount }: Pick<GoalProgressState, "planCount" | "routineCount">): string {
+  const plans = `${planCount} ${planCount === 1 ? "plan" : "plans"}`;
+  if (routineCount === 0) return plans;
+  const routines = `${routineCount} ${routineCount === 1 ? "routine" : "routines"}`;
+  return planCount === 0 ? routines : `${plans} · ${routines}`;
+}
+
+/** Whether the goal's health says anything: "Not set up" would be wrong for one with a routine at work. */
+export function showsGoalHealth({ health, routineCount }: Pick<GoalProgressState, "health" | "routineCount">): boolean {
+  return health !== "no_plans" || routineCount === 0;
+}
+
 // ── Top-level selector ───────────────────────────────────────────────────────
 
 /**
@@ -189,7 +220,7 @@ export function calculateGoalProgress(
   now: Date = new Date(),
 ): GoalProgressState {
   const todayISO = localISODate(now);
-  const plans = schedule.plans.filter((p) => p.goalId === goal.id);
+  const plans = plansForGoal(schedule, goal.id);
   // Only running plans feed the rollup; see `pausedPlanCount`.
   const runningPlans = plans.filter(isPlanRunning);
   const plansById = new Map(runningPlans.map((p) => [p.id, p]));
@@ -200,6 +231,7 @@ export function calculateGoalProgress(
     goalId: goal.id,
     planCount: plans.length,
     pausedPlanCount: plans.length - runningPlans.length,
+    routineCount: routinesForGoal(schedule, goal.id, todayISO).length,
     milestoneTotal: milestones.length,
     daysToTarget: goal.targetDate ? daysBetweenISO(todayISO, goal.targetDate) : null,
   };

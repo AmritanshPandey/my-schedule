@@ -9,9 +9,11 @@
  * `task.planId` itself still answers "whose label and steps does this show":
  * a task in a routine carries its own steps, and is labelled by its routine.
  */
+import { isListedPlan, listedPlans } from "./goalTarget";
 import { planIdOfRoutine, routineIdForPlan } from "./goalTargetMigration";
 import { isPlanRunning } from "./planLifecycle";
-import type { Plan, Routine, Task } from "./scheduleTypes";
+import { DAYS } from "./scheduleConstants";
+import type { Plan, Routine, Schedule, Task } from "./scheduleTypes";
 
 type Membership = Pick<Task, "planId" | "routineId">;
 
@@ -33,12 +35,51 @@ export function isTaskRunning(task: Membership, plansById: ReadonlyMap<string, P
   return isPlanRunning(planOfTask(task, plansById));
 }
 
-/** The goal a task works toward: its plan's, else its routine's. */
+/** The goal a task works toward: its plan's, or its routine's when no listed plan is behind it. */
 export function goalIdOfTask(
   task: Membership,
   plansById: ReadonlyMap<string, Plan>,
   routinesById: ReadonlyMap<string, Routine>,
 ): string | undefined {
   const plan = planOfTask(task, plansById);
-  return plan ? plan.goalId : routinesById.get(task.routineId ?? "")?.goalId;
+  if (plan && isListedPlan(plan)) return plan.goalId;
+  return routinesById.get(task.routineId ?? "")?.goalId ?? plan?.goalId;
+}
+
+/**
+ * The routines working toward a goal with no listed plan behind them: one a
+ * plan was converted to, or one linked to the goal directly. A kept plan's
+ * routine is left out, since the plan itself is listed. So is one with nothing
+ * left to do.
+ */
+export function routinesForGoal(schedule: Schedule, goalId: string, todayISO: string): Routine[] {
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+  const routinesById = new Map((schedule.routines ?? []).filter((r) => !r.archived).map((r) => [r.id, r]));
+  const found = new Set<string>();
+  for (const day of DAYS) {
+    for (const task of schedule.activities[day] ?? []) {
+      if (!task.routineId || task.planId || !routinesById.has(task.routineId)) continue;
+      if (task.activeUntil && task.activeUntil < todayISO) continue;
+      const plan = planOfTask(task, plansById);
+      if (plan && isListedPlan(plan)) continue;
+      if (goalIdOfTask(task, plansById, routinesById) === goalId) found.add(task.routineId);
+    }
+  }
+  return [...routinesById.values()].filter((r) => found.has(r.id));
+}
+
+/**
+ * The plan a task made from a note joins: the one asked for, else the plan of
+ * the first task linked to the note, else the first plan. Only listed plans: a
+ * converted one takes no new tasks. Null when there is none.
+ */
+export function planForNoteTask(schedule: Schedule, linkedTaskIds: readonly string[], planId?: string): Plan | null {
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+  const tasks = DAYS.flatMap((day) => schedule.activities[day] ?? []);
+  const linked = linkedTaskIds
+    .map((id) => tasks.find((t) => t.id === id))
+    .map((t) => (t ? planOfTask(t, plansById)?.id : undefined))
+    .find(Boolean);
+  const listed = listedPlans(schedule.plans);
+  return listed.find((p) => p.id === (planId ?? linked)) ?? listed[0] ?? null;
 }

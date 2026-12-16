@@ -20,6 +20,7 @@ import { addDaysToISO, localISODate } from "./dateUtils";
 import { formatDisplayTime, parseTimeToMinutes } from "./timeUtils";
 import { headline, sessionState, sessionsForDate, type SessionState } from "./sessions";
 import { isPlanRunning } from "./planLifecycle";
+import { listedPlans } from "./goalTarget";
 import { getPlanCardStats } from "./planInsights";
 import { getSlots } from "./taskMutations";
 import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
@@ -424,7 +425,7 @@ export function selectGoalPace(
   const todayKey = DAYS[(now.getDay() + 6) % 7];
   const allMilestones = schedule.milestones ?? [];
 
-  const rows = schedule.plans
+  const rows = listedPlans(schedule.plans)
     .filter((plan) => isPlanRunning(plan))
     .map((plan): GoalPaceRow => {
       const milestones = allMilestones
