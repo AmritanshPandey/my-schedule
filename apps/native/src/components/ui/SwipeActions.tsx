@@ -100,7 +100,11 @@ export default function SwipeActions({
         x.setValue(0);
         setSwiping(false);
       } else {
-        Animated.spring(x, { toValue: 0, useNativeDriver: true, stiffness: 400, damping: 30, mass: 1 }).start(() => setSwiping(false));
+        Animated.spring(x, { toValue: 0, useNativeDriver: true, stiffness: 400, damping: 30, mass: 1 }).start(({ finished }) => {
+          // Cut short means the card was caught again and is still off its
+          // mark; that drag's own settle drops the clip.
+          if (finished) setSwiping(false);
+        });
       }
     };
     return PanResponder.create({
@@ -111,7 +115,11 @@ export default function SwipeActions({
         return g.dx > 0 ? !!live.current.right : !!live.current.left;
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => setSwiping(true),
+      onPanResponderGrant: () => {
+        // End a spring still running, so it can't finish under the finger.
+        x.stopAnimation();
+        setSwiping(true);
+      },
       onPanResponderMove: (_e, g) => {
         const next = clamp(g.dx);
         x.setValue(next);

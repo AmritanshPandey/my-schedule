@@ -581,6 +581,18 @@ test("plan dates an AI or a pasted schedule gives are kept only when they are re
   const plan = parseAIAction(JSON.stringify({ type: "create_plan", payload: { title: "Run", startDate: "2026-09-01", endDate: "ongoing" } }));
   assert.equal(plan.payload.startDate, "2026-09-01");
   assert.equal(plan.payload.endDate, undefined);
+  const oneDay = parseAIAction(JSON.stringify({ type: "create_plan", payload: { title: "Race", startDate: "2026-09-01", endDate: "2026-09-01" } }));
+  assert.equal(oneDay.payload.endDate, "2026-09-01", "a plan may start and end on one day, as the forms allow");
   const typed = parseSchedule("# Run\nStart: 2026-09-01\nEnd: whenever\nMonday\n- Jog 7:00 AM", []);
   assert.deepEqual([typed.plans[0].startDate, typed.plans[0].endDate], ["2026-09-01", undefined]);
+});
+
+test("a tracker figure an AI writes as text is read as a typed one is", () => {
+  const figure = (goalValue) =>
+    parseAIAction(JSON.stringify({ type: "add_tracker", payload: { title: "Weight", goalValue } })).payload.goalValue;
+  assert.equal(figure("72,5"), 72.5);
+  assert.equal(figure("72.5"), 72.5);
+  assert.equal(figure(72.5), 72.5);
+  assert.equal(figure("10,000"), undefined, "ten or ten thousand: left for the person to fill in");
+  assert.equal(figure("lots"), undefined);
 });

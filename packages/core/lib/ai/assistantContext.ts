@@ -2,10 +2,10 @@
  * What the Assistant's on-device model can learn about the person, and how a
  * long conversation is squeezed back into the model's small context window.
  *
- * `buildAssistantSnapshot` turns the schedule into a few plain lines the
- * model's tools hand out on request (PlanRAssistant.swift: freeTime,
- * currentPlans, trackRecord), so the 4K-token context holds only what the
- * model asks for. `bestPartOfDay` lets the app pre-pick the time of day the
+ * `buildAssistantSnapshot` turns the schedule into a few plain lines, and
+ * `scheduleBrief` writes them into the model's instructions. They used to be
+ * tools the model called; it kept calling them (20+ times for one message)
+ * and often never answered, so it now has the facts from the start. `bestPartOfDay` lets the app pre-pick the time of day the
  * person actually follows through in. `summarizeConvo` writes the confirmed
  * state of a conversation as a short brief, for reopening a session after
  * the context fills up or the app restarts.
@@ -14,12 +14,12 @@
  */
 
 import { DAYS, type DayKey } from "../scheduleConstants";
-import type { Schedule } from "../scheduleTypes";
+import type { Schedule, Task } from "../scheduleTypes";
 import { addDaysToISO, localISODate } from "../dateUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { computeTaskStats } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
-import { isPlanTask } from "../planTasks";
+import { isPlanTask, standaloneRoutines } from "../planTasks";
 import { listedPlans } from "../goalTarget";
 import { formatMinutes } from "../categoryAnalysis";
 import type { PartOfDay } from "./assistantBuild";
@@ -27,7 +27,7 @@ import type { PartOfDay } from "./assistantBuild";
 export interface AssistantSnapshot {
   /** Per part of day, one line: "Mon 2h, Tue 45m, Wed none, …". */
   freeTime: Record<PartOfDay, string>;
-  /** Active goals and plans, one per line. */
+  /** Active goals, plans and routines, one per line. */
   plans: string;
   /** Per category title, one line on how reliably it gets done. */
   records: Record<string, string>;
@@ -56,10 +56,10 @@ export function freeMinutesIn(schedule: SnapshotSchedule, day: DayKey, part: Par
   return gaps.reduce((sum, g) => sum + Math.max(0, Math.min(g.endMinutes, we) - Math.max(g.startMinutes, ws)), 0);
 }
 
-function sessionsPerWeekOf(schedule: SnapshotSchedule, planId: string): number {
+function sessionsPerWeekOf(schedule: SnapshotSchedule, mine: (task: Task) => boolean): string {
   let n = 0;
-  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter((t) => isPlanTask(t, planId)).length;
-  return n;
+  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter(mine).length;
+  return `${n} session${n === 1 ? "" : "s"} a week`;
 }
 
 export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = new Date()): AssistantSnapshot {
@@ -81,8 +81,11 @@ export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = n
   for (const p of listedPlans(schedule.plans)) {
     if (p.endDate && p.endDate < today) continue;
     const weeksLeft = p.endDate ? Math.max(0, Math.ceil((Date.parse(`${p.endDate}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / (7 * 86_400_000))) : null;
-    const n = sessionsPerWeekOf(schedule, p.id);
-    lines.push(`Plan: ${p.title}${weeksLeft !== null ? `, ${weeksLeft} weeks left` : ""}, ${n} session${n === 1 ? "" : "s"} a week`);
+    lines.push(`Plan: ${p.title}${weeksLeft !== null ? `, ${weeksLeft} weeks left` : ""}, ${sessionsPerWeekOf(schedule, (t) => isPlanTask(t, p.id))}`);
+  }
+  // What they already do without a plan, an old ongoing plan included, so it isn't suggested again.
+  for (const r of standaloneRoutines(schedule, today)) {
+    lines.push(`Routine: ${r.title}, ${sessionsPerWeekOf(schedule, (t) => t.routineId === r.id && !(t.activeUntil && t.activeUntil < today))}`);
   }
 
   // How reliably each category gets done, over the last four weeks.
@@ -157,4 +160,22 @@ export function summarizeConvo(m: ConvoMemory): string {
   if (m.milestones?.length) out.push(`- Milestones: ${m.milestones.map((x) => `${x.title} (wk ${x.week})`).join("; ")}`);
   out.push(`- Now working on: ${m.stage}.`);
   return out.join("\n");
+}
+
+/** Plans and goals past this many would crowd the model's 4K-token context. */
+const BRIEF_PLAN_LINES = 10;
+
+/** The snapshot as plain lines for the model's instructions. */
+export function scheduleBrief(s: AssistantSnapshot): string {
+  const records = Object.entries(s.records);
+  return [
+    "Their schedule right now:",
+    `Free in the morning: ${s.freeTime.morning}`,
+    `Free in the middle of the day: ${s.freeTime.midday}`,
+    `Free in the evening: ${s.freeTime.evening}`,
+    "Goals, plans and routines they already have:",
+    s.plans.split("\n").slice(0, BRIEF_PLAN_LINES).join("\n"),
+    "How reliably they do planned sessions:",
+    records.length ? records.slice(0, 8).map(([title, line]) => `${title}: ${line}`).join("\n") : "No history yet.",
+  ].join("\n");
 }

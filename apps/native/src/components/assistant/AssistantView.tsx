@@ -5,6 +5,7 @@ import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-nat
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { listedPlans } from '@planr/core/lib/goalTarget';
+import { standaloneRoutines } from '@planr/core/lib/planTasks';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { applySuggestion, dismissInsight } from '@planr/core/lib/intelligence/suggestions';
@@ -13,13 +14,14 @@ import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, t
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
-import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
+import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
-import { bestPartOfDay, buildAssistantSnapshot, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
+import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
 import { partialReply, partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
-import { STAGE_HINT, clarifier, cleanInput, exampleGoals, triage } from '@planr/core/lib/ai/assistantTriage';
+import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, isTooThin, triage, type CantDo } from '@planr/core/lib/ai/assistantTriage';
 import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
@@ -45,8 +47,8 @@ import { AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCa
  *    words, or edited by hand;
  *  - say what's on today, move missed sessions into free time, change an
  *    existing plan, or say how things are going.
- * One model session remembers the whole conversation and can look up free
- * time, current plans and track record with tools. Every draft is checked in
+ * One model session remembers the whole conversation and starts out knowing
+ * the person's free time, plans and track record. Every draft is checked in
  * @planr/core/lib/ai; the app places days and times; nothing changes until
  * the person confirms, and every change can be undone from the toast.
  */
@@ -77,6 +79,8 @@ interface Msg {
   examples?: string[];
   /** A failed turn that can be tried again. */
   retry?: boolean;
+  /** Where to do what the Assistant can't. */
+  action?: NoticeAction;
   /** Something the Assistant noticed on its own, with what it offers to do. */
   notice?: { id: string; insightId?: string; action?: NoticeAction };
 }
@@ -290,7 +294,7 @@ export default function AssistantView({
 
   const convo = useConversation({
     instructions: ASSISTANT_INSTRUCTIONS,
-    context: () => JSON.stringify(buildAssistantSnapshot(scheduleRef.current)),
+    schedule: () => scheduleBrief(buildAssistantSnapshot(scheduleRef.current)),
     summary: () => {
       const s = cRef.current;
       return summarizeConvo({
@@ -340,6 +344,7 @@ export default function AssistantView({
 
   // A plan converted to a routine is neither offered nor named to the model.
   const plans = listedPlans(schedule.plans);
+  const routines = useMemo(() => standaloneRoutines(schedule, todayISO), [schedule, todayISO]);
   const examples = useMemo(
     () => exampleGoals(schedule.categories.map((x) => x.title), plans.map((p) => p.title)),
     [schedule.categories, plans],
@@ -368,6 +373,24 @@ export default function AssistantView({
     const q = d.stage === 'intake' ? d.intake?.[d.intakeIndex ?? 0] : undefined;
     say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : pick('backToDraft'), card: CARD_OF[d.stage] });
   }
+
+  /** Someone in distress: point them to people who can help. Never goes to the model; a draft is kept for later. */
+  function crisis() {
+    park();
+    say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: CRISIS_REPLY });
+  }
+
+  /** Something the Assistant can't do: say so, with a button to where it can be done. */
+  function cant({ what, planId, routineId }: { what: CantDo; planId?: string; routineId?: string }) {
+    const plan = planId ? plans.find((p) => p.id === planId) : undefined;
+    const routine = routineId ? routines.find((r) => r.id === routineId) : undefined;
+    const action: NoticeAction | undefined =
+      what === 'stopPlan' && plan ? { kind: 'checkIn', label: 'Open plan', planId: plan.id } : what === 'routine' ? { kind: 'routine', label: 'Open Routine' } : what === 'otherDay' || what === 'addTask' || what === 'done' ? { kind: 'today', label: 'Open Today' } : undefined;
+    say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: cantDo(what, plan?.title ?? routine?.title), action, examples: what === 'question' ? examples : undefined });
+  }
+
+  /** A goal that isn't safe as asked: say why and offer safer ones to tap. */
+  const warn = (patch: Partial<Convo>, concern: Concern) => say(patch, { from: 'planr', text: concern.text, examples: concern.safer });
 
   /** One turn with the model, with the thinking line showing. */
   async function ask<T>(topic: ThinkingTopic, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number) {
@@ -451,6 +474,8 @@ export default function AssistantView({
         return a.planId ? onOpenPlan(a.planId) : onNavigate(8);
       case 'today':
         return onNavigate(0);
+      case 'routine':
+        return onNavigate(2);
     }
   }
 
@@ -483,7 +508,12 @@ export default function AssistantView({
 
   async function route(text: string) {
     // Plain rules first: most messages never need the model to say what they are.
-    const t = triage(text, { plans });
+    const t = triage(text, { plans, routines });
+    if (t.kind === 'crisis') return crisis();
+    if (t.kind === 'cant') return cant(t);
+    // Never safe, whatever the deadline: no need to ask the model what it is.
+    const concern = goalConcern(text, null);
+    if (concern) return warn({ stage: 'start' }, concern);
     if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
     if (t.kind === 'intent') {
       say({ unclearCount: 0 });
@@ -497,10 +527,12 @@ export default function AssistantView({
     if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = plans.map((p) => p.id);
     const list = plans.map((p) => `${p.id} = ${p.title}`).join('; ');
-    const r = await ask<unknown>('route', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
+    setBusy('route');
+    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds));
+    setBusy(null);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
     const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
-    if (intent.kind === 'unclear') {
+    if (intent.kind === 'unclear' || (intent.kind === 'newPlan' && isTooThin(text))) {
       unclearTexts.current.add(key);
       return clarify('unknown');
     }
@@ -534,6 +566,10 @@ export default function AssistantView({
   // ── New plan ──
 
   async function askIntake(request: string) {
+    const by = deadlineISO(request, todayISO);
+    if (by && by <= todayISO) return say({ stage: 'start' }, { from: 'planr', text: "That date has already passed. When do you want to get there? Say the goal again with a new date." });
+    const concern = goalConcern(request, deadlineWeeks(request, todayISO));
+    if (concern) return warn({ stage: 'start' }, concern);
     const r = await ask<unknown>('intake', intakePrompt(request), INTAKE_SCHEMA, 0.3);
     if (!r.ok && r.why !== 'unusable') return fail({ stage: 'start' }, r.why);
     const questions = r.ok ? checkIntake(r.value) : [];
@@ -549,7 +585,11 @@ export default function AssistantView({
     const q = s.intake?.[s.intakeIndex ?? 0];
     if (!q) return;
     if (answer !== null) {
-      const t = triage(answer, { plans });
+      const t = triage(answer, { plans, routines });
+      if (t.kind === 'crisis') {
+        say({}, { from: 'you', text: answer });
+        return crisis();
+      }
       if (t.kind === 'intent') {
         say({}, { from: 'you', text: answer });
         park();
@@ -576,8 +616,22 @@ export default function AssistantView({
     if (!r.ok) return fail({ stage: s.goal ? 'goal' : 'start' }, r.why);
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
     if (!goal) return fail({ stage: s.goal ? 'goal' : 'start' }, 'unusable');
+    // Their own deadline beats the model's arithmetic; a change about something else keeps the length shown.
+    const weeks = change && s.goal ? revisedWeeks(change, s.goal.weeks, todayISO) : deadlineWeeks(request, todayISO);
+    const drafted = goal.weeks;
+    if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
+    const concern = goalConcern(request, goal.weeks);
+    if (concern) {
+      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.'), card: 'goal' });
+      // They gave no date and the model picked one that's too short: use the shortest safe one.
+      if (!concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
+      goal.weeks = concern.minWeeks;
+    }
     const measure = checkMeasure(r.value.measure) ?? undefined;
-    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: voice(r.value, change ? pick('goalChanged') : pick('goalIntro')), card: 'goal', sample: r.sample });
+    // Its reply talks about the length it drafted, so it can't introduce a corrected one.
+    const plain = change ? pick('goalChanged') : pick('goalIntro');
+    const told = goal.weeks === drafted ? voice(r.value, plain) : plain;
+    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: told, card: 'goal', sample: r.sample });
   }
 
   async function draftMilestones(change?: string) {
@@ -728,7 +782,9 @@ export default function AssistantView({
     const s = cRef.current;
     if (s.stage !== 'start') {
       // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
-      const t = triage(text, { plans });
+      const t = triage(text, { plans, routines });
+      if (t.kind === 'crisis') return crisis();
+      if (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'question' || t.what === 'done')) return say({}, { from: 'planr', text: cantDo(t.what).replace(/ Tell me something.*$/, ''), card: CARD_OF[s.stage] });
       if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
       const adjusting = s.stage === 'adjustAsk' || s.stage === 'adjustReview';
       if (t.kind === 'intent' && !(adjusting && t.intent === 'adjustPlan' && (!t.planId || t.planId === s.adjustPlanId))) {
@@ -864,12 +920,15 @@ export default function AssistantView({
     // Goals to tap: after an unclear message, and on the empty start screen.
     const shown = last?.examples ?? (s.messages.length === 1 && !last?.notice ? examples : undefined);
     const noticed = last?.notice;
+    // Nothing to sell after a message like that: leave the helplines on their own.
+    if (last?.text === CRISIS_REPLY) return null;
     switch (s.stage) {
       case 'start':
         return (
           <>
             {s.parked ? <Chip primary label="Back to your plan draft" onPress={() => reply('Back to my plan draft', unpark)} /> : null}
             {noticed?.action ? <Chip primary label={noticed.action.label} onPress={() => reply(noticed.action!.label, () => actOnNotice(noticed))} /> : null}
+            {last?.action ? <Chip primary label={last.action.label} onPress={() => (last.action!.kind === 'checkIn' ? onOpenPlan(last.action!.planId) : onNavigate(last.action!.kind === 'routine' ? 2 : 0))} /> : null}
             {noticed ? <Chip label="Not now" onPress={() => reply('Not now', () => notNow(noticed))} /> : null}
             {shown?.map((g) => (
               <Chip
@@ -1088,9 +1147,9 @@ export default function AssistantView({
 
             {busy ? (
               isPlanTopic(busy) ? (
-                <PlanProgressCard title={c.request ?? 'Building your plan'} topic={busy} steps={convo.steps} streamingText={streamingText} onStop={convo.cancel} />
+                <PlanProgressCard title={c.request ?? 'Building your plan'} topic={busy} streamingText={streamingText} onStop={convo.cancel} />
               ) : (
-                <ThinkingLine topic={busy} steps={convo.steps} preview={streamingText ? [] : preview} streamingText={streamingText} />
+                <ThinkingLine topic={busy} preview={streamingText ? [] : preview} streamingText={streamingText} />
               )
             ) : null}
 

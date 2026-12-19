@@ -47,25 +47,30 @@ export function goalIdOfTask(
 }
 
 /**
- * The routines working toward a goal with no listed plan behind them: one a
- * plan was converted to, or one linked to the goal directly. A kept plan's
- * routine is left out, since the plan itself is listed. So is one with nothing
- * left to do.
+ * The routines with no listed plan behind them: one a plan was converted to, or
+ * one made as a routine. A kept plan's routine is left out, since the plan
+ * itself is listed. So is one with nothing left to do.
  */
-export function routinesForGoal(schedule: Schedule, goalId: string, todayISO: string): Routine[] {
+export function standaloneRoutines(schedule: Pick<Schedule, "plans" | "activities"> & Partial<Pick<Schedule, "routines">>, todayISO: string): Routine[] {
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
-  const routinesById = new Map((schedule.routines ?? []).filter((r) => !r.archived).map((r) => [r.id, r]));
-  const found = new Set<string>();
+  const live = new Set<string>();
   for (const day of DAYS) {
     for (const task of schedule.activities[day] ?? []) {
-      if (!task.routineId || task.planId || !routinesById.has(task.routineId)) continue;
+      if (!task.routineId || task.planId) continue;
       if (task.activeUntil && task.activeUntil < todayISO) continue;
       const plan = planOfTask(task, plansById);
-      if (plan && isListedPlan(plan)) continue;
-      if (goalIdOfTask(task, plansById, routinesById) === goalId) found.add(task.routineId);
+      if (!plan || !isListedPlan(plan)) live.add(task.routineId);
     }
   }
-  return [...routinesById.values()].filter((r) => found.has(r.id));
+  return (schedule.routines ?? []).filter((r) => !r.archived && live.has(r.id));
+}
+
+/** The standalone routines working toward a goal. */
+export function routinesForGoal(schedule: Schedule, goalId: string, todayISO: string): Routine[] {
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+  const routines = standaloneRoutines(schedule, todayISO);
+  const routinesById = new Map(routines.map((r) => [r.id, r]));
+  return routines.filter((r) => goalIdOfTask({ planId: "", routineId: r.id }, plansById, routinesById) === goalId);
 }
 
 /**

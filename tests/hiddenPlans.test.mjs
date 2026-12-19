@@ -50,6 +50,8 @@ const { weeklyLoadMinutes } = await import("@/packages/core/lib/goalConnections.
 const { plansForGoal } = await import("@/packages/core/lib/goalMutations.ts");
 const { pausePlan } = await import("@/packages/core/lib/planLifecycle.ts");
 const { resolvePlanTarget } = await import("@/packages/core/lib/ai/targets.ts");
+const { cantDo, triage } = await import("@/packages/core/lib/ai/assistantTriage.ts");
+const { standaloneRoutines } = await import("@/packages/core/lib/planTasks.ts");
 const { buildAssistantSnapshot } = await import("@/packages/core/lib/ai/assistantContext.ts");
 const { pickNotice } = await import("@/packages/core/lib/ai/assistantNotice.ts");
 const { selectGoalPace, selectTodayRoutines } = await import("@/packages/core/lib/overview.ts");
@@ -125,6 +127,22 @@ test("the AI can neither name nor fall back to a hidden plan", () => {
   assert.equal(resolvePlanTarget(s.plans).value.id, "p2", "the only listed plan needs no name");
   assert.doesNotMatch(buildAssistantSnapshot(s, NOON).plans, /Plan: Diet/);
   assert.match(buildAssistantSnapshot(s, NOON).plans, /Plan: Reading/);
+});
+
+test("the assistant knows a hidden plan as the routine it became", () => {
+  const routines = standaloneRoutines(s, TODAY);
+  assert.deepEqual(routines.map((r) => r.title), ["Diet"]);
+  assert.match(buildAssistantSnapshot(s, NOON).plans, /^Routine: Diet, \d+ sessions a week$/m);
+  const sort = (text) => triage(text, { plans: listedPlans(s.plans), routines });
+  for (const text of ["cancel my diet", "quit my diet", "please delete Diet", "make Diet lighter", "move my diet to evenings", "I don't want my diet anymore"]) {
+    assert.deepEqual(sort(text), { kind: "cant", what: "routine", routineId: routines[0].id }, text);
+  }
+  assert.match(cantDo("routine", "Diet"), /Diet is a routine/);
+  // A listed plan is still the one meant, and a goal that shares a word is still a goal.
+  assert.deepEqual(sort("make Reading lighter"), { kind: "intent", intent: "adjustPlan", planId: "p2" });
+  assert.equal(sort("lose 5 kg with a better diet by June").kind, "goal");
+  const reading = { plans: [], routines: [{ id: "r", title: "Reading" }, { id: "w", title: "Weight training" }] };
+  for (const text of ["read more books", "drop 5 kg of weight", "Read 12 books this year"]) assert.equal(triage(text, reading).kind, "goal", text);
 });
 
 test("Overview and the stalled-plan insight leave it out", () => {

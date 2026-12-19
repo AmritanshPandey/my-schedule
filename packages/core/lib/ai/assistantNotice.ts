@@ -29,7 +29,8 @@ export type NoticeAction =
   | { kind: "catchUp"; label: string }
   /** `planId` is "" when the tracker's plan has no page: it is logged in Tracking. */
   | { kind: "checkIn"; label: string; planId: string }
-  | { kind: "today"; label: string };
+  | { kind: "today"; label: string }
+  | { kind: "routine"; label: string };
 
 export interface Notice {
   /** Stable for the same subject on the same day, so it isn't shown twice. */

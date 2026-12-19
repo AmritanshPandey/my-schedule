@@ -1,6 +1,7 @@
 import type { DayKey, Goal, Milestone, Plan, ProgressTracker, RitualColor, RitualTrackingType, Schedule, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
-import { isCalendarDate } from "./planDates";
+import { parseFigure } from "./figure";
+import { planEndDateError } from "./planDates";
 import { trackerDirection, trackerTarget } from "./goalTarget";
 import { withAutoLinks } from "./milestoneAutoLinks";
 import { getAIInstructions } from "./ai/instructions";
@@ -12,6 +13,7 @@ import {
   VALID_TASK_TYPES,
   VALID_GOAL_DIRECTIONS,
 } from "./ai/domainFacts";
+import { addMinutes, readDate, readDay, readDays, readNumber, readTime, readTimeRange, readTitle } from "./ai/readFields";
 import { repairTruncatedJSON } from "./ai/jsonRepair";
 
 // The icon list is duplicated three times across this file and
@@ -265,17 +267,24 @@ export function buildSystemPrompt(
  * (e.g. lib/aiScheduleParser.ts) don't reimplement this same cleanup and
  * risk drifting from whatever gets fixed here later.
  *
- * NOTE the blind `'` → `"` replace is exactly why lib/ai.ts's own JSON
- * generation prompts avoid contractions in copy — a genuine apostrophe
- * ("don't") would otherwise get corrupted into a stray quote. Callers with
- * looser prompts (free-form user text passed through, not just prompt
- * copy) should keep that in mind before trusting this on arbitrary input.
+ * The blind `'` → `"` replace corrupts genuine apostrophes, so it is only the
+ * last resort, for text that doesn't parse any other way.
  */
 export function tryParseJSONLoose<T = Record<string, unknown>>(raw: string): T | null {
-  const cleaned = raw
-    .trim()
-    .replace(/,\s*([}\]])/g, "$1")   // trailing commas
-    .replace(/'/g, '"');              // single → double quotes
+  const trimmed = raw.trim();
+  const noTrailing = trimmed.replace(/,\s*([}\]])/g, "$1");
+  // Valid JSON first, untouched: swapping quotes up front turned every real
+  // apostrophe ("Mum's birthday") into a stray quote and lost the whole reply.
+  for (const candidate of [trimmed, noTrailing, repairTruncatedJSON(noTrailing)]) {
+    if (!candidate) continue;
+    try {
+      const parsed = JSON.parse(candidate) as T;
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {
+      // try the next, looser reading
+    }
+  }
+  const cleaned = noTrailing.replace(/'/g, '"'); // single → double quotes
   try {
     return JSON.parse(cleaned) as T;
   } catch {
@@ -323,11 +332,12 @@ export function extractJSONCandidate(text: string): string | null {
 }
 
 function parseAITaskFields(t: Record<string, unknown>): AITask {
+  const times = readTimeRange(t.startTime, t.endTime);
   return {
-    title: String(t.title),
-    day: VALID_DAYS.includes(t.day as DayKey) ? (t.day as DayKey) : "monday",
-    startTime: typeof t.startTime === "string" ? t.startTime : "09:00",
-    endTime: typeof t.endTime === "string" ? t.endTime : "10:00",
+    title: readTitle(t.title) ?? "Untitled",
+    day: readDay(t.day) ?? "monday",
+    startTime: times.startTime ?? "09:00",
+    endTime: times.endTime ?? (times.startTime ? addMinutes(times.startTime, 60) : "10:00"),
     icon: typeof t.icon === "string" ? t.icon : "star",
     subtasks: Array.isArray(t.subtasks) ? t.subtasks.filter((s): s is string => typeof s === "string") : [],
     taskType: VALID_TASK_TYPES.includes(t.taskType as TaskTypeValue) ? (t.taskType as TaskTypeValue) : "task",
@@ -337,11 +347,11 @@ function parseAITaskFields(t: Record<string, unknown>): AITask {
 function parseAIMilestones(raw: unknown): AIMilestone[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((m): m is Record<string, unknown> => typeof m === "object" && m !== null && typeof (m as Record<string, unknown>).title === "string")
+    .filter((m): m is Record<string, unknown> => typeof m === "object" && m !== null && readTitle((m as Record<string, unknown>).title) !== null)
     .map((m) => ({
-      title: String(m.title),
+      title: readTitle(m.title)!,
       description: typeof m.description === "string" ? m.description : "",
-      targetDate: typeof m.targetDate === "string" ? m.targetDate : undefined,
+      targetDate: readDate(m.targetDate),
     }));
 }
 
@@ -353,21 +363,25 @@ export function parseAIAction(text: string): AIActionResult | null {
   try {
     if (parsed.type === "create_plan") {
       const p = parsed.payload as Record<string, unknown>;
-      if (typeof p?.title !== "string") return null;
+      const title = readTitle(p?.title);
+      if (!title) return null;
+      const startDate = readDate(p.startDate);
+      const endDate = readDate(p.endDate);
       const rawTasks = Array.isArray(p.tasks) ? p.tasks : [];
       const tasks: AITask[] = rawTasks
-        .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null && typeof (t as Record<string,unknown>).title === "string")
+        .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null && readTitle((t as Record<string, unknown>).title) !== null)
         .map(parseAITaskFields);
       const milestones = parseAIMilestones(p.milestones);
       return {
         type: "create_plan",
         payload: {
-          title: String(p.title),
+          title,
           description: String(p.description ?? ""),
           emoji: String(p.emoji ?? "brain"),
           color: VALID_COLORS.includes(p.color as typeof VALID_COLORS[number]) ? String(p.color) : "cyan",
-          startDate: isCalendarDate(p.startDate) ? p.startDate : undefined,
-          endDate: isCalendarDate(p.endDate) ? p.endDate : undefined,
+          startDate,
+          // A plan can't end before it starts: leave the end for the person to set.
+          endDate: planEndDateError(startDate, endDate) ? undefined : endDate,
           tasks: tasks.length > 0 ? tasks : undefined,
           milestones: milestones.length > 0 ? milestones : undefined,
         },
@@ -375,9 +389,11 @@ export function parseAIAction(text: string): AIActionResult | null {
     }
     if (parsed.type === "create_ritual") {
       const p = parsed.payload as Record<string, unknown>;
-      if (typeof p?.title !== "string") return null;
-      const rawDays = Array.isArray(p.repeatDays) ? p.repeatDays : [];
-      const repeatDays = rawDays.filter((d) => VALID_DAYS.includes(d as DayKey)) as DayKey[];
+      const title = readTitle(p?.title);
+      if (!title) return null;
+      const repeatDays = readDays(p.repeatDays);
+      const time = readTime(p.time);
+      const duration = readNumber(p.duration);
 
       // Tracking config is optional and each piece is validated independently:
       // an unrecognised trackingType, or a checklist with no usable steps,
@@ -390,7 +406,7 @@ export function parseAIAction(text: string): AIActionResult | null {
       const steps = Array.isArray(p.steps)
         ? p.steps.filter((s): s is string => typeof s === "string" && s.trim().length > 0).map((s) => s.trim())
         : undefined;
-      const target = typeof p.target === "number" && Number.isFinite(p.target) && p.target > 0 ? p.target : undefined;
+      const target = (readNumber(p.target) ?? 0) > 0 ? readNumber(p.target) : undefined;
       const unit = typeof p.unit === "string" && p.unit.trim() ? p.unit.trim() : undefined;
       if (trackingType === "checklist" && !steps?.length) trackingType = undefined;
 
@@ -400,15 +416,15 @@ export function parseAIAction(text: string): AIActionResult | null {
       // to tell "genuinely unspecified" from "present" to ask instead of
       // silently keeping a fake 8am-every-day default.
       const unspecified: ("time" | "repeatDays")[] = [];
-      if (typeof p.time !== "string") unspecified.push("time");
+      if (!time) unspecified.push("time");
       if (repeatDays.length === 0) unspecified.push("repeatDays");
 
       return {
         type: "create_ritual",
         payload: {
-          title: String(p.title),
-          time: typeof p.time === "string" ? p.time : "08:00",
-          duration: typeof p.duration === "number" ? p.duration : 30,
+          title,
+          time: time ?? "08:00",
+          duration: duration !== undefined && duration > 0 && duration <= 24 * 60 ? Math.round(duration) : 30,
           repeatDays: repeatDays.length > 0 ? repeatDays : VALID_DAYS,
           color: VALID_RITUAL_COLORS.includes(p.color as RitualColor) ? (p.color as RitualColor) : "emerald",
           ...(trackingType ? { trackingType } : {}),
@@ -421,27 +437,31 @@ export function parseAIAction(text: string): AIActionResult | null {
     }
     if (parsed.type === "suggest_milestones") {
       const p = parsed.payload as Record<string, unknown>;
+      const milestones = parseAIMilestones(p?.milestones);
+      if (!milestones.length) return null;
       return {
         type: "suggest_milestones",
         payload: {
-          milestones: parseAIMilestones(p?.milestones),
+          milestones,
           planTitle: typeof p?.planTitle === "string" ? p.planTitle : undefined,
         },
       };
     }
     if (parsed.type === "add_tracker") {
       const p = parsed.payload as Record<string, unknown>;
-      if (typeof p?.title !== "string") return null;
+      const title = readTitle(p?.title);
+      if (!title) return null;
       return {
         type: "add_tracker",
         payload: {
           planTitle: typeof p.planTitle === "string" ? p.planTitle : undefined,
-          title: String(p.title),
+          title,
           unit: typeof p.unit === "string" ? p.unit : undefined,
           goalDirection: VALID_GOAL_DIRECTIONS.includes(p.goalDirection as typeof VALID_GOAL_DIRECTIONS[number])
             ? (p.goalDirection as "increase_good" | "decrease_good")
             : "increase_good",
-          goalValue: typeof p.goalValue === "number" ? p.goalValue : undefined,
+          // It can become a goal's finish line, so text is read as a typed figure is: "72,5" is 72.5.
+          goalValue: typeof p.goalValue === "string" ? parseFigure(p.goalValue) ?? undefined : readNumber(p.goalValue),
         },
       };
     }
@@ -464,19 +484,19 @@ export function parseAIAction(text: string): AIActionResult | null {
 
     if (parsed.type === "add_task") {
       const p = parsed.payload as Record<string, unknown>;
-      if (typeof p?.title !== "string") return null;
+      if (!readTitle(p?.title)) return null;
       const task = parseAITaskFields(p);
-      const rawDays = Array.isArray(p.days) ? p.days : [];
-      const days = rawDays.filter((d) => VALID_DAYS.includes(d as DayKey)) as DayKey[];
+      const days = readDays(p.days);
+      const times = readTimeRange(p.startTime, p.endTime);
       // Which of day/startTime/endTime the model actually supplied, vs. what
       // parseAITaskFields backfilled just above so this always type-checks as
       // a placeable task — see the create_ritual branch above for why this
       // needs to be tracked separately (AIReviewSheet.tsx / checklist.ts ask
       // for these instead of silently keeping a fake 9am-Monday default).
       const unspecified: ("day" | "startTime" | "endTime")[] = [];
-      if (!VALID_DAYS.includes(p.day as DayKey) && days.length === 0) unspecified.push("day");
-      if (typeof p.startTime !== "string") unspecified.push("startTime");
-      if (typeof p.endTime !== "string") unspecified.push("endTime");
+      if (!readDay(p.day) && days.length === 0) unspecified.push("day");
+      if (!times.startTime) unspecified.push("startTime");
+      if (!times.endTime) unspecified.push("endTime");
       return {
         type: "add_task",
         payload: {
