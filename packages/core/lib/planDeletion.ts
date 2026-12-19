@@ -1,11 +1,22 @@
-import { addDaysToISO } from "./dateUtils";
+import { localISODate } from "./dateUtils";
 import { routineIdForPlan } from "./goalTargetMigration";
 import { isPlanRunning } from "./planLifecycle";
 import { expectedUntil, taskHistory } from "./routines";
-import { DAYS } from "./scheduleConstants";
+import { DAYS, dayKeyOfISO, type DayKey } from "./scheduleConstants";
 import type { DayActivities, Schedule, Task } from "./scheduleTypes";
 import { deletePlanSessions } from "./sessions";
 import { deleteTrackers } from "./trackerMutations";
+
+/**
+ * The end of a task no day was ever recorded for: before any day a screen can
+ * show, so none of them counts as scheduled and no list offers the task.
+ */
+const NEVER_EXPECTED = "1970-01-01";
+
+/** The task ending on a day, or on its own end when that is earlier. */
+function endBy(task: Task, dateISO: string): Task {
+  return task.activeUntil && task.activeUntil <= dateISO ? task : { ...task, activeUntil: dateISO };
+}
 
 /**
  * Delete a plan with everything that is its own: tasks, trackers, entries,
@@ -15,19 +26,30 @@ import { deleteTrackers } from "./trackerMutations";
  * not the plan's to delete, so it stays with its tasks. A paused or completed
  * plan was holding those tasks back; with the plan gone nothing would, so each
  * ends on the last day it was expected, and the pause doesn't turn into missed
- * days. That is yesterday at the latest, and yesterday when no day was ever
- * recorded. Their history stays.
+ * days. That is today when it was done today. Their history stays.
  */
 export function deletePlan(schedule: Schedule, planId: string, todayISO: string): Schedule {
   const held = !isPlanRunning(schedule.plans.find((p) => p.id === planId));
-  const yesterday = addDaysToISO(todayISO, -1);
   const routineId = routineIdForPlan(planId);
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
-  const end = (task: Task): Task => {
+  const end = (task: Task, day: DayKey): Task => {
     if (!held || task.planId !== "" || task.routineId !== routineId) return task;
-    const last = expectedUntil(task, taskHistory(schedule, task.id), plansById, todayISO) || yesterday;
-    const until = last < yesterday ? last : yesterday;
-    return task.activeUntil && task.activeUntil <= until ? task : { ...task, activeUntil: until };
+    const history = taskHistory(schedule, task.id);
+    const last = expectedUntil(task, history, plansById, todayISO);
+    const ended = endBy(task, last || NEVER_EXPECTED);
+    if (last !== todayISO || day !== dayKeyOfISO(todayISO) || task.completed) return ended;
+    // Done today, but the event sits on another weekday's copy: today's copy
+    // has to hold it too, or the day would be asked for again and then missed.
+    // Same id, so the merged history still has it once (routines.ts's taskHistory).
+    const own = task.completionHistory ?? [];
+    const today = history.filter((e) => localISODate(new Date(e.completedAt)) === todayISO);
+    return {
+      ...ended,
+      completed: true,
+      completedAt: today.find((e) => e.completionType === "task")?.completedAt,
+      missed: false,
+      completionHistory: [...own, ...today.filter((e) => !own.some((o) => o.id === e.id))],
+    };
   };
 
   const rest = deleteTrackers(
@@ -38,7 +60,7 @@ export function deletePlan(schedule: Schedule, planId: string, todayISO: string)
     ...rest,
     plans: rest.plans.filter((p) => p.id !== planId),
     activities: Object.fromEntries(
-      DAYS.map((day) => [day, rest.activities[day].filter((t) => t.planId !== planId).map(end)]),
+      DAYS.map((day) => [day, rest.activities[day].filter((t) => t.planId !== planId).map((t) => end(t, day))]),
     ) as DayActivities,
     metricEntries: rest.metricEntries.filter((e) => e.planId !== planId),
     milestones: rest.milestones.filter((m) => m.planId !== planId),

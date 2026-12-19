@@ -68,12 +68,14 @@ const { selectNeedsAttention } = await import("@/packages/core/lib/needsAttentio
 const { plannedWeeklyMinutes } = await import("@/packages/core/lib/capacityModel.ts");
 const { computeSlotReliability } = await import("@/packages/core/lib/slotReliability.ts");
 const { collectRemindersFor, DEFAULT_REMINDER_SETTINGS } = await import("@/packages/core/lib/reminders.ts");
-const { routinesOf, currentRituals } = await import("@/packages/core/lib/routines.ts");
+const { routinesOf, currentRituals, taskHistory } = await import("@/packages/core/lib/routines.ts");
 const { constrainTaskToPlanWindow } = await import("@/packages/core/lib/planTaskWindow.ts");
 const { stampSchedule } = await import("@/packages/core/lib/stampSchedule.ts");
-const { emptySchedule } = await import("@/packages/core/lib/scheduleMigrate.ts");
+const { TaskSchema } = await import("@/packages/core/lib/scheduleSchema.ts");
+const { selectDayTasks } = await import("@/packages/core/lib/dayTasks.ts");
+const { emptySchedule, migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
 const { DAYS } = await import("@/packages/core/lib/scheduleConstants.ts");
-const { todayISO, addDaysToISO } = await import("@/packages/core/lib/dateUtils.ts");
+const { todayISO, addDaysToISO, localISODate } = await import("@/packages/core/lib/dateUtils.ts");
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 // Dated from the real today: several of these readers use the clock.
@@ -408,13 +410,83 @@ for (const [word, stop] of Object.entries(stops)) {
   });
 }
 
-test("a deleted stopped plan's tasks end no later than yesterday, and yesterday when nothing was ever recorded", () => {
+/**
+ * A routine holding one of everything, for a plan stopped today: a task with a
+ * record, ones never done (with a start, without one, already ended, not yet
+ * started), one done today, one done today whose event sits on another
+ * weekday's copy, and one that had ended. Beside "water", which is no plan's.
+ */
+function mixedRoutine(stop) {
   const today = dayOf(TODAY);
-  const ticked = { ...after, activities: { ...after.activities, [today]: after.activities[today].map((t) =>
-    t.id === "run" ? { ...t, completed: true, completionHistory: [...t.completionHistory, event("run", TODAY, "task")] } : t) } };
-  assert.ok(tasksOf(deletePlan(pausePlan(ticked, "p1"), "p1", TODAY), "run").every((t) => t.activeUntil === ago(1)));
-  const bare = migrateTargetsToGoals(build({ tasks: [daily("run", { completionHistory: [] }), daily("stretch")] }));
-  assert.ok(tasksOf(deletePlan(pausePlan(bare, "p1"), "p1", TODAY), "run").every((t) => t.activeUntil === ago(1)));
+  const other = DAYS.find((d) => d !== today);
+  const none = { completionHistory: [] };
+  const s = migrateTargetsToGoals(build({ once: false, milestones: [milestone()], tasks: [
+    daily("record"),
+    daily("never", none),
+    daily("neverNoStart", { ...none, activeFrom: undefined }),
+    daily("neverEnded", { ...none, activeUntil: ago(10) }),
+    daily("notStarted", { ...none, activeFrom: addDaysToISO(TODAY, 3) }),
+    daily("doneToday"),
+    daily("doneElsewhere"),
+    daily("ended", { activeUntil: ago(10) }),
+    daily("water", { planId: "", routineId: "rt_water" }),
+  ] }));
+  const activities = Object.fromEntries(DAYS.map((d) => [d, s.activities[d].map((t) => {
+    if (t.id === "ended") return { ...t, completionHistory: t.completionHistory.filter((e) => localDate(e) <= ago(10)) };
+    if (t.id === "doneToday" && d === today) return { ...t, completed: true, completedAt: event(t.id, TODAY, "task").completedAt, completionHistory: [...t.completionHistory, event(t.id, TODAY, "task")] };
+    if (t.id === "doneElsewhere" && d === other) return { ...t, completionHistory: [...t.completionHistory, event(t.id, TODAY, "task")] };
+    return t;
+  })]));
+  return stop({ ...s, activities, routines: [...s.routines, { ...s.routines[0], id: "rt_water", title: "Water", goalId: undefined }] }, "p1");
+}
+const localDate = (e) => localISODate(new Date(e.completedAt));
+
+for (const [word, stop] of Object.entries(stops)) {
+  test(`deleting a ${word} plan with a mixed routine leaves every routine figure as it was, and undo restores it`, () => {
+    const t = Date.parse("2026-10-01T10:00:00Z");
+    const held = stampSchedule(emptySchedule(), mixedRoutine(stop), t);
+    const was = routineFigures(held);
+    const deleted = stampSchedule(held, deletePlan(held, "p1", TODAY), t + 60_000);
+    const now = routineFigures(deleted);
+    for (const key of Object.keys(was)) assert.deepEqual(now[key], was[key], key);
+    const rituals = (s) => routinesOf(s).rituals;
+    for (const r of rituals(held)) {
+      const r2 = rituals(deleted).find((x) => x.id === r.id);
+      for (let n = -14; n <= 60; n++) assert.equal(ritualScheduledOnDate(r2, ago(n)), ritualScheduledOnDate(r, ago(n)), `${r.id}, ${n} days ago`);
+    }
+    assert.deepEqual(currentRituals(rituals(deleted), TODAY).map((r) => r.id).sort(), currentRituals(rituals(held), TODAY).map((r) => r.id).sort());
+    const undone = stampSchedule(deleted, held, t + 120_000);
+    assert.deepEqual(undone.activities, held.activities);
+    assert.deepEqual(undone.plans, held.plans);
+    assert.deepEqual(routineFigures(undone), was);
+  });
+
+  test(`deleting a ${word} plan: a task done today stays done today, and nothing is asked for again`, () => {
+    const held = mixedRoutine(stop);
+    const out = deletePlan(held, "p1", TODAY);
+    const ids = (tasks) => tasks.map((x) => x.id).sort();
+    const today = selectTodayTasks(out, TODAY, dayOf(TODAY));
+    assert.deepEqual(ids(today.tasks), ["doneElsewhere", "doneToday", "water"]);
+    assert.equal(today.done, 2);
+    const at = new Date(`${TODAY}T05:00:00`);
+    assert.deepEqual(collectRemindersFor(out, settings, at), collectRemindersFor(held, settings, at));
+    for (let n = 1; n <= 14; n++) {
+      const iso = addDaysToISO(TODAY, n);
+      assert.deepEqual(ids(selectDayTasks(out, iso, dayOf(iso), TODAY)), ["water"]);
+    }
+    const rolled = applyAutoMissed({ ...out, preferences: { lastRolloverISO: TODAY } }, new Date(`${addDaysToISO(TODAY, 3)}T12:00:00`));
+    for (const id of ["record", "never", "neverNoStart", "neverEnded", "notStarted", "doneToday", "doneElsewhere", "ended"]) {
+      assert.deepEqual(tasksOf(rolled, id), tasksOf(out, id), id);
+      assert.deepEqual(taskHistory(out, id), taskHistory(held, id), `${id}'s record`);
+    }
+  });
+}
+
+test("the dates a deleted plan's tasks end on survive validation, migration and a reload", () => {
+  const out = deletePlan(mixedRoutine(pausePlan), "p1", TODAY);
+  for (const t of DAYS.flatMap((d) => out.activities[d])) assert.equal(TaskSchema.safeParse(t).success, true, t.id);
+  const window = (s) => DAYS.flatMap((d) => s.activities[d]).map((t) => [t.id, t.activeFrom, t.activeUntil]);
+  assert.deepEqual(window(migrate(JSON.parse(JSON.stringify(out)))), window(out));
 });
 
 test("a routine task that already ended keeps its earlier end", () => {
