@@ -12,7 +12,7 @@ import type { MilestoneState } from '@planr/core/lib/milestoneHealth';
 import { paceNarrative } from '@planr/core/lib/paceModel';
 import { buildTrackerStat, groupTrackerStatsByPlan, trackerRampTone, type TrackerStat } from '@planr/core/lib/trackerStats';
 import { plannedTrackerPath, planGap, type PlannedTrackerPath, type PlanGap } from '@planr/core/lib/milestoneTargets';
-import { buildCheckIn, checkInRecordLabel, checkInStatusLabel, nextCheckInLabel, type CheckInState } from '@planr/core/lib/trackerCadence';
+import { buildCheckIn, checkInRecordLabel, checkInStatusLabel, checkInTally, nextCheckInLabel, type CheckInState } from '@planr/core/lib/trackerCadence';
 import { quickAmountsForUnit } from '@planr/core/lib/quickAmounts';
 import { todayISO } from '@planr/core/lib/dateUtils';
 import { hasPlanPage } from '@planr/core/lib/goalTarget';
@@ -521,7 +521,7 @@ export default function TrackingView({
 
   // Each tracker asks once per its own period, so "done" here means this
   // period's entry is in — a weekly weigh-in done on Monday counts all week.
-  const checkedIn = useMemo(() => [...checkIns.values()].filter((c) => c.loggedThisPeriod).length, [checkIns]);
+  const checkedIn = useMemo(() => checkInTally([...checkIns.values()]), [checkIns]);
 
   const due = useMemo(
     () =>
@@ -543,9 +543,9 @@ export default function TrackingView({
   return (
     <View className="px-4 pb-8 pt-2">
       {/* No page title: the header bar and the tab already say "Tracking". */}
-      {trackers.length > 0 && (
+      {checkedIn.total > 0 && (
         <Text className="mb-4 text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-          {checkedIn} of {trackers.length} checked in
+          {checkedIn.done} of {checkedIn.total} checked in
         </Text>
       )}
 

@@ -13,6 +13,7 @@ import { buildTrackerStat, groupTrackerStatsByPlan, trackerRampTone, type Tracke
 import { plannedTrackerPath, planGap, type PlannedTrackerPath, type PlanGap } from "@/lib/milestoneTargets";
 import {
   buildCheckIn,
+  checkInTally,
   checkInRecordLabel,
   checkInStatusLabel,
   nextCheckInLabel,
@@ -565,10 +566,7 @@ export default function TrackingView({
 
   // Each tracker asks once per its own period, so "done" here means this
   // period's entry is in — a weekly weigh-in done on Monday counts all week.
-  const checkedIn = useMemo(
-    () => [...checkIns.values()].filter((c) => c.loggedThisPeriod).length,
-    [checkIns],
-  );
+  const checkedIn = useMemo(() => checkInTally([...checkIns.values()]), [checkIns]);
 
   const due = useMemo(
     () =>
@@ -593,16 +591,16 @@ export default function TrackingView({
     <div className={`px-4 lg:pb-10 lg:pt-6 ${phoneShell ? "pb-8 pt-2" : "py-6"}`}>
       <div className="mx-auto w-full max-w-[1500px]">
         {phoneShell ? (
-          trackers.length > 0 && (
+          checkedIn.total > 0 && (
             <p className="mb-4 text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-              {checkedIn} of {trackers.length} checked in
+              {checkedIn.done} of {checkedIn.total} checked in
             </p>
           )
         ) : (
           <MainTitleSection
             label="Keep the record honest"
             title="Tracking"
-            progressMeta={trackers.length > 0 ? { done: checkedIn, total: trackers.length } : undefined}
+            progressMeta={checkedIn.total > 0 ? checkedIn : undefined}
             className="mb-6"
           />
         )}

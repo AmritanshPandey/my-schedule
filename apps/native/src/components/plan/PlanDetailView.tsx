@@ -1231,9 +1231,6 @@ export default function PlanDetailView({
               placeholder="Tracker name"
               autoFocus
               returnKeyType="done"
-              onSubmitEditing={() => {
-                if (newTrackerTitle.trim()) handleAddTracker();
-              }}
             />
             <Input accessibilityLabel="Unit" value={newTrackerUnit} onChangeText={setNewTrackerUnit} placeholder="Unit (optional)" />
             <TrackerFigureFields

@@ -252,3 +252,14 @@ export function dueCheckIns(
     .sort((a, b) => Number(b.state.overdue) - Number(a.state.overdue) || a.index - b.index)
     .map(({ tracker, state }) => ({ tracker, state }));
 }
+
+/**
+ * "X of Y checked in". A paused plan's trackers ask for nothing, so they are
+ * left out of Y, unless one was logged this period anyway.
+ */
+export function checkInTally(states: readonly Pick<CheckInState, "loggedThisPeriod" | "paused">[]): { done: number; total: number } {
+  return {
+    done: states.filter((s) => s.loggedThisPeriod).length,
+    total: states.filter((s) => s.loggedThisPeriod || !s.paused).length,
+  };
+}
