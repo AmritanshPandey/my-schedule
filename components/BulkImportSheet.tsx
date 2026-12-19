@@ -151,6 +151,8 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
   const [result, setResult] = useState<ParseResult>({ days: [], plans: [] });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [saveTried, setSaveTried] = useState(false);
+  // Plans whose dates were typed here: their fields stay, so a wrong date can be put right.
+  const [datedHere, setDatedHere] = useState<ReadonlySet<string>>(new Set());
   const flowRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [aiParsing, setAiParsing] = useState(false);
@@ -247,6 +249,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
   }
 
   function setPlanDates(ref: string, startDate: string, endDate: string) {
+    setDatedHere((prev) => new Set(prev).add(ref));
     setResult((prev) => ({
       ...prev,
       plans: prev.plans.map((p) =>
@@ -416,7 +419,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                   const Icon = PLAN_ICONS[p.emoji] ?? IconCalendarEvent;
                   // A curriculum's dates come from its sessions. Any other plan's are
                   // the user's to give, and it can't be made without an end.
-                  const datesFromSessions = !!curriculum && !planEndDateError(p.startDate, p.endDate);
+                  const datesFromSessions = !!curriculum && !datedHere.has(p.ref) && !planEndDateError(p.startDate, p.endDate);
                   return (
                     <div key={p.ref} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-5 py-3.5 dark:border-white/[0.08] dark:bg-neutral-900">
                       <div className="flex items-start gap-3">

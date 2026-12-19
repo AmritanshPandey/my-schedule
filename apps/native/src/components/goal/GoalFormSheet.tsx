@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { Goal, Schedule } from '@planr/core/lib/scheduleTypes';
-import { checkFinishDraft, openFinishDraft, saveGoal } from '@planr/core/lib/goalForm';
+import { checkFinishDraft, openGoalForm, saveGoal } from '@planr/core/lib/goalForm';
 import { reviewGoalDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
@@ -24,7 +24,9 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
-  const [finish, setFinish] = useState(() => openFinishDraft(schedule, goal ?? null));
+  // What the sheet opened with: the save writes only what differs from it.
+  const [opened, setOpened] = useState(() => openGoalForm(schedule, goal ?? null));
+  const [finish, setFinish] = useState(opened.finish);
   const [saveTried, setSaveTried] = useState(false);
   const errors = saveTried ? checkFinishDraft(finish).errors : {};
   const firstError = errors.title ?? errors.starting ?? errors.figure;
@@ -37,24 +39,25 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
 
   useEffect(() => {
     if (!open) return;
-    setTitle(goal?.title ?? '');
-    setDescription(goal?.description ?? '');
-    setStartDate(goal?.startDate ?? '');
-    setTargetDate(goal?.targetDate ?? '');
-    setFinish(openFinishDraft(schedule, goal ?? null));
+    const form = openGoalForm(schedule, goal ?? null);
+    setOpened(form);
+    setTitle(form.title);
+    setDescription(form.description);
+    setStartDate(form.startDate);
+    setTargetDate(form.targetDate);
+    setFinish(form.finish);
     setSaveTried(false);
     // Filled in once per opening: a sync while it is open must not undo typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal]);
 
   function handleSubmit() {
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) return;
+    if (!title.trim()) return;
     if (Object.keys(checkFinishDraft(finish).errors).length > 0) {
       setSaveTried(true);
       return;
     }
-    setSchedule((prev) => saveGoal(prev, goal?.id ?? null, { title: trimmedTitle, description, startDate, targetDate }, finish));
+    setSchedule((prev) => saveGoal(prev, goal?.id ?? null, opened, { title, description, startDate, targetDate, finish }));
     onClose();
   }
 

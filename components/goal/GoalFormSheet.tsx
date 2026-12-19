@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
-import { checkFinishDraft, openFinishDraft, saveGoal } from "@/lib/goalForm";
+import { checkFinishDraft, openGoalForm, saveGoal } from "@/lib/goalForm";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -38,18 +38,22 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   const [description, setDescription] = useState("");
   const [startDate, setStartDate] = useState("");
   const [targetDate, setTargetDate] = useState("");
-  const [finish, setFinish] = useState(() => openFinishDraft(schedule, goal ?? null));
+  // What the sheet opened with: the save writes only what differs from it.
+  const [opened, setOpened] = useState(() => openGoalForm(schedule, goal ?? null));
+  const [finish, setFinish] = useState(opened.finish);
   const [saveTried, setSaveTried] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   const id = useId();
 
   useEffect(() => {
     if (!open) return;
-    setTitle(goal?.title ?? "");
-    setDescription(goal?.description ?? "");
-    setStartDate(goal?.startDate ?? "");
-    setTargetDate(goal?.targetDate ?? "");
-    setFinish(openFinishDraft(schedule, goal ?? null));
+    const form = openGoalForm(schedule, goal ?? null);
+    setOpened(form);
+    setTitle(form.title);
+    setDescription(form.description);
+    setStartDate(form.startDate);
+    setTargetDate(form.targetDate);
+    setFinish(form.finish);
     setSaveTried(false);
     // Filled in once per opening: a sync while it is open must not undo typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,15 +66,14 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   );
 
   function handleSubmit() {
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) return;
+    if (!title.trim()) return;
     if (Object.keys(checkFinishDraft(finish).errors).length > 0) {
       setSaveTried(true);
       focusFirstInvalid(formRef.current);
       return;
     }
     setSchedule((prev) =>
-      saveGoal(prev, goal?.id ?? null, { title: trimmedTitle, description, startDate, targetDate }, finish),
+      saveGoal(prev, goal?.id ?? null, opened, { title, description, startDate, targetDate, finish }),
     );
     onClose();
   }

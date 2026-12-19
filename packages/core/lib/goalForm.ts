@@ -5,7 +5,7 @@
  */
 import { todayISO } from "./dateUtils";
 import { FIGURE_ERROR, parseFigure } from "./figure";
-import { createGoal, createGoalTracker, setGoalTarget, updateGoal, type CreateGoalInput } from "./goalMutations";
+import { createGoal, createGoalTracker, setGoalTarget, updateGoal, type CreateGoalInput, type UpdateGoalInput } from "./goalMutations";
 import { goalFinishTracker, trackerDirection, trackersForGoal, trackerTarget } from "./goalTarget";
 import { formatTrackerFigure } from "./milestoneTargets";
 import type { Goal, GoalDirection, Schedule } from "./scheduleTypes";
@@ -59,6 +59,22 @@ export function openFinishDraft(schedule: Schedule, goal: Goal | null): FinishDr
   return tracker ? pickFinishTracker(schedule, { ...EMPTY, kind: "metric" }, tracker.id) : EMPTY;
 }
 
+/** The whole form: the goal's fields, "" where it has none, and its finish line. */
+export interface GoalForm extends Required<CreateGoalInput> {
+  finish: FinishDraft;
+}
+
+/** What the form opens with, for a goal or a new one. `saveGoal` needs it back to tell what was changed. */
+export function openGoalForm(schedule: Schedule, goal: Goal | null): GoalForm {
+  return {
+    title: goal?.title ?? "",
+    description: goal?.description ?? "",
+    startDate: goal?.startDate ?? "",
+    targetDate: goal?.targetDate ?? "",
+    finish: openFinishDraft(schedule, goal),
+  };
+}
+
 /** Switch the kind. A number starts from the goal's first tracker, or a new one when it has none. */
 export function chooseFinishKind(
   schedule: Schedule,
@@ -103,24 +119,43 @@ export function checkFinishDraft(draft: FinishDraft): { errors: FinishErrors; va
   return { errors, value: value ?? undefined, starting: starting ?? undefined };
 }
 
+/** The goal's fields that differ from what the form opened with, and from what the goal holds now. */
+function changedFields(goal: Goal, opened: GoalForm, form: GoalForm): UpdateGoalInput {
+  const patch: UpdateGoalInput = {};
+  for (const key of ["title", "description", "startDate", "targetDate"] as const) {
+    const typed = form[key].trim();
+    if (typed !== opened[key].trim() && typed !== (goal[key] ?? "")) patch[key] = typed;
+  }
+  return patch;
+}
+
 /**
  * Saves the goal form in one edit: the goal, a new tracker if it needs one, and
  * its finish line. `goalId` null makes a new goal. Returns `schedule` itself
- * while the form has something to fix.
+ * while the form has something to fix, or when nothing was changed in it.
+ *
+ * `opened` is what the form opened with. Only what differs from it is written:
+ * the rest may have synced in meanwhile, and nobody edited it here. It also
+ * keeps a direction nobody chose from being saved as a choice.
  */
-export function saveGoal(schedule: Schedule, goalId: string | null, fields: CreateGoalInput, draft: FinishDraft): Schedule {
+export function saveGoal(schedule: Schedule, goalId: string | null, opened: GoalForm, form: GoalForm): Schedule {
+  const { finish: draft, ...fields } = form;
   const { errors, value, starting } = checkFinishDraft(draft);
   if (!fields.title.trim() || Object.keys(errors).length > 0) return schedule;
   const goal = goalId ? schedule.goals.find((g) => g.id === goalId) : null;
   if (goal === undefined) return schedule;
 
-  const saved = goal ? updateGoal(schedule, goal.id, fields) : createGoal(schedule, fields);
+  let saved: Schedule;
+  if (goal) {
+    const patch = changedFields(goal, opened, form);
+    saved = Object.keys(patch).length > 0 ? updateGoal(schedule, goal.id, patch) : schedule;
+  } else {
+    saved = createGoal(schedule, fields);
+  }
   const id = goal?.id ?? saved.goals[saved.goals.length - 1].id;
 
-  // An untouched finish line isn't an edit: writing it back would turn a
-  // direction nobody chose into a choice.
-  const opened = openFinishDraft(schedule, goal);
-  if ((Object.keys(opened) as (keyof FinishDraft)[]).every((key) => opened[key] === draft[key])) return saved;
+  const before = opened.finish;
+  if ((Object.keys(before) as (keyof FinishDraft)[]).every((key) => before[key] === draft[key])) return saved;
 
   if (draft.kind === "") return setGoalTarget(saved, id, null);
   if (draft.kind === "done") return setGoalTarget(saved, id, { kind: "done" });
@@ -128,7 +163,15 @@ export function saveGoal(schedule: Schedule, goalId: string | null, fields: Crea
   const made = draft.trackerId
     ? { schedule: saved, trackerId: draft.trackerId }
     : createGoalTracker(saved, id, { title: draft.title, unit: draft.unit, startingValue: starting });
-  return setGoalTarget(made.schedule, id, { kind: "metric", trackerId: made.trackerId, value, direction: draft.direction });
+  // Still the same measure: the part of it left alone keeps what it is now.
+  const now = goal?.target;
+  const same = now?.kind === "metric" && now.trackerId === draft.trackerId && before.trackerId === draft.trackerId ? now : null;
+  return setGoalTarget(made.schedule, id, {
+    kind: "metric",
+    trackerId: made.trackerId,
+    value: same && draft.figure === before.figure ? same.value : value,
+    direction: same && draft.direction === before.direction ? same.direction : draft.direction,
+  });
 }
 
 /**

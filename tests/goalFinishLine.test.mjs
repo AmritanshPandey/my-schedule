@@ -48,7 +48,7 @@ const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBu
 const { parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
 const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
 const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
-const { openFinishDraft, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions } =
+const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions } =
   await import("@/packages/core/lib/goalForm.ts");
 const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
@@ -125,14 +125,16 @@ test("createGoalTracker returns a goal-owned tracker", () => {
 
 // ── The goal form ───────────────────────────────────────────────────────────
 
-const fields = (title) => ({ title, description: "", startDate: "", targetDate: "" });
+const formOf = (s, id) => openGoalForm(s, id ? goalOf(s, id) : null);
+/** Saves the form opened on `s`, with these fields changed in it. */
+const save = (s, id, changed, opened = formOf(s, id)) => saveGoal(s, id, opened, { ...opened, ...changed });
 
 test("a new goal saves its finish line and the tracker it needs in one go", () => {
   const s = schedule();
   let draft = chooseFinishKind(s, null, openFinishDraft(s, null), "metric");
   assert.equal(draft.trackerId, "");
   draft = { ...draft, title: "Savings", unit: "EUR", starting: "1000", figure: "2500,50" };
-  const out = saveGoal(s, null, fields("Save up"), draft);
+  const out = save(s, null, { title: "Save up", finish: draft });
   const made = out.goals.at(-1);
   const [own] = trackersForGoal(out, made.id);
   assert.deepEqual(made.target, { kind: "metric", trackerId: own.id, value: 2500.5, direction: "increase_good" });
@@ -146,7 +148,7 @@ test("a finish line that can't be read blocks the save and changes nothing", () 
   const g = goalOf(s, "g1");
   const draft = { ...openFinishDraft(s, g), figure: "seventy" };
   assert.ok(checkFinishDraft(draft).errors.figure);
-  assert.equal(saveGoal(s, "g1", fields("Get lean"), draft), s);
+  assert.equal(save(s, "g1", { finish: draft }), s);
   assert.ok(checkFinishDraft({ ...draft, figure: " " }).errors.figure);
   const made = { ...draft, trackerId: "", title: " ", starting: "x", figure: "3" };
   assert.deepEqual(Object.keys(checkFinishDraft(made).errors).sort(), ["starting", "title"]);
@@ -154,10 +156,45 @@ test("a finish line that can't be read blocks the save and changes nothing", () 
 
 test("saving only a new title leaves the finish line and the tracker alone", () => {
   const s = schedule({ progressTrackers: [{ ...weight, goalDirection: undefined }] });
-  const out = saveGoal(s, "g1", fields("Leaner"), openFinishDraft(s, goalOf(s, "g1")));
+  const out = save(s, "g1", { title: "Leaner" });
   assert.equal(goalOf(out, "g1").title, "Leaner");
   assert.equal(goalOf(out, "g1").target, s.goals[0].target);
   assert.equal(out.progressTrackers, s.progressTrackers);
+});
+
+test("a finish line that synced in while the form was open survives a title edit", () => {
+  const before = schedule();
+  const opened = formOf(before, "g1");
+  const synced = setGoalTarget(before, "g1", { ...to70, value: 65 });
+  const out = save(synced, "g1", { title: "Leaner" }, opened);
+  assert.equal(goalOf(out, "g1").title, "Leaner");
+  assert.equal(goalOf(out, "g1").target.value, 65);
+  assert.equal(trackerOf(out, "w").goalValue, 65);
+
+  // Opened with none, one arrived.
+  const none = setGoalTarget(before, "g1", null);
+  const arrived = save(setGoalTarget(none, "g1", to70), "g1", { title: "Leaner" }, formOf(none, "g1"));
+  assert.deepEqual(goalOf(arrived, "g1").target, to70);
+});
+
+test("a goal save writes only what was changed in the form", () => {
+  const before = schedule();
+  const opened = formOf(before, "g1");
+  const synced = { ...before, goals: before.goals.map((g) => (g.id === "g1" ? { ...g, title: "Synced", description: "why", targetDate: "2026-10-01" } : g)) };
+  const out = goalOf(save(synced, "g1", { startDate: "2026-08-05" }, opened), "g1");
+  assert.deepEqual([out.title, out.description, out.startDate, out.targetDate], ["Synced", "why", "2026-08-05", "2026-10-01"]);
+  // One part of the finish line changed: the other keeps what synced in.
+  const at65 = setGoalTarget(before, "g1", { ...to70, value: 65 });
+  const turned = save(at65, "g1", { finish: { ...opened.finish, direction: "increase_good" } }, opened);
+  assert.deepEqual(goalOf(turned, "g1").target, { ...to70, value: 65, direction: "increase_good" });
+  // What was changed wins over what synced in.
+  assert.equal(goalOf(save(at65, "g1", { finish: { ...opened.finish, figure: "68" } }, opened), "g1").target.value, 68);
+});
+
+test("saving the goal form with nothing changed is no edit", () => {
+  const s = schedule();
+  assert.equal(save(s, "g1", {}), s);
+  assert.equal(save(s, "g1", { title: " Get lean " }), s);
 });
 
 test("a finish line whose tracker is gone reads as not set", () => {
@@ -187,7 +224,7 @@ test("two trackers with one name are told apart by their plan", () => {
 
 test("clearing the finish line in the form clears the goal's target", () => {
   const s = schedule();
-  const out = saveGoal(s, "g1", fields("Get lean"), { ...openFinishDraft(s, goalOf(s, "g1")), kind: "" });
+  const out = save(s, "g1", { finish: { ...openFinishDraft(s, goalOf(s, "g1")), kind: "" } });
   assert.equal(goalOf(out, "g1").target, undefined);
   assert.deepEqual(trackerOf(out, "w"), weight);
 });
@@ -207,12 +244,12 @@ test("finishLineText names the figure, the unit and where it stands", () => {
 // ── Figures ─────────────────────────────────────────────────────────────────
 
 test("parseFigure reads a comma or a point, blank as no figure, and nothing else", () => {
-  for (const [text, value] of [["72,5", 72.5], ["72.5", 72.5], [" 1200 ", 1200], ["-3", -3], [",5", 0.5], ["0,125", 0.125], ["7,", 7]]) {
+  for (const [text, value] of [["72,5", 72.5], ["72.5", 72.5], [" 1200 ", 1200], ["-3", -3], [",5", 0.5], ["0,125", 0.125], ["0.125", 0.125], ["72.125", 72.125], ["0.500", 0.5], ["7,", 7]]) {
     assert.equal(parseFigure(text), value, text);
   }
   assert.equal(parseFigure("  "), undefined);
-  // "10,000" could be ten or ten thousand: asking beats guessing.
-  for (const text of ["abc", "72kg", "1,2,3", "1.000,5", "10,000", "-", ",", "1e5", "NaN", "Infinity", "9".repeat(400)]) {
+  // "10,000" and "10.000" could be ten or ten thousand: asking beats guessing.
+  for (const text of ["abc", "72kg", "1,2,3", "1.000,5", "10,000", "1.000", "10.000", "-1.000", "1.500", "-", ",", "1e5", "NaN", "Infinity", "9".repeat(400)]) {
     assert.equal(parseFigure(text), null, text);
   }
 });
@@ -220,7 +257,7 @@ test("parseFigure reads a comma or a point, blank as no figure, and nothing else
 test("readFigures sorts a form's figures into what they say and what can't be read", () => {
   assert.deepEqual(readFigures({ goal: "72,5", start: "", daily: "two" }), {
     values: { goal: 72.5, start: undefined },
-    errors: { daily: "Enter a plain number, like 1200 or 72.5." },
+    errors: { daily: "Enter a plain number like 1200 or 72.5, without a thousands separator." },
   });
 });
 
@@ -399,6 +436,30 @@ test("adding back a tracker brings back the finish line it was", () => {
   assert.deepEqual(goalOf(restoreMissing(since, backup), "g1").target, { kind: "done" });
   const cleared = { ...backup, goals: [goal("g1"), goal("g2")] };
   assert.equal(restoreMissing(cleared, backup), cleared);
+});
+
+test("adding back a deleted goal links its finish line's tracker again", () => {
+  const backup = schedule();
+  const gone = deleteGoal(backup, "g1");
+  const out = restoreMissing(gone, backup);
+  assert.deepEqual(goalOf(out, "g1").target, to70);
+  assert.equal(trackerOf(out, "w").goalId, "g1");
+  assert.equal(trackerOf(out, "s"), trackerOf(gone, "s"));
+  // Its figure changed since: what there is now stays, and the two agree.
+  const at65 = restoreMissing(updateTracker(gone, "w", { goalValue: 65 }), backup);
+  assert.deepEqual([goalOf(at65, "g1").target.value, trackerOf(at65, "w").goalValue], [65, 65]);
+});
+
+test("adding back a deleted goal leaves a tracker another goal has since taken", () => {
+  const backup = schedule();
+  const gone = deleteGoal(backup, "g1");
+  const viaPlan = setPlanGoal(gone, "p1", "g2");
+  for (const taken of [setGoalTarget(gone, "g2", to70), viaPlan]) {
+    const out = restoreMissing(taken, backup);
+    assert.equal(goalOf(out, "g1").target, undefined);
+    assert.equal(trackerOf(out, "w"), trackerOf(taken, "w"));
+    assert.equal(goalOf(out, "g2"), goalOf(taken, "g2"));
+  }
 });
 
 test("an edit that isn't a figure keeps one a done goal hides", () => {
