@@ -52,6 +52,8 @@ const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, chec
   await import("@/packages/core/lib/goalForm.ts");
 const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
+const { isTaskScheduledOn } = await import("@/packages/core/lib/taskOccurrence.ts");
+const { createRunPlan, rebuildRunPlan } = await import("@/packages/core/lib/runPlan.ts");
 const { TEMPLATES, applyTemplate } = await import("@/packages/core/lib/templates.ts");
 
 const OLD = "2026-08-01T00:00:00.000Z";
@@ -315,6 +317,51 @@ test("dating a kept plan bounds its own tasks and leaves its routine's alone", (
   assert.deepEqual([out.activities.monday[0].activeFrom, out.activities.monday[0].activeUntil], ["2026-08-10", "2026-12-01"]);
   assert.equal(out.activities.monday[1], kept);
   assert.equal(out.routines, s.routines);
+});
+
+/** A plan's own tasks on two weekdays, each with its window. */
+function planTasks() {
+  const own = (id, over) => ({ id, title: id, planId: "p1", startTime: "08:00 AM", endTime: "08:15 AM", ...over });
+  const daily = own("daily", { activeFrom: "2026-08-01", activeUntil: "2026-12-01" });
+  const late = own("late", { activeFrom: "2026-11-01", activeUntil: "2026-12-01" });
+  const early = own("early", { activeFrom: "2026-08-01", activeUntil: "2026-08-20" });
+  const once = own("once", { recurrence: { type: "once", dateISO: "2026-11-16" }, activeFrom: "2026-08-01", activeUntil: "2026-12-01" });
+  const routine = own("routine", { planId: "", routineId: "rt_p1", activeUntil: "2026-12-01" });
+  return { ...emptySchedule().activities, monday: [daily, late, early, once, routine], tuesday: [daily, late] };
+}
+const untils = (s) => Object.fromEntries([...s.activities.monday.map((t) => [t.id, t.activeUntil]), ...s.activities.tuesday.map((t) => [`${t.id}2`, t.activeUntil])]);
+
+test("a plan's tasks follow its end date later, and any other end stays", () => {
+  const s = schedule({ activities: planTasks() });
+  const short = updatePlan(s, "p1", edit({ endDate: "2026-10-01" }));
+  assert.deepEqual(untils(short), {
+    daily: "2026-10-01", late: "2026-10-01", early: "2026-08-20", once: "2026-10-01", routine: "2026-12-01", daily2: "2026-10-01", late2: "2026-10-01",
+  });
+  const long = updatePlan(short, "p1", edit({ endDate: "2027-01-01" }));
+  assert.deepEqual(untils(long), {
+    daily: "2027-01-01", late: "2027-01-01", early: "2026-08-20", once: "2027-01-01", routine: "2026-12-01", daily2: "2027-01-01", late2: "2027-01-01",
+  });
+  // The late task and the one-off are due again, and starts never move earlier.
+  assert.equal(long.activities.monday[1].activeFrom, "2026-11-01");
+  assert.equal(isTaskScheduledOn(short.activities.monday[3], "2026-11-16", true), false);
+  assert.equal(isTaskScheduledOn(long.activities.monday[3], "2026-11-16", true), true);
+  assert.equal(long.activities.monday[4], s.activities.monday[4]);
+});
+
+test("a run plan whose runs end later takes its own tasks along", () => {
+  const inputs = { targetDistanceKm: 5, currentDistanceKm: 3, easyPaceSecPerKm: 400, weeks: 6, runDays: ["monday", "wednesday", "saturday"], startISO: "2026-08-03" };
+  const now = "2026-08-01T08:00:00.000Z";
+  const made = createRunPlan(emptySchedule(), inputs, {}, now);
+  const plan = made.schedule.plans[0];
+  const stretch = { id: "x", title: "Stretch", planId: plan.id, startTime: "08:00 AM", endTime: "08:15 AM", activeUntil: plan.endDate };
+  const s = {
+    ...made.schedule,
+    activities: { ...made.schedule.activities, monday: [stretch] },
+    plans: [{ ...plan, generator: { ...plan.generator, inputs: { ...inputs, weeks: 8 } } }],
+  };
+  const out = rebuildRunPlan(s, plan.id, "2026-08-01", now);
+  assert.ok(out.plans[0].endDate > plan.endDate);
+  assert.equal(out.activities.monday[0].activeUntil, out.plans[0].endDate);
 });
 
 // ── A plan changing goals ───────────────────────────────────────────────────

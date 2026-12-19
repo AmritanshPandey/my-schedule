@@ -87,7 +87,9 @@ export function updatePlan(schedule: Schedule, planId: string, input: UpdatePlan
   const title = input.title.trim();
   const { endDate } = input;
   const startDate = input.startDate || undefined;
-  if (!title || planEndDateError(startDate, endDate) || !schedule.plans.some((p) => p.id === planId)) return schedule;
+  if (!title || planEndDateError(startDate, endDate)) return schedule;
+  const plan = schedule.plans.find((p) => p.id === planId);
+  if (!plan) return schedule;
   const moved = setPlanGoal(schedule, planId, input.goalId);
   return {
     ...moved,
@@ -105,7 +107,7 @@ export function updatePlan(schedule: Schedule, planId: string, input: UpdatePlan
           }
         : p,
     ),
-    activities: setPlanWindow(moved.activities, planId, { startDate, endDate }),
+    activities: setPlanWindow(moved.activities, planId, { startDate, endDate }, plan.endDate),
     milestones: [
       ...moved.milestones.filter((m) => m.planId !== planId),
       ...recalculateRoadmapTimeline(moved.milestones.filter((m) => m.planId === planId), startDate),

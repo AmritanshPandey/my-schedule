@@ -526,7 +526,7 @@ test("the delete dialog says what stays, only for a plan with a routine", () => 
 test("editing a kept plan's dates leaves its routine's tasks alone", async () => {
   const { setPlanWindow } = await import("@/packages/core/lib/planTaskWindow.ts");
   const window = { startDate: ago(5), endDate: addDaysToISO(TODAY, 5) };
-  const out = setPlanWindow(after.activities, "p1", window);
+  const out = setPlanWindow(after.activities, "p1", window, undefined);
   assert.deepEqual(DAYS.flatMap((d) => out[d]).filter((t) => t.id === "run"), tasksOf(after, "run"));
   const once = DAYS.flatMap((d) => out[d]).find((t) => t.id === "once");
   assert.deepEqual([once.activeFrom, once.activeUntil], [window.startDate, window.endDate]);

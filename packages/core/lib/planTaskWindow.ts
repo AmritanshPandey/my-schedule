@@ -28,16 +28,27 @@ export function constrainTaskToPlanWindow<T extends TaskWindow>(
 /**
  * Every task on the plan, kept inside its dates. Only tasks that name the plan:
  * the ones in its routine repeat without an end, so its dates don't bound them.
+ *
+ * `previousEnd` is the plan's end date until now. When the end moves later, a
+ * task that stopped on exactly that day stopped because the plan did, so it
+ * follows. A task with any other end keeps it, and starts never move earlier.
  */
 export function setPlanWindow(
   activities: DayActivities,
   planId: string,
   plan: Pick<Plan, "startDate" | "endDate">,
+  previousEnd: string | undefined,
 ): DayActivities {
+  const { endDate } = plan;
+  const later = !!endDate && !!previousEnd && endDate > previousEnd;
   return Object.fromEntries(
     Object.entries(activities).map(([day, tasks]) => [
       day,
-      tasks.map((task) => (task.planId === planId ? constrainTaskToPlanWindow(task, plan) : task)),
+      tasks.map((task) => {
+        if (task.planId !== planId) return task;
+        const follows = later && task.activeUntil === previousEnd;
+        return constrainTaskToPlanWindow(follows ? { ...task, activeUntil: endDate } : task, plan);
+      }),
     ]),
   ) as DayActivities;
 }
