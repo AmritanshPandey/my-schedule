@@ -17,6 +17,8 @@ const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 interface WeeklyHeatmapCardProps {
   activities: Schedule["activities"];
+  /** A paused or completed plan's tasks are left out of today. */
+  plans: Schedule["plans"];
   todayKey: DayKey;
   todayISO: string;
 }
@@ -29,10 +31,10 @@ interface WeeklyHeatmapCardProps {
  * dependency, and no framer, so it renders on the iOS Dashboard tab (which has
  * no LazyMotion ancestor) as readily as on desktop.
  */
-export default function WeeklyHeatmapCard({ activities, todayKey, todayISO }: WeeklyHeatmapCardProps) {
+export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayISO }: WeeklyHeatmapCardProps) {
   const { grid, maxMinutes, totalMinutes } = useMemo(
-    () => buildWeeklyHeatmap(activities, todayISO, todayKey),
-    [activities, todayISO, todayKey],
+    () => buildWeeklyHeatmap(activities, todayISO, todayKey, plans),
+    [activities, plans, todayISO, todayKey],
   );
 
   const todayIdx = DAYS.indexOf(todayKey);

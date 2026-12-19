@@ -83,7 +83,6 @@ import {
   createTask,
   addTimesToTask,
   createTaskDeleteSnapshot,
-  sortTasksByTime,
   getSlots,
   removeTaskSlot,
   deleteTimeOptions,
@@ -101,7 +100,7 @@ import {
 } from "@/lib/taskMutations";
 import { mergeTasks, unmergeTask, findMergePairs } from "@/lib/taskMerge";
 import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTrackedTask, snoozeTaskLater } from "@/lib/taskCompletion";
-import { diffException, isTaskScheduledOn, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
+import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
 import { applyTemplate } from "@/lib/templates";
@@ -128,6 +127,7 @@ import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutation
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { selectDayTasks } from "@/lib/dayTasks";
 import { listedPlans } from "@/lib/goalTarget";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
@@ -734,19 +734,11 @@ export default function IOSScheduleApp() {
     const found = weekDates.find((item) => item.day === activeDay);
     return found ? localISODate(found.date) : todayISO();
   }, [activeDay, weekDates]);
-  const isViewingToday = activeDateISO === todayISO();
   const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
-  const dayTasks = useMemo(() => sortTasksByTime(schedule.activities[activeDay] ?? []), [schedule.activities, activeDay]);
   const dayTasksView = useMemo(
-    () =>
-      dayTasks
-        .filter((task) => isTaskScheduledOn(task, activeDateISO, true, schedule.preferences?.startDate))
-        .map((task) => {
-          const resolved = resolveOccurrence(task, activeDateISO);
-          return isViewingToday ? resolved : { ...resolved, ...completionForDate(task, activeDateISO) };
-        }),
-    [activeDateISO, dayTasks, isViewingToday, schedule.preferences?.startDate]
+    () => selectDayTasks(schedule, activeDateISO, activeDay, todayISO()),
+    [schedule, activeDateISO, activeDay, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const visiblePlans = listedPlans(schedule.plans);
   // A plan converted to a routine has no page, so it can't be the open one.

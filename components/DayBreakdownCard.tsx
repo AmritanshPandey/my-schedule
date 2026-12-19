@@ -20,6 +20,7 @@ import {
   UNSCHEDULED_ID,
 } from "@/lib/dayBreakdown";
 import { DEFAULT_TIMELINE_START_MINUTES, getConfiguredDayStartMinutes } from "@/lib/timeline/displayWindow";
+import { expectedTasks } from "@/lib/dayTasks";
 import { isTaskScheduledOn, resolveOccurrence } from "@/lib/taskOccurrence";
 import { getSlots } from "@/lib/taskMutations";
 import { parseTimeToMinutes, toScheduleDayMinutes } from "@/lib/timeUtils";
@@ -34,6 +35,8 @@ const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 interface DayBreakdownCardProps {
   /** Every weekday bucket — the filter reads across all of them. */
   activities: Schedule["activities"];
+  /** A paused or completed plan holds its tasks back from today on. */
+  plans: Schedule["plans"];
   categories: readonly TaskCategory[];
   /** Today's weekday, used as the default selection. */
   todayKey: DayKey;
@@ -97,7 +100,7 @@ function isoForWeekday(todayISO: string, todayKey: DayKey, day: DayKey): string 
  * be a share of whatever happened to be booked, which read the same at 2 hours
  * scheduled as at 14.
  */
-export default function DayBreakdownCard({ activities, categories, todayKey, todayISO, preferences, onFillSlot }: DayBreakdownCardProps) {
+export default function DayBreakdownCard({ activities, plans, categories, todayKey, todayISO, preferences, onFillSlot }: DayBreakdownCardProps) {
   const [day, setDay] = useState<DayKey>(todayKey);
   // Hovering/focusing a legend row lifts its wedge and swaps the centre readout
   // to that slice — an informative peek, not decoration. Null = show the total.
@@ -109,8 +112,13 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
   // reads the `sunday` bucket against the preceding Sunday's date.
   const carryIn = useMemo(() => {
     const prev = DAYS[(DAYS.indexOf(day) + 6) % 7];
-    return { tasks: activities[prev] ?? [], dateISO: addDaysToISO(dateISO, -1) };
-  }, [activities, day, dateISO]);
+    const prevISO = addDaysToISO(dateISO, -1);
+    return { tasks: expectedTasks({ activities, plans }, prevISO, prev, todayISO, dateISO), dateISO: prevISO };
+  }, [activities, plans, day, dateISO, todayISO]);
+  const dayTasks = useMemo(
+    () => expectedTasks({ activities, plans }, dateISO, day, todayISO),
+    [activities, plans, day, dateISO, todayISO],
+  );
   // One anchor for the whole card — the donut math, the active-hours window,
   // and the footer all read the same number, so they can't disagree the way
   // a fixed 4 AM boundary used to (a gap between 4:00 and a later configured
@@ -120,14 +128,14 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
   const breakdown = useMemo(
     () =>
       buildDayBreakdown(
-        activities[day] ?? [],
+        dayTasks,
         categories,
         dateISO,
         carryIn,
         preferences?.startDate,
         dayStartMinutes,
       ),
-    [activities, day, categories, dateISO, carryIn, preferences?.startDate, dayStartMinutes],
+    [dayTasks, categories, dateISO, carryIn, preferences?.startDate, dayStartMinutes],
   );
   const { slices, totalMinutes, committedMinutes, overlapMinutes } = breakdown;
   const active = useMemo(
@@ -140,7 +148,7 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
   // out to a block that never ran.
   const resolvedDayEndMinutes = useMemo(() => {
     let lastEnd: number | null = null;
-    for (const t of activities[day] ?? []) {
+    for (const t of dayTasks) {
       if (!isTaskScheduledOn(t, dateISO, true, preferences?.startDate)) continue;
       const occ = resolveOccurrence(t, dateISO);
       for (const s of getSlots(occ)) {
@@ -154,7 +162,7 @@ export default function DayBreakdownCard({ activities, categories, todayKey, tod
       }
     }
     return lastEnd;
-  }, [activities, day, dateISO, preferences?.startDate]);
+  }, [dayTasks, dateISO, preferences?.startDate]);
   const segments = useMemo(
     () => donutSegments(slices, totalMinutes, CIRCUMFERENCE),
     [slices, totalMinutes],

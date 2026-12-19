@@ -239,6 +239,7 @@ import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutation
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { expectedTasks, selectCarryIn, selectDayTasks } from "@/lib/dayTasks";
 import { isListedPlan, listedPlans } from "@/lib/goalTarget";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
@@ -707,7 +708,7 @@ function WeekSummary({
         const isToday = day === todayKey;
         // Commitments never count. Existing occurrence behaviour is otherwise
         // untouched, so no pre-existing number shifts.
-        const tasks = (schedule.activities[day] ?? []).filter(isTrackedTask).map((task) =>
+        const tasks = expectedTasks(schedule, dateISO, day, todayISO()).filter(isTrackedTask).map((task) =>
           isToday ? task : { ...task, ...completionForDate(task, dateISO) }
         );
         const total = tasks.length;
@@ -724,7 +725,7 @@ function WeekSummary({
           isToday,
         };
       }),
-    [schedule.activities, thisWeekDates, todayMidnight, todayKey]
+    [schedule, thisWeekDates, todayMidnight, todayKey]
   );
 
   const trackedDays = dayStats.filter((d) => d.isPastOrToday);
@@ -2834,11 +2835,6 @@ export default function ScheduleApp() {
 
   // ─── Derived data ──────────────────────────────────────────────────────────
 
-  const dayTasks = useMemo(
-    () => sortTasksByTime(schedule.activities[activeDay]),
-    [schedule.activities, activeDay]
-  );
-
   // Real calendar date of the selected weekday (current week ± weekOffset).
   const activeDateISO = useMemo(() => {
     const found = getWeekDates(weekOffset).find((d) => d.day === activeDay);
@@ -2848,32 +2844,29 @@ export default function ScheduleApp() {
   const isViewingToday = activeDateISO === todayISO();
   const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
-  // Resolve each weekday-template task to its occurrence on the selected date:
-  // drop ones skipped for this date, apply per-date field overrides, and (for
-  // days other than today) overlay completion from the dated history — the live
-  // flag only holds today.
+  // The weekday's stored tasks, without what a paused plan holds back.
+  const dayTasks = useMemo(
+    () => sortTasksByTime(expectedTasks(schedule, activeDateISO, activeDay, todayISO())),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // Those tasks on the selected date, and on today whichever day is selected.
   const dayTasksView = useMemo(
-    () =>
-      dayTasks
-        .filter((t) => isTaskScheduledOn(t, activeDateISO, true, schedule.preferences?.startDate))
-        .map((t) => {
-          const resolved = resolveOccurrence(t, activeDateISO);
-          return isViewingToday ? resolved : { ...resolved, ...completionForDate(t, activeDateISO) };
-        }),
-    [dayTasks, isViewingToday, activeDateISO, schedule.preferences?.startDate]
+    () => selectDayTasks(schedule, activeDateISO, activeDay, todayISO()),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const todayTasksView = useMemo(
+    () => selectDayTasks(schedule, todayISO(), todayKey, todayISO()),
+    [schedule, todayKey]
   );
 
   // Yesterday's overnight tails, which finish inside the day being viewed.
   // Resolved against the previous date so a skipped or retimed occurrence
   // carries in what it actually ran rather than what the template says.
-  const carryInTasks = useMemo(() => {
-    const prevDay = DAYS[(DAYS.indexOf(activeDay) + 6) % 7];
-    const prevISO = addDaysToISO(activeDateISO, -1);
-    return (schedule.activities[prevDay] ?? [])
-      .filter((t) => isTaskScheduledOn(t, prevISO, true, schedule.preferences?.startDate))
-      .map((t) => resolveOccurrence(t, prevISO))
-      .filter((t) => !t.allDay && taskContinuations(t).length > 0);
-  }, [schedule.activities, activeDay, activeDateISO, schedule.preferences?.startDate]);
+  const carryInTasks = useMemo(
+    () => selectCarryIn(schedule, activeDateISO, activeDay, todayISO())
+      .filter((t) => !t.allDay && taskContinuations(t).length > 0),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const timelineStartMinutes = useMemo(
     () =>
@@ -3165,8 +3158,8 @@ export default function ScheduleApp() {
     if (activeDay !== todayKey) return null;
     // A commitment is never "next to do" — it can't be resolved, so it would
     // otherwise pin itself here permanently.
-    return dayTasks.find((t) => isTrackedTask(t) && !isTaskResolved(t, taskEffectiveItemCount(t))) ?? null;
-  }, [dayTasks, activeDay, todayKey, taskEffectiveItemCount]);
+    return todayTasksView.find((t) => isTrackedTask(t) && !isTaskResolved(t, taskEffectiveItemCount(t))) ?? null;
+  }, [todayTasksView, activeDay, todayKey, taskEffectiveItemCount]);
 
   /** Rituals due on the active day (for summary line) */
   const todayDueRituals = useMemo(
@@ -4230,7 +4223,7 @@ export default function ScheduleApp() {
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
                   >
-                    {dayTasks.length === 0 ? (
+                    {(editMode && !iosSafeMode ? dayTasks : dayTasksView).length === 0 ? (
                       schedule.plans.length === 0 ? (
                         <EmptyState
                           icon={IconCalendar}
@@ -4318,7 +4311,7 @@ export default function ScheduleApp() {
                     transition={{ duration: 0.2, ease: "easeOut" }}
                     className="flex min-h-0 flex-1 flex-col"
                   >
-                    {dayTasks.length === 0 && (
+                    {dayTasksView.length === 0 && (
                       <div className="mb-3 shrink-0 rounded-2xl border border-dashed border-neutral-200 py-8 text-center dark:border-white/10">
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06] mx-auto mb-2">
                           <IconCalendar size={17} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
@@ -4669,7 +4662,7 @@ export default function ScheduleApp() {
             {iosSafeMode ? (
               <IOSSafeDashboard
                 schedule={schedule}
-                todayTasks={schedule.activities[todayKey] ?? []}
+                todayTasks={todayTasksView}
                 plansById={plansById}
                 authLabel={authLabel}
                 onNavigate={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}

@@ -2002,7 +2002,7 @@ test("buildWeeklyHeatmap buckets scheduled minutes into weekday × time bands", 
   };
   const now = new Date();
   const todayKey = DAYS[(now.getDay() + 6) % 7]; // JS Sun=0 → our Mon=0
-  const hm = buildWeeklyHeatmap(activities, localISODate(now), todayKey);
+  const hm = buildWeeklyHeatmap(activities, localISODate(now), todayKey, []);
 
   assert.equal(hm.grid.length, 7, "one row per weekday");
   assert.equal(hm.grid[0].length, BAND_COUNT, "six 4-hour bands");
@@ -2016,7 +2016,7 @@ test("buildWeeklyHeatmap buckets scheduled minutes into weekday × time bands", 
 
 test("buildWeeklyHeatmap is empty when nothing is scheduled", () => {
   const empty = Object.fromEntries(DAYS.map((d) => [d, []]));
-  const hm = buildWeeklyHeatmap(empty, localISODate(new Date()), "monday");
+  const hm = buildWeeklyHeatmap(empty, localISODate(new Date()), "monday", []);
   assert.equal(hm.totalMinutes, 0);
   assert.equal(hm.maxMinutes, 0);
 });

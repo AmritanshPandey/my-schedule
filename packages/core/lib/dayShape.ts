@@ -7,12 +7,11 @@
  * donut use. The legend is the day breakdown's own slices, so its minutes
  * agree with the donut on desktop.
  */
-import type { DayKey, Schedule, Task } from "./scheduleTypes";
+import type { DayKey, Schedule } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { addDaysToISO } from "./dateUtils";
 import { buildDayBreakdown, taskIntervals } from "./dayBreakdown";
-import { isTaskScheduledOn, resolveOccurrence } from "./taskOccurrence";
-import { isTaskRunning } from "./planTasks";
+import { expectedTasks, selectDayTasks } from "./dayTasks";
 import { categoriesById, taskIdentity } from "./taskIdentity";
 import { categoryHex, resolveAccentColor } from "./colorSystem";
 import { DEFAULT_TIMELINE_START_MINUTES } from "./timeline/displayWindow";
@@ -56,11 +55,7 @@ export function selectDayShape(schedule: Schedule, todayISO: string, todayKey: D
   const categories = categoriesById(schedule.categories ?? []);
   const dayStart = DEFAULT_TIMELINE_START_MINUTES;
 
-  const tasks: Task[] = (schedule.activities[todayKey] ?? [])
-    .filter((task) =>
-      isTaskScheduledOn(task, todayISO, true, trackingStart)
-      && isTaskRunning(task, plansById))
-    .map((task) => resolveOccurrence(task, todayISO));
+  const tasks = selectDayTasks(schedule, todayISO, todayKey, todayISO);
 
   const blocks: DayBlock[] = [];
   for (const task of tasks) {
@@ -94,11 +89,12 @@ export function selectDayShape(schedule: Schedule, todayISO: string, todayKey: D
   blocks.sort((a, b) => a.start - b.start || a.end - b.end);
 
   const prevKey = DAYS[(DAYS.indexOf(todayKey) + 6) % 7] as DayKey;
+  const prevISO = addDaysToISO(todayISO, -1);
   const breakdown = buildDayBreakdown(
-    schedule.activities[todayKey] ?? [],
+    expectedTasks(schedule, todayISO, todayKey, todayISO),
     schedule.categories ?? [],
     todayISO,
-    { tasks: schedule.activities[prevKey] ?? [], dateISO: addDaysToISO(todayISO, -1) },
+    { tasks: expectedTasks(schedule, prevISO, prevKey, todayISO, todayISO), dateISO: prevISO },
     trackingStart,
     dayStart,
   );

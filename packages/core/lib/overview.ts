@@ -24,6 +24,7 @@ import { listedPlans } from "./goalTarget";
 import { getPlanCardStats } from "./planInsights";
 import { getSlots } from "./taskMutations";
 import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
+import { expectedTasks } from "./dayTasks";
 import { selectTodayTasks } from "./todayTasks";
 import { computeExecutionTrend } from "./executionAnalytics";
 import { collectOccurrences, occurrenceKey } from "./taskProgress";
@@ -295,7 +296,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     // A day before the tracking start, or on a vacation, isn't part of the
     // record at all.
     const tracked = !isOffTracking(trackingStart, dateISO);
-    const tasks = tracked ? (schedule.activities[day] ?? []).filter(isTrackedTask) : [];
+    const tasks = tracked ? expectedTasks(schedule, dateISO, day, todayISO).filter(isTrackedTask) : [];
     const isToday = dateISO === todayISO;
     const outcome = (task: Task) => occurrences.get(occurrenceKey(task.id, dateISO));
     const isDone = (task: Task) =>

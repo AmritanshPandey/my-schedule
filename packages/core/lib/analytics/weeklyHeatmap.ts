@@ -10,9 +10,10 @@
  * template the donut and timeline use, so a populated schedule always fills in.
  */
 
-import type { Schedule } from "../scheduleTypes";
+import type { Plan, Schedule } from "../scheduleTypes";
 import { DAYS, type DayKey } from "../scheduleConstants";
 import { addDaysToISO } from "../dateUtils";
+import { expectedTasks } from "../dayTasks";
 import { getSlots } from "../taskMutations";
 import { isTaskScheduledOn, resolveOccurrence } from "../taskOccurrence";
 import { parseTimeToMinutes } from "../timeUtils";
@@ -71,18 +72,21 @@ function addSlotToBands(bands: number[], startTime: string, endTime: string): vo
  *
  * Occurrences are resolved per date (honouring recurrence, skips and retimes)
  * the same way `buildDayBreakdown` does, so a biweekly or one-off task only
- * contributes on the weeks it actually runs.
+ * contributes on the weeks it actually runs. Today leaves out what a paused or
+ * completed plan holds back.
  */
 export function buildWeeklyHeatmap(
   activities: Schedule["activities"],
   todayISO: string,
   todayKey: DayKey,
+  plans: Plan[],
 ): WeeklyHeatmap {
   const grid: number[][] = DAYS.map(() => Array(BAND_COUNT).fill(0));
 
   DAYS.forEach((day, di) => {
     const dateISO = isoForWeekday(todayISO, todayKey, day);
-    for (const task of activities[day] ?? []) {
+    const tasks = dateISO === todayISO ? expectedTasks({ activities, plans }, dateISO, day, todayISO) : activities[day] ?? [];
+    for (const task of tasks) {
       if (!isTaskScheduledOn(task, dateISO, true)) continue;
       const occ = resolveOccurrence(task, dateISO);
       if (occ.allDay) continue;

@@ -16,13 +16,15 @@
  *    hand-rolled comparator ignored explicit `sortOrder`, so a manually
  *    reordered task stayed put on the dashboard, and it broke ties arbitrarily.
  *
+ * Which of the day's tasks are on at all, a paused plan's included, is
+ * lib/dayTasks.ts's answer, so this list and the Today tab can't disagree.
+ *
  * Pure and React-free so it can be unit-tested directly.
  */
 
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
-import { isTaskRunning } from "./planTasks";
+import { selectDayTasks } from "./dayTasks";
 import { getTaskSubtaskSummary, isTaskCompleted, isTrackedTask } from "./taskCompletion";
-import { isTaskScheduledOn, resolveOccurrence } from "./taskOccurrence";
 import { sortTasksByTime } from "./taskMutations";
 
 export interface TodayTasks {
@@ -39,18 +41,10 @@ export function selectTodayTasks(
 ): TodayTasks {
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
 
-  // Resolve before sorting: a per-date exception can retime the occurrence, and
+  // Sorted again once resolved: a per-date exception can retime the occurrence, and
   // sorting the template's time would place the row in the wrong slot.
   const tasks = sortTasksByTime(
-    (schedule.activities[todayKey] ?? [])
-      .filter((task) =>
-        isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)
-        && isTrackedTask(task)
-        // A paused plan's work is deliberately not expected today. Leaving it
-        // on the list would make pausing cosmetic — the user would still see
-        // the same undone rows and still feel behind.
-        && isTaskRunning(task, plansById))
-      .map((task) => resolveOccurrence(task, todayISO)),
+    selectDayTasks(schedule, todayISO, todayKey, todayISO).filter(isTrackedTask),
   );
 
   const done = tasks.filter((task) => {
