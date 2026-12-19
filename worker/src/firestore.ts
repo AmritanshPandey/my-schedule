@@ -117,8 +117,10 @@ function encodeFields(obj: Record<string, unknown>): Record<string, FsValue> {
 export interface FsDoc { name: string; fields: Record<string, unknown>; }
 
 export class Firestore {
+  private env: Env;
   private base: string;
-  constructor(private env: Env) {
+  constructor(env: Env) {
+    this.env = env;
     this.base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
   }
 
@@ -147,15 +149,6 @@ export class Firestore {
     if (!res.ok) throw new Error(`get ${path} failed: ${res.status}`);
     const doc = (await res.json()) as { name: string; fields?: Record<string, FsValue> };
     return { name: doc.name, fields: decodeFields(doc.fields ?? {}) };
-  }
-
-  /** List documents in a collection path (e.g. "users/uid/pushSubscriptions"). */
-  async listDocs(path: string): Promise<FsDoc[]> {
-    const res = await fetch(`${this.base}/${path}?pageSize=300`, { headers: await this.auth() });
-    if (res.status === 404) return [];
-    if (!res.ok) throw new Error(`list ${path} failed: ${res.status}`);
-    const json = (await res.json()) as { documents?: Array<{ name: string; fields?: Record<string, FsValue> }> };
-    return (json.documents ?? []).map((d) => ({ name: d.name, fields: decodeFields(d.fields ?? {}) }));
   }
 
   /** Create/overwrite a document's fields (used for the per-user "sent" marker). */
