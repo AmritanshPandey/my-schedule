@@ -72,8 +72,8 @@ function addSlotToBands(bands: number[], startTime: string, endTime: string): vo
  *
  * Occurrences are resolved per date (honouring recurrence, skips and retimes)
  * the same way `buildDayBreakdown` does, so a biweekly or one-off task only
- * contributes on the weeks it actually runs. Today leaves out what a paused or
- * completed plan holds back.
+ * contributes on the weeks it actually runs. From today on, what a paused
+ * or completed plan holds back is left out.
  */
 export function buildWeeklyHeatmap(
   activities: Schedule["activities"],
@@ -85,8 +85,7 @@ export function buildWeeklyHeatmap(
 
   DAYS.forEach((day, di) => {
     const dateISO = isoForWeekday(todayISO, todayKey, day);
-    const tasks = dateISO === todayISO ? expectedTasks({ activities, plans }, dateISO, day, todayISO) : activities[day] ?? [];
-    for (const task of tasks) {
+    for (const task of expectedTasks({ activities, plans }, dateISO, day, todayISO)) {
       if (!isTaskScheduledOn(task, dateISO, true)) continue;
       const occ = resolveOccurrence(task, dateISO);
       if (occ.allDay) continue;

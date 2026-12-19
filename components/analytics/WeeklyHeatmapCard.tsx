@@ -17,7 +17,7 @@ const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 interface WeeklyHeatmapCardProps {
   activities: Schedule["activities"];
-  /** A paused or completed plan's tasks are left out of today. */
+  /** A paused or completed plan's tasks are left out from today on. */
   plans: Schedule["plans"];
   todayKey: DayKey;
   todayISO: string;

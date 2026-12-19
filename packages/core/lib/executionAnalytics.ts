@@ -93,11 +93,7 @@ export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: D
       const d = new Date(mon);
       d.setDate(mon.getDate() + di);
       const dateISO = localISODate(d);
-      // A paused or completed plan's unfinished tasks aren't expected today.
-      const tasks = dateISO === todayISO
-        ? expectedTasks(schedule, dateISO, DAYS[di], todayISO)
-        : schedule.activities[DAYS[di]] ?? [];
-      for (const task of tasks) {
+      for (const task of expectedTasks(schedule, dateISO, DAYS[di], todayISO)) {
         if (isTaskScheduledOn(task, dateISO, true, scope) && isTrackedTask(task)) count++;
       }
     }

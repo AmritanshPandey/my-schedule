@@ -127,15 +127,16 @@ for (const [word, stop] of Object.entries({ paused: pausePlan, completed: comple
     assert.deepEqual(now.slice(2), [1, 1, 1, 1, 1]);
   });
 
-  test(`a ${word} plan: the trend and the heatmap leave it out of today only`, () => {
+  test(`a ${word} plan: the trend and the heatmap leave it out from today on, as the week status does`, () => {
     const s = build();
     const due = (x) => computeExecutionTrend(x, 2, NOON).weeks.map((w) => w.scheduled);
     const [was, now] = [due(s), due(stop(s, "p1"))];
-    assert.equal(was.at(-1) - now.at(-1), 4, "its four tracked tasks, for one day");
+    assert.equal(was.at(-1) - now.at(-1), 20, "its four tracked tasks, Wednesday to Sunday");
+    assert.equal(now.at(-1), selectWeekStatus(stop(s, "p1"), TODAY).tasksTotal);
     assert.deepEqual(now.slice(0, -1), was.slice(0, -1));
     const heat = (x) => buildWeeklyHeatmap(x.activities, TODAY, dayOf(TODAY), x.plans);
-    assert.equal(minutes(heat(stop(s, "p1")), TODAY), 60);
-    assert.equal(minutes(heat(stop(s, "p1")), on(-1)), minutes(heat(s), on(-1)));
+    for (let n = 0; n <= 4; n++) assert.equal(minutes(heat(stop(s, "p1")), on(n)), 60, `${n} days on`);
+    for (const n of [-1, -2]) assert.equal(minutes(heat(stop(s, "p1")), on(n)), minutes(heat(s), on(n)));
   });
 }
 
