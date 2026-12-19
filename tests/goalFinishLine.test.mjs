@@ -1,0 +1,391 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+function resolveWithTsFallback(url, context, nextResolve) {
+  try {
+    return nextResolve(url, context);
+  } catch {
+    try {
+      return nextResolve(`${url}.ts`, context);
+    } catch {
+      return nextResolve(`${url}.tsx`, context);
+    }
+  }
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const url = new URL(`../${specifier.slice(2)}`, import.meta.url).href;
+      return resolveWithTsFallback(url, context, nextResolve);
+    }
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL) {
+        const url = new URL(specifier, context.parentURL).href;
+        try {
+          return nextResolve(`${url}.ts`, context);
+        } catch {
+          return nextResolve(`${url}.tsx`, context);
+        }
+      }
+      throw error;
+    }
+  },
+});
+
+const { setGoalTarget, createGoalTracker, deleteGoal } = await import("@/packages/core/lib/goalMutations.ts");
+const { addTracker, updateTracker } = await import("@/packages/core/lib/trackerMutations.ts");
+const { trackerTarget, trackersForGoal } = await import("@/packages/core/lib/goalTarget.ts");
+const { emptySchedule, migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
+const { stampSchedule, entityKey, NS } = await import("@/packages/core/lib/stampSchedule.ts");
+const { pushHistory, popHistory, HISTORY_LIMIT } = await import("@/packages/core/lib/scheduleHistory.ts");
+const { validateSchedule } = await import("@/packages/core/lib/scheduleSchema.ts");
+const { restoreMissing } = await import("@/packages/core/lib/restoreMerge.ts");
+const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBuild.ts");
+const { parseFigure } = await import("@/packages/core/lib/figure.ts");
+const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
+const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
+const { openFinishDraft, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions } =
+  await import("@/packages/core/lib/goalForm.ts");
+const { TEMPLATES, applyTemplate } = await import("@/packages/core/lib/templates.ts");
+
+const OLD = "2026-08-01T00:00:00.000Z";
+const goal = (id, over = {}) => ({ id, title: id, status: "active", createdAt: OLD, updatedAt: OLD, schemaVersion: 1, ...over });
+const tracker = (id, over = {}) => ({ id, planId: "p1", goalId: "g1", title: id, type: "number", ...over });
+const plan = (id, over = {}) => ({ id, title: id, category: "health", emoji: "barbell", color: "emerald", items: [], ...over });
+const weight = tracker("w", { title: "Weight", unit: "kg", goalValue: 70, goalDirection: "decrease_good" });
+const to70 = { kind: "metric", trackerId: "w", value: 70, direction: "decrease_good" };
+const schedule = (over = {}) => ({
+  ...emptySchedule(),
+  goals: [goal("g1", { title: "Get lean", target: to70 }), goal("g2", { title: "Feel good" })],
+  plans: [plan("p1", { goalId: "g1", startDate: "2026-08-01", endDate: "2026-12-01" })],
+  progressTrackers: [weight, tracker("s", { title: "Steps" })],
+  events: [],
+  ...over,
+});
+const goalOf = (s, id) => s.goals.find((g) => g.id === id);
+const trackerOf = (s, id) => s.progressTrackers.find((t) => t.id === id);
+
+// ── setGoalTarget ───────────────────────────────────────────────────────────
+
+test("setGoalTarget metric links the tracker and writes its own figure", () => {
+  const s = schedule({ goals: [goal("g1")], plans: [], progressTrackers: [tracker("w", { planId: "p9", goalId: undefined })] });
+  const out = setGoalTarget(s, "g1", { kind: "metric", trackerId: "w", value: 72.5, direction: "decrease_good" });
+  assert.deepEqual(goalOf(out, "g1").target, { kind: "metric", trackerId: "w", value: 72.5, direction: "decrease_good" });
+  assert.equal(trackerOf(out, "w").goalId, "g1");
+  assert.equal(trackerOf(out, "w").goalValue, 72.5);
+  assert.equal(trackerOf(out, "w").goalDirection, "decrease_good");
+  assert.ok(goalOf(out, "g1").updatedAt > OLD);
+  assert.deepEqual(out.events.map((e) => [e.type, e.entityId]), [["GOAL_UPDATED", "g1"]]);
+});
+
+test("setGoalTarget null clears it and leaves the tracker's own figure", () => {
+  const out = setGoalTarget(schedule(), "g1", null);
+  assert.equal(goalOf(out, "g1").target, undefined);
+  assert.deepEqual(trackerOf(out, "w"), weight);
+  assert.equal(out.events.length, 1);
+});
+
+test("setGoalTarget done keeps figures, and an unchanged target is no edit", () => {
+  const out = setGoalTarget(schedule(), "g1", { kind: "done" });
+  assert.deepEqual(goalOf(out, "g1").target, { kind: "done" });
+  assert.deepEqual(trackerOf(out, "w"), weight);
+  const s = schedule();
+  assert.equal(setGoalTarget(s, "g1", { ...to70 }), s);
+  assert.equal(setGoalTarget(s, "g2", null), s);
+});
+
+test("setGoalTarget rejects another goal's tracker, a missing one and a figure that isn't a number", () => {
+  const s = schedule();
+  const metric = (over) => ({ ...to70, ...over });
+  assert.equal(setGoalTarget(s, "g2", metric()), s);
+  assert.equal(setGoalTarget(s, "g1", metric({ trackerId: "nope" })), s);
+  assert.equal(setGoalTarget(s, "g1", metric({ value: NaN })), s);
+  assert.equal(setGoalTarget(s, "g1", metric({ value: Infinity })), s);
+  assert.equal(setGoalTarget(s, "nope", { kind: "done" }), s);
+  // Owned through its plan, though the tracker itself doesn't say so.
+  const viaPlan = schedule({ progressTrackers: [{ ...weight, goalId: undefined }] });
+  assert.equal(setGoalTarget(viaPlan, "g2", metric()), viaPlan);
+});
+
+test("createGoalTracker returns a goal-owned tracker", () => {
+  const { schedule: out, trackerId } = createGoalTracker(schedule(), "g2", { title: " Resting pulse ", unit: "bpm", startingValue: 70 });
+  assert.deepEqual(trackerOf(out, trackerId), { id: trackerId, planId: "", goalId: "g2", title: "Resting pulse", type: "number", unit: "bpm", startingValue: 70 });
+  assert.equal(validateSchedule(out).success, true);
+  const s = schedule();
+  for (const [g, title] of [["nope", "x"], ["g1", " "]]) {
+    assert.deepEqual(createGoalTracker(s, g, { title }), { schedule: s, trackerId: "" });
+  }
+});
+
+// ── The goal form ───────────────────────────────────────────────────────────
+
+const fields = (title) => ({ title, description: "", startDate: "", targetDate: "" });
+
+test("a new goal saves its finish line and the tracker it needs in one go", () => {
+  const s = schedule();
+  let draft = chooseFinishKind(s, null, openFinishDraft(s, null), "metric");
+  assert.equal(draft.trackerId, "");
+  draft = { ...draft, title: "Savings", unit: "EUR", starting: "1000", figure: "2500,50" };
+  const out = saveGoal(s, null, fields("Save up"), draft);
+  const made = out.goals.at(-1);
+  const [own] = trackersForGoal(out, made.id);
+  assert.deepEqual(made.target, { kind: "metric", trackerId: own.id, value: 2500.5, direction: "increase_good" });
+  assert.deepEqual([own.title, own.unit, own.startingValue, own.goalValue], ["Savings", "EUR", 1000, 2500.5]);
+  assert.equal(s.progressTrackers.length, 2);
+  assert.equal(validateSchedule(out).success, true);
+});
+
+test("a finish line that can't be read blocks the save and changes nothing", () => {
+  const s = schedule();
+  const g = goalOf(s, "g1");
+  const draft = { ...openFinishDraft(s, g), figure: "seventy" };
+  assert.ok(checkFinishDraft(draft).errors.figure);
+  assert.equal(saveGoal(s, "g1", fields("Get lean"), draft), s);
+  assert.ok(checkFinishDraft({ ...draft, figure: " " }).errors.figure);
+  const made = { ...draft, trackerId: "", title: " ", starting: "x", figure: "3" };
+  assert.deepEqual(Object.keys(checkFinishDraft(made).errors).sort(), ["starting", "title"]);
+});
+
+test("saving only a new title leaves the finish line and the tracker alone", () => {
+  const s = schedule({ progressTrackers: [{ ...weight, goalDirection: undefined }] });
+  const out = saveGoal(s, "g1", fields("Leaner"), openFinishDraft(s, goalOf(s, "g1")));
+  assert.equal(goalOf(out, "g1").title, "Leaner");
+  assert.equal(goalOf(out, "g1").target, s.goals[0].target);
+  assert.equal(out.progressTrackers, s.progressTrackers);
+});
+
+test("a finish line whose tracker is gone reads as not set", () => {
+  const s = schedule({ progressTrackers: [] });
+  assert.equal(openFinishDraft(s, goalOf(s, "g1")).kind, "");
+  assert.equal(finishLineText(s, goalOf(s, "g1")), null);
+});
+
+test("the form offers the goal's trackers and fills in the figure they hold", () => {
+  const s = schedule({ goals: [goal("g1", { target: { kind: "done" } })] });
+  const draft = openFinishDraft(s, goalOf(s, "g1"));
+  assert.equal(draft.kind, "done");
+  const metric = chooseFinishKind(s, "g1", draft, "metric");
+  assert.deepEqual([metric.trackerId, metric.figure, metric.direction], ["w", "70", "decrease_good"]);
+  const steps = pickFinishTracker(s, metric, "s");
+  assert.deepEqual([steps.trackerId, steps.figure, steps.direction], ["s", "", "increase_good"]);
+  assert.deepEqual(finishTrackerOptions(s, "g1").map((o) => [o.id, o.label]), [["w", "Weight"], ["s", "Steps"]]);
+});
+
+test("two trackers with one name are told apart by their plan", () => {
+  const s = schedule({
+    plans: [plan("p1", { title: "Spring", goalId: "g1" }), plan("p2", { title: "Autumn", goalId: "g1" })],
+    progressTrackers: [weight, { ...weight, id: "w2", planId: "p2" }],
+  });
+  assert.deepEqual(finishTrackerOptions(s, "g1").map((o) => o.detail), ["Spring", "Autumn"]);
+});
+
+test("clearing the finish line in the form clears the goal's target", () => {
+  const s = schedule();
+  const out = saveGoal(s, "g1", fields("Get lean"), { ...openFinishDraft(s, goalOf(s, "g1")), kind: "" });
+  assert.equal(goalOf(out, "g1").target, undefined);
+  assert.deepEqual(trackerOf(out, "w"), weight);
+});
+
+test("finishLineText names the figure, the unit and where it stands", () => {
+  const s = schedule();
+  assert.equal(finishLineText(s, goalOf(s, "g1")), "Reach 70 kg · Weight");
+  const logged = { ...s, metricEntries: [
+    { id: "e2", planId: "p1", trackerId: "w", value: 78.5, date: "2026-09-02" },
+    { id: "e1", planId: "p1", trackerId: "w", value: 80, date: "2026-09-01" },
+  ] };
+  assert.equal(finishLineText(logged, goalOf(s, "g1")), "Reach 70 kg · Weight now 78.5 kg");
+  assert.equal(finishLineText(s, goal("x", { target: { kind: "done" } })), "Just get it done");
+  assert.equal(finishLineText(s, goal("x")), null);
+});
+
+// ── Figures ─────────────────────────────────────────────────────────────────
+
+test("parseFigure reads a comma or a point, blank as no figure, and nothing else", () => {
+  for (const [text, value] of [["72,5", 72.5], ["72.5", 72.5], [" 1200 ", 1200], ["-3", -3], [",5", 0.5], ["0,125", 0.125], ["7,", 7]]) {
+    assert.equal(parseFigure(text), value, text);
+  }
+  assert.equal(parseFigure("  "), undefined);
+  // "10,000" could be ten or ten thousand: asking beats guessing.
+  for (const text of ["abc", "72kg", "1,2,3", "1.000,5", "10,000", "-", ",", "1e5", "NaN", "Infinity", "9".repeat(400)]) {
+    assert.equal(parseFigure(text), null, text);
+  }
+});
+
+// ── Plans need an end date ──────────────────────────────────────────────────
+
+test("a plan needs an end date that isn't before its start", () => {
+  assert.equal(planEndDateError("2026-08-01", "2026-08-01"), null);
+  assert.equal(planEndDateError("", "2026-08-01"), null);
+  assert.match(planEndDateError("2026-08-01", ""), /Add an end date/);
+  assert.match(planEndDateError("2026-08-01", undefined), /Add an end date/);
+  for (const bad of ["YYYY-MM-DD", "ongoing", "2026-02-30"]) assert.match(planEndDateError("", bad), /Add an end date/);
+  assert.match(planEndDateError("2026-08-02", "2026-08-01"), /before the start/);
+});
+
+test("a start date filled in for the user never lands after the end", () => {
+  assert.equal(planStartOr("2026-08-05", "2026-01-01", "2026-09-01"), "2026-08-05");
+  assert.equal(planStartOr("", "2026-01-01", "2026-09-01"), "2026-01-01");
+  assert.equal(planStartOr("", "2026-10-01", "2026-09-01"), undefined);
+  assert.equal(planStartOr("", undefined, "2026-09-01"), undefined);
+});
+
+test("every template makes a plan with a sound end date", () => {
+  for (const template of TEMPLATES) {
+    const made = applyTemplate(template)(emptySchedule()).plans[0];
+    assert.equal(planEndDateError(made.startDate, made.endDate), null, template.title);
+  }
+});
+
+const edit = (over = {}) => ({ title: "Cut", description: "", startDate: "2026-08-01", endDate: "2026-12-01", icon: "barbell", color: "emerald", goalId: "g1", ...over });
+
+test("editing an undated plan asks for the date instead of inventing one", () => {
+  const s = schedule({ plans: [plan("p1", { goalId: "g1" })] });
+  assert.equal(updatePlan(s, "p1", edit({ endDate: "" })), s);
+  assert.equal(updatePlan(s, "p1", edit({ endDate: "2026-07-01" })), s);
+  assert.equal(updatePlan(s, "p1", edit()).plans[0].endDate, "2026-12-01");
+});
+
+test("dating a kept plan bounds its own tasks and leaves its routine's alone", () => {
+  const own = { id: "a", title: "Weigh in", planId: "p1", startTime: "08:00 AM", endTime: "08:15 AM", activeFrom: "2026-08-01" };
+  const kept = { ...own, id: "b", title: "Lift", planId: "", routineId: "rt_p1" };
+  const base = emptySchedule();
+  const s = schedule({
+    plans: [plan("p1", { goalId: "g1", startDate: "2026-08-01" })],
+    routines: [{ id: "rt_p1", title: "Cut", goalId: "g1" }],
+    activities: { ...base.activities, monday: [own, kept] },
+  });
+  const out = updatePlan(s, "p1", edit({ startDate: "2026-08-10" }));
+  assert.deepEqual([out.activities.monday[0].activeFrom, out.activities.monday[0].activeUntil], ["2026-08-10", "2026-12-01"]);
+  assert.equal(out.activities.monday[1], kept);
+  assert.equal(out.routines, s.routines);
+});
+
+// ── A plan changing goals ───────────────────────────────────────────────────
+
+test("a plan's trackers and routine move with it, and the old finish line goes", () => {
+  const s = schedule({
+    progressTrackers: [weight, tracker("s"), tracker("own", { goalId: "g2" }), tracker("other", { planId: "p2" })],
+    routines: [{ id: "rt_p1", title: "Cut", goalId: "g1" }, { id: "rt_p2", title: "Other", goalId: "g1" }],
+  });
+  const out = setPlanGoal(s, "p1", "g2");
+  assert.equal(out.plans[0].goalId, "g2");
+  assert.deepEqual(out.progressTrackers.map((t) => t.goalId), ["g2", "g2", "g2", "g1"]);
+  assert.deepEqual(out.routines.map((r) => r.goalId), ["g2", "g1"]);
+  assert.equal(goalOf(out, "g1").target, undefined);
+  assert.deepEqual(out.events.map((e) => [e.type, e.entityId]), [["GOAL_UPDATED", "g1"]]);
+  assert.equal(trackerOf(out, "w").goalValue, 70);
+});
+
+test("unlinking clears the links the same way; linking for the first time sets them", () => {
+  const s = schedule({ routines: [{ id: "rt_p1", title: "Cut", goalId: "g1" }] });
+  const off = setPlanGoal(s, "p1", undefined);
+  assert.equal(off.plans[0].goalId, undefined);
+  assert.deepEqual(off.progressTrackers.map((t) => t.goalId), [undefined, undefined]);
+  assert.equal(off.routines[0].goalId, undefined);
+  assert.equal(goalOf(off, "g1").target, undefined);
+  const on = setPlanGoal(off, "p1", "g2");
+  assert.deepEqual(on.progressTrackers.map((t) => t.goalId), ["g2", "g2"]);
+  assert.equal(on.routines[0].goalId, "g2");
+});
+
+test("a finish line on a tracker that stays is kept, and no change is no edit", () => {
+  const s = schedule({ progressTrackers: [{ ...weight, planId: "" }, tracker("s")] });
+  const out = setPlanGoal(s, "p1", "g2");
+  assert.deepEqual(goalOf(out, "g1").target, to70);
+  assert.equal(planGoalChangeNote(s, "p1", "g2"), null);
+  assert.equal(setPlanGoal(s, "p1", "g1"), s);
+  assert.equal(setPlanGoal(s, "p1", "nope"), s);
+});
+
+test("the sheet can say beforehand which finish line goes", () => {
+  const s = schedule();
+  assert.match(planGoalChangeNote(s, "p1", "g2"), /"Get lean".*"Weight"/);
+  assert.match(planGoalChangeNote(s, "p1", ""), /"Get lean".*"Weight"/);
+  assert.equal(planGoalChangeNote(s, "p1", "g1"), null);
+});
+
+test("editing a plan moves its links too", () => {
+  const out = updatePlan(schedule(), "p1", edit({ goalId: "" }));
+  assert.equal(out.plans[0].goalId, undefined);
+  assert.equal(trackerOf(out, "w").goalId, undefined);
+  assert.equal(goalOf(out, "g1").target, undefined);
+});
+
+// ── Deleting a goal ─────────────────────────────────────────────────────────
+
+test("deleteGoal clears the goal off plans, trackers and routines, keeping figures", () => {
+  const lone = { ...weight, id: "lone", planId: "" };
+  const s = schedule({
+    progressTrackers: [weight, lone, tracker("x", { goalId: "g2" })],
+    metricEntries: [{ id: "e1", planId: "", trackerId: "lone", value: 80, date: "2026-09-01" }],
+    routines: [{ id: "r1", title: "Walk", goalId: "g1" }, { id: "r2", title: "Read", goalId: "g2" }],
+  });
+  const out = deleteGoal(s, "g1");
+  assert.equal(out.plans[0].goalId, undefined);
+  assert.deepEqual(out.progressTrackers.map((t) => t.goalId), [undefined, undefined, "g2"]);
+  assert.deepEqual(out.routines.map((r) => r.goalId), [undefined, "g2"]);
+  assert.equal(trackerOf(out, "w").goalValue, 70);
+  // A tracker left with no goal and no plan, and what was logged on it, survives a reload.
+  assert.equal(validateSchedule(out).success, true);
+  const loaded = migrate(JSON.parse(JSON.stringify(out)));
+  assert.equal(trackerOf(loaded, "lone")?.goalValue, 70);
+  assert.equal(loaded.metricEntries.length, 1);
+});
+
+test("undo brings back the goal and every link to it", () => {
+  const s = schedule({ routines: [{ id: "r1", title: "Walk", goalId: "g1" }] });
+  const before = structuredClone(s);
+  const after = stampSchedule(s, deleteGoal(s, "g1"), 1_000_000);
+  const [restored] = popHistory(pushHistory([], s, HISTORY_LIMIT));
+  const undone = stampSchedule(after, restored, 2_000_000);
+  const { syncMeta, ...rest } = undone;
+  delete before.syncMeta;
+  assert.deepEqual(rest, before);
+  for (const key of [[NS.goal, "g1"], [NS.plan, "p1"], [NS.tracker, "w"], [NS.routine, "r1"]]) {
+    assert.equal(syncMeta.updated[entityKey(...key)], 2000);
+  }
+});
+
+test("addTracker ignores a goal that doesn't exist", () => {
+  const s = schedule();
+  assert.equal(trackerOf(addTracker(s, tracker("n", { goalId: "nope" })), "n").goalId, "g1");
+  assert.equal("goalId" in trackerOf(addTracker(s, tracker("n", { planId: "p9", goalId: "nope" })), "n"), false);
+  assert.equal(trackerOf(addTracker(s, tracker("n", { goalId: "g2" })), "n").goalId, "g2");
+});
+
+// ── The assistant, and restoring ────────────────────────────────────────────
+
+const build = (measure) => ({
+  goal: { goalTitle: "Run a half marathon", planTitle: "Half", summary: "", weeks: 12, icon: "run" },
+  prefs: { daysPerWeek: 3, partOfDay: "morning" }, milestones: [], tasks: [], startISO: "2026-12-14", ...(measure ? { measure } : {}),
+});
+
+test("a goal the assistant builds around a number finishes at that number", () => {
+  const out = applyAssistantBuild(build({ label: "Longest run", unit: "km", start: 8, goal: 21 }))(emptySchedule());
+  const [made] = out.progressTrackers;
+  assert.deepEqual(out.goals[0].target, { kind: "metric", trackerId: made.id, value: 21, direction: "increase_good" });
+  assert.deepEqual(trackerTarget(out, made), { value: 21, direction: "increase_good" });
+  assert.equal(applyAssistantBuild(build())(emptySchedule()).goals[0].target, undefined);
+});
+
+test("adding back a tracker brings back the finish line it was", () => {
+  const backup = schedule();
+  const lost = { ...backup, goals: [goal("g1", { title: "Renamed" }), goal("g2")], progressTrackers: [tracker("s")] };
+  const out = restoreMissing(lost, backup);
+  assert.deepEqual(goalOf(out, "g1").target, to70);
+  assert.equal(goalOf(out, "g1").title, "Renamed");
+  // Set since: it stays. Cleared by hand, the tracker still there: stays cleared.
+  const since = { ...lost, goals: [goal("g1", { target: { kind: "done" } }), goal("g2")] };
+  assert.deepEqual(goalOf(restoreMissing(since, backup), "g1").target, { kind: "done" });
+  const cleared = { ...backup, goals: [goal("g1"), goal("g2")] };
+  assert.equal(restoreMissing(cleared, backup), cleared);
+});
+
+test("an edit that isn't a figure keeps one a done goal hides", () => {
+  const s = schedule({ goals: [goal("g1", { target: { kind: "done" } })] });
+  assert.equal(trackerOf(updateTracker(s, "w", { title: "Mass", goalDirection: "decrease_good" }), "w").goalValue, 70);
+});

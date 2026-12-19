@@ -455,12 +455,16 @@ test("a goal-owned tracker with no plan survives load and validation, with its e
   assert.equal(validateSchedule(loaded).success, true);
 });
 
-test("a tracker with neither a plan nor a goal is still rejected", () => {
-  for (const over of [{ planId: "" }, { planId: "", goalId: "" }, { planId: undefined, goalId: "g1" }]) {
+test("a tracker left with neither a plan nor a goal is kept; one that never said is rejected", () => {
+  // deleteGoal leaves a goal-only tracker like this, with its figures and entries.
+  for (const over of [{ planId: "" }, { planId: "", goalId: "" }]) {
     const s = { ...emptySchedule(), progressTrackers: [tracker(over)] };
-    assert.equal(migrate(s).progressTrackers.length, 0);
-    assert.equal(validateSchedule(s).success, false);
+    assert.deepEqual(migrate(s).progressTrackers.map((t) => [t.planId, t.goalId]), [["", undefined]]);
+    assert.equal(validateSchedule(s).success, true);
   }
+  const s = { ...emptySchedule(), progressTrackers: [tracker({ planId: undefined, goalId: "g1" })] };
+  assert.equal(migrate(s).progressTrackers.length, 0);
+  assert.equal(validateSchedule(s).success, false);
 });
 
 // ── Ongoing plans become routines ───────────────────────────────────────────

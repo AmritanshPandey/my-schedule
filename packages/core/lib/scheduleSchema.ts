@@ -214,7 +214,7 @@ export const ScheduleEventSchema = z.object({
 
 export const ProgressTrackerSchema = z.object({
   id: nonEmptyId,
-  // "" = no plan: the tracker belongs to a goal only (checked below).
+  // "" = no plan: the tracker belongs to a goal, or did until that was deleted.
   planId: z.string(),
   goalId: z.string().optional(),
   title: z.string(),
@@ -225,7 +225,7 @@ export const ProgressTrackerSchema = z.object({
   startingValue: z.number().finite().optional(),
   dailyTarget: z.number().finite().optional(),
   cadence: z.enum(["daily", "weekly", "monthly", "yearly"]).optional(),
-}).passthrough().refine((t) => t.planId !== "" || !!t.goalId, "A tracker needs a plan or a goal");
+}).passthrough();
 
 export const MetricEntrySchema = z.object({
   id: nonEmptyId,

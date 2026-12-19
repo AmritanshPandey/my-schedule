@@ -62,6 +62,15 @@ export function goalFinishTracker(schedule: Schedule, goalId: string): ProgressT
   return schedule.progressTrackers.find((t) => t.id === target.trackerId) ?? null;
 }
 
+/** The goal a tracker belongs to: its own, else its plan's. Ids naming no goal don't count. */
+export function goalOfTracker(
+  schedule: Pick<Schedule, "goals" | "plans">,
+  tracker: Pick<ProgressTracker, "planId" | "goalId">,
+): string | undefined {
+  const planGoalId = schedule.plans.find((p) => p.id === tracker.planId)?.goalId;
+  return [tracker.goalId, planGoalId].find((id) => !!id && schedule.goals.some((g) => g.id === id));
+}
+
 /** Trackers owned by a goal, via `ProgressTracker.goalId`. */
 export function trackersForGoal(schedule: Schedule, goalId: string): ProgressTracker[] {
   return schedule.progressTrackers.filter((t) => t.goalId === goalId);

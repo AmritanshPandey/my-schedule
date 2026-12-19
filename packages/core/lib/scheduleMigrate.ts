@@ -323,9 +323,8 @@ function normalizeTracker(value: unknown): ProgressTracker | null {
   if (!value || typeof value !== "object") return null;
   const t = value as ProgressTracker;
   if (!t.id || !t.title) return null;
-  // "" means no plan, which only a goal-owned tracker may have.
-  const ownedByGoal = typeof t.goalId === "string" && t.goalId !== "";
-  if (!t.planId && !(t.planId === "" && ownedByGoal)) return null;
+  // "" means no plan: made for a goal, and kept with its entries when that goal is deleted.
+  if (!t.planId && t.planId !== "") return null;
   const gd = (t as ProgressTracker & { goalDirection?: unknown }).goalDirection;
   return {
     id: t.id,

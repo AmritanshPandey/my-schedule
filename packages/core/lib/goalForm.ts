@@ -1,0 +1,151 @@
+/**
+ * The goal form's finish line, shared by web and native: what it opens with,
+ * what stops it saving, and the save itself. Nothing is written until
+ * `saveGoal`, so a cancelled form leaves no tracker behind.
+ */
+import { todayISO } from "./dateUtils";
+import { FIGURE_ERROR, parseFigure } from "./figure";
+import { createGoal, createGoalTracker, setGoalTarget, updateGoal, type CreateGoalInput } from "./goalMutations";
+import { goalFinishTracker, trackerDirection, trackersForGoal, trackerTarget } from "./goalTarget";
+import { formatTrackerFigure } from "./milestoneTargets";
+import type { Goal, GoalDirection, Schedule } from "./scheduleTypes";
+import { buildTrackerStat } from "./trackerStats";
+
+export const FINISH_KINDS: { value: "metric" | "done"; label: string }[] = [
+  { value: "metric", label: "Reach a number" },
+  { value: "done", label: "Just get it done" },
+];
+
+export const DIRECTION_OPTIONS: { value: GoalDirection; label: string }[] = [
+  { value: "increase_good", label: "Increasing is good" },
+  { value: "decrease_good", label: "Decreasing is good" },
+];
+
+/** The finish line as typed. */
+export interface FinishDraft {
+  /** "" = none set. */
+  kind: "" | "metric" | "done";
+  /** "" = a new tracker, made from `title`, `unit` and `starting`. */
+  trackerId: string;
+  title: string;
+  unit: string;
+  starting: string;
+  figure: string;
+  direction: GoalDirection;
+}
+
+const EMPTY: FinishDraft = {
+  kind: "", trackerId: "", title: "", unit: "", starting: "", figure: "", direction: "increase_good",
+};
+
+/** The draft measuring `trackerId` ("" = a new tracker), with the figure and direction it already has. */
+export function pickFinishTracker(schedule: Schedule, draft: FinishDraft, trackerId: string): FinishDraft {
+  const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
+  if (!tracker) return { ...draft, trackerId: "", figure: "", direction: "increase_good" };
+  // A "done" goal hides the figure its tracker still holds. It is the obvious one to offer.
+  const figure = trackerTarget(schedule, tracker)?.value ?? tracker.goalValue;
+  return {
+    ...draft,
+    trackerId,
+    figure: figure === undefined ? "" : String(figure),
+    direction: trackerDirection(schedule, tracker) ?? "increase_good",
+  };
+}
+
+/** What the form opens with. A finish line whose tracker is gone counts as not set. */
+export function openFinishDraft(schedule: Schedule, goal: Goal | null): FinishDraft {
+  if (goal?.target?.kind === "done") return { ...EMPTY, kind: "done" };
+  const tracker = goal && goalFinishTracker(schedule, goal.id);
+  return tracker ? pickFinishTracker(schedule, { ...EMPTY, kind: "metric" }, tracker.id) : EMPTY;
+}
+
+/** Switch the kind. A number starts from the goal's first tracker, or a new one when it has none. */
+export function chooseFinishKind(
+  schedule: Schedule,
+  goalId: string | null,
+  draft: FinishDraft,
+  kind: FinishDraft["kind"],
+): FinishDraft {
+  if (kind !== "metric" || draft.trackerId || draft.title || draft.figure) return { ...draft, kind };
+  const first = goalId ? trackersForGoal(schedule, goalId)[0] : undefined;
+  return first ? pickFinishTracker(schedule, { ...draft, kind }, first.id) : { ...draft, kind };
+}
+
+/** The trackers to choose from. Two with one name also say which plan they're on. */
+export function finishTrackerOptions(schedule: Schedule, goalId: string | null): { id: string; label: string; detail?: string }[] {
+  const trackers = goalId ? trackersForGoal(schedule, goalId) : [];
+  return trackers.map((t) => {
+    const shared = trackers.some((other) => other !== t && other.title === t.title);
+    const plan = shared ? schedule.plans.find((p) => p.id === t.planId)?.title : undefined;
+    return { id: t.id, label: t.title, ...(plan ? { detail: plan } : {}) };
+  });
+}
+
+export interface FinishErrors {
+  title?: string;
+  starting?: string;
+  figure?: string;
+}
+
+/** The figures the draft holds, and what is wrong with it, by field. No errors = it can be saved. */
+export function checkFinishDraft(draft: FinishDraft): { errors: FinishErrors; value?: number; starting?: number } {
+  if (draft.kind !== "metric") return { errors: {} };
+  const errors: FinishErrors = {};
+  const value = parseFigure(draft.figure);
+  if (value === undefined) errors.figure = "Enter the number to reach.";
+  else if (value === null) errors.figure = FIGURE_ERROR;
+  let starting: number | null | undefined;
+  if (!draft.trackerId) {
+    if (!draft.title.trim()) errors.title = "Name what you'll track.";
+    starting = parseFigure(draft.starting);
+    if (starting === null) errors.starting = FIGURE_ERROR;
+  }
+  return { errors, value: value ?? undefined, starting: starting ?? undefined };
+}
+
+/**
+ * Saves the goal form in one edit: the goal, a new tracker if it needs one, and
+ * its finish line. `goalId` null makes a new goal. Returns `schedule` itself
+ * while the form has something to fix.
+ */
+export function saveGoal(schedule: Schedule, goalId: string | null, fields: CreateGoalInput, draft: FinishDraft): Schedule {
+  const { errors, value, starting } = checkFinishDraft(draft);
+  if (!fields.title.trim() || Object.keys(errors).length > 0) return schedule;
+  const goal = goalId ? schedule.goals.find((g) => g.id === goalId) : null;
+  if (goal === undefined) return schedule;
+
+  const saved = goal ? updateGoal(schedule, goal.id, fields) : createGoal(schedule, fields);
+  const id = goal?.id ?? saved.goals[saved.goals.length - 1].id;
+
+  // An untouched finish line isn't an edit: writing it back would turn a
+  // direction nobody chose into a choice.
+  const opened = openFinishDraft(schedule, goal);
+  if ((Object.keys(opened) as (keyof FinishDraft)[]).every((key) => opened[key] === draft[key])) return saved;
+
+  if (draft.kind === "") return setGoalTarget(saved, id, null);
+  if (draft.kind === "done") return setGoalTarget(saved, id, { kind: "done" });
+  if (value === undefined) return saved;
+  const made = draft.trackerId
+    ? { schedule: saved, trackerId: draft.trackerId }
+    : createGoalTracker(saved, id, { title: draft.title, unit: draft.unit, startingValue: starting });
+  return setGoalTarget(made.schedule, id, { kind: "metric", trackerId: made.trackerId, value, direction: draft.direction });
+}
+
+/**
+ * A goal's finish line in one line, with where its tracker stands, or null when
+ * none is set (which is how one whose tracker is gone reads). A daily tracker
+ * adds up and starts over each day, so it has no standing value to show.
+ */
+export function finishLineText(schedule: Schedule, goal: Goal): string | null {
+  if (goal.target?.kind === "done") return "Just get it done";
+  if (goal.target?.kind !== "metric") return null;
+  const { trackerId, value } = goal.target;
+  const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
+  if (!tracker) return null;
+  const entries = schedule.metricEntries;
+  const figure = (n: number) =>
+    `${formatTrackerFigure(n, tracker, schedule.goals, entries)}${tracker.unit ? ` ${tracker.unit}` : ""}`;
+  const stat = buildTrackerStat(tracker, schedule.goals, entries, todayISO(), schedule.preferences?.startDate);
+  const now = stat.isDaily || stat.latestValue === null ? "" : ` now ${figure(stat.latestValue)}`;
+  return `Reach ${figure(value)} · ${tracker.title}${now}`;
+}

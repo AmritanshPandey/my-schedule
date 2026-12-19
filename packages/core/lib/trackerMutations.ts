@@ -6,7 +6,7 @@
  * through here so the two can't drift apart.
  */
 import type { Goal, GoalTarget, ProgressTracker, Schedule } from "./scheduleTypes";
-import { trackerDirection, trackerTarget } from "./goalTarget";
+import { goalOfTracker, trackerDirection, trackerTarget } from "./goalTarget";
 import { pushEvent } from "./scheduleEvents";
 
 function names(goal: Goal, trackerId: string): goal is Goal & { target: Extract<GoalTarget, { kind: "metric" }> } {
@@ -14,7 +14,7 @@ function names(goal: Goal, trackerId: string): goal is Goal & { target: Extract<
 }
 
 /** Give each goal the target `next` returns for it. Goals that keep theirs aren't touched. */
-function retarget(schedule: Schedule, next: (goal: Goal) => GoalTarget | undefined): Schedule {
+export function retarget(schedule: Schedule, next: (goal: Goal) => GoalTarget | undefined): Schedule {
   const now = new Date().toISOString();
   let events = schedule.events;
   const goals = schedule.goals.map((goal) => {
@@ -27,16 +27,16 @@ function retarget(schedule: Schedule, next: (goal: Goal) => GoalTarget | undefin
 }
 
 /**
- * Adds a tracker, owned by its plan's goal when there is one. It never sets
- * the goal's finish line. No-op if a tracker with this id is already there.
+ * Adds a tracker, owned by the goal it names, else its plan's goal. A goal that
+ * doesn't exist is ignored. It never sets the goal's finish line. No-op if a tracker with this id is already there.
  */
 export function addTracker(schedule: Schedule, tracker: ProgressTracker): Schedule {
   if (schedule.progressTrackers.some((t) => t.id === tracker.id)) return schedule;
-  const planGoalId = schedule.plans.find((p) => p.id === tracker.planId)?.goalId;
-  const goalId = tracker.goalId ?? (schedule.goals.some((g) => g.id === planGoalId) ? planGoalId : undefined);
+  const { goalId: _named, ...rest } = tracker;
+  const goalId = goalOfTracker(schedule, tracker);
   return {
     ...schedule,
-    progressTrackers: [...schedule.progressTrackers, goalId ? { ...tracker, goalId } : tracker],
+    progressTrackers: [...schedule.progressTrackers, goalId ? { ...rest, goalId } : rest],
   };
 }
 

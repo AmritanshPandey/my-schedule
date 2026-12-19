@@ -5,13 +5,14 @@
  *
  * A Goal never stores its own Plan ids; `plansForGoal` derives them by
  * filtering `schedule.plans` on `plan.goalId`. Deleting a Goal clears
- * `goalId` on any Plan that referenced it — it never touches Plans, Tasks,
- * or Milestones otherwise.
+ * `goalId` on every Plan, Tracker and Routine that named it, and changes
+ * nothing else about them.
  */
-import type { Goal, GoalStatus, Plan, Schedule } from "./scheduleTypes";
+import type { Goal, GoalStatus, GoalTarget, Plan, ProgressTracker, Schedule } from "./scheduleTypes";
 import { pushEvent } from "./scheduleEvents";
-import { listedPlans } from "./goalTarget";
+import { goalOfTracker, listedPlans } from "./goalTarget";
 import { uid } from "./id";
+import { addTracker, retarget } from "./trackerMutations";
 
 export interface CreateGoalInput {
   title: string;
@@ -73,6 +74,74 @@ export function updateGoal(schedule: Schedule, goalId: string, input: UpdateGoal
   };
 }
 
+function sameTarget(a: GoalTarget | undefined, b: GoalTarget | undefined): boolean {
+  if (a?.kind !== "metric" || b?.kind !== "metric") return a?.kind === b?.kind;
+  return a.trackerId === b.trackerId && a.value === b.value && a.direction === b.direction;
+}
+
+/**
+ * Sets a goal's finish line, or clears it with null. A number is also written
+ * to the tracker it names, which then belongs to the goal, so the two can't
+ * differ. Clearing it, or choosing "done", leaves every tracker's own figure.
+ *
+ * Ignored when the tracker is missing or another goal's, or the figure isn't a
+ * finite number.
+ */
+export function setGoalTarget(schedule: Schedule, goalId: string, target: GoalTarget | null): Schedule {
+  const goal = schedule.goals.find((g) => g.id === goalId);
+  if (!goal) return schedule;
+  const next = target ?? undefined;
+  let progressTrackers = schedule.progressTrackers;
+
+  if (next?.kind === "metric") {
+    const { trackerId, value, direction } = next;
+    const tracker = progressTrackers.find((t) => t.id === trackerId);
+    if (!tracker || !Number.isFinite(value)) return schedule;
+    const elsewhere = schedule.goals.some(
+      (g) => g.id !== goalId && g.target?.kind === "metric" && g.target.trackerId === trackerId,
+    );
+    if (elsewhere || (goalOfTracker(schedule, tracker) ?? goalId) !== goalId) return schedule;
+    if (tracker.goalId !== goalId || tracker.goalValue !== value || tracker.goalDirection !== direction) {
+      const updated: ProgressTracker = { ...tracker, goalId, goalValue: value, goalDirection: direction };
+      progressTrackers = progressTrackers.map((t) => (t === tracker ? updated : t));
+    }
+  }
+
+  const linked = progressTrackers === schedule.progressTrackers ? schedule : { ...schedule, progressTrackers };
+  return retarget(linked, (g) => (g.id === goalId && !sameTarget(g.target, next) ? next : g.target));
+}
+
+export interface CreateGoalTrackerInput {
+  title: string;
+  unit?: string;
+  startingValue?: number;
+}
+
+/**
+ * Adds a tracker that belongs to the goal and to no plan. The returned id is ""
+ * when nothing was added: no such goal, or a blank title.
+ */
+export function createGoalTracker(
+  schedule: Schedule,
+  goalId: string,
+  input: CreateGoalTrackerInput,
+): { schedule: Schedule; trackerId: string } {
+  const title = input.title.trim();
+  if (!title || !schedule.goals.some((g) => g.id === goalId)) return { schedule, trackerId: "" };
+  const unit = input.unit?.trim();
+  const trackerId = uid();
+  const tracker: ProgressTracker = {
+    id: trackerId,
+    planId: "",
+    goalId,
+    title,
+    type: "number",
+    ...(unit ? { unit } : {}),
+    ...(Number.isFinite(input.startingValue) ? { startingValue: input.startingValue } : {}),
+  };
+  return { schedule: addTracker(schedule, tracker), trackerId };
+}
+
 function setGoalStatus(
   schedule: Schedule,
   goalId: string,
@@ -102,8 +171,8 @@ export function archiveGoal(schedule: Schedule, goalId: string): Schedule {
 }
 
 /**
- * Deletes the Goal itself. Any Plan referencing it has `goalId` cleared —
- * the Plan (and its Tasks/Milestones/Trackers) is never touched otherwise.
+ * Deletes the Goal itself. Every Plan, Tracker and Routine naming it has
+ * `goalId` cleared and is never touched otherwise: trackers keep their figures.
  *
  * Connections touching the Goal go with it. `normalizeSchedule` also prunes
  * dangling rows on load, but relying on that alone would leave the in-memory
@@ -114,13 +183,17 @@ export function deleteGoal(schedule: Schedule, goalId: string): Schedule {
   const existing = (schedule.goals ?? []).find((g) => g.id === goalId);
   if (!existing) return schedule;
   const now = new Date().toISOString();
+  const unlink = <T extends { goalId?: string }>(item: T): T =>
+    item.goalId === goalId ? { ...item, goalId: undefined } : item;
   return {
     ...schedule,
     goals: (schedule.goals ?? []).filter((g) => g.id !== goalId),
     goalConnections: (schedule.goalConnections ?? []).filter(
       (c) => c.fromGoalId !== goalId && c.toGoalId !== goalId,
     ),
-    plans: schedule.plans.map((p) => (p.goalId === goalId ? { ...p, goalId: undefined } : p)),
+    plans: schedule.plans.map(unlink),
+    progressTrackers: schedule.progressTrackers.map(unlink),
+    routines: schedule.routines?.map(unlink),
     events: pushEvent(schedule.events, "GOAL_DELETED", goalId, now),
   };
 }

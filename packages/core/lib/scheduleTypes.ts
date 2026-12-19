@@ -479,7 +479,7 @@ export interface PlanAdjustment {
 
 export interface ProgressTracker {
   id: string;
-  /** "" = no plan; such a tracker always has a `goalId`. */
+  /** "" = no plan: the tracker belongs to a goal, or did until that was deleted. */
   planId: string;
   /** The goal that owns this tracker. Absent = not owned by a goal. */
   goalId?: string;

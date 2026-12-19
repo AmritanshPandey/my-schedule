@@ -12,7 +12,9 @@
  * UI copy: everything you have now stays as it is; anything the backup has
  * that you don't is added back. Where both have an entity, the current copy
  * wins — except a task's completion history, which is a union, so an old
- * backup also returns history the cloud's 90-day trim dropped.
+ * backup also returns history the cloud's 90-day trim dropped, and a goal's
+ * finish line, which comes back with the tracker that measures it if the goal
+ * has none now (deleting the tracker cleared it).
  *
  * Merging deliberately ignores the current tombstones. Recovering from a bad
  * sync means recovering exactly the entities it tombstoned; honouring those
@@ -21,7 +23,7 @@
  * entities as re-created and clears their tombstones on every device.
  */
 
-import type { DayKey, Schedule, Task } from "./scheduleTypes";
+import type { DayKey, Goal, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { unionHistory } from "./mergeSchedule";
 import { entityMap, ritualCompletionKey } from "./stampSchedule";
@@ -52,6 +54,17 @@ function mergeDayTasks(current: Task[] | undefined, backup: Task[] | undefined):
   return changed || merged !== kept ? merged : now;
 }
 
+/** `goals` with the finish line each lost along with a tracker this restore adds back. */
+function withFinishLines(goals: Goal[], current: Schedule, backup: Schedule): Goal[] {
+  const have = new Set(current.progressTrackers.map((t) => t.id));
+  const added = new Set(backup.progressTrackers?.map((t) => t.id).filter((id) => !have.has(id)));
+  const before = new Map(backup.goals?.map((g) => [g.id, g.target]));
+  return goals.map((goal) => {
+    const target = goal.target ? undefined : before.get(goal.id);
+    return target?.kind === "metric" && added.has(target.trackerId) ? { ...goal, target } : goal;
+  });
+}
+
 const byId = (item: { id: string }) => item.id;
 
 /**
@@ -71,7 +84,7 @@ export function restoreMissing(current: Schedule, backup: Schedule): Schedule {
   const next: Schedule = {
     ...current,
     activities,
-    goals: addMissing(current.goals, backup.goals, byId),
+    goals: withFinishLines(addMissing(current.goals, backup.goals, byId), current, backup),
     goalConnections: addMissing(current.goalConnections, backup.goalConnections, byId),
     plans: addMissing(current.plans, backup.plans, byId),
     categories: addMissing(current.categories, backup.categories, byId),

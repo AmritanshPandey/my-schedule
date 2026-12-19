@@ -29,7 +29,7 @@ import { ensureCategoryIn } from "../taskCategories";
 import { recalculateRoadmapTimeline } from "../roadmapDates";
 import { findAvailableSlots } from "../availableSlots";
 import { inputToDisplayTime, minutesToInputTime } from "../timeUtils";
-import { createGoal } from "../goalMutations";
+import { createGoal, setGoalTarget } from "../goalMutations";
 import { uid } from "../id";
 import type { StepDraft } from "./onDeviceChecks";
 
@@ -401,7 +401,7 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
       });
     });
 
-    return {
+    const built = {
       ...withGoal,
       categories,
       plans: [...withGoal.plans, plan],
@@ -409,6 +409,13 @@ export function applyAssistantBuild(build: AssistantBuild): (prev: Schedule) => 
       progressTrackers: tracker ? [...(withGoal.progressTrackers ?? []), tracker] : withGoal.progressTrackers,
       activities,
     };
+    if (!goalId || !tracker || tracker.goalValue === undefined) return built;
+    return setGoalTarget(built, goalId, {
+      kind: "metric",
+      trackerId: tracker.id,
+      value: tracker.goalValue,
+      direction: tracker.goalDirection ?? "increase_good",
+    });
   };
 }
 

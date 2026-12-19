@@ -192,6 +192,6 @@ test("the assistant's tracker belongs to the goal it builds", () => {
     milestones: [], tasks: [], measure: { label: "Longest run", unit: "km", start: 8, goal: 21 }, startISO: "2026-12-14",
   })(emptySchedule());
   assert.equal(out.progressTrackers[0].goalId, out.goals[0].id);
-  assert.equal(out.goals[0].target, undefined);
+  assert.equal(out.goals[0].target.trackerId, out.progressTrackers[0].id);
   assert.equal(trackerTarget(out, out.progressTrackers[0]).value, 21);
 });
