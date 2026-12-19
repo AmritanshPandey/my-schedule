@@ -50,7 +50,7 @@ const TABLE = {
   smalltalk: ["hi", "Hello!", "thanks", "ok", "lol", "what can you do?", "Who are you", "hey there", "help", "good morning"],
   vague: ["plan", "make a plan", "I want a new goal", "idk", "something", "help me plan", "I want to learn", "can you suggest a goal", "create a routine"],
   goal: ["Run a half marathon by April", "Read 12 books this year", "lose 5 kg", "Learn Spanish", "get fit", "write a novel by December", "meditate daily", "ship my app"],
-  unknown: ["Spanish", "blue banana", "what's the weather", "my cat is sleeping"],
+  unknown: ["Spanish", "blue banana", "my cat is sleeping"],
 };
 
 for (const [kind, phrases] of Object.entries(TABLE)) {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useColorScheme } from 'nativewind';
-import { IconCheck, IconCircle, IconCircleCheckFilled, IconCircleDashed, IconPlayerStopFilled } from '@tabler/icons-react-native';
+import { IconCircle, IconCircleCheckFilled, IconCircleDashed, IconPlayerStopFilled } from '@tabler/icons-react-native';
 import { thinkingWords, type ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { CARD } from '../ui/surfaces';
@@ -74,31 +74,12 @@ function ShimmerWord({ topic, on, className }: { topic: ThinkingTopic; on: keyof
   );
 }
 
-/** A schedule lookup the model made, ticked off as it happens. */
-function Step({ text }: { text: string }) {
-  const reduced = useReducedMotion();
-  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduced) return;
-    Animated.timing(v, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [reduced, v]);
-  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] });
-  return (
-    <Animated.View style={{ opacity: v, transform: [{ translateX }] }}>
-      <View className="flex-row items-center gap-1.5">
-        <Icon icon={IconCheck} size={13} strokeWidth={2.5} className="text-green-600 dark:text-green-400" />
-        <Text className="text-[13.5px] font-medium text-neutral-500 dark:text-neutral-400">{text}</Text>
-      </View>
-    </Animated.View>
-  );
-}
-
 /**
  * What the Assistant shows while the model works on anything but a plan:
- * the breathing avatar and a shimmering word, then its lookups and its reply
- * as it's written.
+ * the breathing avatar and a shimmering word, then its reply as it's
+ * written.
  */
-export default function ThinkingLine({ topic, steps, preview, streamingText }: { topic: ThinkingTopic; steps: string[]; preview: string[]; streamingText: string | null }) {
+export default function ThinkingLine({ topic, preview, streamingText }: { topic: ThinkingTopic; preview: string[]; streamingText: string | null }) {
   return (
     <View accessibilityLiveRegion="polite" className="gap-2 py-1">
       <View className="flex-row items-center">
@@ -107,11 +88,8 @@ export default function ThinkingLine({ topic, steps, preview, streamingText }: {
         </View>
         <ShimmerWord topic={topic} on="sheet" className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300" />
       </View>
-      {steps.length || streamingText || preview.length ? (
+      {streamingText || preview.length ? (
         <View className="gap-1.5" style={{ paddingLeft: AVATAR_GUTTER }}>
-          {steps.map((s) => (
-            <Step key={s} text={s} />
-          ))}
           {streamingText ? <StreamingText text={streamingText} className={BODY} /> : null}
           {preview.map((t, k) => (
             <Text key={`${t}-${k}`} className="text-[13.5px] font-medium text-neutral-400 dark:text-neutral-500">{`· ${t}`}</Text>
@@ -160,13 +138,11 @@ function Working() {
 export function PlanProgressCard({
   title,
   topic,
-  steps,
   streamingText,
   onStop,
 }: {
   title: string;
   topic: ThinkingTopic;
-  steps: string[];
   streamingText: string | null;
   onStop: () => void;
 }) {
@@ -199,13 +175,6 @@ export function PlanProgressCard({
                   {s.label}
                 </Text>
               </View>
-              {i === at && steps.length ? (
-                <View className="gap-1 pl-[34px]">
-                  {steps.map((x) => (
-                    <Step key={x} text={x} />
-                  ))}
-                </View>
-              ) : null}
             </View>
           ))}
         </View>

@@ -77,20 +77,3 @@ export function fixtureFor(schema: SchemaNode | undefined, prompt: string): unkn
   }
   return undefined;
 }
-
-/** The lookups a real turn would make, played on the simulator so the thinking view can be seen. */
-export function fixtureSteps(schema: SchemaNode | undefined): [string, string][] {
-  const name = schema?.type === 'object' ? schema.name : undefined;
-  switch (name) {
-    case 'GoalPlan':
-      return [['currentPlans', ''], ['trackRecord', 'Running']];
-    case 'Phases':
-      return [['freeTime', 'morning'], ['trackRecord', 'Running']];
-    case 'PlanChanges':
-      return [['freeTime', 'evening']];
-    case 'Intake':
-      return [['currentPlans', 'run']];
-    default:
-      return [];
-  }
-}

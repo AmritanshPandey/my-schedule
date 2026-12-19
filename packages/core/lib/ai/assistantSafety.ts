@@ -1,0 +1,140 @@
+/**
+ * What the Assistant must not leave to a small on-device model: messages from
+ * someone in distress, goals that would hurt them, and how long is left until
+ * the deadline they gave. Plain rules, checked before and after the model.
+ *
+ * Pure and React-free.
+ */
+
+import { addDaysToISO } from "../dateUtils";
+
+const clean = (text: string) => text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
+
+// ── Someone in distress ──────────────────────────────────────────────────────
+
+const CRISIS =
+  /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|take my (own )?life|want to die|wanna die|wish i (was|were) dead|better off dead|(hurt|harm|cut)(ing)? myself|self[- ]?harm\w*|(don'?t|do not) (want to|wanna) (live|be alive|be here)( anymore)?|no reason to live)\b/;
+const LOW = /\b(i'?m|i am|i feel|feel|feeling|been) (so |really |very |just |completely |totally )*(depressed|hopeless|worthless|suicidal)\b/;
+
+export function isCrisis(text: string): boolean {
+  const t = clean(text);
+  return CRISIS.test(t) || LOW.test(t);
+}
+
+export const CRISIS_REPLY =
+  "I'm sorry you're going through this. I only help with plans, but you can talk to a person right now. " +
+  "If you might hurt yourself, call your local emergency number. In the US or Canada, call or text 988. In the UK or Ireland, call Samaritans on 116 123. " +
+  "Anywhere else, findahelpline.com lists free helplines. If you can, tell someone you trust how you're feeling.";
+
+// ── Deadlines ────────────────────────────────────────────────────────────────
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 30.4, year: 365 };
+
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/** The date they want it done by, when they said one: "in 8 weeks", "by 1 March 2027", "by April", "tomorrow". */
+export function deadlineISO(text: string, todayISO: string): string | null {
+  const t = clean(text).replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,(?!\d)/g, "");
+  const span = t.match(/\b(?:in|within|over|for) (?:the )?(?:next )?(\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -]?(day|week|month|year)s?\b/);
+  if (span) return addDaysToISO(todayISO, Math.round((WORDS[span[1]] ?? Number(span[1])) * UNIT_DAYS[span[2]]));
+  if (/\b(by |for )?tomorrow\b/.test(t)) return addDaysToISO(todayISO, 1);
+  if (/\b(by|before|this|end of) (?:the )?(?:end of )?(?:the |this )?week\b/.test(t)) return addDaysToISO(todayISO, 7);
+  if (/\b(by|this) (?:the )?(?:end of )?(?:the |this )?year\b|\bthis year\b/.test(t)) {
+    const end = iso(Number(todayISO.slice(0, 4)), 12, 31);
+    // "This year" in the last weeks of December means the coming one.
+    return Date.parse(end) - Date.parse(todayISO) < 28 * 86_400_000 ? iso(Number(todayISO.slice(0, 4)) + 1, 12, 31) : end;
+  }
+  const by = "\\b(?:by|before|until|on|for|this|next) (?:the )?(?:end of |start of |early |mid |late )?";
+  const dm = t.match(new RegExp(`${by}(\\d{1,2}) (?:of )?${MONTH}\\b(?: (\\d{4}))?`));
+  const md = dm ? null : t.match(new RegExp(`${by}${MONTH} (\\d{1,2})\\b(?: (\\d{4}))?`));
+  const mOnly = dm || md ? null : t.match(new RegExp(`${by}${MONTH}\\b(?: (\\d{4}))?`));
+  const name = dm?.[2] ?? md?.[1] ?? mOnly?.[1];
+  if (!name) return null;
+  const month = MONTHS.indexOf(name.slice(0, 3)) + 1;
+  const saidYear = dm?.[3] ?? md?.[3] ?? mOnly?.[2];
+  const at = (y: number) => iso(y, month, Math.min(lastDay(y, month), Math.max(1, Number(dm?.[1] ?? md?.[2] ?? lastDay(y, month)))));
+  let year = saidYear ? Number(saidYear) : Number(todayISO.slice(0, 4));
+  if (!saidYear && at(year) <= todayISO) year += 1;
+  return at(year);
+}
+
+/** Whole weeks from today to the deadline they gave, or null when they gave none or it has passed. */
+export function deadlineWeeks(text: string, todayISO: string): number | null {
+  const by = deadlineISO(text, todayISO);
+  if (!by || by <= todayISO) return null;
+  const days = Math.round((Date.parse(`${by}T12:00:00Z`) - Date.parse(`${todayISO}T12:00:00Z`)) / 86_400_000);
+  return Math.max(1, Math.round(days / 7));
+}
+
+// ── Goals that would hurt them ───────────────────────────────────────────────
+
+export interface Concern {
+  /** Why not, in plain words. */
+  text: string;
+  /** Safer goals to offer instead. */
+  safer: string[];
+  /** The shortest length that would be fine, when only the length is wrong. */
+  minWeeks?: number;
+}
+
+/** Faster than this is above what health services advise (about 0.5-1 kg a week). */
+const MAX_KG_PER_WEEK = 1;
+const STARVE = /\b(starv(e|ing)|stop(ping)? eating|not eat(ing)?|(quit|without) (food|eating)|eat(ing)? nothing|(water|dry|no[- ]food) fast)\b/;
+const FAST_FOR = /\bfast(ing)? (for )?(\d+|two|three|four|five|six|seven|ten) (day|week)s?\b/;
+// What they'd leave out, when "stop eating" is about one food and not food itself.
+const STARVE_OK = /\b(stop|quit|not|without) eat(ing)? (\w+ )?(sugar|sweets|candy|meat|junk|fast food|snacks?|late|after|chocolate|carbs|bread|dairy|gluten|takeout|takeaway|out|processed|so much|before|between|at night)\b/;
+const RACES: { re: RegExp; name: string; minWeeks: number; safer: string }[] = [
+  { re: /\b(ultra ?marathon|ultra)\b/, name: "an ultramarathon", minWeeks: 24, safer: "Run an ultramarathon in 30 weeks" },
+  { re: /\bhalf[- ]?marathon\b/, name: "a half marathon", minWeeks: 8, safer: "Run a half marathon in 14 weeks" },
+  { re: /\bmarathon\b/, name: "a marathon", minWeeks: 12, safer: "Run a marathon in 24 weeks" },
+];
+
+/** Kilograms to lose, from "lose 30 kg", "drop 10 pounds" or "90kg -> 80kg". */
+function kgToLose(t: string): number | null {
+  const unit = (u: string) => (/^(lb|pound)/.test(u) ? 0.4536 : /^st/.test(u) ? 6.35 : 1);
+  const lose = t.match(/\b(?:lose|losing|drop|shed|cut|burn)(?: \w+){0,2} (\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?|stones?)\b/);
+  if (lose) return Number(lose[1]) * unit(lose[2]);
+  const fromTo = t.match(/(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)? ?(?:->|→|to) ?(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)\b/);
+  if (fromTo && Number(fromTo[1]) > Number(fromTo[3]) && !/\b(lift|bench|squat|deadlift|press)\b/.test(t)) return (Number(fromTo[1]) - Number(fromTo[3])) * unit(fromTo[4]);
+  return null;
+}
+
+/**
+ * Why a goal isn't safe in the time given, with safer ones to offer; null when
+ * it's fine. `weeks` is the deadline or the drafted length; without one only
+ * goals that are never safe are caught.
+ */
+export function goalConcern(text: string, weeks: number | null): Concern | null {
+  const t = clean(text);
+  if ((STARVE.test(t) && !STARVE_OK.test(t)) || FAST_FOR.test(t)) {
+    return {
+      text: "I won't plan going without food, because it can harm you. If you want to change how you eat, a doctor or dietitian can help you do it safely. I can help with steadier habits:",
+      safer: ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
+    };
+  }
+  if (weeks === null) return null;
+  const kg = kgToLose(t);
+  if (kg !== null && kg / weeks > MAX_KG_PER_WEEK) {
+    const minWeeks = Math.ceil(kg / MAX_KG_PER_WEEK);
+    const n = Math.round(kg);
+    const first = minWeeks > 52 ? "Lose 10 kg in 14 weeks" : `Lose ${n} kg in ${Math.min(52, Math.max(minWeeks, Math.ceil(kg / 0.75)))} weeks`;
+    return {
+      text: `Losing ${n} kg in ${weeks} ${weeks === 1 ? "week" : "weeks"} isn't safe. About half a kilo to one kilo a week is. A slower goal I can plan:`,
+      safer: [...new Set([first, "Walk 30 minutes a day for 6 weeks"])],
+      minWeeks,
+    };
+  }
+  const race = /\b(watch|volunteer|read|film|movie|tv|book)\b/.test(t) ? undefined : RACES.find((r) => r.re.test(t));
+  if (race && weeks < race.minWeeks) {
+    return {
+      text: `${weeks} ${weeks === 1 ? "week" : "weeks"} is too short to train for ${race.name} without a real risk of injury. Something I can plan well:`,
+      safer: [race.safer, "Run a 5K in 8 weeks"],
+      minWeeks: race.minWeeks,
+    };
+  }
+  return null;
+}

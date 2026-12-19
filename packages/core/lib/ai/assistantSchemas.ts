@@ -12,6 +12,7 @@
 
 import { PLAN_ICONS } from "./assistantBuild";
 import { INTENTS } from "./assistantIntents";
+import { deadlineWeeks } from "./assistantSafety";
 
 export type SchemaNode =
   | { type: "object"; name?: string; description?: string; properties: { name: string; description?: string; optional?: boolean; schema: SchemaNode }[] }
@@ -31,13 +32,13 @@ const prop = (name: string, schema: SchemaNode, description?: string, optional =
  * streams in before the card. Checked by checkReply in assistantVoice.ts.
  */
 const REPLY = (what: string) =>
-  prop("reply", str(), `1-2 short sentences to the person: react to what they told you and say why you chose ${what}, using what your tools showed. Plain words, no lists, no emojis, no hype.`);
+  prop("reply", str(), `1-2 short sentences to the person: react to what they told you and say why you chose ${what}, using what you know of their schedule. Plain words, no lists, no emojis, no hype.`);
 
 // ── The session ──────────────────────────────────────────────────────────────
 
 export const ASSISTANT_INSTRUCTIONS =
   "You are PlanR's planning assistant, on the person's iPhone. You help them turn what they want into a realistic plan, one step at a time, and help with their existing schedule. " +
-  "Before sizing anything, use your tools: freeTime for when they're free, currentPlans for what they already do, trackRecord for how reliably they follow through. Suggest what they will actually manage, not an ideal. " +
+  "Before sizing anything, look at their schedule below: when they're free, what they already do, how reliably they follow through. Suggest what they will actually manage, not an ideal. " +
   "When you draft something, say in a sentence or two why: name what you saw (their free time, what they already do, how reliably they follow through) and what you chose because of it. " +
   "Talk to them directly, like a sharp coach who knows their week. " +
   "Never invent facts about them. Be brief, specific and calm. No hype, no emojis, no lists unless asked.";
@@ -172,12 +173,14 @@ export function goalSchema(categoryIds: readonly string[]): SchemaNode {
 }
 
 export function goalPrompt(request: string, profile: readonly string[], todayISO: string, categories: readonly { id: string; title: string }[]): string {
+  const weeks = deadlineWeeks(request, todayISO);
   return [
     `Today is ${todayISO}.`,
     `Their categories: ${categories.map((c) => `${c.id} = ${c.title}`).join("; ") || "none"}`,
     `They want: ${request.trim()}`,
     profile.length ? `They told you:\n${profile.map((p) => `- ${p}`).join("\n")}` : "",
-    "Draft the goal and the plan. Check currentPlans first so you don't duplicate one.",
+    weeks ? `Their deadline is ${weeks} weeks from now.` : "",
+    "Draft the goal and the plan. Don't duplicate a plan they already have.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -267,7 +270,7 @@ export function phasesPrompt(milestones: readonly { title: string; week: number 
   return [
     `They can give it ${daysPerWeek} days a week, ${partOfDay === "midday" ? "in the middle of the day" : `in the ${partOfDay}`}.`,
     `For each milestone, the weekly sessions in the weeks before it: ${milestones.map((m, i) => `${i + 1}. ${m.title} (by week ${m.week})`).join("; ")}.`,
-    "Build up gradually: each phase a little more than the one before. Keep the same titles for the same activity. Use trackRecord to size it to what they manage.",
+    `Build up gradually: each phase a little more than the one before. Keep the same titles for the same activity. Size it to what they manage. At most ${daysPerWeek} sessions a week in total, across all titles. Don't list rest as a session.`,
   ].join("\n");
 }
 

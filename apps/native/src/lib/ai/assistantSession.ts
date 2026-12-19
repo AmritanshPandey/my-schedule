@@ -2,26 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { SchemaNode } from '@planr/core/lib/ai/assistantSchemas';
 import { isAIEnabled, type DraftFailure } from './onDeviceAI';
-import { toolStep } from '@planr/core/lib/ai/thinkingWords';
-import { fixtureFor, fixtureSteps } from './assistantFixtures';
+import { fixtureFor } from './assistantFixtures';
 
 /**
  * One remembered conversation with Apple's on-device model, for the
  * Assistant tab (native side: ios/PlanRNative/PlanRAssistant.swift).
  *
  * The session lives in Swift and keeps every turn, so later answers build on
- * earlier ones. It opens lazily with a snapshot of the schedule for the
- * model's tools, and reopens from a short summary when the model's context
+ * earlier ones. It opens lazily with a brief of the schedule in its
+ * instructions, and reopens from a short summary when the model's context
  * fills up. Replies stream in: `streaming` holds the text (or the typed draft
- * as JSON) as it's written, and `steps` the schedule lookups the model made
- * this turn ("Checked your evening free time").
+ * as JSON) as it's written. `askOnce` is for a message that needs neither the
+ * schedule nor the conversation: its own short-lived session.
  *
  * On the simulator, where the model can't run, failed asks return sample
  * answers so the conversation can still be walked through.
  */
 
 interface NativeAssistant {
-  open(id: string, instructions: string, context: string): Promise<void>;
+  open(id: string, instructions: string): Promise<void>;
   ask(id: string, prompt: string, schema: string, temperature: number): Promise<string>;
   close(id: string): void;
   cancel(id: string): void;
@@ -38,11 +37,15 @@ export type Asked<T> = { ok: true; value: T; sample?: boolean } | { ok: false; w
 
 /** A turn that streams nothing new for this long is given up on, so the chat never hangs. */
 const STALL_MS = 20_000;
+/** The longest any one turn may take, even while it's still writing. */
+const TURN_MS = 60_000;
+/** The longest to spend sorting a message before asking what they meant. */
+const ONCE_MS = 10_000;
 
 export interface ConversationSetup {
   instructions: string;
-  /** The schedule snapshot for the tools, as JSON. */
-  context: () => string;
+  /** What the model should know about their schedule, as plain lines. */
+  schedule: () => string;
   /** What's settled so far, for a fresh session after the context fills up or a restart. */
   summary: () => string;
 }
@@ -57,23 +60,20 @@ export function useConversation(setup: ConversationSetup) {
   const setupRef = useRef(setup);
   setupRef.current = setup;
   const [streaming, setStreaming] = useState<string | null>(null);
-  const [steps, setSteps] = useState<string[]>([]);
   const lastActivity = useRef(0);
   // Set by Stop, so a turn ends as stopped rather than failed.
   const stopped = useRef(false);
-  const addStep = useCallback((step: string) => setSteps((prev) => (prev.includes(step) ? prev : [...prev, step].slice(-4))), []);
 
   useEffect(() => {
     if (!emitter) return;
     const sub = emitter.addListener('PlanRAssistantStream', (event) => {
-      const e = event as { id: string; text?: string; json?: string; tool?: string; arg?: string };
+      const e = event as { id: string; text?: string; json?: string };
       if (e.id !== id.current) return;
       lastActivity.current = Date.now();
-      if (e.tool) return addStep(toolStep(e.tool, e.arg));
       setStreaming(e.text ?? e.json ?? null);
     });
     return () => sub.remove();
-  }, [addStep]);
+  }, []);
 
   useEffect(
     () => () => {
@@ -86,7 +86,7 @@ export function useConversation(setup: ConversationSetup) {
     if (!native) return;
     const s = setupRef.current;
     const summary = withSummary ? s.summary() : '';
-    await native.open(id.current, summary ? `${s.instructions}\n\n${summary}` : s.instructions, s.context());
+    await native.open(id.current, [s.instructions, s.schedule(), summary].filter(Boolean).join('\n\n'));
     opened.current = true;
   }, []);
 
@@ -102,13 +102,13 @@ export function useConversation(setup: ConversationSetup) {
         return native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
       };
       setStreaming('');
-      setSteps([]);
       stopped.current = false;
+      const started = Date.now();
       lastActivity.current = Date.now();
       let watch: ReturnType<typeof setInterval> | undefined;
       const stalled = new Promise<never>((_, reject) => {
         watch = setInterval(() => {
-          if (Date.now() - lastActivity.current < STALL_MS) return;
+          if (Date.now() - lastActivity.current < STALL_MS && Date.now() - started < TURN_MS) return;
           native.cancel(id.current);
           reject(Object.assign(new Error('stalled'), { code: 'timeout' }));
         }, 1000);
@@ -135,12 +135,6 @@ export function useConversation(setup: ConversationSetup) {
         if (IS_SIMULATOR) {
           const sample = fixtureFor(schema, prompt);
           if (sample !== undefined) {
-            // Play the lookups a real turn makes, so the thinking view can be seen.
-            for (const [tool, arg] of fixtureSteps(schema)) {
-              await new Promise<void>((r) => setTimeout(r, 700));
-              if (stopped.current) return { ok: false, why: 'stopped' };
-              addStep(toolStep(tool, arg));
-            }
             await new Promise<void>((r) => setTimeout(r, 900));
             if (stopped.current) return { ok: false, why: 'stopped' };
             return { ok: true, value: sample as T, sample: true };
@@ -150,11 +144,35 @@ export function useConversation(setup: ConversationSetup) {
       } finally {
         clearInterval(watch);
         setStreaming(null);
-        setSteps([]);
       }
     },
-    [open, addStep],
+    [open],
   );
+
+  /** One typed answer from a session of its own, thrown away after. Fails quickly rather than keep them waiting. */
+  const askOnce = useCallback(async <T = unknown>(instructions: string, prompt: string, schema: SchemaNode): Promise<Asked<T>> => {
+    if (!native || !isAIEnabled()) return { ok: false, why: 'unavailable' };
+    const once = `o${Date.now().toString(36)}`;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error('late'), { code: 'timeout' })), ONCE_MS);
+    });
+    try {
+      const run = async () => {
+        await native.open(once, instructions);
+        return native.ask(once, prompt, JSON.stringify(schema), 0);
+      };
+      return { ok: true, value: JSON.parse(await Promise.race([run(), late])) as T };
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      const sample = IS_SIMULATOR && code !== 'timeout' ? fixtureFor(schema, prompt) : undefined;
+      if (sample !== undefined) return { ok: true, value: sample as T, sample: true };
+      return { ok: false, why: code === 'timeout' ? 'timeout' : failure(code) };
+    } finally {
+      clearTimeout(timer);
+      native.close(once);
+    }
+  }, []);
 
   /** Stop the turn being written; it resolves as `stopped`. */
   const cancel = useCallback(() => {
@@ -168,10 +186,9 @@ export function useConversation(setup: ConversationSetup) {
     id.current = `c${Date.now().toString(36)}`;
     opened.current = false;
     setStreaming(null);
-    setSteps([]);
   }, []);
 
-  return { ask, cancel, reset, streaming, steps };
+  return { ask, askOnce, cancel, reset, streaming };
 }
 
 /** Titles in a typed draft that's still being written, for a live preview. */
