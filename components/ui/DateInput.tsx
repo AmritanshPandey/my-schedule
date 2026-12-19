@@ -38,6 +38,7 @@ interface DateInputProps {
   /** Classes for the field box — width and flex sizing. */
   className?: string;
   "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
@@ -80,6 +81,7 @@ export default function DateInput({
   size = "md",
   className = "",
   "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: DateInputProps) {
   const fine = useFinePointer();
   const [open, setOpen] = useState(false);
@@ -102,6 +104,7 @@ export default function DateInput({
           disabled={disabled}
           aria-label={ariaLabel}
           aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           onChange={(e) => onChange(e.target.value)}
           // Empty and unfocused, the browser's own "dd/mm/yyyy" is hidden so it
           // can't print under our placeholder; focused, its editable parts show.
@@ -132,6 +135,7 @@ export default function DateInput({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         onClick={() => setOpen((v) => !v)}
         className={`${box} gap-2 px-3 text-left hover:border-neutral-300 disabled:cursor-not-allowed dark:hover:border-white/20 ${
           open ? "border-emerald-600/60 bg-neutral-100 dark:border-emerald-400/50 dark:bg-white/[0.07]" : ""

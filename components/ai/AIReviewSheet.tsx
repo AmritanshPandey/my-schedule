@@ -12,6 +12,7 @@ import type { Plan, Schedule } from "@/lib/useScheduleDB";
 import { describeAction, canConfirm, actionNoun, type ReviewField } from "@/lib/ai/checklist";
 import { describeBreaches, type CreationCounts } from "@/lib/ai/limits";
 import type { TaskCandidate } from "@/lib/ai/targets";
+import { PLAN_END_HINT } from "@/lib/planDates";
 import { listedPlans } from "@/lib/goalTarget";
 import { DAYS, DAY_LABELS, type DayKey } from "@/lib/scheduleConstants";
 import DateInput from "@/components/ui/DateInput";
@@ -215,6 +216,9 @@ export default function AIReviewSheet({
                     value={fieldOverrides[f.key]}
                     onChange={(v) => setFieldOverrides((o) => ({ ...o, [f.key]: v }))}
                   />
+                  {effective.type === "create_plan" && f.key === "endDate" && (
+                    <p className="text-[12px] text-neutral-600 dark:text-neutral-300">{PLAN_END_HINT}</p>
+                  )}
                 </div>
               );
             }
@@ -269,7 +273,7 @@ export default function AIReviewSheet({
         )}
 
         {review.blockers.length > 0 && (
-          <ul className="flex flex-col gap-1">
+          <ul role="alert" className="flex flex-col gap-1">
             {review.blockers.map((b) => (
               <li key={b} className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
                 {b}
@@ -361,7 +365,7 @@ function FieldEditor({
       );
     case "date":
       return (
-        <DateInput value={(value as string) ?? ""} onChange={(v) => onChange(v)} />
+        <DateInput value={(value as string) ?? ""} onChange={(v) => onChange(v)} ariaLabel={field.label} />
       );
     case "time":
       return <TimeInput value={(value as string) ?? ""} onChange={onChange} ariaLabel={field.label} />;

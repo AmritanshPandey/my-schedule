@@ -1,5 +1,6 @@
 import type { DayKey, Goal, Milestone, Plan, ProgressTracker, RitualColor, RitualTrackingType, Schedule, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
+import { isCalendarDate } from "./planDates";
 import { trackerDirection, trackerTarget } from "./goalTarget";
 import { withAutoLinks } from "./milestoneAutoLinks";
 import { getAIInstructions } from "./ai/instructions";
@@ -365,8 +366,8 @@ export function parseAIAction(text: string): AIActionResult | null {
           description: String(p.description ?? ""),
           emoji: String(p.emoji ?? "brain"),
           color: VALID_COLORS.includes(p.color as typeof VALID_COLORS[number]) ? String(p.color) : "cyan",
-          startDate: typeof p.startDate === "string" ? p.startDate : undefined,
-          endDate: typeof p.endDate === "string" ? p.endDate : undefined,
+          startDate: isCalendarDate(p.startDate) ? p.startDate : undefined,
+          endDate: isCalendarDate(p.endDate) ? p.endDate : undefined,
           tasks: tasks.length > 0 ? tasks : undefined,
           milestones: milestones.length > 0 ? milestones : undefined,
         },

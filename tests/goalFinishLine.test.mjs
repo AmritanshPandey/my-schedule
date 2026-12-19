@@ -38,18 +38,20 @@ registerHooks({
 
 const { setGoalTarget, createGoalTracker, deleteGoal } = await import("@/packages/core/lib/goalMutations.ts");
 const { addTracker, updateTracker } = await import("@/packages/core/lib/trackerMutations.ts");
-const { trackerTarget, trackersForGoal } = await import("@/packages/core/lib/goalTarget.ts");
+const { doneGoalNote, trackerTarget, trackersForGoal } = await import("@/packages/core/lib/goalTarget.ts");
 const { emptySchedule, migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
 const { stampSchedule, entityKey, NS } = await import("@/packages/core/lib/stampSchedule.ts");
 const { pushHistory, popHistory, HISTORY_LIMIT } = await import("@/packages/core/lib/scheduleHistory.ts");
 const { validateSchedule } = await import("@/packages/core/lib/scheduleSchema.ts");
 const { restoreMissing } = await import("@/packages/core/lib/restoreMerge.ts");
 const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBuild.ts");
-const { parseFigure } = await import("@/packages/core/lib/figure.ts");
+const { parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
 const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
 const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
 const { openFinishDraft, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions } =
   await import("@/packages/core/lib/goalForm.ts");
+const { parseAIAction } = await import("@/lib/ai.ts");
+const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
 const { TEMPLATES, applyTemplate } = await import("@/packages/core/lib/templates.ts");
 
 const OLD = "2026-08-01T00:00:00.000Z";
@@ -213,6 +215,20 @@ test("parseFigure reads a comma or a point, blank as no figure, and nothing else
   for (const text of ["abc", "72kg", "1,2,3", "1.000,5", "10,000", "-", ",", "1e5", "NaN", "Infinity", "9".repeat(400)]) {
     assert.equal(parseFigure(text), null, text);
   }
+});
+
+test("readFigures sorts a form's figures into what they say and what can't be read", () => {
+  assert.deepEqual(readFigures({ goal: "72,5", start: "", daily: "two" }), {
+    values: { goal: 72.5, start: undefined },
+    errors: { daily: "Enter a plain number, like 1200 or 72.5." },
+  });
+});
+
+test("a done goal's trackers say why they have no figure", () => {
+  const s = schedule({ goals: [goal("g1", { title: "Get lean", target: { kind: "done" } }), goal("g2")] });
+  assert.match(doneGoalNote(s, "g1"), /"Get lean".*"Just get it done"/);
+  assert.equal(doneGoalNote(s, "g2"), null);
+  assert.equal(doneGoalNote(s, undefined), null);
 });
 
 // ── Plans need an end date ──────────────────────────────────────────────────
@@ -388,4 +404,12 @@ test("adding back a tracker brings back the finish line it was", () => {
 test("an edit that isn't a figure keeps one a done goal hides", () => {
   const s = schedule({ goals: [goal("g1", { target: { kind: "done" } })] });
   assert.equal(trackerOf(updateTracker(s, "w", { title: "Mass", goalDirection: "decrease_good" }), "w").goalValue, 70);
+});
+
+test("plan dates an AI or a pasted schedule gives are kept only when they are real dates", () => {
+  const plan = parseAIAction(JSON.stringify({ type: "create_plan", payload: { title: "Run", startDate: "2026-09-01", endDate: "ongoing" } }));
+  assert.equal(plan.payload.startDate, "2026-09-01");
+  assert.equal(plan.payload.endDate, undefined);
+  const typed = parseSchedule("# Run\nStart: 2026-09-01\nEnd: whenever\nMonday\n- Jog 7:00 AM", []);
+  assert.deepEqual([typed.plans[0].startDate, typed.plans[0].endDate], ["2026-09-01", undefined]);
 });

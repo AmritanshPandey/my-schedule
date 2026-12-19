@@ -31,6 +31,8 @@ interface DateInputProps {
   /** Show an × that clears the value back to "". */
   clearable?: boolean;
   disabled?: boolean;
+  /** What's wrong with the value, read out with the field. The form shows it. */
+  error?: string | null;
   /** For a half-width field: no weekday ("2 Nov 2026"), tighter padding, text that shrinks to fit. */
   compact?: boolean;
   className?: string;
@@ -61,6 +63,7 @@ export default function DateInput({
   max,
   clearable = false,
   disabled = false,
+  error,
   compact = false,
   className = '',
 }: DateInputProps) {
@@ -119,7 +122,7 @@ export default function DateInput({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label ?? ariaLabel ?? 'Date'}
-        accessibilityHint={value ? display(value) : placeholder}
+        accessibilityHint={[value ? display(value) : placeholder, error].filter(Boolean).join('. ')}
         onPress={openPicker}
         className={field}
       >

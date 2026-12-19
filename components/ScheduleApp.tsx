@@ -240,7 +240,8 @@ import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
 import { expectedTasks, selectCarryIn, selectDayTasks } from "@/lib/dayTasks";
-import { isListedPlan, listedPlans } from "@/lib/goalTarget";
+import { doneGoalNote, goalOfTracker, isListedPlan, listedPlans } from "@/lib/goalTarget";
+import { planEndDateError, planStartOr } from "@/lib/planDates";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
@@ -2404,13 +2405,13 @@ export default function ScheduleApp() {
 
   function createPlanFromAIAction(data: import("@/components/plan/AIPlanCreatorSheet").AIPlanCreatorData) {
     const planId = uid();
-    const planStartDate = data.startDate || schedule.preferences?.startDate;
+    const planStartDate = planStartOr(data.startDate ?? "", schedule.preferences?.startDate, data.endDate);
     const plan: Plan = {
       id: planId,
       title: data.title,
       description: data.description || undefined,
       startDate: planStartDate,
-      endDate: data.endDate || undefined,
+      endDate: data.endDate,
       category: categoryFromIcon(data.emoji),
       emoji: data.emoji,
       color: resolveAccentColor(data.color, data.emoji),
@@ -2500,13 +2501,19 @@ export default function ScheduleApp() {
 
   function applyReviewedAction(action: AIActionResult) {
     if (action.type === "create_plan") {
+      const { endDate } = action.payload;
+      const dateError = planEndDateError(action.payload.startDate, endDate);
+      if (!endDate || dateError) {
+        setToastMessage(dateError);
+        return;
+      }
       createPlanFromAIAction({
         title: action.payload.title,
         description: action.payload.description,
         emoji: action.payload.emoji,
         color: action.payload.color,
         startDate: action.payload.startDate,
-        endDate: action.payload.endDate,
+        endDate,
         tasks: action.payload.tasks ?? [],
         milestones: action.payload.milestones ?? [],
       });
@@ -2578,6 +2585,8 @@ export default function ScheduleApp() {
         setToastMessage("Create a plan first, then I can add a tracker to it");
         return;
       }
+      const goalId = goalOfTracker(schedule, { planId: targetPlan.id });
+      const noFigure = action.payload.goalValue !== undefined ? doneGoalNote(schedule, goalId) : null;
       const tracker: ProgressTracker = {
         id: uid(),
         planId: targetPlan.id,
@@ -2585,10 +2594,10 @@ export default function ScheduleApp() {
         type: "number",
         unit: action.payload.unit || undefined,
         goalDirection: action.payload.goalDirection,
-        goalValue: action.payload.goalValue,
+        goalValue: noFigure ? undefined : action.payload.goalValue,
       };
       setSchedule((prev) => addTracker(prev, tracker));
-      setToastMessage(`Added tracker "${action.payload.title}" to "${targetPlan.title}"`);
+      setToastMessage(`Added tracker "${action.payload.title}" to "${targetPlan.title}".${noFigure ? ` ${noFigure}` : ""}`);
       setActiveTab(1);
       setSelectedPlanId(targetPlan.id);
       return;
@@ -4758,7 +4767,7 @@ export default function ScheduleApp() {
           plan={plansById.get(editingPlanId) ?? null}
           setSchedule={setSchedule}
           onClose={() => setEditingPlanId(null)}
-          goals={schedule.goals ?? []}
+          schedule={schedule}
         />
       )}
       {/* ── Goals Sheet (list + detail + create/edit) ───────────────────────── */}

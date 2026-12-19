@@ -25,6 +25,9 @@ import { SECTION_ICONS } from "@/components/SectionIcons";
 import { haptic } from "@/lib/haptics";
 import { formatDisplayTime } from "@/lib/timeUtils";
 import DateInput from "@/components/ui/DateInput";
+import { PlanDateFields } from "@/components/plan/planFormShared";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import { planEndDateError } from "@/lib/planDates";
 import Button from "@/components/ui/Button";
 
 const PLAN_ICONS: Record<string, (typeof SECTION_ICONS)[number]["icon"]> = Object.fromEntries(
@@ -53,7 +56,7 @@ const TEMPLATE = `// PlanR schedule template — edit this, then upload it back.
 //   # Plan title           creates a new plan
 //   Description: ...        plan description (optional)
 //   Start: YYYY-MM-DD       plan start date (optional)
-//   End: YYYY-MM-DD         plan end date (optional)
+//   End: YYYY-MM-DD         plan end date (asked for if left out)
 //   Monday, Tuesday ...     day headers group the tasks under them
 //   - Task name 7 AM        a task (time optional)
 //       - Subtask [info] (duration)   indent a bullet to make it a subtask
@@ -147,6 +150,8 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
   const [text, setText] = useState(SAMPLE);
   const [result, setResult] = useState<ParseResult>({ days: [], plans: [] });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [saveTried, setSaveTried] = useState(false);
+  const flowRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [aiParsing, setAiParsing] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -186,6 +191,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
     );
     setCollapsed(new Set());
     setAiError(null);
+    setSaveTried(false);
   }, [text, plans, fallbackDay, curriculum, planTitle, startDateISO, startTimes]);
 
   useEffect(() => () => { aiAbortRef.current?.abort(); }, []);
@@ -240,12 +246,26 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
     setCollapsed((prev) => { const next = new Set(prev); current && next.delete(current.day.day); return next; });
   }
 
+  function setPlanDates(ref: string, startDate: string, endDate: string) {
+    setResult((prev) => ({
+      ...prev,
+      plans: prev.plans.map((p) =>
+        p.ref === ref ? { ...p, startDate: startDate || undefined, endDate: endDate || undefined } : p,
+      ),
+    }));
+  }
+
   function toggleDay(day: string) {
     setCollapsed((prev) => { const next = new Set(prev); next.has(day) ? next.delete(day) : next.add(day); return next; });
   }
 
   function commit() {
     if (total === 0) return;
+    if (newPlans.some((p) => planEndDateError(p.startDate, p.endDate))) {
+      setSaveTried(true);
+      focusFirstInvalid(flowRef.current);
+      return;
+    }
     haptic("medium");
     onCommit(result);
     onDone();
@@ -279,7 +299,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={flowRef} className="flex flex-col gap-5">
       {header ? (
         <div className="flex flex-col gap-3">
           {/* SheetHeader is a full-width title↔close row; render it on its own
@@ -394,27 +414,42 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
               <div className="flex flex-col gap-2">
                 {newPlans.map((p) => {
                   const Icon = PLAN_ICONS[p.emoji] ?? IconCalendarEvent;
+                  // A curriculum's dates come from its sessions. Any other plan's are
+                  // the user's to give, and it can't be made without an end.
+                  const datesFromSessions = !!curriculum && !planEndDateError(p.startDate, p.endDate);
                   return (
-                    <div key={p.ref} className="flex items-start gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3.5 dark:border-white/[0.08] dark:bg-neutral-900">
-                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                        <Icon size={17} strokeWidth={2} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
-                            <IconSparkles size={11} strokeWidth={2.5} />New plan
-                          </span>
-                          <span className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{p.title}</span>
+                    <div key={p.ref} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-5 py-3.5 dark:border-white/[0.08] dark:bg-neutral-900">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                          <Icon size={17} strokeWidth={2} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
+                              <IconSparkles size={11} strokeWidth={2.5} />New plan
+                            </span>
+                            <span className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{p.title}</span>
+                          </div>
+                          {p.description && (
+                            <p className="mt-1 truncate text-[13px] text-neutral-500 dark:text-neutral-400">{p.description}</p>
+                          )}
+                          {datesFromSessions && (
+                            <p className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                              {p.startDate ?? "…"} → {p.endDate}
+                            </p>
+                          )}
                         </div>
-                        {p.description && (
-                          <p className="mt-1 truncate text-[13px] text-neutral-500 dark:text-neutral-400">{p.description}</p>
-                        )}
-                        {(p.startDate || p.endDate) && (
-                          <p className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-                            {p.startDate ?? "…"} → {p.endDate ?? "…"}
-                          </p>
-                        )}
                       </div>
+                      {!datesFromSessions && (
+                        <div className="mt-4">
+                          <PlanDateFields
+                            startDate={p.startDate ?? ""}
+                            endDate={p.endDate ?? ""}
+                            onChange={(startDate, endDate) => setPlanDates(p.ref, startDate, endDate)}
+                            error={saveTried ? planEndDateError(p.startDate, p.endDate) : null}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}

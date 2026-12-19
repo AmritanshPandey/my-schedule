@@ -120,14 +120,26 @@ test("add_tracker: goalDirection reports as an enum field with the real option l
   assert.deepEqual(byKey.goalDirection.enumOptions, ["increase_good", "decrease_good"]);
 });
 
-test("create_plan: startDate/endDate report as date fields, optional (no blocker when absent)", () => {
+test("create_plan: both dates report as date fields, and only the end date is required", () => {
   const action = { type: "create_plan", payload: { title: "Marathon Training", description: "", emoji: "run", color: "emerald" } };
   const review = describeAction(action, emptySchedule());
   const byKey = Object.fromEntries(review.fields.map((f) => [f.key, f]));
   assert.equal(byKey.startDate.kind, "date");
   assert.equal(byKey.startDate.value, null);
   assert.equal(byKey.startDate.required, false);
-  assert.equal(review.blockers.length, 0);
+  assert.equal(byKey.endDate.kind, "date");
+  assert.equal(byKey.endDate.required, true);
+  assert.deepEqual(review.blockers, ["Add an end date to save this plan."]);
+});
+
+test("create_plan: an end date that isn't sound is asked for again, and a sound one passes", () => {
+  const review = (startDate, endDate) =>
+    describeAction({ type: "create_plan", payload: { title: "Marathon", description: "", emoji: "run", color: "emerald", startDate, endDate } }, emptySchedule());
+  const early = review("2026-09-01", "2026-08-01");
+  assert.equal(early.fields.find((f) => f.key === "endDate").value, null);
+  assert.deepEqual(early.blockers, ["The end date can't be before the start date."]);
+  assert.equal(review("2026-09-01", "ongoing").blockers.length, 1);
+  assert.equal(review("2026-09-01", "2026-12-01").blockers.length, 0);
 });
 
 test("an array field the model should have generated (tasks/milestones/subtasks) has no kind — no inline editor", () => {

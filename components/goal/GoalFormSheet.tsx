@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
-import { createGoal, updateGoal } from "@/lib/goalMutations";
+import { checkFinishDraft, openFinishDraft, saveGoal } from "@/lib/goalForm";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -11,6 +11,9 @@ import { STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
 import BuilderHints from "@/components/intelligence/BuilderHints";
 import { reviewGoalDraft } from "@/lib/intelligence/builderChecks";
 import DateInput from "@/components/ui/DateInput";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import FinishLineFields from "./FinishLineFields";
+import GoalWork from "./GoalWork";
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
 
@@ -19,6 +22,7 @@ export const GOAL_TITLE_MAX = 60;
 interface GoalFormSheetProps {
   open: boolean;
   onClose: () => void;
+  schedule: Schedule;
   setSchedule: SetScheduleFn;
   /** Present = edit this Goal. Absent/null = create a new one. */
   goal?: Goal | null;
@@ -26,14 +30,18 @@ interface GoalFormSheetProps {
 
 /**
  * Single shared create/edit form — a Goal's fields (title, description,
- * start/target date) are simple enough that, unlike Plans, one form covers
+ * dates, finish line) are simple enough that, unlike Plans, one form covers
  * both modes.
  */
-export default function GoalFormSheet({ open, onClose, setSchedule, goal }: GoalFormSheetProps) {
+export default function GoalFormSheet({ open, onClose, schedule, setSchedule, goal }: GoalFormSheetProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [startDate, setStartDate] = useState("");
   const [targetDate, setTargetDate] = useState("");
+  const [finish, setFinish] = useState(() => openFinishDraft(schedule, goal ?? null));
+  const [saveTried, setSaveTried] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const id = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -41,6 +49,10 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: Goal
     setDescription(goal?.description ?? "");
     setStartDate(goal?.startDate ?? "");
     setTargetDate(goal?.targetDate ?? "");
+    setFinish(openFinishDraft(schedule, goal ?? null));
+    setSaveTried(false);
+    // Filled in once per opening: a sync while it is open must not undo typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal]);
 
   // Advisory only — a vague or undated goal still saves.
@@ -52,31 +64,20 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: Goal
   function handleSubmit() {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
-    if (goal) {
-      setSchedule((prev) =>
-        updateGoal(prev, goal.id, {
-          title: trimmedTitle,
-          description,
-          startDate,
-          targetDate,
-        })
-      );
-    } else {
-      setSchedule((prev) =>
-        createGoal(prev, {
-          title: trimmedTitle,
-          description,
-          startDate,
-          targetDate,
-        })
-      );
+    if (Object.keys(checkFinishDraft(finish).errors).length > 0) {
+      setSaveTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
     }
+    setSchedule((prev) =>
+      saveGoal(prev, goal?.id ?? null, { title: trimmedTitle, description, startDate, targetDate }, finish),
+    );
     onClose();
   }
 
   return (
     <BottomSheet open={open} onClose={onClose} className="scroll-pb-24">
-      <div className="space-y-6 px-5 pt-5">
+      <div ref={formRef} className="space-y-7 px-5 pt-5">
         <SheetHeader eyebrow={goal ? "Edit" : "New"} title={goal ? "Edit goal" : "Create goal"} onClose={onClose} />
 
         <div className="space-y-5">
@@ -102,15 +103,25 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: Goal
           />
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className={FORM_LABEL}>Start date</p>
-              <DateInput value={startDate} onChange={(v) => setStartDate(v)} />
+              <label htmlFor={`${id}-start`} className={FORM_LABEL}>Start date</label>
+              <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => setStartDate(v)} />
             </div>
             <div>
-              <p className={FORM_LABEL}>Target date</p>
-              <DateInput value={targetDate} onChange={(v) => setTargetDate(v)} />
+              <label htmlFor={`${id}-target`} className={FORM_LABEL}>Target date</label>
+              <DateInput id={`${id}-target`} ariaLabel="Target date" value={targetDate} onChange={(v) => setTargetDate(v)} />
             </div>
           </div>
         </div>
+
+        <FinishLineFields
+          schedule={schedule}
+          goalId={goal?.id ?? null}
+          draft={finish}
+          onChange={setFinish}
+          errors={saveTried ? checkFinishDraft(finish).errors : {}}
+        />
+
+        {goal && <GoalWork schedule={schedule} goalId={goal.id} />}
 
         <BuilderHints hints={hints} />
 

@@ -15,3 +15,17 @@ export function parseFigure(text: string): number | undefined | null {
   const value = Number(typed.replace(",", "."));
   return Number.isFinite(value) ? value : null;
 }
+
+/** A form's typed figures, split into the ones that say something and an error for each that can't be read. */
+export function readFigures<K extends string>(
+  typed: Record<K, string>,
+): { values: Partial<Record<K, number>>; errors: Partial<Record<K, string>> } {
+  const values: Partial<Record<K, number>> = {};
+  const errors: Partial<Record<K, string>> = {};
+  for (const key of Object.keys(typed) as K[]) {
+    const value = parseFigure(typed[key]);
+    if (value === null) errors[key] = FIGURE_ERROR;
+    else values[key] = value;
+  }
+  return { values, errors };
+}

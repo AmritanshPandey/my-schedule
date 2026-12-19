@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { categoryFromIcon, type Plan, type Schedule, type Goal } from "@/lib/useScheduleDB";
+import { useEffect, useRef, useState } from "react";
+import type { Plan, Schedule } from "@/lib/useScheduleDB";
 import { type AccentColor } from "@/lib/colorSystem";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -9,16 +9,15 @@ import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import Input, { FORM_LABEL } from "@/components/ui/Input";
 import { STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
-import { daysBetween as daysBetweenUtil } from "@/lib/dateUtils";
-import { recalculateRoadmapTimeline } from "@/lib/roadmapDates";
-import { setPlanWindow } from "@/lib/planTaskWindow";
+import { planEndDateError } from "@/lib/planDates";
+import { planGoalChangeNote, updatePlan } from "@/lib/planMutations";
 import { typography } from "@/components/ui/Typography";
 import {
   PLAN_TITLE_MAX,
-  DurationPresets,
+  PlanDateFields,
   iconPickerClass,
 } from "./planFormShared";
-import DateInput from "@/components/ui/DateInput";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
 
@@ -27,12 +26,11 @@ interface EditPlanSheetProps {
   plan: Plan | null;
   setSchedule: SetScheduleFn;
   onClose: () => void;
-  /** First-class Goals available to optionally link this Plan to. Omitted /
-   * empty simply hides the picker — the relationship is always optional. */
-  goals?: Goal[];
+  /** Its goals are the ones this Plan can link to; none hides the picker. */
+  schedule: Schedule;
 }
 
-export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goals = [] }: EditPlanSheetProps) {
+export default function EditPlanSheet({ planId, plan, setSchedule, onClose, schedule }: EditPlanSheetProps) {
   const [draft, setDraft] = useState({
     title: "",
     description: "",
@@ -43,8 +41,15 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goal
     goalId: "",
   });
 
+  const { goals } = schedule;
+  const [saveTried, setSaveTried] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const dateError = planEndDateError(draft.startDate, draft.endDate);
+  const goalNote = planId ? planGoalChangeNote(schedule, planId, draft.goalId) : null;
+
   // Sync draft when the plan being edited changes
   useEffect(() => {
+    setSaveTried(false);
     if (plan) {
       setDraft({
         title: plan.title,
@@ -60,53 +65,18 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goal
 
   function handleSave() {
     if (!planId || !draft.title.trim()) return;
-    const nextColor = draft.color;
-    // Editing a plan never touches its tasks' colours: colour belongs to the
-    // task (derived from its icon, overridable), so a plan-level edit must not
-    // stomp choices the user made per task.
-    setSchedule((prev) => {
-      const existingPlan = prev.plans.find((item) => item.id === planId);
-      if (!existingPlan) return prev;
-      const updatedPlan = {
-        ...existingPlan,
-        startDate: draft.startDate || undefined,
-        endDate: draft.endDate || undefined,
-      };
-      return {
-        ...prev,
-        plans: prev.plans.map((p) =>
-          p.id === planId
-            ? {
-                ...p,
-                title: draft.title.trim(),
-                description: draft.description.trim() || undefined,
-                startDate: draft.startDate || undefined,
-                endDate: draft.endDate || undefined,
-                emoji: draft.icon,
-                color: nextColor,
-                category: categoryFromIcon(draft.icon),
-                goalId: draft.goalId || undefined,
-              }
-            : p
-        ),
-        activities: setPlanWindow(prev.activities, planId, updatedPlan),
-        milestones: [
-          ...(prev.milestones ?? []).filter((m) => m.planId !== planId),
-          ...recalculateRoadmapTimeline(
-            (prev.milestones ?? []).filter((m) => m.planId === planId),
-            draft.startDate || undefined
-          ),
-        ],
-      };
-    });
+    if (dateError) {
+      setSaveTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
+    setSchedule((prev) => updatePlan(prev, planId, draft));
     onClose();
   }
 
-  const duration = daysBetweenUtil(draft.startDate, draft.endDate);
-
   return (
     <BottomSheet open={!!planId} onClose={onClose} maxHeight="80vh" className="scroll-pb-24">
-      <div className="space-y-7 px-5 pt-5">
+      <div ref={formRef} className="space-y-7 px-5 pt-5">
         <SheetHeader eyebrow="Edit" title="Plan details" onClose={onClose} />
         <div className="space-y-5">
           <div>
@@ -128,31 +98,21 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goal
             onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
             placeholder="What it's for, in a line"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className={FORM_LABEL}>Start date</p>
-              <DateInput value={draft.startDate} onChange={(v) => setDraft((d) => ({ ...d, startDate: v }))} />
-            </div>
-            <div>
-              <p className={FORM_LABEL}>
-                End date{duration ? <span className="normal-case font-normal ml-1">({duration} days)</span> : null}
-              </p>
-              <DateInput value={draft.endDate} onChange={(v) => setDraft((d) => ({ ...d, endDate: v }))} />
-            </div>
-          </div>
-
-          <DurationPresets
+          <PlanDateFields
             startDate={draft.startDate}
             endDate={draft.endDate}
-            onSelect={(s, e) => setDraft((d) => ({ ...d, startDate: s, endDate: e }))}
+            onChange={(startDate, endDate) => setDraft((d) => ({ ...d, startDate, endDate }))}
+            error={saveTried ? dateError : null}
           />
 
           {goals.length > 0 && (
             <div>
-              <p className={FORM_LABEL}>
+              <label htmlFor="edit-plan-goal" className={FORM_LABEL}>
                 Goal <span className="normal-case font-normal text-neutral-500 dark:text-neutral-400">(optional)</span>
-              </p>
+              </label>
               <select
+                id="edit-plan-goal"
+                aria-describedby={goalNote ? "edit-plan-goal-note" : undefined}
                 value={draft.goalId}
                 onChange={(e) => setDraft((d) => ({ ...d, goalId: e.target.value }))}
                 className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] dark:[color-scheme:dark]"
@@ -162,6 +122,13 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, goal
                   <option key={g.id} value={g.id}>{g.title}</option>
                 ))}
               </select>
+              <p
+                id="edit-plan-goal-note"
+                aria-live="polite"
+                className={goalNote ? "mt-1.5 text-[13px] font-medium leading-snug text-amber-700 dark:text-amber-400" : "sr-only"}
+              >
+                {goalNote}
+              </p>
             </div>
           )}
 

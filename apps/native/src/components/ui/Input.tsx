@@ -1,6 +1,7 @@
 import { forwardRef, useContext, useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { SheetPresentedContext } from '../../lib/modalTurn';
+import { FieldError } from './FormChips';
 import { Text, TextInput, type TextInputProps, type TextInputRef as RNTextInput } from './Text';
 import { typography } from './Typography';
 
@@ -20,6 +21,8 @@ export const FORM_LABEL = `mb-1.5 ${typography.eyebrow}`;
 
 interface InputProps extends TextInputProps {
   label?: string;
+  /** What's wrong with the value. Shown under the field and read out with it. */
+  error?: string | null;
 }
 
 /**
@@ -42,7 +45,7 @@ function assignRef<T>(ref: React.ForwardedRef<T>, value: T | null) {
   else if (ref) (ref as React.MutableRefObject<T | null>).current = value;
 }
 
-const Input = forwardRef<RNTextInput, InputProps>(function Input({ label, className = '', autoFocus, ...props }, ref) {
+const Input = forwardRef<RNTextInput, InputProps>(function Input({ label, error, className = '', autoFocus, ...props }, ref) {
   const innerRef = useRef<RNTextInput | null>(null);
   useDelayedFocus(innerRef, autoFocus);
   return (
@@ -54,8 +57,10 @@ const Input = forwardRef<RNTextInput, InputProps>(function Input({ label, classN
           assignRef(ref, el);
         }}
         {...props}
+        {...(error ? { accessibilityHint: error } : {})}
         className={`${FORM_INPUT_CLASS} ${className}`}
       />
+      {error ? <FieldError>{error}</FieldError> : null}
     </View>
   );
 });

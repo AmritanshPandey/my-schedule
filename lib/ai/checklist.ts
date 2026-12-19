@@ -16,6 +16,7 @@
 
 import type { AIActionResult } from "@/lib/ai";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
+import { planEndDateError } from "@/lib/planDates";
 import { VALID_TASK_TYPES, VALID_GOAL_DIRECTIONS } from "./domainFacts";
 import {
   resolvePlanTarget,
@@ -100,16 +101,18 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
   let target: ReviewTarget = { kind: "none" };
   let fields: ReviewField[] = [];
   let summary = "";
+  let endDateError: string | null = null;
 
   switch (action.type) {
     case "create_plan": {
       const p = action.payload;
+      endDateError = planEndDateError(p.startDate, p.endDate);
       summary = `Create the plan "${p.title}"`;
       fields = [
         field("title", "Plan name", p.title, true, "text"),
         field("description", "Description", p.description, false, "text"),
         field("startDate", "Start date", p.startDate, false, "date"),
-        field("endDate", "End date", p.endDate, false, "date"),
+        field("endDate", "End date", endDateError ? null : p.endDate, true, "date"),
         field("tasks", "Tasks", p.tasks, false),
         field("milestones", "Milestones", p.milestones, false),
       ];
@@ -211,7 +214,7 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
   }
   if (target.kind !== "none" && target.problem) blockers.push(target.problem);
   for (const f of fields) {
-    if (f.required && f.value === null) blockers.push(`${f.label} is missing.`);
+    if (f.required && f.value === null) blockers.push((f.key === "endDate" && endDateError) || `${f.label} is missing.`);
   }
 
   return { action, summary, target, fields, limits, blockers };

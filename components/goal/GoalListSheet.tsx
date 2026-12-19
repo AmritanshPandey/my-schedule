@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
-import { archiveGoal, completeGoal, plansForGoal } from "@/lib/goalMutations";
+import { finishLineText } from "@/lib/goalForm";
+import { archiveGoal, completeGoal } from "@/lib/goalMutations";
 import { calculateGoalProgress, goalWorkLabel, showsGoalHealth, type GoalProgressState } from "@/lib/goalProgress";
-import { routinesForGoal } from "@/lib/planTasks";
-import { todayISO } from "@/lib/dateUtils";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -23,6 +22,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import GoalFormSheet from "./GoalFormSheet";
+import GoalWork from "./GoalWork";
 import GoalConnectionsSection from "./GoalConnectionsSection";
 import { typography } from "@/components/ui/Typography";
 
@@ -180,6 +180,20 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                 )}
               </div>
 
+              <div>
+                <p className={`mb-1 ${typography.eyebrow}`}>Finish line</p>
+                {finishLineText(schedule, selectedGoal) ? (
+                  <p className="text-[14px] font-semibold text-neutral-900 dark:text-white">{finishLineText(schedule, selectedGoal)}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] text-neutral-500 dark:text-neutral-400">No finish line yet</p>
+                    <Button size="md" variant="secondary" onClick={() => openEdit(selectedGoal)}>
+                      Set finish line
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               {/* ── Derived progress ─────────────────────────────────────── */}
               {(() => {
                 const progress = progressByGoal.get(selectedGoal.id)!;
@@ -241,39 +255,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
 
               <GoalConnectionsSection goal={selectedGoal} schedule={schedule} setSchedule={setSchedule} />
 
-              {(() => {
-                const linkedPlans = plansForGoal(schedule, selectedGoal.id);
-                const routines = routinesForGoal(schedule, selectedGoal.id, todayISO());
-                const groups = [
-                  { label: "Plans", items: linkedPlans },
-                  { label: "Routines", items: routines },
-                ].filter((g) => g.items.length > 0);
-                if (groups.length === 0) {
-                  return (
-                    <div>
-                      <p className={`mb-2 ${typography.eyebrow}`}>Plans</p>
-                      <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
-                        No plans linked yet — link one from a Plan&apos;s Goal field.
-                      </p>
-                    </div>
-                  );
-                }
-                return groups.map((group) => (
-                  <div key={group.label}>
-                    <p className={`mb-2 ${typography.eyebrow}`}>{group.label}</p>
-                    <div className="space-y-1.5">
-                      {group.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] font-medium text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300"
-                        >
-                          {item.title}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ));
-              })()}
+              <GoalWork schedule={schedule} goalId={selectedGoal.id} />
             </>
           ) : (
             <>
@@ -291,6 +273,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                   <div className="space-y-2">
                     {goals.map((goal) => {
                       const progress = progressByGoal.get(goal.id)!;
+                      const finishLine = finishLineText(schedule, goal);
                       return (
                         <button
                           key={goal.id}
@@ -305,6 +288,9 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                                   archived or paused goal isn't being measured. */}
                               {goal.status === "active" && showsGoalHealth(progress) && <HealthBadge health={progress.health} />}
                             </div>
+                            {finishLine && (
+                              <p className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{finishLine}</p>
+                            )}
                             <div className="mt-1 flex flex-wrap items-center gap-2">
                               <StatusPill status={goal.status} />
                               {formatDate(goal.targetDate) && (
@@ -337,6 +323,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
       <GoalFormSheet
         open={formOpen}
         onClose={() => setFormOpen(false)}
+        schedule={schedule}
         setSchedule={setSchedule}
         goal={editingGoal}
       />

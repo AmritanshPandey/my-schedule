@@ -55,6 +55,16 @@ export function trackerDirection(schedule: GoalsSource, tracker: TargetedTracker
   return tracker.goalDirection;
 }
 
+/**
+ * Why a tracker of this goal has no figure to set, or null when it can have one.
+ * A form shows this in place of a figure `trackerTarget` would go on ignoring.
+ */
+export function doneGoalNote(schedule: GoalsSource, goalId: string | undefined): string | null {
+  const goal = schedule.goals.find((g) => g.id === goalId);
+  if (goal?.target?.kind !== "done") return null;
+  return `"${goal.title}" is set to "Just get it done", so this tracker has no number to reach.`;
+}
+
 /** The tracker a goal's metric finish line measures, or null. */
 export function goalFinishTracker(schedule: Schedule, goalId: string): ProgressTracker | null {
   const target = schedule.goals.find((g) => g.id === goalId)?.target;

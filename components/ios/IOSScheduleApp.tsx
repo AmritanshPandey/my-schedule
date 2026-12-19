@@ -2168,7 +2168,7 @@ export default function IOSScheduleApp() {
               plan={plansById.get(editingPlanId) ?? null}
               setSchedule={setSchedule}
               onClose={() => setEditingPlanId(null)}
-              goals={schedule.goals ?? []}
+              schedule={schedule}
             />
           )}
           {/* ── Adapt a milestone that is off pace ──────────────────────────── */}
