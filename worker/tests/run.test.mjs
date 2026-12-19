@@ -29,14 +29,20 @@ function encode(v) {
 }
 const fieldsOf = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, encode(v)]));
 
-/** Run the cron once over `users` at `now`; what was pushed, read, written and logged. */
+/**
+ * Run the cron once over `users` at `now`; what was pushed, read, written,
+ * deleted and logged. `devices` maps a device id to how its push service
+ * answers: a status, or "network" for no answer. One device "s1" that takes
+ * the push by default. A push to "s1" is listed as the uid, to another device
+ * as "uid/device".
+ */
 async function runCron(users, now, docs = new Map()) {
   for (const [uid, u] of Object.entries(users)) {
     docs.set(`users/${uid}/push/config`, { settings: u.settings ?? { enabled: true, tasks: true, rituals: true, streakNudge: false }, timeZone: u.timeZone ?? "UTC" });
     if (u.schedule !== undefined) docs.set(`users/${uid}/data/snapshot`, { schedule: u.schedule });
-    if (!u.noDevice) docs.set(`users/${uid}/pushSubscriptions/s1`, { subscription: { endpoint: `https://push.test/${uid}`, keys: { p256dh: device.publicKey, auth: b64(new Uint8Array(16)) } } });
+    for (const id of Object.keys(u.devices ?? (u.noDevice ? {} : { s1: 201 }))) docs.set(`users/${uid}/pushSubscriptions/${id}`, { subscription: { endpoint: `https://push.test/${uid}${id === "s1" ? "" : `/${id}`}`, keys: { p256dh: device.publicKey, auth: b64(new Uint8Array(16)) } } });
   }
-  const seen = { pushed: [], read: [], written: [], log: [] };
+  const seen = { pushed: [], read: [], written: [], deleted: [], log: [] };
   const root = "projects/test/databases/(default)/documents/";
   const doc = (path) => ({ name: root + path, fields: fieldsOf(docs.get(path)) });
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
@@ -45,13 +51,24 @@ async function runCron(users, now, docs = new Map()) {
   const fetchMock = async (url, init = {}) => {
     const u = new URL(url);
     if (u.host === "oauth2.googleapis.com") return json({ access_token: "t", expires_in: 3600 });
-    if (u.host === "push.test") { seen.pushed.push(u.pathname.slice(1)); return new Response(null, { status: 201 }); }
+    if (u.host === "push.test") {
+      const [uid, id = "s1"] = u.pathname.slice(1).split("/");
+      seen.pushed.push(u.pathname.slice(1));
+      const answer = users[uid].devices?.[id] ?? 201;
+      if (answer === "network") throw new TypeError("fetch failed");
+      return new Response(null, { status: answer });
+    }
     assert.equal(u.host, "firestore.googleapis.com", "no other host is contacted");
     const path = decodeURIComponent(u.pathname).split("/documents")[1].replace(/^\//, "");
     if (path === ":runQuery") return json(under(JSON.parse(init.body).structuredQuery.from[0].collectionId));
     if (init.method === "PATCH") {
       seen.written.push(path);
       docs.set(path, { date: JSON.parse(init.body).fields.date.stringValue, keys: JSON.parse(init.body).fields.keys.arrayValue.values.map((v) => v.stringValue) });
+      return json({});
+    }
+    if (init.method === "DELETE") {
+      seen.deleted.push(path);
+      docs.delete(path);
       return json({});
     }
     assert.ok(!init.method || init.method === "GET", `unexpected ${init.method}`);
@@ -88,8 +105,10 @@ test("one user's bad data doesn't stop the others, and nothing personal is logge
     f_empty: {},
     z_good: { schedule: good() },
   }, NOW);
-  assert.ok(out.pushed.includes("z_good"));
-  assert.deepEqual(out.pushed.filter((u) => u !== "z_good" && u !== "e_settings"), []);
+  // A time zone and nudge time that can't be read cost nobody a reminder: the
+  // zone falls back to UTC, where it is 7:00 AM.
+  assert.deepEqual(out.pushed, ["e_settings", "z_good"]);
+  assert.deepEqual(out.docs.get("users/e_settings/push/sent"), { date: "2026-09-21", keys: ["planr-ritual-Secret-title-2026-09-21"] });
   assert.ok(out.log.some((l) => l.includes("c_newer") && l.includes("model 99")));
   assert.doesNotMatch(out.log.join("\n"), /Secret-title/);
   assert.deepEqual(out.written.filter((p) => !p.endsWith("/push/sent")), [], "only the sent marker is ever written");
@@ -115,4 +134,29 @@ test("a reminder is sent once, and the marker follows the user's own date", asyn
   const second = await runCron(users, "2026-09-21T01:31:10Z", first.docs);
   assert.deepEqual(second.pushed, ["u"], "only the second task is new");
   assert.deepEqual(second.docs.get("users/u/push/sent").keys, ["planr-task-run-2020-01-01-2026-09-21-0", "planr-task-walk-2026-09-21-0"]);
+});
+
+test("a push that fails doesn't stop the next user, and keeps the device", async () => {
+  for (const answer of ["network", 500]) {
+    const out = await runCron({ a: { schedule: good(), devices: { s1: answer } }, b: { schedule: good() } }, NOW);
+    assert.deepEqual(out.pushed, ["a", "b"], String(answer));
+    assert.deepEqual(out.deleted, [], String(answer));
+    assert.deepEqual(out.written, ["users/a/push/sent", "users/b/push/sent"], String(answer));
+    assert.ok(out.log.some((l) => l.includes('"notificationsSent":1')), String(answer));
+  }
+});
+
+test("a device the push service has dropped is removed, and only that one", async () => {
+  const out = await runCron({ a: { schedule: good(), devices: { s1: 201, s2: 410, s3: 201 } }, b: { schedule: good() } }, NOW);
+  assert.deepEqual(out.pushed.toSorted(), ["a", "a/s2", "a/s3", "b"]);
+  assert.deepEqual(out.deleted, ["users/a/pushSubscriptions/s2"]);
+  assert.ok(out.docs.has("users/a/pushSubscriptions/s1") && out.docs.has("users/a/pushSubscriptions/s3"));
+  assert.ok(out.log.some((l) => l.includes('"notificationsSent":3')));
+});
+
+test("one failing device doesn't keep the reminder from the user's other one", async () => {
+  const out = await runCron({ a: { schedule: good(), devices: { s1: "network", s2: 201 } }, b: { schedule: good() } }, NOW);
+  assert.deepEqual(out.pushed.toSorted(), ["a", "a/s2", "b"]);
+  assert.deepEqual(out.deleted, []);
+  assert.ok(out.log.some((l) => l.includes('"notificationsSent":2')));
 });
