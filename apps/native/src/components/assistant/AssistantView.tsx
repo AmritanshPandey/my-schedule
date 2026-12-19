@@ -14,7 +14,7 @@ import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, t
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
-import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
@@ -608,8 +608,9 @@ export default function AssistantView({
     if (!r.ok) return fail({ stage: s.goal ? 'goal' : 'start' }, r.why);
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
     if (!goal) return fail({ stage: s.goal ? 'goal' : 'start' }, 'unusable');
-    // Their own deadline beats the model's arithmetic, unless they've just asked for another length.
-    const weeks = change ? null : deadlineWeeks(request, todayISO);
+    // Their own deadline beats the model's arithmetic; a change about something else keeps the length shown.
+    const weeks = change && s.goal ? revisedWeeks(change, s.goal.weeks, todayISO) : deadlineWeeks(request, todayISO);
+    const drafted = goal.weeks;
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
     const concern = goalConcern(request, goal.weeks);
     if (concern) {
@@ -619,7 +620,10 @@ export default function AssistantView({
       goal.weeks = concern.minWeeks;
     }
     const measure = checkMeasure(r.value.measure) ?? undefined;
-    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: voice(r.value, change ? pick('goalChanged') : pick('goalIntro')), card: 'goal', sample: r.sample });
+    // Its reply talks about the length it drafted, so it can't introduce a corrected one.
+    const plain = change ? pick('goalChanged') : pick('goalIntro');
+    const told = goal.weeks === drafted ? voice(r.value, plain) : plain;
+    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: told, card: 'goal', sample: r.sample });
   }
 
   async function draftMilestones(change?: string) {

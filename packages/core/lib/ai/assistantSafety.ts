@@ -70,6 +70,21 @@ export function deadlineWeeks(text: string, todayISO: string): number | null {
   return Math.max(1, Math.round(days / 7));
 }
 
+const ABOUT_LENGTH = /\b(\d+|days?|weeks?|months?|years?|long(er)?|short(er|en)?|soon(er)?|later|earlier|slow(er|ly)?|fast(er)?|quick(er)?|more time|less time|deadline|date|extend|stretch)\b/;
+
+/**
+ * How long a redrafted goal should run: the length they just asked for, or the
+ * one already on the card when their change is about something else. Null when
+ * they want another length without saying which ("make it shorter").
+ */
+export function revisedWeeks(change: string, shownWeeks: number, todayISO: string): number | null {
+  const asked = deadlineWeeks(change, todayISO);
+  if (asked) return asked;
+  const weeks = clean(change).match(/\b(\d{1,2})[ -]?weeks?\b/);
+  if (weeks) return Number(weeks[1]);
+  return ABOUT_LENGTH.test(clean(change)) ? null : shownWeeks;
+}
+
 // ── Goals that would hurt them ───────────────────────────────────────────────
 
 export interface Concern {

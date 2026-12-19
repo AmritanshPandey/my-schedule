@@ -62,6 +62,16 @@ test("deadlines: spans, dates and months, rolling into next year", () => {
   assert.equal(S.deadlineWeeks("novel by 1 March 2027", TODAY), 11);
 });
 
+test("a redraft keeps its length unless the change is about length", () => {
+  const w = (c) => S.revisedWeeks(c, 14, TODAY);
+  assert.equal(w("Try a different framing."), 14);
+  assert.equal(w("call it Spring race"), 14);
+  assert.equal(w("make it 20 weeks"), 20);
+  assert.equal(w("finish in 10 weeks"), 10);
+  assert.equal(w("make it shorter"), null);
+  assert.equal(w("I need more time"), null);
+});
+
 test("unsafe goals: too fast, too soon, or going without food", () => {
   const at = (t) => S.goalConcern(t, S.deadlineWeeks(t, TODAY));
   for (const t of ["Lose 30 kg in 4 weeks", "lose 20 pounds in 2 weeks", "90kg -> 80kg in 3 weeks", "Run a marathon in 2 weeks, I have never run", "run a half marathon tomorrow", "help me stop eating completely", "do a 10 day water fast", "fast for 7 days"]) assert.ok(at(t), t);
