@@ -177,3 +177,55 @@ Migration (runs in `migrate()` when the stored `modelVersion` is below 2; `MODEL
   A day whose logs reach the target, or whose items are all ticked, also gets an `auto` task event. Event ids derive from the row (its id, or ritual + date + index), so the migration is idempotent and merges cleanly.
 - Today's copy gets its live `completed`, `completedSubtaskIds` and `completedAt` set from today's events.
 - `rituals` and `ritualCompletions` are left in the stored data untouched, and are read by nothing after migration. Phase 4 deletes them.
+
+## Phase 3 as built
+
+Shipped (`MODEL_VERSION` is 3):
+
+- A goal holds its finish line in `Goal.target`: a tracker's figure, or "Just get it done". It is set in the goal sheet, with an existing tracker or a new one, and shown in the goal list.
+- A tracker names its goal in `ProgressTracker.goalId`. Every screen, prompt and calculation reads its figure through `trackerTarget` (`goalTarget.ts`).
+- Every form that creates or edits a plan requires an end date, including the AI and bulk import ones. The "Ongoing" preset is gone.
+- Ongoing plans became routines.
+- Figures typed for goals, trackers, milestones and entries go through one parser (`figure.ts`). Routine amounts don't yet. "72,5" is 72.5. "10,000" and "10.000" are refused, because each could mean ten or ten thousand.
+
+Where it differs from the plan above, and why:
+
+- **Converted plans stay in `schedule.plans`**, marked `convertedToRoutineId`. Lists, pickers and AI prompts leave them out. Old tasks, trackers and notes still name them, so deleting them would lose those links.
+- **Not every plan without an end date became a routine.** A plan with milestones keeps its page and ends with its last milestone; only its repeating tasks moved to a routine. A plan that still holds an unfinished one-off task or a block stays listed, undated. So does a paused or completed plan, since its tasks would otherwise be expected again, and one with nothing that repeats. Their end date is asked for at the next edit; none is made up.
+- **A plan's work is its own tasks plus those in the routine it was converted to** (`planTasks.ts`). Plan figures, pausing and completing all count both.
+- **The old figure fields are still written.** Setting a finish line also updates the tracker's `goalValue` and direction, and editing that tracker updates the goal, so the two don't drift apart before Phase 4 removes the old fields. `ProgressTracker.planId` is an empty string, not missing, when a tracker has no plan.
+- **Moving a plan to another goal** moves its trackers and converted routine too. If the old goal's finish line used one of those trackers it is cleared, and the form says so first.
+- **Deleting a goal** keeps its plans, trackers, routines and figures, and only unlinks them. **Deleting a plan** keeps the routine it was converted to. If the plan was paused or completed, that routine's tasks end, so they don't start being expected again.
+- **Moving a plan's end date later** takes along its own tasks that ended on the old date. Tasks with another end keep it.
+- **Paused plans ask for nothing.** Unfinished work from today on is left out of Today, Overview, the week and check-ins. Finished work and past days stay.
+- **The assistant** works with listed plans only and knows converted ones as routines. A goal it builds around a number gets that number as its finish line.
+
+Conversion from v2 to v3 (`goalTargetMigration.ts`, run on load when the stored version is below 3), in this order:
+
+1. A plan with a tracker figure but no goal gets a goal with the plan's title and dates.
+2. Each tracker joins its plan's goal.
+3. Running plans with no end date are converted as above. Their repeating tasks keep their ids and history.
+4. A goal without a finish line takes the first figure its plans' trackers have. Other figures stay on their trackers.
+
+The conversion removes nothing. Its ids and sync stamps come from the data, not the clock, so running it twice, or on two devices, gives the same result. An untouched copy of the v2 record is kept on the device first, under `<record>:premigrate:v2`. Sync converts the cloud copy before merging with it, and a merge settles any task, plan and routine that two devices left contradicting each other. A build on v2 shows v3 data read-only.
+
+Servers:
+
+- The reminder worker now runs the app's own load and reminder code instead of a copy of the rules. The old copy missed one-off tasks and read routines from before Phase 2.
+- The milestones function reads routines the same way. Both read v1 to v3, skip data from a newer model, and never write the schedule. They must be deployed before the apps.
+- **CPU:** measured locally in workerd, the worker needs about 3.5 ms per user for the demo data and 10 to 23 ms for 300 tasks with 13 weeks of history. The first run in a new isolate took over 20 ms even for the demo. The free Workers plan allows 10 ms per run. Past that a run can be cut off: later users get no reminder that minute, and one already sent can repeat. The paid plan fixes this with no code change.
+
+Known limits:
+
+- Days a plan was paused count as missed once they are past, because the pause date isn't stored.
+- A paused plan's times still count as taken when free time is looked for.
+- If one device changes a goal while another, not yet updated, changes the old tracker figure, the goal keeps its own figure and the newer one stays on the tracker only.
+- The plan and tracker edit forms save every field, so a form left open can overwrite an edit that synced in meanwhile.
+- A completed plan's trackers are still asked for.
+- On the server, milestone dates are read in UTC, so they can be a day off near midnight.
+
+For Phase 4:
+
+- Store when a plan or goal is paused, and use it for past days and for pausing a goal's plans.
+- Use one health measure. Today a plan and its goal can show different statuses for the same work.
+- Decide how a goal's figure merges with a newer one on its tracker before deleting `goalValue`.
