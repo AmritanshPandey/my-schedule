@@ -1,12 +1,6 @@
+import type { TrackerFigures } from '@planr/core/lib/trackerForm';
 import Input from '../ui/Input';
 import { Text } from '../ui/Text';
-
-/** A tracker form's figures, as typed. */
-export interface TrackerFigures {
-  goalValue: string;
-  startingValue: string;
-  dailyTarget: string;
-}
 
 export const NO_FIGURES: TrackerFigures = { goalValue: '', startingValue: '', dailyTarget: '' };
 

@@ -91,6 +91,11 @@ export function isListedPlan(plan: Plan): boolean {
   return !plan.convertedToRoutineId;
 }
 
+/** Whether a tracker can be edited on its plan's page. One with no plan, or whose plan isn't listed, has none. */
+export function hasPlanPage(plans: readonly Plan[], tracker: Pick<ProgressTracker, "planId">): boolean {
+  return plans.some((p) => p.id === tracker.planId && isListedPlan(p));
+}
+
 const listedCache = new WeakMap<readonly Plan[], Plan[]>();
 
 /**

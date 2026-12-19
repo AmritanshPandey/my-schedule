@@ -123,7 +123,7 @@ import {
   updateRoutine,
 } from "@/lib/routines";
 import { deleteGoal } from "@/lib/goalMutations";
-import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
+import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
@@ -1161,11 +1161,23 @@ export default function IOSScheduleApp() {
     openConfirm({
       title: "Delete goal?",
       description: goal?.title
-        ? `"${goal.title}" will be deleted. Linked plans are kept — they'll just no longer be tied to this goal.`
-        : "This goal will be deleted. Linked plans are kept.",
+        ? `"${goal.title}" will be deleted. Linked plans, trackers and routines are kept, but no longer tied to this goal.`
+        : "This goal will be deleted. Linked plans, trackers and routines are kept, but no longer tied to this goal.",
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: () => setSchedule((prev) => deleteGoal(prev, goalId)),
+    });
+  }
+
+  function handleDeleteTracker(trackerId: string) {
+    const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
+    if (!tracker) return;
+    openConfirm({
+      title: "Delete tracker?",
+      description: `"${tracker.title}" will be deleted. ${deleteTrackerNote(schedule, trackerId)}`,
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: () => setSchedule((prev) => deleteTrackers(prev, [trackerId])),
     });
   }
 
@@ -1738,9 +1750,7 @@ export default function IOSScheduleApp() {
                 onUpdateTracker={(trackerId, data) => {
                   setSchedule((prev) => updateTracker(prev, trackerId, data));
                 }}
-                onDeleteTracker={(trackerId) => {
-                  setSchedule((prev) => deleteTrackers(prev, [trackerId]));
-                }}
+                onDeleteTracker={handleDeleteTracker}
                 onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
                 onDeleteEntry={handleDeleteEntry}
                 onAddMilestone={(data) => handleAddMilestone(selectedPlan.id, data)}
@@ -1923,6 +1933,8 @@ export default function IOSScheduleApp() {
                 onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
                 onDeleteEntry={handleDeleteEntry}
                 onSetCadence={handleSetTrackerCadence}
+                onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
+                onDeleteTracker={handleDeleteTracker}
                 onNavigateToPlans={() => setActiveTab(1)}
               />
             </div>

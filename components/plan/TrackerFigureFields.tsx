@@ -1,13 +1,7 @@
 "use client";
 
 import Input from "@/components/ui/Input";
-
-/** A tracker form's figures, as typed. */
-export interface TrackerFigures {
-  goalValue: string;
-  startingValue: string;
-  dailyTarget: string;
-}
+import type { TrackerFigures } from "@/lib/trackerForm";
 
 export const NO_FIGURES: TrackerFigures = { goalValue: "", startingValue: "", dailyTarget: "" };
 

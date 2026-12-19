@@ -37,8 +37,8 @@ registerHooks({
 });
 
 const { setGoalTarget, createGoalTracker, deleteGoal } = await import("@/packages/core/lib/goalMutations.ts");
-const { addTracker, updateTracker } = await import("@/packages/core/lib/trackerMutations.ts");
-const { doneGoalNote, trackerTarget, trackersForGoal } = await import("@/packages/core/lib/goalTarget.ts");
+const { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } = await import("@/packages/core/lib/trackerMutations.ts");
+const { doneGoalNote, hasPlanPage, trackerTarget, trackersForGoal } = await import("@/packages/core/lib/goalTarget.ts");
 const { emptySchedule, migrate } = await import("@/packages/core/lib/scheduleMigrate.ts");
 const { stampSchedule, entityKey, NS } = await import("@/packages/core/lib/stampSchedule.ts");
 const { pushHistory, popHistory, HISTORY_LIMIT } = await import("@/packages/core/lib/scheduleHistory.ts");
@@ -54,6 +54,7 @@ const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
 const { isTaskScheduledOn } = await import("@/packages/core/lib/taskOccurrence.ts");
 const { createRunPlan, rebuildRunPlan } = await import("@/packages/core/lib/runPlan.ts");
+const { openTrackerForm, saveTrackerForm } = await import("@/packages/core/lib/trackerForm.ts");
 const { TEMPLATES, applyTemplate } = await import("@/packages/core/lib/templates.ts");
 
 const OLD = "2026-08-01T00:00:00.000Z";
@@ -268,6 +269,17 @@ test("a done goal's trackers say why they have no figure", () => {
   assert.match(doneGoalNote(s, "g1"), /"Get lean".*"Just get it done"/);
   assert.equal(doneGoalNote(s, "g2"), null);
   assert.equal(doneGoalNote(s, undefined), null);
+});
+
+test("the tracker form opens with the figure in effect and saves what it holds", () => {
+  const s = schedule({ progressTrackers: [{ ...weight, startingValue: 82 }] });
+  const form = openTrackerForm(s, trackerOf(s, "w"));
+  assert.deepEqual([form.title, form.unit, form.figures, form.goalDirection], ["Weight", "kg", { goalValue: "70", startingValue: "82", dailyTarget: "" }, "decrease_good"]);
+  const out = updateTracker(s, "w", saveTrackerForm({ ...form, figures: { ...form.figures, goalValue: "68,5" } }, null));
+  assert.equal(goalOf(out, "g1").target.value, 68.5);
+  assert.equal(saveTrackerForm({ ...form, title: " " }, null), null);
+  assert.equal(saveTrackerForm({ ...form, figures: { ...form.figures, startingValue: "x" } }, null), null);
+  assert.equal("goalValue" in saveTrackerForm(form, "note"), false);
 });
 
 // ── Plans need an end date ──────────────────────────────────────────────────
@@ -507,6 +519,18 @@ test("adding back a deleted goal leaves a tracker another goal has since taken",
     assert.equal(trackerOf(out, "w"), trackerOf(taken, "w"));
     assert.equal(goalOf(out, "g2"), goalOf(taken, "g2"));
   }
+});
+
+test("only trackers on a listed plan have a plan page to be edited on", () => {
+  const s = schedule({ plans: [plan("p1"), plan("p2", { convertedToRoutineId: "rt_p2" })] });
+  assert.deepEqual(["p1", "p2", "p9", ""].map((planId) => hasPlanPage(s.plans, tracker("x", { planId }))), [true, false, false, false]);
+});
+
+test("deleting a tracker says first whose finish line goes", () => {
+  const s = schedule();
+  assert.match(deleteTrackerNote(s, "w"), /entries.*clears the finish line on "Get lean"/);
+  assert.doesNotMatch(deleteTrackerNote(s, "s"), /finish line/);
+  assert.equal(goalOf(deleteTrackers(s, ["w"]), "g1").target, undefined);
 });
 
 test("an edit that isn't a figure keeps one a done goal hides", () => {

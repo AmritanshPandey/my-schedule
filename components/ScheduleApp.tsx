@@ -235,7 +235,7 @@ import AddPlanSheet from "@/components/plan/AddPlanSheet";
 import EditPlanSheet from "@/components/plan/EditPlanSheet";
 import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
-import { addTracker, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
+import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
@@ -2282,7 +2282,7 @@ export default function ScheduleApp() {
     openConfirm(
       buildDeleteConfirmationCopy("goal", {
         name: goal?.title,
-        description: "Linked plans are kept — they'll just no longer be tied to this goal.",
+        description: "Linked plans, trackers and routines are kept, but no longer tied to this goal.",
       }),
       () => setSchedule((prev) => deleteGoal(prev, goalId))
     );
@@ -2694,7 +2694,7 @@ export default function ScheduleApp() {
     openConfirm(
       buildDeleteConfirmationCopy("tracker", {
         name: tracker?.title,
-        description: "All logged entries for this tracker will also be deleted.",
+        description: deleteTrackerNote(schedule, trackerId),
       }),
       () => setSchedule((prev) => deleteTrackers(prev, [trackerId]))
     );
@@ -4653,6 +4653,8 @@ export default function ScheduleApp() {
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
               onDeleteEntry={handleDeleteEntry}
               onSetCadence={handleSetTrackerCadence}
+              onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
+              onDeleteTracker={handleDeleteTracker}
               onNavigateToPlans={() => setActiveTab(1)}
             />
             </ErrorBoundary>

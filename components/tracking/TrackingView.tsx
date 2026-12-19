@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
+import { useMemo, useRef, useState } from "react";
+import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconEdit, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
 import type { Goal, MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from "@/lib/useScheduleDB";
 import { categorySummaries, formatDelta, type CategorySummary } from "@/lib/categoryAnalysis";
 import { accentStyles } from "@/lib/colorSystem";
@@ -21,6 +21,9 @@ import {
 import { CadenceSelect } from "@/components/tracking/CadencePicker";
 import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { todayISO } from "@/lib/dateUtils";
+import { hasPlanPage } from "@/lib/goalTarget";
+import type { UpdateTrackerInput } from "@/lib/trackerMutations";
+import TrackerEditForm from "@/components/plan/TrackerEditForm";
 import { haptic } from "@/lib/haptics";
 import { CARD } from "@/components/ui/surfaces";
 import { MainTitleSection } from "@/components/ui/MainTitleSection";
@@ -59,7 +62,13 @@ export interface TrackingViewProps {
   onDeleteEntry: (entryId: string) => void;
   /** Change how often a tracker asks for an entry. */
   onSetCadence: (trackerId: string, cadence: TrackerCadence) => void;
-  /** Sends the user to Plans, the only place a tracker can be created. */
+  /**
+   * Edit or delete a tracker here. Only offered for one that has no plan page
+   * to do it on: made for a goal, left by a deleted goal, or on a hidden plan.
+   */
+  onUpdateTracker: (trackerId: string, data: UpdateTrackerInput) => void;
+  onDeleteTracker: (trackerId: string) => void;
+  /** Sends the user to Plans, where a tracker is usually created. */
   onNavigateToPlans: () => void;
   /** The phone shell's header bar and tab already say "Tracking", so the page title is left out there. */
   phoneShell?: boolean;
@@ -253,6 +262,7 @@ function MetricCard({
   onOpenAddEntry,
   onDeleteEntry,
   onSetCadence,
+  manage,
 }: {
   stat: TrackerStat;
   checkIn: CheckInState;
@@ -266,6 +276,8 @@ function MetricCard({
   onOpenAddEntry: TrackingViewProps["onOpenAddEntry"];
   onDeleteEntry: TrackingViewProps["onDeleteEntry"];
   onSetCadence: TrackingViewProps["onSetCadence"];
+  /** Edit and delete, for a tracker that has no plan page for them. */
+  manage: { goals: readonly Goal[]; onSave: (data: UpdateTrackerInput) => void; onDelete: () => void } | null;
 }) {
   const { tracker } = stat;
   const unit = tracker.unit?.trim() ?? "";
@@ -273,6 +285,12 @@ function MetricCard({
   const todaysEntries = stat.todayEntries;
   const chartColor = plan?.color ?? "cyan";
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  function closeEdit() {
+    setEditing(false);
+    requestAnimationFrame(() => editRef.current?.focus());
+  }
   const gap = stat.isDaily ? null : planned?.gap ?? null;
   const pace = milestoneLink ? paceNarrative(milestoneLink.state.paceGap) : null;
 
@@ -465,6 +483,27 @@ function MetricCard({
               </ul>
             </div>
           )}
+
+          {manage && (editing ? (
+            <TrackerEditForm
+              tracker={tracker}
+              goals={manage.goals}
+              onSave={(data) => {
+                manage.onSave(data);
+                closeEdit();
+              }}
+              onCancel={closeEdit}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button ref={editRef} variant="secondary" size="md" aria-label={`Edit ${tracker.title}`} onClick={() => setEditing(true)} icon={<IconEdit size={16} strokeWidth={2} />}>
+                Edit
+              </Button>
+              <Button variant="destructiveSecondary" size="md" aria-label={`Delete ${tracker.title}`} onClick={manage.onDelete} icon={<IconTrash size={16} strokeWidth={2} />}>
+                Delete
+              </Button>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -490,6 +529,8 @@ export default function TrackingView({
   onOpenAddEntry,
   onDeleteEntry,
   onSetCadence,
+  onUpdateTracker,
+  onDeleteTracker,
   onNavigateToPlans,
   phoneShell = false,
   milestones,
@@ -637,6 +678,15 @@ export default function TrackingView({
                       onOpenAddEntry={onOpenAddEntry}
                       onDeleteEntry={onDeleteEntry}
                       onSetCadence={onSetCadence}
+                      manage={
+                        hasPlanPage(plans, stat.tracker)
+                          ? null
+                          : {
+                              goals,
+                              onSave: (data) => onUpdateTracker(stat.tracker.id, data),
+                              onDelete: () => onDeleteTracker(stat.tracker.id),
+                            }
+                      }
                     />
                   ))}
                 </div>

@@ -39,8 +39,10 @@ import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Input from "@/components/ui/Input";
 import { CadencePicker } from "@/components/tracking/CadencePicker";
-import { trackerCadence } from "@/lib/trackerCadence";
-import TrackerFigureFields, { NO_FIGURES, type TrackerFigures } from "@/components/plan/TrackerFigureFields";
+import type { UpdateTrackerInput } from "@/lib/trackerMutations";
+import TrackerEditForm, { GoalDirectionPicker } from "@/components/plan/TrackerEditForm";
+import TrackerFigureFields, { NO_FIGURES } from "@/components/plan/TrackerFigureFields";
+import { readTrackerFigures } from "@/lib/trackerForm";
 import { focusFirstInvalid } from "@/components/ui/focusInvalid";
 import MilestoneSheet, { type MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { computeRoadmapStats } from "@/lib/roadmapEngine";
@@ -94,7 +96,6 @@ import { useAIEnabled } from "@/lib/ai/useAIEnabled";
 import AIActionSheet, { type ResultItem } from "@/components/ai/AIActionSheet";
 import { detectMeasurableGoal, type MeasurableGoal } from "@/lib/milestoneIntelligence";
 import { getSlots, uid } from "@/lib/taskMutations";
-import { typography } from "@/components/ui/Typography";
 import { milestoneRoutineLinks, milestoneTrackerTargets, withAutoLinks } from "@/lib/milestoneAutoLinks";
 import { criteriaMet, formatCriterionFigure, milestoneCriteria } from "@/lib/milestoneCriteria";
 
@@ -170,54 +171,6 @@ function MilestoneHealthBadge({ health, size = "sm" }: { health: MilestoneState[
   return <HealthBadge health={health} size={size} />;
 }
 
-// ── Goal direction picker ─────────────────────────────────────────────────────
-
-function GoalDirectionPicker({
-  value,
-  onChange,
-}: {
-  value: GoalDirection;
-  onChange: (v: GoalDirection) => void;
-}) {
-  const opts: { value: GoalDirection; Icon: typeof IconArrowUp; label: string }[] = [
-    { value: "increase_good", Icon: IconArrowUp, label: "Increasing is good" },
-    { value: "decrease_good", Icon: IconArrowDown, label: "Decreasing is good" },
-  ];
-  return (
-    <div>
-      <p className={`mb-1.5 ${typography.eyebrow}`}>
-        Goal direction
-      </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {opts.map((opt) => {
-          const sel = value === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onChange(opt.value)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold transition-all ${sel
-                ? "border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-900"
-                : "border-neutral-200 bg-neutral-50 text-neutral-500 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-400 dark:hover:border-white/20"
-                }`}
-            >
-              <opt.Icon size={16} strokeWidth={1.5} className="shrink-0" />
-              <span>{opt.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* Ties the abstract choice to what it actually changes below — the
-          trend badge and entry-list arrows silently flip color on this without
-          otherwise explaining themselves anywhere in the UI. */}
-      <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        Going {value === "increase_good" ? "up" : "down"} will show{" "}
-        <span className="font-semibold text-green-600 dark:text-green-400">green</span>
-      </p>
-    </div>
-  );
-}
-
 // ── AI Coach streaming status ─────────────────────────────────────────────────
 // Rendered via the shared AICyclingStatus (components/ai/AIThinkingStatus.tsx)
 // — this file just keeps its own phrase list.
@@ -266,10 +219,7 @@ interface PlanDetailViewProps {
     dailyTarget?: number,
     cadence?: TrackerCadence
   ) => void;
-  onUpdateTracker: (
-    trackerId: string,
-    data: { title: string; unit: string; goalDirection: GoalDirection; goalValue?: number; startingValue?: number; dailyTarget?: number; cadence?: TrackerCadence }
-  ) => void;
+  onUpdateTracker: (trackerId: string, data: UpdateTrackerInput) => void;
   onDeleteTracker: (trackerId: string) => void;
   // Entry handlers
   onOpenAddEntry: (tracker: ProgressTracker) => void;
@@ -423,21 +373,7 @@ export default function PlanDetailView({
 
   // ── Tracker edit state ──────────────────────────────────────────────────
   const [editingTrackerId, setEditingTrackerId] = useState<string | null>(null);
-  const [editTrackerDraft, setEditTrackerDraft] = useState<{
-    title: string;
-    unit: string;
-    goalDirection: GoalDirection;
-    figures: TrackerFigures;
-    cadence: TrackerCadence;
-  }>({
-    title: "",
-    unit: "",
-    figures: NO_FIGURES,
-    goalDirection: "increase_good",
-    cadence: "weekly",
-  });
-
-  // Both tracker forms: show what can't be read once a save was tried.
+  // The add form shows what can't be read once a save was tried.
   const [trackerSaveTried, setTrackerSaveTried] = useState(false);
   const trackerFormRef = useRef<HTMLDivElement>(null);
 
@@ -655,48 +591,21 @@ export default function PlanDetailView({
     setAddingTracker(false);
   }
 
-  /**
-   * The figures in a tracker form, or null after showing which one can't be
-   * read. Where the form shows a note instead of a goal value, the result has no
-   * `goalValue` key at all, so saving leaves the stored one alone.
-   */
-  function readTrackerForm(figures: TrackerFigures, goalNote: string | null) {
-    const { values, errors } = readFigures(goalNote ? { ...figures, goalValue: "" } : figures);
-    if (Object.keys(errors).length > 0) {
-      setTrackerSaveTried(true);
-      focusFirstInvalid(trackerFormRef.current);
-      return null;
-    }
-    if (goalNote) delete values.goalValue;
-    return values;
-  }
-
   function handleAddTracker() {
     const title = newTrackerTitle.trim();
     if (!title) return;
-    const figures = readTrackerForm(newTrackerFigures, newTrackerGoalNote);
-    if (!figures) return;
+    const { values, errors } = readTrackerFigures(newTrackerFigures, newTrackerGoalNote);
+    if (Object.keys(errors).length > 0) {
+      setTrackerSaveTried(true);
+      focusFirstInvalid(trackerFormRef.current);
+      return;
+    }
     onAddTracker(
       plan.id, title, newTrackerUnit.trim(), newTrackerGoalDirection, undefined,
-      figures.goalValue, figures.startingValue, figures.dailyTarget,
+      values.goalValue, values.startingValue, values.dailyTarget,
       newTrackerCadence,
     );
     closeAddTracker();
-  }
-
-  function handleSaveEditTracker(tracker: ProgressTracker) {
-    const title = editTrackerDraft.title.trim();
-    if (!title) return;
-    const figures = readTrackerForm(editTrackerDraft.figures, doneGoalNote(schedule, tracker.goalId));
-    if (!figures) return;
-    onUpdateTracker(tracker.id, {
-      title,
-      unit: editTrackerDraft.unit.trim(),
-      goalDirection: editTrackerDraft.goalDirection,
-      cadence: editTrackerDraft.cadence,
-      ...figures,
-    });
-    setEditingTrackerId(null);
   }
 
   // ── Milestone handlers ──────────────────────────────────────────────────
@@ -997,52 +906,15 @@ export default function PlanDetailView({
         {/* Tracker header */}
         <div className="px-5 pt-5 pb-4">
           {isEditingThis ? (
-            <div ref={trackerFormRef} className="space-y-3">
-              <input
-                aria-label="Tracker name"
-                value={editTrackerDraft.title}
-                onChange={(e) =>
-                  setEditTrackerDraft((d) => ({ ...d, title: e.target.value }))
-                }
-                placeholder="Tracker name"
-                autoFocus
-                className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[14px] font-medium text-neutral-900 outline-none focus:border-neutral-400 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] transition-colors"
-              />
-              <input
-                aria-label="Unit"
-                value={editTrackerDraft.unit}
-                onChange={(e) =>
-                  setEditTrackerDraft((d) => ({ ...d, unit: e.target.value }))
-                }
-                placeholder="Unit (optional)"
-                className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[14px] text-neutral-700 outline-none focus:border-neutral-400 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300 dark:focus:border-white/20 dark:focus:bg-white/[0.07] transition-colors"
-              />
-              <TrackerFigureFields
-                value={editTrackerDraft.figures}
-                onChange={(figures) => setEditTrackerDraft((d) => ({ ...d, figures }))}
-                errors={trackerSaveTried ? readFigures(editTrackerDraft.figures).errors : {}}
-                unit={editTrackerDraft.unit}
-                goalNote={doneGoalNote(schedule, tracker.goalId)}
-              />
-              <GoalDirectionPicker
-                value={editTrackerDraft.goalDirection}
-                onChange={(gd) =>
-                  setEditTrackerDraft((d) => ({ ...d, goalDirection: gd }))
-                }
-              />
-              <CadencePicker
-                value={editTrackerDraft.cadence}
-                onChange={(cadence) => setEditTrackerDraft((d) => ({ ...d, cadence }))}
-              />
-              <div className="flex gap-2 pt-1">
-                <Button size="sm" onClick={() => handleSaveEditTracker(tracker)} icon={<IconCheck size={15} />} className="flex-1">
-                  Save
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setEditingTrackerId(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
+            <TrackerEditForm
+              tracker={tracker}
+              goals={schedule.goals}
+              onSave={(data) => {
+                onUpdateTracker(tracker.id, data);
+                setEditingTrackerId(null);
+              }}
+              onCancel={() => setEditingTrackerId(null)}
+            />
           ) : (
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
@@ -1062,21 +934,8 @@ export default function PlanDetailView({
                 <div className="flex items-center gap-0.5 shrink-0 -mt-0.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingTrackerId(tracker.id);
-                      setTrackerSaveTried(false);
-                      setEditTrackerDraft({
-                        title: tracker.title,
-                        unit: tracker.unit ?? "",
-                        goalDirection: trackerDirection(schedule, tracker) ?? "increase_good",
-                        figures: {
-                          goalValue: String(trackerTarget(schedule, tracker)?.value ?? ""),
-                          startingValue: String(tracker.startingValue ?? ""),
-                          dailyTarget: String(tracker.dailyTarget ?? ""),
-                        },
-                        cadence: trackerCadence(tracker),
-                      });
-                    }}
+                    aria-label="Edit tracker"
+                    onClick={() => setEditingTrackerId(tracker.id)}
                     className="h-8 w-8 flex items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300 transition-colors"
                   >
                     <IconEdit size={16} strokeWidth={2} />
