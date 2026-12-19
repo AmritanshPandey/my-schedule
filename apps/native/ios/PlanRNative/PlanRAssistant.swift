@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(React)
 import React
+#endif
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -23,6 +25,7 @@ import FoundationModels
 /// Errors reject with the same codes as PlanRAI: "unavailable", "guardrail",
 /// "contextWindow" (the TS side then reopens the session from a compact
 /// summary), "cancelled", "failed".
+#if canImport(React)
 @objc(PlanRAssistant)
 final class PlanRAssistant: RCTEventEmitter {
   @objc override static func requiresMainQueueSetup() -> Bool { false }
@@ -60,14 +63,8 @@ final class PlanRAssistant: RCTEventEmitter {
   ) {
     #if canImport(FoundationModels)
     if #available(iOS 26.0, *) {
-      let snapshot = AssistantSnapshot(json: context)
-      let report = ToolReporter(module: self, id: id)
-      let tools: [any Tool] = [
-        FreeTimeTool(snapshot: snapshot, report: report),
-        CurrentPlansTool(snapshot: snapshot, report: report),
-        TrackRecordTool(snapshot: snapshot, report: report),
-      ]
-      let session = LanguageModelSession(tools: tools, instructions: instructions)
+      let report = ToolReporter { [weak self] tool, arg in self?.emit(["id": id, "tool": tool, "arg": arg]) }
+      let session = makeAssistantSession(instructions: instructions, context: context, report: report)
       lock.lock()
       sessions[id] = session
       lock.unlock()
@@ -169,6 +166,7 @@ final class PlanRAssistant: RCTEventEmitter {
   }
   #endif
 }
+#endif
 
 #if canImport(FoundationModels)
 
@@ -192,15 +190,23 @@ struct AssistantSnapshot: Sendable {
 /// Tells the JS side when the model looks something up, so the Assistant can
 /// show what it checked ("Checked your evening free time") while it thinks.
 final class ToolReporter: @unchecked Sendable {
-  private weak var module: PlanRAssistant?
-  private let id: String
-  init(module: PlanRAssistant, id: String) {
-    self.module = module
-    self.id = id
-  }
-  func called(_ tool: String, _ arg: String) {
-    module?.emit(["id": id, "tool": tool, "arg": arg])
-  }
+  private let send: (String, String) -> Void
+  init(_ send: @escaping (String, String) -> Void) { self.send = send }
+  func called(_ tool: String, _ arg: String) { send(tool, arg) }
+}
+
+/// One conversation with the schedule tools. Shared with the Mac eval runner
+/// (scripts/assistant-eval), which compiles this file without React so it
+/// tests the same tools and schemas the app uses.
+@available(iOS 26.0, *)
+func makeAssistantSession(instructions: String, context: String, report: ToolReporter) -> LanguageModelSession {
+  let snapshot = AssistantSnapshot(json: context)
+  let tools: [any Tool] = [
+    FreeTimeTool(snapshot: snapshot, report: report),
+    CurrentPlansTool(snapshot: snapshot, report: report),
+    TrackRecordTool(snapshot: snapshot, report: report),
+  ]
+  return LanguageModelSession(tools: tools, instructions: instructions)
 }
 
 @available(iOS 26.0, *)
