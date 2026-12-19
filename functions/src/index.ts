@@ -37,7 +37,6 @@ import { getAuth } from "firebase-admin/auth";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions";
-import type { Schedule } from "@planr/core/lib/scheduleTypes";
 import { computeAllMilestoneStates, type MilestoneStateResult } from "./milestones.js";
 
 initializeApp();
@@ -46,11 +45,11 @@ function db() {
   return getFirestore();
 }
 
-async function readSchedule(uid: string): Promise<Schedule | null> {
+/** The schedule as stored; computeAllMilestoneStates migrates it. */
+async function readSchedule(uid: string): Promise<unknown> {
   const snap = await db().doc(`users/${uid}/data/snapshot`).get();
   if (!snap.exists) return null;
-  const schedule = snap.data()?.schedule as Schedule | undefined;
-  return schedule ?? null;
+  return snap.data()?.schedule ?? null;
 }
 
 // ── Callable: getMilestoneStates ────────────────────────────────────────────
@@ -78,7 +77,7 @@ export const getMilestoneStates = onCall<GetMilestoneStatesRequest>(
       return { generatedAt: new Date().toISOString(), milestones: [] };
     }
 
-    let milestones = computeAllMilestoneStates(schedule);
+    let milestones = computeAllMilestoneStates(schedule, undefined, (reason) => logger.warn("milestones skipped", { uid, reason }));
     const planId = request.data?.planId;
     if (planId) milestones = milestones.filter((m) => m.planId === planId);
 
@@ -112,10 +111,11 @@ export const dailyMilestoneDigest = onSchedule(
       usersScanned++;
 
       try {
-        const schedule = doc.data().schedule as Schedule | undefined;
+        const schedule: unknown = doc.data().schedule;
         if (!schedule) continue;
 
-        const flagged = computeAllMilestoneStates(schedule).filter((m) => DIGEST_HEALTHS.has(m.state.health));
+        const flagged = computeAllMilestoneStates(schedule, undefined, (reason) => logger.warn("milestones skipped", { uid, reason }))
+          .filter((m) => DIGEST_HEALTHS.has(m.state.health));
         if (flagged.length === 0) continue;
 
         await firestore.doc(`users/${uid}/data/milestoneDigest`).set({
