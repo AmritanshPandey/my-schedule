@@ -97,6 +97,12 @@ test("triage: asks it can't do, plan changes, and other alphabets", () => {
   assert.ok(T.isTooThin("Spanish") && T.isTooThin("more") && !T.isTooThin("learn piano") && !T.isTooThin("日本語を勉強したい"));
 });
 
+test("two plans share a word: the one named in full wins, otherwise neither", () => {
+  const two = [...plans, { id: "p-half", title: "Half Marathon" }];
+  assert.equal(T.namedPlan("cancel my marathon training", two), "p-marathon");
+  assert.equal(T.namedPlan("cancel the marathon", two), undefined);
+});
+
 test("sessions fit the days offered; rest isn't a session", () => {
   const s = (title, sessionsPerWeek, minutes = 30) => ({ title, sessionsPerWeek, minutes });
   assert.deepEqual(P.fitToDays([s("Run", 3), s("Strength", 1), s("Rest", 1)], 3).map((x) => [x.title, x.sessionsPerWeek]), [["Run", 2], ["Strength", 1]]);

@@ -145,7 +145,11 @@ export function namedPlan(text: string, plans: TriageContext["plans"]): string |
       .filter((w) => w.length >= 4 && !GENERIC.has(w))
       .some((tw) => words.some((w) => w.length >= 4 && (w.startsWith(tw.slice(0, 5)) || tw.startsWith(w.slice(0, 5))))),
   );
-  return hits.length === 1 ? hits[0].id : undefined;
+  if (hits.length < 2) return hits[0]?.id;
+  // Two marathon plans: the one they named in full, if they did.
+  const said = ` ${norm(text)} `;
+  const full = hits.filter((p) => said.includes(` ${norm(p.title)} `));
+  return full.length === 1 ? full[0].id : undefined;
 }
 
 export function triage(rawText: string, ctx: TriageContext): Triage {

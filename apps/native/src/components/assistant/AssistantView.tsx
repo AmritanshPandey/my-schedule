@@ -369,8 +369,11 @@ export default function AssistantView({
     say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : pick('backToDraft'), card: CARD_OF[d.stage] });
   }
 
-  /** Someone in distress: point them to people who can help. Never goes to the model. */
-  const crisis = () => say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: CRISIS_REPLY });
+  /** Someone in distress: point them to people who can help. Never goes to the model; a draft is kept for later. */
+  function crisis() {
+    park();
+    say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: CRISIS_REPLY });
+  }
 
   /** Something the Assistant can't do: say so, with a button to where it can be done. */
   function cant(what: CantDo, planId?: string) {
@@ -905,6 +908,8 @@ export default function AssistantView({
     // Goals to tap: after an unclear message, and on the empty start screen.
     const shown = last?.examples ?? (s.messages.length === 1 && !last?.notice ? examples : undefined);
     const noticed = last?.notice;
+    // Nothing to sell after a message like that: leave the helplines on their own.
+    if (last?.text === CRISIS_REPLY) return null;
     switch (s.stage) {
       case 'start':
         return (
