@@ -468,6 +468,9 @@ for (const [word, stop] of Object.entries(stops)) {
     const today = selectTodayTasks(out, TODAY, dayOf(TODAY));
     assert.deepEqual(ids(today.tasks), ["doneElsewhere", "doneToday", "water"]);
     assert.equal(today.done, 2);
+    const week = (s) => selectWeekStatus(s, TODAY).days.filter((d) => d.dateISO >= TODAY).map((d) => [d.dateISO, d.done, d.total]);
+    assert.deepEqual(week(out).slice(1), week(held).slice(1), "the week status counts nothing of it later on");
+    assert.deepEqual(week(out)[0], [TODAY, 2, 3]);
     const at = new Date(`${TODAY}T05:00:00`);
     assert.deepEqual(collectRemindersFor(out, settings, at), collectRemindersFor(held, settings, at));
     for (let n = 1; n <= 14; n++) {

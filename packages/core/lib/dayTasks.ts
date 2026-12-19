@@ -32,8 +32,11 @@ function isDoneOn(task: Task, dateISO: string, todayISO: string, plansById: Read
 }
 
 /**
- * A weekday's stored tasks for a date, without the ones held back. Still
- * templates: the caller checks the recurrence and resolves the occurrence.
+ * A weekday's stored tasks for a date, without the ones held back or, from
+ * today on, the ones that have ended: deleting a paused plan ends its routine's
+ * tasks, and the week status, which checks no dates itself, must not count them
+ * again. Still templates: the caller checks the recurrence and resolves the
+ * occurrence.
  *
  * `landsOnISO` is the day they are shown on, when that isn't their own: an
  * overnight tail is drawn the day after, so that day decides.
@@ -48,7 +51,9 @@ export function expectedTasks(
   const tasks = schedule.activities[day] ?? [];
   if (landsOnISO < todayISO) return tasks;
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
-  return tasks.filter((task) => isTaskRunning(task, plansById) || isDoneOn(task, dateISO, todayISO, plansById));
+  const ended = (task: Task) => !!task.activeUntil && task.activeUntil < dateISO;
+  return tasks.filter((task) =>
+    (isTaskRunning(task, plansById) && !ended(task)) || isDoneOn(task, dateISO, todayISO, plansById));
 }
 
 /** A day's tasks, sorted, resolved to that date, with that date's completion. */
