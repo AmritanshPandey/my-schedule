@@ -86,14 +86,19 @@ export default function DateInput({
   const fine = useFinePointer();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // Important: it has to win over the border's own hover, focus and open colours,
+  // since a refused save moves focus here.
+  const errorBorder = ariaInvalid ? "border-rose-600! dark:border-rose-400!" : "";
   const box = `${FORM_CONTROL_CHROME} relative flex w-full items-center ${size === "sm" ? "h-10" : "h-11"} ${
     disabled ? "opacity-60" : ""
-  } ${className}`;
+  } ${errorBorder} ${className}`;
   const text = size === "sm" ? "text-[15px] font-semibold" : "text-[16px] font-medium";
 
   if (!fine) {
     return (
-      <div className={`${box} focus-within:border-emerald-600/60 dark:focus-within:border-emerald-400/50`}>
+      <div className={`${box} focus-within:border-emerald-600/60 dark:focus-within:border-emerald-400/50 ${
+        ariaInvalid ? "focus-within:ring-1 focus-within:ring-rose-600 dark:focus-within:ring-rose-400" : ""
+      }`}>
         <IconCalendar size={16} strokeWidth={2} aria-hidden="true" className="pointer-events-none absolute left-3 text-neutral-500 dark:text-neutral-400" />
         <input
           id={id}

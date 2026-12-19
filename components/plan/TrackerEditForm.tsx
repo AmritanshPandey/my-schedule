@@ -29,15 +29,16 @@ export function GoalDirectionPicker({
       <p className={`mb-1.5 ${typography.eyebrow}`}>
         Goal direction
       </p>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div role="group" aria-label="Goal direction" className="grid grid-cols-2 gap-1.5">
         {opts.map((opt) => {
           const sel = value === opt.value;
           return (
             <button
               key={opt.value}
               type="button"
+              aria-pressed={sel}
               onClick={() => onChange(opt.value)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold transition-all ${sel
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold transition-all ${sel
                 ? "border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                 : "border-neutral-200 bg-neutral-50 text-neutral-500 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-400 dark:hover:border-white/20"
                 }`}
@@ -53,7 +54,7 @@ export function GoalDirectionPicker({
           otherwise explaining themselves anywhere in the UI. */}
       <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
         Going {value === "increase_good" ? "up" : "down"} will show{" "}
-        <span className="font-semibold text-green-600 dark:text-green-400">green</span>
+        <span className="font-semibold text-green-700 dark:text-green-400">green</span>
       </p>
     </div>
   );

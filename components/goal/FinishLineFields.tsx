@@ -5,6 +5,7 @@ import {
   DIRECTION_OPTIONS,
   FINISH_KINDS,
   chooseFinishKind,
+  editFinishDraft,
   finishTrackerOptions,
   pickFinishTracker,
   type FinishDraft,
@@ -84,7 +85,7 @@ export default function FinishLineFields({
               <Input
                 label="Tracker"
                 value={draft.title}
-                onChange={(e) => onChange({ ...draft, title: e.target.value })}
+                onChange={(e) => onChange(editFinishDraft(draft, { title: e.target.value }))}
                 placeholder="e.g. Weight"
                 error={errors.title}
               />
@@ -92,7 +93,7 @@ export default function FinishLineFields({
                 <Input
                   label="Unit (optional)"
                   value={draft.unit}
-                  onChange={(e) => onChange({ ...draft, unit: e.target.value })}
+                  onChange={(e) => onChange(editFinishDraft(draft, { unit: e.target.value }))}
                   placeholder="e.g. kg"
                 />
                 <Input
@@ -100,7 +101,7 @@ export default function FinishLineFields({
                   inputMode="decimal"
                   autoComplete="off"
                   value={draft.starting}
-                  onChange={(e) => onChange({ ...draft, starting: e.target.value })}
+                  onChange={(e) => onChange(editFinishDraft(draft, { starting: e.target.value }))}
                   placeholder="e.g. 82"
                   error={errors.starting}
                 />
@@ -112,7 +113,7 @@ export default function FinishLineFields({
             inputMode="decimal"
             autoComplete="off"
             value={draft.figure}
-            onChange={(e) => onChange({ ...draft, figure: e.target.value })}
+            onChange={(e) => onChange(editFinishDraft(draft, { figure: e.target.value }))}
             placeholder="e.g. 75"
             error={errors.figure}
           />
@@ -122,7 +123,7 @@ export default function FinishLineFields({
               ariaLabel="Direction"
               options={DIRECTION_OPTIONS}
               value={draft.direction}
-              onChange={(direction) => onChange({ ...draft, direction })}
+              onChange={(direction) => onChange(editFinishDraft(draft, { direction }))}
             />
           </div>
         </>

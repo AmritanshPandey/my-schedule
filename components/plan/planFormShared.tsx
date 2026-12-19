@@ -116,7 +116,7 @@ export function PlanDateFields({
   return (
     <div className="space-y-5">
       <div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-start gap-3">
           <div>
             <label htmlFor={`${id}-start`} className={FORM_LABEL}>Start date</label>
             <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => onChange(v, endDate)} />
@@ -133,9 +133,9 @@ export function PlanDateFields({
               aria-invalid={!!error}
               aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
             />
+            {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
           </div>
         </div>
-        {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
         <p id={`${id}-hint`} className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
           {PLAN_END_HINT}
         </p>

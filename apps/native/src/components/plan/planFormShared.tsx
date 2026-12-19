@@ -128,9 +128,9 @@ export function PlanDateFields({
               onChange={(v) => onChange(startDate, v)}
               error={error}
             />
+            {error ? <FieldError>{error}</FieldError> : null}
           </View>
         </View>
-        {error ? <FieldError>{error}</FieldError> : null}
         <Text className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</Text>
       </View>
       <ChipRow label="Quick duration">

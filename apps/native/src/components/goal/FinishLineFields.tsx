@@ -4,6 +4,7 @@ import {
   DIRECTION_OPTIONS,
   FINISH_KINDS,
   chooseFinishKind,
+  editFinishDraft,
   finishTrackerOptions,
   pickFinishTracker,
   type FinishDraft,
@@ -86,7 +87,7 @@ export default function FinishLineFields({
                 label="Tracker"
                 accessibilityLabel="Tracker"
                 value={draft.title}
-                onChangeText={(title) => onChange({ ...draft, title })}
+                onChangeText={(title) => onChange(editFinishDraft(draft, { title }))}
                 placeholder="e.g. Weight"
                 error={errors.title}
               />
@@ -96,7 +97,7 @@ export default function FinishLineFields({
                     label="Unit (optional)"
                     accessibilityLabel="Unit, optional"
                     value={draft.unit}
-                    onChangeText={(v) => onChange({ ...draft, unit: v })}
+                    onChangeText={(v) => onChange(editFinishDraft(draft, { unit: v }))}
                     placeholder="e.g. kg"
                   />
                 </View>
@@ -106,7 +107,7 @@ export default function FinishLineFields({
                     accessibilityLabel="Start, optional"
                     keyboardType="decimal-pad"
                     value={draft.starting}
-                    onChangeText={(starting) => onChange({ ...draft, starting })}
+                    onChangeText={(starting) => onChange(editFinishDraft(draft, { starting }))}
                     placeholder="e.g. 82"
                     error={errors.starting}
                   />
@@ -119,7 +120,7 @@ export default function FinishLineFields({
             accessibilityLabel={figureLabel}
             keyboardType="decimal-pad"
             value={draft.figure}
-            onChangeText={(figure) => onChange({ ...draft, figure })}
+            onChangeText={(figure) => onChange(editFinishDraft(draft, { figure }))}
             placeholder="e.g. 75"
             error={errors.figure}
           />
@@ -129,7 +130,7 @@ export default function FinishLineFields({
               ariaLabel="Direction"
               options={DIRECTION_OPTIONS}
               value={draft.direction}
-              onChange={(direction) => onChange({ ...draft, direction })}
+              onChange={(direction) => onChange(editFinishDraft(draft, { direction }))}
             />
           </View>
         </>

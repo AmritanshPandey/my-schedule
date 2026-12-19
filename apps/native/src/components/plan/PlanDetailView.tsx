@@ -30,7 +30,6 @@ import { calculateMilestoneState, linkedRoutineFollowThrough, planProgressFromMi
 import type { MilestoneLinkKind } from '@planr/core/lib/milestoneLinks';
 import { routinesOf } from '@planr/core/lib/routines';
 import { doneGoalNote, goalOfTracker, trackerDirection, trackerTarget } from '@planr/core/lib/goalTarget';
-import { readFigures } from '@planr/core/lib/figure';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
 import { paceNarrative } from '@planr/core/lib/paceModel';
 import { isPlanRunning, planLifecycleLabel } from '@planr/core/lib/planLifecycle';
@@ -48,7 +47,9 @@ import BottomSheet from '../ui/BottomSheet';
 import ProgressBar from '../ui/ProgressBar';
 import HealthBadge from '../ui/HealthBadge';
 import SheetHeader from '../ui/SheetHeader';
+import ActionBar from '../ui/ActionBar';
 import Button, { BUTTON_TEXT } from '../ui/Button';
+import { FieldError } from '../ui/FormChips';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
 import Input from '../ui/Input';
 import { DayPill } from '../ui/Badge';
@@ -403,6 +404,9 @@ export default function PlanDetailView({
   const dateRange = plan.startDate && roadmapEndDate ? `${formatPlanDate(plan.startDate)} – ${formatPlanDate(roadmapEndDate)}` : formatPlanRange(plan);
 
   // ── Tracker handlers ────────────────────────────────────────────────────
+
+  const newTrackerErrors = trackerSaveTried ? readTrackerFigures(newTrackerFigures, newTrackerGoalNote).errors : {};
+  const newTrackerError = newTrackerErrors.goalValue ?? newTrackerErrors.startingValue ?? newTrackerErrors.dailyTarget;
 
   function closeAddTracker() {
     setNewTrackerTitle('');
@@ -1206,7 +1210,17 @@ export default function PlanDetailView({
       />
 
       {/* Add tracker sheet */}
-      <BottomSheet open={addingTracker} onClose={closeAddTracker} maxHeight={Dimensions.get('window').height * 0.8}>
+      <BottomSheet
+        open={addingTracker}
+        onClose={closeAddTracker}
+        fullHeight
+        footer={
+          <ActionBar
+            primary={{ label: 'Create tracker', onPress: handleAddTracker, disabled: !newTrackerTitle.trim() }}
+            note={newTrackerError ? <FieldError quiet>{newTrackerError}</FieldError> : null}
+          />
+        }
+      >
         <View className="gap-4 p-5 pb-8">
           <SheetHeader eyebrow="New" title="Create tracker" onClose={closeAddTracker} />
           <View className="gap-3">
@@ -1225,7 +1239,7 @@ export default function PlanDetailView({
             <TrackerFigureFields
               value={newTrackerFigures}
               onChange={setNewTrackerFigures}
-              errors={trackerSaveTried ? readFigures(newTrackerFigures).errors : {}}
+              errors={newTrackerErrors}
               unit={newTrackerUnit}
               goalNote={newTrackerGoalNote}
             />
@@ -1261,9 +1275,6 @@ export default function PlanDetailView({
               ))}
             </View>
           </View>
-          <Button fullWidth onPress={handleAddTracker} disabled={!newTrackerTitle.trim()}>
-            Create tracker
-          </Button>
         </View>
       </BottomSheet>
 

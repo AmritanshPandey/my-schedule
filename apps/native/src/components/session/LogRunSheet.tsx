@@ -61,7 +61,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
     <BottomSheet
       open={open}
       onClose={onClose}
-      scroll
+      fullHeight
       footer={
         <ActionBar primary={{ label: 'Save run', variant: 'cta', icon: IconCheck, onPress: save }} />
       }

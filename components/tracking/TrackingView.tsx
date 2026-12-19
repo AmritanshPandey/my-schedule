@@ -216,10 +216,12 @@ function CheckInRow({
             ? "text-rose-700 dark:text-rose-400"
             : state.due
               ? "text-amber-800 dark:text-amber-300"
-              : "text-emerald-700 dark:text-emerald-400"
+              : state.paused
+                ? "text-neutral-600 dark:text-neutral-300"
+                : "text-emerald-700 dark:text-emerald-400"
         }`}>
           {checkInStatusLabel(state)}
-          {!state.due && (
+          {!state.due && !state.paused && (
             <span className="font-semibold text-neutral-500 dark:text-neutral-400"> · next {nextCheckInLabel(state)}</span>
           )}
         </p>
@@ -511,7 +513,7 @@ function MetricCard({
 }
 
 /**
- * "Tracking" — every metric at once, grouped by the plan it serves.
+ * "Tracking" — every metric at once, grouped by the plan it serves, or by its goal.
  *
  * PRODUCT.md names logging a tracker one of the two primary daily actions, but
  * it had no surface of its own: a read-mostly Overview card, a pill row on
@@ -553,12 +555,12 @@ export default function TrackingView({
 
   const groups = useMemo(() => {
     const stats = trackers.map((t) => buildTrackerStat(t, goals, metricEntries, today, trackingStart));
-    return groupTrackerStatsByPlan(stats, plansById);
+    return groupTrackerStatsByPlan(stats, plansById, goals);
   }, [trackers, goals, metricEntries, today, trackingStart, plansById]);
 
   const checkIns = useMemo(
-    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart)])),
-    [trackers, metricEntries, today, trackingStart],
+    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart, plans)])),
+    [trackers, metricEntries, today, trackingStart, plans],
   );
 
   // Each tracker asks once per its own period, so "done" here means this
@@ -659,10 +661,10 @@ export default function TrackingView({
               </section>
             )}
 
-            {groups.map((group, i) => (
-              <section key={group.plan?.id ?? `ungrouped-${i}`}>
+            {groups.map((group) => (
+              <section key={group.key}>
                 <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
-                  {group.plan?.title ?? "Other"}
+                  {group.title ?? "Other"}
                 </h2>
                 <div className="grid gap-3 lg:grid-cols-2">
                   {group.stats.map((stat) => (

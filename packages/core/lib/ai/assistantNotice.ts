@@ -88,7 +88,7 @@ export function pickNotice(schedule: Schedule, now: Date = new Date(), seen: rea
   });
 
   candidates.push(() => {
-    const due = dueCheckIns(schedule.progressTrackers ?? [], schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate)[0];
+    const due = dueCheckIns(schedule.progressTrackers ?? [], schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate, schedule.plans)[0];
     if (!due) return null;
     const plan = schedule.plans.find((p) => p.id === due.tracker.planId);
     const where = plan ? ` for ${plan.title}` : "";

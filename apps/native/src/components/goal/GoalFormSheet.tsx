@@ -31,10 +31,11 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   const errors = saveTried ? checkFinishDraft(finish).errors : {};
   const firstError = errors.title ?? errors.starting ?? errors.figure;
 
+  const hasFinishLine = finish.kind !== '';
   // Vague or unmeasurable wording, impossible dates — same checks as the PWA.
   const hints = useMemo(
-    () => reviewGoalDraft({ title, description, startDate, targetDate }),
-    [title, description, startDate, targetDate],
+    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine }),
+    [title, description, startDate, targetDate, hasFinishLine],
   );
 
   useEffect(() => {
@@ -65,6 +66,7 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
     <BottomSheet
       open={open}
       onClose={onClose}
+      fullHeight
       footer={
         <ActionBar
           primary={{ label: goal ? 'Save changes' : 'Create goal', onPress: handleSubmit, disabled: !title.trim() }}
@@ -84,9 +86,6 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
               autoFocus
               maxLength={GOAL_TITLE_MAX}
               returnKeyType="done"
-              onSubmitEditing={() => {
-                if (title.trim()) handleSubmit();
-              }}
               accessibilityLabel="Goal title"
             />
             <Text className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">

@@ -609,7 +609,7 @@ export function selectActiveTracking(schedule: Schedule, todayISO: string): Acti
   return (schedule.progressTrackers ?? [])
     .map((tracker, index) => ({
       stat: buildTrackerStat(tracker, schedule.goals ?? [], entries, todayISO, trackingStart),
-      checkIn: buildCheckIn(tracker, entries, todayISO, trackingStart),
+      checkIn: buildCheckIn(tracker, entries, todayISO, trackingStart, schedule.plans),
       index,
     }))
     .sort((a, b) => Number(b.checkIn.due) - Number(a.checkIn.due) || a.index - b.index)

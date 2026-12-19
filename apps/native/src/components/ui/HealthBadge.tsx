@@ -41,9 +41,10 @@ export const HEALTH_FILL: Record<GoalHealth, string> = {
 
 export default function HealthBadge({ health, size = 'sm' }: { health: GoalHealth; size?: 'sm' | 'md' }) {
   const cfg = HEALTH_BADGE[health];
+  // No accessibilityLabel: the text is the name, and a row that holds the badge
+  // would read both.
   return (
     <View
-      accessibilityLabel={cfg.label}
       className={`shrink-0 flex-row items-center gap-1 self-start rounded-full ${cfg.box} ${size === 'md' ? 'px-2.5 py-1' : 'px-2 py-0.5'}`}
     >
       <Icon icon={cfg.Icon} size={size === 'md' ? 14 : 12} strokeWidth={2.2} className={`shrink-0 ${cfg.text}`} />

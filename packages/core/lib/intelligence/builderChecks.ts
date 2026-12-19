@@ -103,6 +103,8 @@ export interface GoalDraft {
   description?: string;
   startDate?: string;
   targetDate?: string;
+  /** A finish line is chosen in the form, so the wording needn't hold one. */
+  hasFinishLine?: boolean;
 }
 
 export function reviewGoalDraft(draft: GoalDraft, now: Date = new Date()): BuilderHint[] {
@@ -126,14 +128,15 @@ export function reviewGoalDraft(draft: GoalDraft, now: Date = new Date()): Build
     });
   }
 
+  const checkable = !!draft.hasFinishLine || isMeasurable(text);
   const vague = findVaguePhrase(text);
-  if (vague && !isMeasurable(text)) {
+  if (vague && !checkable) {
     hints.push({
       id: "goal-vague",
       tone: "tip",
       message: `"${vague}" has no finish line. Name the result that would prove it — "Run 5K in under 30 min" beats "get fitter".`,
     });
-  } else if (!isMeasurable(text)) {
+  } else if (!checkable) {
     hints.push({
       id: "goal-measure",
       tone: "tip",

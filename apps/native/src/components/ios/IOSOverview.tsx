@@ -107,7 +107,7 @@ export default function IOSOverview({
   const weekStatus = useMemo(() => selectWeekStatus(schedule, todayISO), [schedule, todayISO]);
   const dayShape = useMemo(() => selectDayShape(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const checkIns = useMemo(
-    () => dueCheckIns(schedule.progressTrackers, schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate),
+    () => dueCheckIns(schedule.progressTrackers, schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate, schedule.plans),
     [schedule, todayISO],
   );
   const nextSubtasks = nextUp.kind === 'task' ? todayPlan.rows.find((row) => row.task.id === nextUp.task.id)?.subtasks ?? null : null;

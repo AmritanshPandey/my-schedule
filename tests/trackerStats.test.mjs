@@ -326,12 +326,30 @@ test("trackers group under their plan, in first-seen order", () => {
     buildTrackerStat(tracker({ id: "c", planId: "p1" }), [], [], TODAY),
   ];
   const plans = new Map([["p1", { id: "p1", title: "Fitness" }]]);
-  const groups = groupTrackerStatsByPlan(stats, plans);
+  const groups = groupTrackerStatsByPlan(stats, plans, []);
 
   assert.equal(groups.length, 2);
   assert.equal(groups[0].plan.title, "Fitness");
   assert.deepEqual(groups[0].stats.map((s) => s.tracker.id), ["a", "c"]);
   assert.equal(groups[1].plan, null, "a tracker whose plan is gone still renders, ungrouped");
+});
+
+test("a tracker with a goal and no plan groups under its goal's title", () => {
+  const stats = [
+    { id: "a", planId: "", goalId: "g1" },
+    { id: "b", planId: "p1", goalId: "g1" },
+    { id: "c", planId: "" },
+    { id: "d", planId: "", goalId: "g1" },
+    { id: "e", planId: "gone", goalId: "gone" },
+    { id: "f", planId: "gone", goalId: "g1" },
+  ].map((t) => buildTrackerStat(tracker(t), [], [], TODAY));
+  const groups = groupTrackerStatsByPlan(stats, new Map([["p1", { id: "p1", title: "Fitness" }]]), [{ id: "g1", title: "Get lean" }]);
+  assert.deepEqual(groups.map((g) => [g.title, g.stats.map((s) => s.tracker.id)]), [
+    ["Get lean", ["a", "d", "f"]],
+    ["Fitness", ["b"]],
+    [null, ["c", "e"]],
+  ]);
+  assert.equal(new Set(groups.map((g) => g.key)).size, 3);
 });
 
 test("the ramp bands match the DESIGN.md instruments", () => {

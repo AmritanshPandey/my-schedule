@@ -183,11 +183,11 @@ function CheckInRow({ state, trackerTitle, onSetCadence }: { state: CheckInState
         <Text
           numberOfLines={1}
           className={`min-w-0 flex-1 text-[13px] font-bold ${
-            state.overdue ? 'text-rose-700 dark:text-rose-400' : state.due ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'
+            state.overdue ? 'text-rose-700 dark:text-rose-400' : state.due ? 'text-amber-800 dark:text-amber-300' : state.paused ? 'text-neutral-600 dark:text-neutral-300' : 'text-emerald-700 dark:text-emerald-400'
           }`}
         >
           {checkInStatusLabel(state)}
-          {!state.due && <Text className="font-semibold text-neutral-500 dark:text-neutral-400"> · next {nextCheckInLabel(state)}</Text>}
+          {!state.due && !state.paused && <Text className="font-semibold text-neutral-500 dark:text-neutral-400"> · next {nextCheckInLabel(state)}</Text>}
         </Text>
         {/* The last few periods, oldest first. Hollow before first use. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="shrink-0 flex-row items-center gap-1">
@@ -474,7 +474,7 @@ function MetricCard({
 
 /**
  * Native port of components/tracking/TrackingView.tsx — every metric at once,
- * grouped by the plan it serves: targets visible, one tap to record, history
+ * grouped by the plan it serves, or by its goal: targets visible, one tap to record, history
  * second.
  */
 export default function TrackingView({
@@ -511,12 +511,12 @@ export default function TrackingView({
 
   const groups = useMemo(() => {
     const stats = trackers.map((t) => buildTrackerStat(t, goals, metricEntries, today, trackingStart));
-    return groupTrackerStatsByPlan(stats, plansById);
+    return groupTrackerStatsByPlan(stats, plansById, goals);
   }, [trackers, goals, metricEntries, today, trackingStart, plansById]);
 
   const checkIns = useMemo(
-    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart)])),
-    [trackers, metricEntries, today, trackingStart],
+    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart, plans)])),
+    [trackers, metricEntries, today, trackingStart, plans],
   );
 
   // Each tracker asks once per its own period, so "done" here means this
@@ -608,10 +608,10 @@ export default function TrackingView({
             </View>
           )}
 
-          {groups.map((group, i) => (
-            <View key={group.plan?.id ?? `ungrouped-${i}`}>
+          {groups.map((group) => (
+            <View key={group.key}>
               <Text accessibilityRole="header" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
-                {group.plan?.title ?? 'Other'}
+                {group.title ?? 'Other'}
               </Text>
               <View className="gap-3">
                 {group.stats.map((stat) => (

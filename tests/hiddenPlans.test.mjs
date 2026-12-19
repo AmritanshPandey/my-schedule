@@ -198,9 +198,9 @@ test("a routine whose tasks have all ended is not ongoing work", () => {
 
 test("a hidden plan's tracker is still listed under its name, and still asks for its check-in", () => {
   const tracker = s.progressTrackers[0];
-  const groups = groupTrackerStatsByPlan([buildTrackerStat(tracker, s.goals, [], TODAY)], new Map(s.plans.map((p) => [p.id, p])));
+  const groups = groupTrackerStatsByPlan([buildTrackerStat(tracker, s.goals, [], TODAY)], new Map(s.plans.map((p) => [p.id, p])), s.goals);
   assert.deepEqual(groups.map((g) => [g.plan?.title, g.stats.length]), [["Diet", 1]]);
-  assert.deepEqual(dueCheckIns(s.progressTrackers, [], TODAY).map((d) => d.tracker.id), ["weight"]);
+  assert.deepEqual(dueCheckIns(s.progressTrackers, [], TODAY, undefined, s.plans).map((d) => d.tracker.id), ["weight"]);
 });
 
 test("the assistant's check-in prompt doesn't send you to a hidden plan's page", () => {

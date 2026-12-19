@@ -48,7 +48,7 @@ const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBu
 const { parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
 const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
 const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
-const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions } =
+const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions, editFinishDraft } =
   await import("@/packages/core/lib/goalForm.ts");
 const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
@@ -144,6 +144,45 @@ test("a new goal saves its finish line and the tracker it needs in one go", () =
   assert.deepEqual([own.title, own.unit, own.startingValue, own.goalValue], ["Savings", "EUR", 1000, 2500.5]);
   assert.equal(s.progressTrackers.length, 2);
   assert.equal(validateSchedule(out).success, true);
+});
+
+test("a new tracker's direction follows its start and the number to reach", () => {
+  const s = schedule();
+  const empty = chooseFinishKind(s, null, openFinishDraft(s, null), "metric");
+  const typed = (patch, from = empty) => editFinishDraft(from, patch).direction;
+  assert.equal(typed({ starting: "82", figure: "72,5" }), "decrease_good");
+  assert.equal(typed({ starting: "5", figure: "10" }), "increase_good");
+  assert.equal(typed({ starting: "82", figure: "82" }), "increase_good");
+  assert.equal(typed({ starting: "0", figure: "-5" }), "decrease_good");
+  // One of them missing or unreadable says nothing about the direction.
+  for (const patch of [{ figure: "72" }, { starting: "82" }, { starting: "82", figure: "abc" }, { starting: "10,000", figure: "72" }]) {
+    assert.equal(typed(patch), "increase_good");
+  }
+  // It follows while typing, one field at a time.
+  const down = editFinishDraft(editFinishDraft(empty, { starting: "82" }), { figure: "72" });
+  assert.equal(down.direction, "decrease_good");
+  assert.equal(typed({ figure: "90" }, down), "increase_good");
+  const out = save(s, null, { title: "Lighter", finish: { ...down, title: "Weight" } });
+  assert.equal(out.goals.at(-1).target.direction, "decrease_good");
+});
+
+test("a direction the person picked is never changed", () => {
+  const s = schedule();
+  const empty = chooseFinishKind(s, null, openFinishDraft(s, null), "metric");
+  const early = editFinishDraft(empty, { direction: "increase_good" });
+  assert.equal(editFinishDraft(early, { starting: "82", figure: "72" }).direction, "increase_good");
+  const late = editFinishDraft(editFinishDraft(empty, { starting: "82", figure: "72" }), { direction: "increase_good" });
+  assert.equal(editFinishDraft(late, { figure: "71" }).direction, "increase_good");
+});
+
+test("a tracker that already exists keeps its own direction", () => {
+  const s = schedule();
+  const opened = formOf(s, "g1");
+  // An earlier "new tracker" start still sits in the draft.
+  const draft = editFinishDraft({ ...opened.finish, starting: "60" }, { figure: "75" });
+  assert.equal(draft.direction, "decrease_good");
+  // Picking the direction it already has is no edit.
+  assert.equal(save(s, "g1", { finish: editFinishDraft(opened.finish, { direction: opened.finish.direction }) }), s);
 });
 
 test("a finish line that can't be read blocks the save and changes nothing", () => {

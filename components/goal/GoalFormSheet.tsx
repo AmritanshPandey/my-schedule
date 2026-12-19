@@ -59,10 +59,11 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal]);
 
+  const hasFinishLine = finish.kind !== "";
   // Advisory only — a vague or undated goal still saves.
   const hints = useMemo(
-    () => reviewGoalDraft({ title, description, startDate, targetDate }),
-    [title, description, startDate, targetDate],
+    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine }),
+    [title, description, startDate, targetDate, hasFinishLine],
   );
 
   function handleSubmit() {

@@ -30,7 +30,7 @@ export function GoalDirectionPicker({ value, onChange }: { value: GoalDirection;
               accessibilityRole="button"
               accessibilityState={{ selected: sel }}
               onPress={() => onChange(opt.value)}
-              className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 ${
+              className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 ${
                 sel ? 'border-neutral-950 bg-neutral-950 dark:border-white dark:bg-white' : 'border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-white/[0.04]'
               }`}
             >
@@ -43,7 +43,7 @@ export function GoalDirectionPicker({ value, onChange }: { value: GoalDirection;
       {/* Ties the abstract choice to what it actually changes below — the
           trend badge and entry-list arrows silently flip color on this. */}
       <Text className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        Going {value === 'increase_good' ? 'up' : 'down'} will show <Text className="font-semibold text-green-600 dark:text-green-400">green</Text>
+        Going {value === 'increase_good' ? 'up' : 'down'} will show <Text className="font-semibold text-green-700 dark:text-green-400">green</Text>
       </Text>
     </View>
   );

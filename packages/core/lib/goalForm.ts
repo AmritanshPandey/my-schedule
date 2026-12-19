@@ -32,16 +32,39 @@ export interface FinishDraft {
   starting: string;
   figure: string;
   direction: GoalDirection;
+  /** Whether the person chose `direction` here. Never saved. */
+  directionPicked: boolean;
 }
 
 const EMPTY: FinishDraft = {
-  kind: "", trackerId: "", title: "", unit: "", starting: "", figure: "", direction: "increase_good",
+  kind: "", trackerId: "", title: "", unit: "", starting: "", figure: "", direction: "increase_good", directionPicked: false,
 };
+
+/** The way from a start to the number to reach. Up, unless both can be read and the target is lower. */
+function directionToward(starting: string, figure: string): GoalDirection {
+  const from = parseFigure(starting);
+  const to = parseFigure(figure);
+  return typeof from === "number" && typeof to === "number" && to < from ? "decrease_good" : "increase_good";
+}
+
+/**
+ * The draft with what was just typed or picked. A new tracker's direction
+ * follows its start and number until the person picks one; one that already
+ * exists keeps its own.
+ */
+export function editFinishDraft(
+  draft: FinishDraft,
+  patch: Partial<Pick<FinishDraft, "title" | "unit" | "starting" | "figure" | "direction">>,
+): FinishDraft {
+  const next = { ...draft, ...patch, directionPicked: draft.directionPicked || patch.direction !== undefined };
+  if (next.trackerId || next.directionPicked) return next;
+  return { ...next, direction: directionToward(next.starting, next.figure) };
+}
 
 /** The draft measuring `trackerId` ("" = a new tracker), with the figure and direction it already has. */
 export function pickFinishTracker(schedule: Schedule, draft: FinishDraft, trackerId: string): FinishDraft {
   const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
-  if (!tracker) return { ...draft, trackerId: "", figure: "", direction: "increase_good" };
+  if (!tracker) return { ...draft, trackerId: "", figure: "", direction: "increase_good", directionPicked: false };
   // A "done" goal hides the figure its tracker still holds. It is the obvious one to offer.
   const figure = trackerTarget(schedule, tracker)?.value ?? tracker.goalValue;
   return {
@@ -49,6 +72,7 @@ export function pickFinishTracker(schedule: Schedule, draft: FinishDraft, tracke
     trackerId,
     figure: figure === undefined ? "" : String(figure),
     direction: trackerDirection(schedule, tracker) ?? "increase_good",
+    directionPicked: false,
   };
 }
 
@@ -155,7 +179,8 @@ export function saveGoal(schedule: Schedule, goalId: string | null, opened: Goal
   const id = goal?.id ?? saved.goals[saved.goals.length - 1].id;
 
   const before = opened.finish;
-  if ((Object.keys(before) as (keyof FinishDraft)[]).every((key) => before[key] === draft[key])) return saved;
+  // Picking the direction it already had is no edit, so `directionPicked` doesn't count.
+  if ((Object.keys(before) as (keyof FinishDraft)[]).every((key) => key === "directionPicked" || before[key] === draft[key])) return saved;
 
   if (draft.kind === "") return setGoalTarget(saved, id, null);
   if (draft.kind === "done") return setGoalTarget(saved, id, { kind: "done" });

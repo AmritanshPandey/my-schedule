@@ -235,9 +235,9 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
             aria-invalid={saveTried && !!dateError}
             aria-describedby={saveTried && dateError ? `${id}-error ${id}-hint` : `${id}-hint`}
           />
+          {saveTried && dateError && <FieldError id={`${id}-error`}>{dateError}</FieldError>}
         </div>
       </div>
-      {saveTried && dateError && <FieldError id={`${id}-error`}>{dateError}</FieldError>}
       <p id={`${id}-hint`} className="mt-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</p>
       </div>
 

@@ -195,27 +195,34 @@ export function buildTrackerStat(
 }
 
 export interface TrackerGroup<P> {
+  key: string;
+  /** The plan's or goal's title; null for trackers that belong to neither. */
+  title: string | null;
   plan: P | null;
   stats: TrackerStat[];
 }
 
 /**
- * Trackers bucketed under their plan, in first-seen order.
+ * Trackers bucketed under their plan, or under their goal when they have no
+ * plan, in first-seen order.
  *
  * Grouping rather than a flat list because a metric takes its meaning from the
  * plan it serves — and because two plans can hold a "Score" apiece, which read
  * as duplicates in a flat list.
  */
-export function groupTrackerStatsByPlan<P extends { id: string }>(
+export function groupTrackerStatsByPlan<P extends { id: string; title: string }>(
   stats: readonly TrackerStat[],
   plansById: ReadonlyMap<string, P>,
+  goals: readonly Pick<Goal, "id" | "title">[],
 ): Array<TrackerGroup<P>> {
   const groups = new Map<string, TrackerGroup<P>>();
   for (const stat of stats) {
-    const key = stat.tracker.planId;
+    const plan = plansById.get(stat.tracker.planId) ?? null;
+    const goal = plan ? undefined : goals.find((g) => g.id === stat.tracker.goalId);
+    const key = plan ? `plan:${plan.id}` : goal ? `goal:${goal.id}` : "other";
     let group = groups.get(key);
     if (!group) {
-      group = { plan: plansById.get(key) ?? null, stats: [] };
+      group = { key, title: plan?.title ?? goal?.title ?? null, plan, stats: [] };
       groups.set(key, group);
     }
     group.stats.push(stat);

@@ -51,13 +51,13 @@ export default function TrackerQuickBar({
   const ordered = useMemo(
     () =>
       trackers
-        .map((tracker, index) => ({ tracker, index, checkIn: buildCheckIn(tracker, metricEntries, today, trackingStart) }))
+        .map((tracker, index) => ({ tracker, index, checkIn: buildCheckIn(tracker, metricEntries, today, trackingStart, plans) }))
         .sort((a, b) =>
           Number(b.checkIn.due) - Number(a.checkIn.due) ||
           Number(b.checkIn.overdue) - Number(a.checkIn.overdue) ||
           a.index - b.index,
         ),
-    [trackers, metricEntries, today, trackingStart],
+    [trackers, metricEntries, today, trackingStart, plans],
   );
 
   if (trackers.length === 0) return null;
