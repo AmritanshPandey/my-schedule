@@ -51,7 +51,8 @@ const { computeRoadmapStats } = await import("@/packages/core/lib/roadmapEngine.
 const { calculateCurrentWeekStats, buildPlanCompletionDates } = await import("@/packages/core/lib/consistency/calculateDailyStats.ts");
 const { calculateWeeklyHistory } = await import("@/packages/core/lib/consistency/calculateWeeklyStats.ts");
 const { calculateRitualStats, ritualScheduledOnDate } = await import("@/packages/core/lib/consistency/calculateRitualStreak.ts");
-const { buildRitualMonthDays } = await import("@/packages/core/lib/consistency/ritualCalendar.ts");
+const { buildRoutineInsights } = await import("@/packages/core/lib/consistency/routineInsights.ts");
+const { buildRitualMonthDays, buildAllRoutinesMonthDays } = await import("@/packages/core/lib/consistency/ritualCalendar.ts");
 const { applyAutoMissed } = await import("@/packages/core/lib/consistency/autoMiss.ts");
 const { buildAssistantSnapshot } = await import("@/packages/core/lib/ai/assistantContext.ts");
 const { planTasks } = await import("@/packages/core/lib/ai/assistantIntents.ts");
@@ -354,6 +355,68 @@ test("deleting a paused or completed kept plan ends its routine's tasks and keep
   }
 });
 
+/**
+ * A plan stopped `n` days ago, beside a routine of its own that kept going:
+ * nothing is recorded for the plan's tasks since. "run" was never missed and
+ * "stretch" stopped three days before it, so each has its own last day.
+ */
+function stoppedDaysAgo(n, stop) {
+  const fill = (id, to, over) => {
+    const copies = daily(id, over);
+    for (const day of DAYS) {
+      copies[day].completionHistory = [];
+      for (let d = 30; d >= to; d--) if (dayOf(ago(d)) === day) copies[day].completionHistory.push(event(id, ago(d), "task"));
+    }
+    return copies;
+  };
+  const s = migrateTargetsToGoals(build({ tasks: [fill("run", n), fill("stretch", n + 3)] }));
+  const water = fill("water", 1, { planId: "", routineId: "rt_water" });
+  return stop({
+    ...s,
+    routines: [...s.routines, { ...s.routines[0], id: "rt_water", title: "Water", goalId: undefined }],
+    activities: Object.fromEntries(DAYS.map((d) => [d, [...s.activities[d], water[d]]])),
+  }, "p1");
+}
+
+/** Everything the routine screens say, for every routine. */
+function routineFigures(s) {
+  const { rituals, ritualCompletions } = routinesOf(s);
+  const months = [0, 1].map((back) => { const d = new Date(`${TODAY}T12:00:00`); d.setDate(1); d.setMonth(d.getMonth() - back); return [d.getFullYear(), d.getMonth()]; });
+  const { overallPct, lastWeekPct, deltaVsLastWeek, mostConsistent, needsAttention } = buildRoutineInsights(rituals, ritualCompletions, TODAY);
+  return {
+    calendar: rituals.map((r) => months.map(([y, m]) => buildRitualMonthDays(r, ritualCompletions, y, m, TODAY))),
+    allRoutines: months.map(([y, m]) => buildAllRoutinesMonthDays(rituals, ritualCompletions, y, m, TODAY)),
+    insights: [overallPct, lastWeekPct, deltaVsLastWeek, mostConsistent?.ritual.id, mostConsistent?.streak, needsAttention?.ritual.id],
+    stats: rituals.map((r) => [r.id, calculateRitualStats(r, ritualCompletions)]),
+    statsAtStop: rituals.map((r) => [r.id, calculateRitualStats(r, ritualCompletions, ago(12))]),
+    week: selectRoutineConsistency(s, TODAY).rows.map((r) => [r.ritual.id, r.days, r.pct]),
+    routines: [selectWeekStatus(s, TODAY).routinesDone, selectWeekStatus(s, TODAY).routinesTotal],
+  };
+}
+
+for (const [word, stop] of Object.entries(stops)) {
+  test(`deleting a ${word} plan leaves the calendar, insights, streaks and adherence as they were`, () => {
+    const held = stoppedDaysAgo(12, stop);
+    const was = routineFigures(held);
+    assert.equal(was.statsAtStop.find(([id]) => id === "run")[1].streak, 19, "a real streak to lose");
+    const out = deletePlan(held, "p1", TODAY);
+    const now = routineFigures(out);
+    for (const key of Object.keys(was)) assert.deepEqual(now[key], was[key], key);
+    assert.ok(tasksOf(out, "run").every((t) => t.activeUntil === ago(12)));
+    assert.ok(tasksOf(out, "stretch").every((t) => t.activeUntil === ago(15)), "each task ends on its own last day");
+    assert.deepEqual(tasksOf(out, "water"), tasksOf(held, "water"));
+  });
+}
+
+test("a deleted stopped plan's tasks end no later than yesterday, and yesterday when nothing was ever recorded", () => {
+  const today = dayOf(TODAY);
+  const ticked = { ...after, activities: { ...after.activities, [today]: after.activities[today].map((t) =>
+    t.id === "run" ? { ...t, completed: true, completionHistory: [...t.completionHistory, event("run", TODAY, "task")] } : t) } };
+  assert.ok(tasksOf(deletePlan(pausePlan(ticked, "p1"), "p1", TODAY), "run").every((t) => t.activeUntil === ago(1)));
+  const bare = migrateTargetsToGoals(build({ tasks: [daily("run", { completionHistory: [] }), daily("stretch")] }));
+  assert.ok(tasksOf(deletePlan(pausePlan(bare, "p1"), "p1", TODAY), "run").every((t) => t.activeUntil === ago(1)));
+});
+
 test("a routine task that already ended keeps its earlier end", () => {
   const s = pausePlan(build({ tasks: [daily("run", { activeUntil: ago(10) }), daily("stretch")] }), "p1");
   const moved = { ...migrateTargetsToGoals(resumePlan(s, "p1")) };
@@ -364,12 +427,13 @@ test("a routine task that already ended keeps its earlier end", () => {
 
 test("undoing the deletion restores everything", () => {
   const t = Date.parse("2026-10-01T10:00:00Z");
-  const held = stampSchedule(emptySchedule(), pausePlan(after, "p1"), t);
+  const held = stampSchedule(emptySchedule(), stoppedDaysAgo(12, pausePlan), t);
   const deleted = stampSchedule(held, deletePlan(held, "p1", TODAY), t + 60_000);
   const undone = stampSchedule(deleted, held, t + 120_000);
   assert.deepEqual(undone.plans, held.plans);
   assert.deepEqual(undone.activities, held.activities);
   assert.deepEqual(undone.routines, held.routines);
+  assert.deepEqual(routineFigures(undone), routineFigures(held));
   assert.equal(undone.syncMeta.deleted?.["p|p1"], undefined);
 });
 
@@ -377,7 +441,9 @@ test("the delete dialog says what stays, only for a plan with a routine", () => 
   assert.equal(keptRoutineDeletionCopy(before, "p1"), null);
   assert.equal(keptRoutineDeletionCopy(after, "p2"), null);
   assert.match(keptRoutineDeletionCopy(after, "p1"), /The "Fitness" routine and its tasks stay\.$/);
-  assert.match(keptRoutineDeletionCopy(pausePlan(after, "p1"), "p1"), /The "Fitness" routine keeps its history, but its tasks end now\.$/);
+  assert.match(keptRoutineDeletionCopy(pausePlan(after, "p1"), "p1"), /The "Fitness" routine keeps its history, but this plan's tasks in it won't be due\.$/);
+  const ended = pausePlan(migrateTargetsToGoals(build({ tasks: [daily("run", { activeUntil: ago(10) })] })), "p1");
+  assert.doesNotMatch(keptRoutineDeletionCopy(ended, "p1") ?? "", /end now/, "they ended already");
 });
 
 // ── Editing dates ────────────────────────────────────────────────────────────

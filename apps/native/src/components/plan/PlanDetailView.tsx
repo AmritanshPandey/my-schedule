@@ -433,8 +433,8 @@ export default function PlanDetailView({
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
           milestones: schedule.milestones,
-          rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).rituals,
-          ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).ritualCompletions,
+          rituals: routinesOf(schedule).rituals,
+          ritualCompletions: routinesOf(schedule).ritualCompletions,
         }),
       );
     }
@@ -1430,8 +1430,8 @@ export default function PlanDetailView({
               goals: schedule.goals,
               trackers: schedule.progressTrackers ?? [],
               metricEntries: schedule.metricEntries ?? [],
-              rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).rituals,
-              ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).ritualCompletions,
+              rituals: routinesOf(schedule).rituals,
+              ritualCompletions: routinesOf(schedule).ritualCompletions,
               trackingStart: schedule.preferences?.startDate,
             });
             const criteriaAllMet = criteriaMet(criteria);
@@ -1444,7 +1444,7 @@ export default function PlanDetailView({
             // Planned checkpoints are fractional; show them at the precision
             // this tracker is logged in.
             const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.goals, schedule.metricEntries) : String(v));
-            const routines = routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).rituals;
+            const routines = routinesOf(schedule).rituals;
             const routineLinks = milestoneRoutineLinks(m, schedule.activities as unknown as Record<string, Task[]>, routines.map((r) => r.id));
             const linkedRoutineIds = routineLinks.linked;
             const linkableRoutines = routines.filter((r) => routineLinks.linkable.includes(r.id));
@@ -1634,7 +1634,7 @@ export default function PlanDetailView({
                           const r = routines.find((x) => x.id === rid);
                           const follow = linkedRoutineFollowThrough(
                             m,
-                            { rituals: routines, completions: routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }).ritualCompletions, trackingStart: schedule.preferences?.startDate },
+                            { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: schedule.preferences?.startDate },
                             rid,
                             todayISO(),
                           );

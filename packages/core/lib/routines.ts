@@ -178,8 +178,10 @@ type RoutineSource = Pick<Schedule, "activities" | "routines" | "plans">;
  * every day ended up done or missed (consistency/autoMiss.ts), and during the
  * pause none does. So it is the last day with either, and "" when there is
  * none. Today counts only if it was done: a pause today takes back the rest.
+ * A tick made during the pause is in the history too, so it moves this forward
+ * to its day.
  */
-function expectedUntil(task: Task, history: readonly TaskCompletionEvent[], plansById: ReadonlyMap<string, Plan>, today: string): string | undefined {
+export function expectedUntil(task: Task, history: readonly TaskCompletionEvent[], plansById: ReadonlyMap<string, Plan>, today: string): string | undefined {
   if (isTaskRunning(task, plansById)) return undefined;
   let last = "";
   for (const e of history) {
