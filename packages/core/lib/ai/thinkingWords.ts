@@ -1,7 +1,6 @@
 /**
  * What the Assistant shows while the model works: a rotating word for the
- * kind of thinking, and a line for each schedule tool the model really
- * calls ("Checked your evening free time"). Sharp and calm, never cute.
+ * kind of thinking. Sharp and calm, never cute.
  *
  * Pure and React-free.
  */
@@ -31,21 +30,4 @@ export function thinkingWords(topic: ThinkingTopic, seed: number): string[] {
     [words[i], words[j]] = [words[j], words[i]];
   }
   return words;
-}
-
-const PART: Record<string, string> = { morning: "morning", midday: "midday", evening: "evening" };
-
-/** A tool call the model made, as a line the person can read. */
-export function toolStep(tool: string, arg?: string): string {
-  const a = (arg ?? "").trim();
-  switch (tool) {
-    case "freeTime":
-      return PART[a.toLowerCase()] ? `Checked your ${PART[a.toLowerCase()]} free time` : "Checked your free time";
-    case "currentPlans":
-      return a ? `Looked for plans about ${a.slice(0, 24)}` : "Looked at your current plans";
-    case "trackRecord":
-      return a ? `Checked your ${a.slice(0, 24)} track record` : "Checked your track record";
-    default:
-      return "Looked at your schedule";
-  }
 }

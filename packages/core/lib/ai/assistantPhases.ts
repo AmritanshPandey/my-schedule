@@ -81,6 +81,25 @@ export function weeklyMinutes(sessions: readonly TaskPlanDraft[]): number {
   return sessions.reduce((n, s) => n + s.sessionsPerWeek * s.minutes, 0);
 }
 
+const REST = /^(full |active )?(rest|recovery day|rest day|day off|off day)( day)?s?$/i;
+
+/**
+ * No more sessions in a week than days they offered: the most frequent
+ * session gives way first, then the last ones listed. Resting isn't a session.
+ */
+export function fitToDays(sessions: readonly TaskPlanDraft[], daysPerWeek: number): TaskPlanDraft[] {
+  const active = sessions.filter((s) => !REST.test(s.title.trim()));
+  const out = (active.length ? active : sessions).map((s) => ({ ...s })).slice(0, Math.max(1, daysPerWeek));
+  let total = out.reduce((n, s) => n + s.sessionsPerWeek, 0);
+  while (total > daysPerWeek) {
+    const most = out.reduce((a, b) => (b.sessionsPerWeek > a.sessionsPerWeek ? b : a));
+    if (most.sessionsPerWeek <= 1) break;
+    most.sessionsPerWeek -= 1;
+    total -= 1;
+  }
+  return out;
+}
+
 /**
  * Sessions per phase (aligned with the milestones). A missing phase repeats
  * the one before; a phase that rises more than RAMP over the one before has
@@ -91,7 +110,7 @@ export function checkPhaseSessions(raw: unknown, milestoneCount: number, prefs: 
   const phases: PhaseDraft[] = [];
   for (let i = 0; i < milestoneCount; i++) {
     const item = list[i] as Record<string, unknown> | undefined;
-    const sessions = checkTaskPlans(item && typeof item === "object" ? item.sessions : undefined, prefs);
+    const sessions = fitToDays(checkTaskPlans(item && typeof item === "object" ? item.sessions : undefined, prefs), prefs.daysPerWeek);
     if (sessions.length) phases.push({ sessions });
     else if (phases.length) phases.push({ sessions: phases[phases.length - 1].sessions.map((s) => ({ ...s })) });
     else return [];

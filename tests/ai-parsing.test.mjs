@@ -390,3 +390,38 @@ test("parseAIAction returns null when the cut happens before the title itself co
   const raw = '{"type":"create_plan","payload":{"tit';
   assert.equal(parseAIAction(raw), null);
 });
+
+const reply = (type, payload) => "Sure!\n```json\n" + JSON.stringify({ type, payload }) + "\n```";
+const addTask = (x) => parseAIAction(reply("add_task", { title: "Walk", day: "monday", startTime: "08:00", endTime: "08:30", ...x }))?.payload;
+
+test("apostrophes in a reply survive", () => {
+  assert.equal(addTask({ title: "Plan Mum's birthday" }).title, "Plan Mum's birthday");
+  assert.equal(addTask({ title: "Read 'Dune'" }).title, "Read 'Dune'");
+  assert.equal(parseAIAction(`{"type":"add_task","payload":{"title":"Mum's call","day":"monday",}}`).payload.title, "Mum's call");
+  // Single-quoted JSON still works as a last resort.
+  assert.equal(parseAIAction("{'type':'add_task','payload':{'title':'Walk'}}").payload.title, "Walk");
+});
+
+test("times that can't be real are asked for, readable ones are converted", () => {
+  assert.deepEqual(addTask({ startTime: "25:99", endTime: "26:99" })._unspecified, ["startTime", "endTime"]);
+  assert.deepEqual(addTask({ startTime: "18:00", endTime: "09:00" })._unspecified, ["endTime"]);
+  const pm = addTask({ startTime: "7 PM", endTime: "8:30pm" });
+  assert.deepEqual([pm.startTime, pm.endTime, pm._unspecified], ["19:00", "20:30", undefined]);
+  // Sleep runs past midnight.
+  assert.equal(addTask({ startTime: "23:00", endTime: "07:00" })._unspecified, undefined);
+});
+
+test("blank titles, impossible dates and empty lists are dropped", () => {
+  assert.equal(parseAIAction(reply("add_task", { title: "   " })), null);
+  assert.equal(addTask({ title: "x".repeat(5000) }).title.length, 120);
+  assert.equal(addTask({ day: "Tuesday" }).day, "tuesday");
+  assert.equal(parseAIAction(reply("suggest_milestones", { milestones: [] })), null);
+  const plan = (p) => parseAIAction(reply("create_plan", { title: "P", ...p })).payload;
+  assert.equal(plan({ endDate: "next spring" }).endDate, undefined);
+  assert.equal(plan({ endDate: "2027-02-30" }).endDate, undefined);
+  assert.equal(plan({ startDate: "2027-02-01", endDate: "2026-01-01" }).endDate, undefined);
+  const ritual = (p) => parseAIAction(reply("create_ritual", { title: "R", time: "07:00", duration: 10, repeatDays: ["monday"], ...p })).payload;
+  assert.equal(ritual({ duration: -30 }).duration, 30);
+  assert.deepEqual(ritual({ time: "99:99" })._unspecified, ["time"]);
+  assert.equal(parseAIAction(reply("add_tracker", { title: "Weight", goalValue: "75" })).payload.goalValue, 75);
+});

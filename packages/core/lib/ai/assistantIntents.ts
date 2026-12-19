@@ -273,3 +273,6 @@ export const ADJUST_INSTRUCTIONS =
 
 export const INTENT_INSTRUCTIONS =
   "Decide what the person wants: newPlan (start working toward something new), today (what's on today), catchUp (they fell behind or missed sessions), adjustPlan (change an existing plan: lighter, heavier, other times), progress (how they are doing). For adjustPlan, give the planId from the list if one fits. Choose unclear when it is none of these: random words, a question about something else, or too little to tell what they want. Only choose newPlan when they name something to work toward.";
+
+/** The one-off session that sorts a message: no schedule and no history, so it answers fast. */
+export const ROUTE_INSTRUCTIONS = "You sort one message sent to a personal planning app into the kind of request it is.";

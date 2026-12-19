@@ -8,6 +8,7 @@ import { streamAIAction, streamAIChat, type AIMessage } from "./aiClient";
 import { getAIInstructions, withInstructions } from "./ai/instructions";
 import { CATEGORY_LABELS } from "./taskCategories";
 import { VALID_TASK_TYPES } from "./ai/domainFacts";
+import { addMinutes, readDate, readDay, readTimeRange, readTitle } from "./ai/readFields";
 import { repairTruncatedJSON } from "./ai/jsonRepair";
 import { PROGRESS_SUMMARY_PROMPT, buildSummaryUserMessage, type ProgressFacts } from "./intelligence/progressFacts";
 
@@ -49,9 +50,6 @@ export interface AIGeneratedTask {
   taskType: TaskTypeValue;
 }
 
-const VALID_DAYS: DayKey[] = [
-  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
-];
 // VALID_TASK_TYPES now comes from ./ai/domainFacts (see lib/ai.ts's header
 // comment on that module) instead of a second hand-typed copy here.
 
@@ -172,13 +170,14 @@ export function parseGeneratedTasks(text: string): AIGeneratedTask[] {
   if (!Array.isArray(parsed)) return [];
   return parsed
     .filter((t): t is Record<string, unknown> =>
-      typeof t === "object" && t !== null && typeof (t as Record<string, unknown>).title === "string"
+      typeof t === "object" && t !== null && readTitle((t as Record<string, unknown>).title) !== null
     )
-    .map((t) => ({
-      title: String(t.title),
-      day: VALID_DAYS.includes(t.day as DayKey) ? (t.day as DayKey) : "monday",
-      startTime: typeof t.startTime === "string" ? t.startTime : "09:00",
-      endTime: typeof t.endTime === "string" ? t.endTime : "10:00",
+    .map((t) => ({ t, times: readTimeRange(t.startTime, t.endTime) }))
+    .map(({ t, times }) => ({
+      title: readTitle(t.title)!,
+      day: readDay(t.day) ?? "monday",
+      startTime: times.startTime ?? "09:00",
+      endTime: times.endTime ?? (times.startTime ? addMinutes(times.startTime, 60) : "10:00"),
       icon: typeof t.icon === "string" ? t.icon : "star",
       subtasks: Array.isArray(t.subtasks)
         ? (t.subtasks as unknown[]).filter((s): s is string => typeof s === "string")
@@ -231,12 +230,12 @@ export function parseGeneratedMilestones(text: string): AIGeneratedMilestone[] {
   if (!Array.isArray(parsed)) return [];
   return parsed
     .filter((m): m is Record<string, unknown> =>
-      typeof m === "object" && m !== null && typeof (m as Record<string, unknown>).title === "string"
+      typeof m === "object" && m !== null && readTitle((m as Record<string, unknown>).title) !== null
     )
     .map((m) => ({
-      title: String(m.title),
+      title: readTitle(m.title)!,
       description: typeof m.description === "string" ? m.description : "",
-      targetDate: typeof m.targetDate === "string" ? m.targetDate : undefined,
+      targetDate: readDate(m.targetDate),
     }));
 }
 

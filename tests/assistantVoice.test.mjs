@@ -58,14 +58,6 @@ test("thinking words: a seed gives a stable shuffle of the same words", () => {
   assert.ok(orders.size > 1, "different seeds give different orders");
 });
 
-test("tool steps read as plain lines", () => {
-  assert.equal(W.toolStep("freeTime", "evening"), "Checked your evening free time");
-  assert.equal(W.toolStep("freeTime", "nonsense"), "Checked your free time");
-  assert.equal(W.toolStep("currentPlans", ""), "Looked at your current plans");
-  assert.equal(W.toolStep("trackRecord", "Running"), "Checked your Running track record");
-  assert.equal(W.toolStep("other"), "Looked at your schedule");
-});
-
 // ── The model's reply ────────────────────────────────────────────────────────
 
 test("reply: plain sentences pass, with numbers it was given", () => {

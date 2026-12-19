@@ -2,10 +2,10 @@
  * What the Assistant's on-device model can learn about the person, and how a
  * long conversation is squeezed back into the model's small context window.
  *
- * `buildAssistantSnapshot` turns the schedule into a few plain lines the
- * model's tools hand out on request (PlanRAssistant.swift: freeTime,
- * currentPlans, trackRecord), so the 4K-token context holds only what the
- * model asks for. `bestPartOfDay` lets the app pre-pick the time of day the
+ * `buildAssistantSnapshot` turns the schedule into a few plain lines, and
+ * `scheduleBrief` writes them into the model's instructions. They used to be
+ * tools the model called; it kept calling them (20+ times for one message)
+ * and often never answered, so it now has the facts from the start. `bestPartOfDay` lets the app pre-pick the time of day the
  * person actually follows through in. `summarizeConvo` writes the confirmed
  * state of a conversation as a short brief, for reopening a session after
  * the context fills up or the app restarts.
@@ -155,4 +155,22 @@ export function summarizeConvo(m: ConvoMemory): string {
   if (m.milestones?.length) out.push(`- Milestones: ${m.milestones.map((x) => `${x.title} (wk ${x.week})`).join("; ")}`);
   out.push(`- Now working on: ${m.stage}.`);
   return out.join("\n");
+}
+
+/** Plans and goals past this many would crowd the model's 4K-token context. */
+const BRIEF_PLAN_LINES = 10;
+
+/** The snapshot as plain lines for the model's instructions. */
+export function scheduleBrief(s: AssistantSnapshot): string {
+  const records = Object.entries(s.records);
+  return [
+    "Their schedule right now:",
+    `Free in the morning: ${s.freeTime.morning}`,
+    `Free in the middle of the day: ${s.freeTime.midday}`,
+    `Free in the evening: ${s.freeTime.evening}`,
+    "Goals and plans they already have:",
+    s.plans.split("\n").slice(0, BRIEF_PLAN_LINES).join("\n"),
+    "How reliably they do planned sessions:",
+    records.length ? records.slice(0, 8).map(([title, line]) => `${title}: ${line}`).join("\n") : "No history yet.",
+  ].join("\n");
 }
