@@ -32,7 +32,7 @@ import { selectNeedsAttention, type MissedTask, type UnreliableSlotTask } from "
 import { isPlanRunning } from "./planLifecycle";
 import { isTaskRunning } from "./planTasks";
 import { DAYS, type DayKey } from "./scheduleConstants";
-import type { Plan, Schedule, Task } from "./scheduleTypes";
+import type { Schedule, Task } from "./scheduleTypes";
 import { TIME_BANDS, type TimeBandId } from "./slotReliability";
 import { completionForDate, isMultiSlot } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
@@ -74,7 +74,7 @@ const ANSWERED = "today-suggestion|";
 
 const answeredKey = (id: string, todayISO: string) => `${ANSWERED}${id}|${todayISO}`;
 /** Ends in the day of the miss, so it lasts as long as the miss could be suggested. */
-const missDismissedKey = (taskId: string, missedISO: string) => `today-miss|${taskId}|${missedISO}`;
+export const missDismissedKey = (taskId: string, missedISO: string) => `today-miss|${taskId}|${missedISO}`;
 
 const keysOf = (schedule: Schedule) => schedule.preferences?.acknowledgedAttention ?? [];
 
@@ -311,62 +311,19 @@ export function dismissSuggestion(schedule: Schedule, s: TodaySuggestion, now: D
 }
 
 /**
- * Take back one change: everything that went from `before` to `after` goes
- * back, and anything edited since, elsewhere, stays.
- */
-export function revertSuggestion(current: Schedule, before: Schedule, after: Schedule): Schedule {
-  const activities = { ...current.activities };
-  for (const day of DAYS) {
-    const [was, then] = [before.activities[day] ?? [], after.activities[day] ?? []];
-    if (was === then) continue;
-    const now = new Map((current.activities[day] ?? []).map((t) => [t.id, t]));
-    const wasIds = new Set(was.map((t) => t.id));
-    const thenById = new Map(then.map((t) => [t.id, t]));
-    activities[day] = [
-      ...was.flatMap((t) => {
-        if (thenById.get(t.id) !== t) return [t]; // what the change touched or took away
-        const kept = now.get(t.id);
-        return kept ? [kept] : []; // deleted since
-      }),
-      ...[...now.values()].filter((t) => !wasIds.has(t.id) && !thenById.has(t.id)),
-    ];
-  }
-  const plansBefore = new Map(before.plans.map((p) => [p.id, p]));
-  const withStatus = ({ status: _s, ...plan }: Plan, status: Plan["status"]): Plan => (status ? { ...plan, status } : plan);
-  const touched = new Set(after.plans.filter((p) => plansBefore.get(p.id) !== p).map((p) => p.id));
-  const undo = (list: "acknowledgedAttention" | "acknowledgedMisses") => {
-    const had = before.preferences?.[list];
-    const added = new Set((after.preferences?.[list] ?? []).filter((k) => !had?.includes(k)));
-    const left = (current.preferences?.[list] ?? []).filter((k) => !added.has(k));
-    return left.length || had ? left : undefined;
-  };
-  const preferences = { ...current.preferences };
-  for (const list of ["acknowledgedAttention", "acknowledgedMisses"] as const) {
-    const left = undo(list);
-    if (left) preferences[list] = left;
-    else delete preferences[list];
-  }
-  return {
-    ...current,
-    activities,
-    plans: touched.size ? current.plans.map((p) => (touched.has(p.id) ? withStatus(p, plansBefore.get(p.id)?.status) : p)) : current.plans,
-    ...(current.preferences && (before.preferences || Object.keys(preferences).length) ? { preferences } : { preferences: before.preferences }),
-  };
-}
-
-/**
  * The Assistant's openers that would repeat, or work against, what Today shows
  * or has had answered today: not "make up your Spanish" beside "pause Spanish".
  * Catching up still comes up when something else was missed too.
  */
 export function noticesOnToday(schedule: Schedule, now: Date = new Date()): string[] {
   const todayISO = localISODate(now);
+  const { missedTasks } = selectNeedsAttention(schedule, todayISO, dayOf(todayISO));
+  const declined = (m: MissedTask) => keysOf(schedule).includes(missDismissedKey(m.task.id, m.dateISO));
   const id = answeredToday(schedule, todayISO) ?? pickTodaySuggestion(schedule, now)?.id;
-  if (!id) return [];
+  if (!id) return missedTasks.length > 0 && missedTasks.every(declined) ? [`catchup:${todayISO}`] : [];
   const [kind, ...rest] = id.split(":");
   const subject = kind === "insight" ? rest.slice(1).join(":") : rest.join(":");
   const covered = (m: MissedTask) => (kind === "miss" ? missKey(m.task.id, m.dateISO) === subject : m.task.id === subject || m.task.planId === subject);
-  const { missedTasks } = selectNeedsAttention(schedule, todayISO, dayOf(todayISO));
   const ids = kind === "insight" ? [id] : kind === "slot" ? [`insight:chronic_miss:${subject}`] : [];
-  return missedTasks.length > 0 && missedTasks.every(covered) ? [...ids, `catchup:${todayISO}`] : ids;
+  return missedTasks.length > 0 && missedTasks.every((m) => covered(m) || declined(m)) ? [...ids, `catchup:${todayISO}`] : ids;
 }

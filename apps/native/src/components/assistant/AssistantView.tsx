@@ -28,6 +28,7 @@ import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
 import { noticesOnToday } from '@planr/core/lib/todaySuggestion';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
+import { asksForWeekPlan, draftWeek, weekIsFine } from '@planr/core/lib/weekDraft';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
@@ -277,6 +278,7 @@ export default function AssistantView({
   onOpenPlan,
   onEditTask,
   onEditNew,
+  onPlanWeek,
   onNavigate,
   onToast,
   toast,
@@ -291,6 +293,8 @@ export default function AssistantView({
   onEditTask: (taskId: string, dateISO: string, move?: Extract<AssistantAction, { kind: 'move' }>) => void;
   /** Open the normal form for a new task, filled in. */
   onEditNew: (action: Extract<AssistantAction, { kind: 'add' }>) => void;
+  /** Open the drafted week. */
+  onPlanWeek: () => void;
   onNavigate: (tab: number) => void;
   onToast: (t: { message: string; actionLabel?: string; onAction?: () => void }) => void;
   /** The app's toast (with Undo), drawn inside the window while it's open. */
@@ -588,6 +592,15 @@ export default function AssistantView({
     });
   }
 
+  /** "Plan my week": the drafted week opens, or they hear it's fine as it is. A plan being built stays on its card. */
+  function planWeek() {
+    const draft = draftWeek(scheduleRef.current);
+    const card = CARD_OF[cRef.current.stage];
+    if (!draft.changes.length) return say({ unclearCount: 0 }, { from: 'planr', text: weekIsFine(draft), card });
+    say({ unclearCount: 0 }, { from: 'planr', text: `I've drafted ${draft.isNextWeek ? 'next week' : 'the rest of this week'}. Nothing changes until you use it.`, card });
+    onPlanWeek();
+  }
+
   // ── Routing ──
 
   async function route(text: string) {
@@ -596,6 +609,7 @@ export default function AssistantView({
     if (t.kind === 'crisis') return crisis();
     // Never safe, whatever the deadline: no need to ask the model what it is.
     if (t.kind === 'unsafe') return warn({ stage: 'start' }, t.concern);
+    if (asksForWeekPlan(text)) return planWeek();
     // One change, or a question about a day: no model needed.
     const change = t.kind === 'smalltalk' ? null : readRequest(text, scheduleRef.current);
     if (change) return answer(change);
@@ -894,6 +908,7 @@ export default function AssistantView({
         return void route(text);
       }
       if (t.kind === 'unsafe') return say({}, { from: 'planr', text: keptDraft(t.concern), card: CARD_OF[s.stage] });
+      if (asksForWeekPlan(text)) return planWeek();
       // Mid-draft, most sentences are about the draft. These can't be.
       const aside = /^(remind me|mark )/i.test(text) || (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'done'));
       const other = aside ? readRequest(text, scheduleRef.current) : null;

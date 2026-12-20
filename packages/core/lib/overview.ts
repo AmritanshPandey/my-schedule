@@ -291,18 +291,21 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
 
   const days: WeekDayStatus[] = DAYS.map((day, i) => {
     // Commitments never count. This keeps the desktop week bar's long-standing
-    // occurrence behaviour (no isTaskScheduledOn) so no existing number moves.
+    // occurrence behaviour (no isTaskScheduledOn) so no existing number moves,
+    // except that another week's one-off and a skipped session aren't due here.
     const dateISO = addDaysToISO(monday, i);
     // A day before the tracking start, or on a vacation, isn't part of the
     // record at all.
     const tracked = !isOffTracking(trackingStart, dateISO);
-    const tasks = tracked ? expectedTasks(schedule, dateISO, day, todayISO).filter(isTrackedTask) : [];
+    const listed = tracked ? expectedTasks(schedule, dateISO, day, todayISO).filter(isTrackedTask) : [];
     const isToday = dateISO === todayISO;
     const outcome = (task: Task) => occurrences.get(occurrenceKey(task.id, dateISO));
     const isDone = (task: Task) =>
       isToday
         ? isTaskCompleted(task, getTaskSubtaskSummary(task, task.planId ? plansById.get(task.planId) ?? null : null).totalCount)
         : outcome(task)?.state === "done";
+    const elsewhere = (task: Task) => (task.recurrence?.type === "once" && task.recurrence.dateISO !== dateISO) || !!task.exceptions?.[dateISO]?.skipped;
+    const tasks = listed.filter((task) => !elsewhere(task) || isDone(task));
     // Sessions count like tasks: done is done, a planned one whose day has
     // passed is missed, a skipped one is off the list.
     const sessions = tracked ? sessionsForDate(schedule, dateISO).filter((s) => s.status !== "skipped") : [];

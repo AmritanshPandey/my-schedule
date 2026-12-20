@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "./fixtures/assistantSchedule.mjs"; // the .ts resolver
 const T = await import("../packages/core/lib/todaySuggestion.ts");
+const { revertChange } = await import("../packages/core/lib/revertChange.ts");
 const { pickNotice } = await import("../packages/core/lib/ai/assistantNotice.ts");
 const { buildDemoSchedule } = await import("../packages/core/lib/demoData.ts");
 const { isTaskScheduledOn, resolveOccurrence } = await import("../packages/core/lib/taskOccurrence.ts");
@@ -56,7 +57,7 @@ function accept(s, now = NOON) {
   assert.deepEqual(s, copy);
   assert.equal(T.pickTodaySuggestion(next, now), null, "one a day");
   assert.equal(T.isSuggestionCurrent(next, pick, now), false);
-  const back = T.revertSuggestion(next, s, next);
+  const back = revertChange(next, s, next);
   assert.deepEqual(back, s);
   assert.equal(T.pickTodaySuggestion(back, now)?.id, pick.id, "Undo brings it back");
   return { pick, next };
@@ -220,7 +221,7 @@ test("Undo keeps what was changed elsewhere since", () => {
   later.activities.saturday = after.activities.saturday.map((t) => (t.id === "Walk" ? { ...t, completed: true } : t));
   later.activities.saturday.push({ id: "new", title: "New", startTime: "9:00 PM", endTime: "9:30 PM" });
   later.notes = [{ id: "n" }];
-  const back = T.revertSuggestion(later, s, after);
+  const back = revertChange(later, s, after);
   assert.equal(timeToday(back, "Deep work"), "7:00 PM");
   assert.equal(back.activities.saturday.find((t) => t.id === "Walk").completed, true);
   assert.ok(back.activities.saturday.some((t) => t.id === "new"));

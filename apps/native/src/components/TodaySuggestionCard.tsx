@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { IconX } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
-import { acceptSuggestion, dismissSuggestion, isSuggestionCurrent, pickTodaySuggestion, revertSuggestion, type TodaySuggestion } from '@planr/core/lib/todaySuggestion';
+import { acceptSuggestion, dismissSuggestion, isSuggestionCurrent, pickTodaySuggestion, type TodaySuggestion } from '@planr/core/lib/todaySuggestion';
+import { revertChange } from '@planr/core/lib/revertChange';
 import { haptic } from '../lib/haptics';
 import Button from './ui/Button';
 import IconButton, { ICON_BUTTON_TONE } from './ui/IconButton';
@@ -56,7 +57,7 @@ export default function TodaySuggestionCard({
     }
     haptic('medium');
     setSchedule((prev) => (prev === before ? after : acceptSuggestion(prev, s)));
-    onToast({ message: s.done, actionLabel: 'Undo', onAction: () => { haptic('light'); setSchedule((prev) => revertSuggestion(prev, before, after)); } });
+    onToast({ message: s.done, actionLabel: 'Undo', onAction: () => { haptic('light'); setSchedule((prev) => revertChange(prev, before, after)); } });
   }
 
   return (

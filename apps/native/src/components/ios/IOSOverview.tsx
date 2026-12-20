@@ -21,6 +21,7 @@ import { Text } from '../ui/Text';
 import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
 import Button from '../ui/Button';
+import WeekDraftCard, { useWeekDraft } from '../overview/WeekDraftCard';
 
 const SETUP_ICON: Record<SetupStep['key'], TablerIcon> = {
   plan: IconClipboardList,
@@ -61,6 +62,7 @@ export default function IOSOverview({
   onDismissAttentionOne,
   onLogTracker,
   onToast,
+  onOpenWeekDraft,
   onOpenTask,
   nowMinutes,
   onReviewTask,
@@ -93,6 +95,7 @@ export default function IOSOverview({
   onMarkRitualDone: (ritualId: string) => void;
   onUnmarkRitualDone: (ritualId: string) => void;
   onToast: (toast: InsightToast) => void;
+  onOpenWeekDraft: () => void;
   onReviewTask: (task: Task) => void;
   onReviewDay: (day: DayKey) => void;
   /** Opens a task's detail (checklist, focus). */
@@ -104,6 +107,7 @@ export default function IOSOverview({
   const setup = useMemo(() => selectSetupSteps(schedule), [schedule]);
   const todayPlan = useMemo(() => selectTodayPlan(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const nextUp = useMemo(() => selectNextUp(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
+  const weekDraft = useWeekDraft(schedule);
   const weekStatus = useMemo(() => selectWeekStatus(schedule, todayISO), [schedule, todayISO]);
   const dayShape = useMemo(() => selectDayShape(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const checkIns = useMemo(
@@ -235,7 +239,9 @@ export default function IOSOverview({
 
       <GoalPaceMobileCard rows={goalPace.rows} onOpenPlan={onOpenPlan} />
 
-      <InsightsCard schedule={schedule} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} onOpenTracking={() => onNavigate(8)} />
+      {weekDraft ? <WeekDraftCard draft={weekDraft} setSchedule={setSchedule} onOpen={onOpenWeekDraft} /> : null}
+
+      <InsightsCard schedule={schedule} drafted={weekDraft?.changes} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} onOpenTracking={() => onNavigate(8)} />
     </View>
   );
 }
