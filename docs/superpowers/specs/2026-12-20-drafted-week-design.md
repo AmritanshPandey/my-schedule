@@ -1,6 +1,6 @@
 # AI first, part 3: next week, drafted for you
 
-Status: draft 2026-12-20, waiting for approval.
+Status: approved and built 2026-12-20. Two changes while building: "Better times" is headed "Better fit", since it also covers shorter sessions, and the model doesn't reword the intro line, which is only live totals.
 
 ## Intent
 

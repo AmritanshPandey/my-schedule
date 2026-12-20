@@ -9,6 +9,7 @@ import { applySuggestion, dismissInsight, undoSuggestion } from '@planr/core/lib
 import { isAppliable, type Insight } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import { leadSentence } from '@planr/core/lib/leadSentence';
+import type { WeekChange } from '@planr/core/lib/weekDraft';
 import { haptic } from '../../lib/haptics';
 import { useReworkedNote } from '../../lib/ai/onDeviceAI';
 import OnDeviceLabel from './OnDeviceLabel';
@@ -114,8 +115,11 @@ export default function InsightsCard({
   onReviewTask,
   onReviewDay,
   onOpenTracking,
+  drafted = [],
 }: {
   schedule: Schedule;
+  /** The week draft above this: what it already offers isn't offered again here. */
+  drafted?: readonly WeekChange[];
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onToast?: (toast: InsightToast) => void;
   onReviewTask?: (task: Task) => void;
@@ -125,6 +129,7 @@ export default function InsightsCard({
   // Analysis takes tens of milliseconds; deferring keeps a task tick instant.
   const deferred = useDeferredValue(schedule);
   const report = useMemo(() => analyzeExecution(deferred), [deferred]);
+  const insights = report.insights.filter((i) => !drafted.some((c) => c.id === i.id));
   const facts = useMemo(() => buildProgressFacts(report, deferred), [report, deferred]);
   const template = useMemo(() => templateSummary(facts, report), [facts, report]);
   // Saturday to Monday the week's review replaces the daily note, so the week is described once.
@@ -206,9 +211,9 @@ export default function InsightsCard({
         </>
       )}
 
-      {report.insights.length > 0 && (
+      {insights.length > 0 && (
         <View className="mt-4 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]">
-          {report.insights.map((insight, index) => (
+          {insights.map((insight, index) => (
             <InsightRow
               key={insight.id}
               insight={insight}
@@ -221,7 +226,7 @@ export default function InsightsCard({
       )}
 
       {report.wins.length > 0 && (
-        <View className={`gap-1.5 ${report.insights.length > 0 ? 'mt-3 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]' : 'mt-3'}`}>
+        <View className={`gap-1.5 ${insights.length > 0 ? 'mt-3 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]' : 'mt-3'}`}>
           {report.wins.map((win) => (
             <View key={win.id} className="flex-row items-start gap-2">
               <Icon icon={IconCircleCheck} size={15} strokeWidth={2.2} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />

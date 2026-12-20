@@ -4,6 +4,7 @@ import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
 import TodaySuggestionCard from '../TodaySuggestionCard';
+import WeekDraftSheet from '../WeekDraftSheet';
 import EmptyState from '../ui/EmptyState';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AppState, BackHandler, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
@@ -523,6 +524,7 @@ export default function IOSScheduleApp() {
   // Today tab starts as a clean execution surface; editing affordances (per-card
   // pencil, day actions, wallpaper, add-task) are revealed only in edit mode.
   const [todayEditMode, setTodayEditMode] = useState(false);
+  const [weekDraftOpen, setWeekDraftOpen] = useState(false);
   // Drives the timeline "in progress" ring on today's list.
   const nowMinutes = useNowMinutes();
   const [activeTab, setActiveTab] = useState(4);
@@ -1782,6 +1784,7 @@ export default function IOSScheduleApp() {
             onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
             onUnmarkRitualDone={(id) => handleUnmarkRitualDone(id, todayISO())}
             onToast={setToast}
+            onOpenWeekDraft={() => setWeekDraftOpen(true)}
             onReviewTask={(task) => openEditSheet(task)}
             onReviewDay={(day) => {
               setActiveDay(day);
@@ -2257,6 +2260,8 @@ export default function IOSScheduleApp() {
         />
       )}
 
+      <WeekDraftSheet open={weekDraftOpen} onClose={() => setWeekDraftOpen(false)} schedule={schedule} setSchedule={setSchedule} onToast={setToast} />
+
       <QuickRetimeSheet target={quickRetimeTarget} onClose={() => setQuickRetimeTarget(null)} onSave={handleQuickRetime} />
 
 
@@ -2607,6 +2612,10 @@ export default function IOSScheduleApp() {
               openCreateSheet();
               setTaskSheetFill(action);
             }, 350);
+          }}
+          onPlanWeek={() => {
+            setAssistantOpen(false);
+            setTimeout(() => setWeekDraftOpen(true), 350);
           }}
           onNavigate={(tab) => {
             setAssistantOpen(false);
