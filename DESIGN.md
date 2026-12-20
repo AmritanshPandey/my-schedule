@@ -402,6 +402,8 @@ Execution comes first; strategy follows.
   Today's routine → Active tracking (3 rows) → Goals & milestones → Weekly progress
   (numbers only). The day donut, routine dots and completion trend stay on desktop.
 - **The hero is a white card.** Green appears only on the progress bar and the checked boxes.
+- **The phone's streak chip is the one gradient:** rose `#E11D48` to amber `#B85C00`, deep enough
+  for its white text to stay above 4.5:1 all the way across.
   Checking a row is the one-tap "mark done".
 - **Needs-attention items fold into the card they belong to.** There is no separate list:
   - A slipping milestone gets an amber callout with "Update plan" under its goal.

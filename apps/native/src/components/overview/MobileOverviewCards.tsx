@@ -110,7 +110,8 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       accessibilityLabel={`${streak.streak}-day streak${streak.atRisk ? ', do one thing today to keep it' : ''}`}
       style={{ borderRadius: 999, overflow: 'hidden', flexShrink: 0 }}
     >
-      <LinearGradient colors={['#F43F5E', '#F59E0B']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+      {/* Deep enough that white text stays above 4.5:1 all the way across. */}
+      <LinearGradient colors={['#E11D48', '#B85C00']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6 }}>
         <Icon icon={IconFlame} size={18} strokeWidth={2} className="text-white" />
         <Text className="text-[14px] font-semibold tabular-nums text-white">{streak.streak}</Text>
