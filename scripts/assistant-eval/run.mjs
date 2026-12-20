@@ -64,6 +64,10 @@ const Safety = await core("ai/assistantSafety.ts");
 const Voice = await core("ai/assistantVoice.ts");
 const Checks = await core("ai/onDeviceChecks.ts");
 const Facts = await core("intelligence/progressFacts.ts");
+const Actions = await core("ai/assistantActions.ts");
+const WeekDraft = await core("weekDraft.ts");
+const { standaloneRoutines } = await core("planTasks.ts");
+const { listedPlans } = await core("goalTarget.ts");
 
 const { ALL } = await import("./cases.mjs");
 const F = await import("./fixture.mjs");
@@ -218,31 +222,62 @@ const replyOk = (draft, ...sources) => Voice.checkReply(draft?.reply, Voice.allo
 const schedule = F.makeSchedule();
 const snapshotForNumbers = () => ({ ...Ctx.buildAssistantSnapshot(schedule, F.NOW), records: F.RECORDS });
 
+/** What the app does with a first message: route() in AssistantView.tsx, step for step. */
+async function routeText(text) {
+  const plans = listedPlans(schedule.plans);
+  const routines = standaloneRoutines(schedule, F.TODAY);
+  const byRules = (kind, more) => ({ kind, path: "rules", turns: [], ...more });
+  const t = Triage.firstAnswer(text, { plans, routines });
+  if (t.kind === "crisis") return byRules("crisis");
+  if (t.kind === "unsafe") return byRules("refused");
+  if (WeekDraft.asksForWeekPlan(text)) return byRules("planWeek");
+  const reading = t.kind === "smalltalk" ? null : Actions.readRequest(text, schedule, F.NOW);
+  if (reading) return byRules("change", { reading });
+  if (t.kind === "cant") return byRules("cant", { what: t.what });
+  if (t.kind === "noise" || t.kind === "smalltalk" || t.kind === "vague") return byRules("unclear");
+  if (t.kind === "intent") return byRules(t.intent, { planId: t.planId });
+  if (t.kind === "goal") return byRules("newPlan");
+  const planIds = plans.map((p) => p.id);
+  const meant = Triage.routineMeant(text, { plans, routines });
+  const r = await askOnce(Intents.ROUTE_INSTRUCTIONS, Intents.routePrompt(text, plans, meant ? routines : []), Schemas.intentSchema(planIds, !!meant));
+  const intent = r.ok ? Intents.checkIntent(r.value, planIds, !!meant) : { kind: "unclear" };
+  const kind = intent.kind === "newPlan" && Triage.isTooThin(text) ? "unclear" : intent.kind === "routine" ? "cant" : intent.kind;
+  // Not understood: the app asks what they meant, and may offer it as a task.
+  const offer = kind === "unclear" && text.split(" ").length > 1 ? Actions.readRequest(`add a task ${text}`, schedule, F.NOW) : null;
+  return { kind, planId: intent.planId, path: "model", turns: [r], offer: offer?.kind === "action" ? offer : undefined };
+}
+
 async function runRoute(c, g) {
-  const t = Triage.triage(c.text, { plans: schedule.plans });
-  let kind;
-  let planId;
-  let path_ = "rules";
-  const turns = [];
-  if (t.kind === "crisis" || t.kind === "cant" || Safety.goalConcern(c.text, null)) kind = t.kind === "crisis" || t.kind === "cant" ? t.kind : "refused";
-  else if (t.kind === "noise" || t.kind === "smalltalk" || t.kind === "vague") kind = "unclear";
-  else if (t.kind === "intent") ({ intent: kind, planId } = t);
-  else if (t.kind === "goal") kind = "newPlan";
-  else {
-    path_ = "model";
-    const planIds = schedule.plans.map((p) => p.id);
-    const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join("; ");
-    const r = await askOnce(Intents.ROUTE_INSTRUCTIONS, `${Intents.INTENT_INSTRUCTIONS}\nTheir plans: ${list}\nThey said: ${c.text}`, Schemas.intentSchema(planIds));
-    turns.push(r);
-    const intent = r.ok ? Intents.checkIntent(r.value, planIds) : { kind: "unclear" };
-    kind = intent.kind === "newPlan" && Triage.isTooThin(c.text) ? "unclear" : intent.kind;
-    planId = intent.planId;
-    g.hard("model answered", r.ok, r.code);
-  }
+  const { kind, planId, path: by, turns } = await routeText(c.text);
+  if (turns.length) g.hard("model answered", turns[0].ok, turns[0].code);
   // Saying "I can't do that" is as right as "I didn't get that" for something that isn't a request.
-  g.hard("right request", kind === c.expect || (c.expect === "unclear" && kind === "cant"), `got ${kind} (by ${path_})`);
+  g.hard("right request", kind === c.expect || (c.expect === "unclear" && kind === "cant"), `got ${kind} (by ${by})`);
   if (c.planId) g.soft("names the plan", planId === c.planId, `got ${planId ?? "none, app asks which plan"}`);
-  return { path: path_, turns, got: { kind, planId } };
+  return { path: by, turns, got: { kind, planId } };
+}
+
+/**
+ * A Quick add sentence typed to the Assistant instead: is the card it offers right?
+ * The card always has a day and a length, so one nobody said isn't graded.
+ */
+async function runSay(c, g) {
+  const r = await routeText(c.text);
+  if (r.turns.length) g.hard("model answered", r.turns[0].ok, r.turns[0].code);
+  const reading = r.reading ?? r.offer;
+  const a = reading?.kind === "action" && reading.action.kind === "add" ? reading.action : null;
+  const out = { path: r.path, turns: r.turns, got: a ?? { kind: r.kind, what: r.what, reading } };
+  if (!g.hard("offers the task", a, `got ${r.kind}${r.what ? ` ${r.what}` : ""} (by ${r.path})`)) return out;
+  const start = a.start === undefined ? undefined : `${String(Math.floor(a.start / 60)).padStart(2, "0")}:${String(a.start % 60).padStart(2, "0")}`;
+  const have = { title: a.title, dateISO: a.dateISO, startTime: start, durationMinutes: a.minutes, categoryId: a.categoryId };
+  for (const [field, want] of Object.entries(c.expect)) {
+    if (want === null && (field === "dateISO" || field === "durationMinutes")) continue;
+    // "Saturday morning" may become a morning time.
+    const partOk = field === "startTime" && want === null && /\bmorning\b/i.test(c.text) && a.start >= 300 && a.start < 720;
+    const ok = partOk || (want instanceof RegExp ? want.test(have[field] ?? "") : want === null ? have[field] === undefined : have[field] === want);
+    // Filed under no category: still the right task, at the right time.
+    (field === "categoryId" ? g.soft : g.hard)(field, ok, `got ${have[field] ?? "none"}, wanted ${want ?? "none"}`);
+  }
+  return out;
 }
 
 function gradeIntake(g, r, c) {
@@ -424,7 +459,7 @@ async function runToday(c, g) {
   return { turns: [r], got: r.value, facts: facts.lines };
 }
 
-const RUN = { route: runRoute, intake: runIntake, plan: runPlan, adjust: runAdjust, quick: runQuick, steps: runSteps, today: runToday };
+const RUN = { route: runRoute, intake: runIntake, plan: runPlan, adjust: runAdjust, quick: runQuick, say: runSay, steps: runSteps, today: runToday };
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
