@@ -770,6 +770,31 @@ export function toggleSlotComplete(
 // The live `completed`/`completedSubtaskIds` flags only describe TODAY's
 // occurrence. For any other day we read the permanent `completionHistory`.
 
+/**
+ * Each history's events by local date, worked out once per history array.
+ * Statistics ask about every task on every date, and reading a year of events
+ * each time took half a second. Histories are replaced, never edited in place;
+ * the length check covers one that was. A new time zone moves the dates.
+ */
+const eventsByDate = new WeakMap<TaskCompletionEvent[], { length: number; zone: number; days: Map<string, TaskCompletionEvent[]> }>();
+
+function eventsOn(history: TaskCompletionEvent[] | undefined, dateISO: string): TaskCompletionEvent[] {
+  if (!history?.length) return [];
+  const zone = new Date().getTimezoneOffset();
+  let index = eventsByDate.get(history);
+  if (!index || index.length !== history.length || index.zone !== zone) {
+    index = { length: history.length, zone, days: new Map() };
+    for (const e of history) {
+      const day = localISODate(new Date(e.completedAt));
+      const events = index.days.get(day);
+      if (events) events.push(e);
+      else index.days.set(day, [e]);
+    }
+    eventsByDate.set(history, index);
+  }
+  return index.days.get(dateISO) ?? [];
+}
+
 /** Derive a task's completion state for a specific date from its history. */
 export function completionForDate(
   task: Task,
@@ -785,9 +810,7 @@ export function completionForDate(
   partial: boolean;
 } {
   const steps = isStepsTask(task);
-  const onDate = (task.completionHistory ?? []).filter(
-    (e) => localISODate(new Date(e.completedAt)) === dateISO
-  );
+  const onDate = eventsOn(task.completionHistory, dateISO);
   const allSubIds = task.subtasks?.map((s) => s.id) ?? [];
   const totalSlots = getSlots(task).length;
   const slotIndices = Array.from(

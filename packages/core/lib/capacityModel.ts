@@ -245,6 +245,23 @@ export function computeCapacityModel(
   };
 }
 
+/** Minutes of tracked work one date asks for. Paused plans and held time don't count. */
+export function plannedMinutesOn(
+  schedule: Schedule,
+  dateISO: string,
+  plansById: ReadonlyMap<string, Schedule["plans"][number]> = new Map(schedule.plans.map((p) => [p.id, p])),
+): number {
+  const day = DAYS[(new Date(`${dateISO}T12:00:00`).getDay() + 6) % 7] as DayKey;
+  let total = 0;
+  for (const task of schedule.activities[day] ?? []) {
+    if (!isTrackedTask(task)) continue;
+    if (!isTaskRunning(task, plansById)) continue;
+    if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
+    total += taskMinutes(task);
+  }
+  return total;
+}
+
 /**
  * Minutes of tracked work a normal week currently asks for.
  *
@@ -260,14 +277,7 @@ export function plannedWeeklyMinutes(schedule: Schedule, now: Date = new Date())
   let total = 0;
 
   for (let offset = 0; offset < 7; offset++) {
-    const day = DAYS[offset] as DayKey;
-    const dateISO = addDaysToISO(weekStart, offset);
-    for (const task of schedule.activities[day] ?? []) {
-      if (!isTrackedTask(task)) continue;
-      if (!isTaskRunning(task, plansById)) continue;
-      if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
-      total += taskMinutes(task);
-    }
+    total += plannedMinutesOn(schedule, addDaysToISO(weekStart, offset), plansById);
   }
   return total;
 }
@@ -358,13 +368,7 @@ export function heaviestDay(
   for (let offset = 0; offset < 7; offset++) {
     const day = DAYS[offset] as DayKey;
     const dateISO = addDaysToISO(weekStart, offset);
-    let planned = 0;
-    for (const task of schedule.activities[day] ?? []) {
-      if (!isTrackedTask(task)) continue;
-      if (!isTaskRunning(task, plansById)) continue;
-      if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
-      planned += taskMinutes(task);
-    }
+    const planned = plannedMinutesOn(schedule, dateISO, plansById);
     const usual = model.byWeekday[day];
     if (usual <= 0 || planned <= 0) continue;
     const ratio = planned / usual;

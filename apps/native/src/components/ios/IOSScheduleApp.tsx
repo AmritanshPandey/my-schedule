@@ -3,6 +3,7 @@ import { splitAllDay } from '@planr/core/lib/allDayItems';
 import { dayTitle } from '@planr/core/lib/leadSentence';
 import { endVacationEarly, trackingScope, vacationOn } from '@planr/core/lib/vacation';
 import VacationBanner from '../vacation/VacationBanner';
+import TodaySuggestionCard from '../TodaySuggestionCard';
 import EmptyState from '../ui/EmptyState';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AppState, BackHandler, Linking, Modal, Pressable, ScrollView, View } from 'react-native';
@@ -1889,6 +1890,23 @@ export default function IOSScheduleApp() {
                 isToday={activeDateISO === todayISO()}
                 onEndEarly={() => { haptic('light'); setSchedule((prev) => endVacationEarly(prev, activeVacation.id, todayISO())); }}
                 className="mb-3"
+              />
+            )}
+            {activeDateISO === todayISO() && (
+              <TodaySuggestionCard
+                key={activeDateISO}
+                schedule={schedule}
+                setSchedule={setSchedule}
+                hidden={todayEditMode}
+                onToast={setToast}
+                onEdit={(target) => {
+                  if (target.kind === 'missed') setMissedSheet(target.missed);
+                  else if (target.kind === 'task') openEditSheet(target.task);
+                  else {
+                    setSelectedPlanId(target.planId);
+                    setActiveTab(1);
+                  }
+                }}
               />
             )}
             {hasAnyTask && <SignInPrompt />}

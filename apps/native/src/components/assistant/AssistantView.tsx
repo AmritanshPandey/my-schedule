@@ -26,6 +26,7 @@ import { partialReply, partialTitles, useConversation, type AskFailure } from '.
 import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, firstAnswer, isTooThin, routineMeant, routinesBeside, type CantDo } from '@planr/core/lib/ai/assistantTriage';
 import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
+import { noticesOnToday } from '@planr/core/lib/todaySuggestion';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
@@ -463,7 +464,8 @@ export default function AssistantView({
   async function notice(replaceOpener: boolean) {
     const turn = ++noticeTurn.current;
     const log = noticeLog(todayISO);
-    const n = pickNotice(scheduleRef.current, new Date(), log.seen);
+    // Not what Today already suggests, or has had answered.
+    const n = pickNotice(scheduleRef.current, new Date(), [...log.seen, ...noticesOnToday(scheduleRef.current)]);
     if (!n) return false;
     storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id] }));
     let text = n.text;
