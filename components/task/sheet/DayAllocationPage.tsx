@@ -137,7 +137,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
             <PageLabel id="task-range-label">Date range</PageLabel>
             <div role="group" aria-labelledby="task-range-label" className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
-                <DateInput value={s.dateISO} max={s.untilISO} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} ariaLabel="Range start" />
+                <DateInput value={s.dateISO} max={s.untilISO || undefined} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} ariaLabel="Range start" />
               </div>
               <IconArrowRight size={18} strokeWidth={2} aria-hidden="true" className="shrink-0 text-neutral-700 dark:text-neutral-300" />
               <div className="min-w-0 flex-1">

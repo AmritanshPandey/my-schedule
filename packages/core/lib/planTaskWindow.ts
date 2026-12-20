@@ -1,5 +1,12 @@
 import type { DayActivities, Plan, Task } from "./scheduleTypes";
 
+/**
+ * The end of a task no day was ever recorded for (planDeletion.ts): before any
+ * day a screen can show, so none of them counts as scheduled and no list offers
+ * the task. Never a date to show.
+ */
+export const NEVER_EXPECTED = "1970-01-01";
+
 type TaskWindow = Pick<Task, "activeFrom" | "activeUntil">;
 
 function laterDate(first?: string, second?: string): string | undefined {

@@ -1,17 +1,12 @@
 import { localISODate } from "./dateUtils";
 import { routineIdForPlan } from "./goalTargetMigration";
 import { isPlanRunning } from "./planLifecycle";
+import { NEVER_EXPECTED } from "./planTaskWindow";
 import { expectedUntil, taskHistory } from "./routines";
 import { DAYS, dayKeyOfISO, type DayKey } from "./scheduleConstants";
 import type { DayActivities, Schedule, Task } from "./scheduleTypes";
 import { deletePlanSessions } from "./sessions";
 import { deleteTrackers } from "./trackerMutations";
-
-/**
- * The end of a task no day was ever recorded for: before any day a screen can
- * show, so none of them counts as scheduled and no list offers the task.
- */
-const NEVER_EXPECTED = "1970-01-01";
 
 /** The task ending on a day, or on its own end when that is earlier. */
 function endBy(task: Task, dateISO: string): Task {

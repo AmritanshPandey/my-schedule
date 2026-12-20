@@ -5,7 +5,8 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import type { Plan, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import { NEVER_EXPECTED } from '@planr/core/lib/planTaskWindow';
 import { emptyDraft, switchMode } from '@planr/core/lib/taskDraft/index';
 import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
 import DayAllocationPage from '../src/components/task/sheet/DayAllocationPage';
@@ -407,4 +408,20 @@ test('a range with a day or month rule has no weekday toggle', () => {
   ReactTestRenderer.act(() => weekly.unmount());
   const monthly = render(<DayAllocationPage draft={{ ...base, schedule: { ...range, every: { unit: 'month' as const } } }} env={env} onCommit={() => {}} onBack={() => {}} />);
   expect(textOf(monthly.root)).not.toContain('Repeat within range');
+});
+
+test('a task that ended with its paused plan shows that it has ended and an empty end date, and saving keeps it', () => {
+  for (const [label, over] of [['End repeat on', {}], ['Range end', { activeFrom: '2026-11-03' }]] as const) {
+    const task = { id: 't1', title: 'Lift', startTime: '7:00 AM', endTime: '8:00 AM', planId: '', routineId: 'rt_p1', activeUntil: NEVER_EXPECTED, ...over } as Task;
+    const onSave = jest.fn();
+    const root = render(<TaskSheet {...props({ mode: 'edit', task, onSave })} />);
+    expect(textOf(root.root)).toContain('Ended');
+    press(root, 'row-schedule');
+    expect(byLabel(root, label).some((n) => /Select date|End date/.test(n.props.accessibilityHint))).toBe(true);
+    expect(textOf(root.root)).not.toContain('1970');
+    press(root, 'page-save');
+    ReactTestRenderer.act(() => saveButton(root).props.onPress());
+    expect(onSave.mock.calls[0][0].taskDraft.activeUntil).toBe(NEVER_EXPECTED);
+    ReactTestRenderer.act(() => root.unmount());
+  }
 });
