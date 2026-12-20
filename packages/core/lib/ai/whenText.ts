@@ -108,9 +108,9 @@ export function readWhen(text: string, now: Date, toward: "future" | "past" = "f
 
   // ── Part of the day ──
   const part = (p: DayPart) => void (out.part = p);
-  if (/\b(tonight|evenings?|at night|last night|dinner|supper|after work)\b/i.test(s)) part("evening");
+  if (/\b(tonight|evenings?|at night|last night|dinner|supper|after work|bedtime|to bed)\b/i.test(s)) part("evening");
   else if (/\bafternoons?\b/i.test(s)) part("afternoon");
-  else if (/\b(mornings?|breakfast)\b/i.test(s)) part("morning");
+  else if (/\b(mornings?|breakfast|wake up|get up)\b/i.test(s)) part("morning");
 
   // ── Moving by an amount ──
   take(new RegExp(`\\b(back|forward|later|earlier)? ?(?:by )?(${N}) ?(hours?|hrs?|minutes?|mins?) (later|earlier|back|forward|sooner)\\b`), (m) => {
@@ -146,7 +146,7 @@ export function readWhen(text: string, now: Date, toward: "future" | "past" = "f
     for (const d of DAYS.slice(a, b + 1)) days.add(d);
     repeat("week");
   });
-  take(new RegExp(`\\b(?:every|each) (other |second |(?:${N}) )?(days?|nights?|mornings?|evenings?|afternoons?)\\b|\\b(daily|nightly)\\b`), (m) => {
+  take(new RegExp(`\\b(?:every|each) (other |second |(?:${N}) )?(days?|nights?|mornings?|evenings?|afternoons?)\\b|\\b(daily|nightly|everyday)\\b`), (m) => {
     repeat("day", gapOf(m[1]?.trim()));
   });
   take(/\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)? (?:of )?(?:every|each) month\b|\b(?:every|each) month(?: on the (\d{1,2})(?:st|nd|rd|th)?)?\b|\bmonthly(?: on the (\d{1,2})(?:st|nd|rd|th)?)?\b/, (m) => {

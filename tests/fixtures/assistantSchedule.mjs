@@ -54,7 +54,7 @@ export function short(r) {
   if (!r) return "none";
   if (r.kind === "days") return `days ${r.dates.map(d).join(" ")}`;
   if (r.kind === "say") return "say";
-  if (r.kind === "ask") return `ask ${r.options.map((o) => (o.action ? shortAction(o.action) : o.openPlanId ? `open ${o.openPlanId}` : `"${o.text}"`)).join(" | ")}`;
+  if (r.kind === "ask") return `ask ${r.options.map((o) => (o.action ? shortAction(o.action) : o.openPlanId ? `open ${o.openPlanId}` : o.next ? `[${o.label}: ${short(o.next)}]` : `"${o.text}"`)).join(" | ")}`;
   return shortAction(r.action);
 }
 export function shortAction(a) {

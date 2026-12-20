@@ -143,4 +143,30 @@ const UNSEEN = [
 ];
 for (const [text, want] of UNSEEN) test(`unseen: ${text}`, () => assert.equal(short(A.readRequest(text, week(), NOW)), want));
 
+// Awkward ones, found by trying to break it.
+const AWKWARD = [
+  ["I want to quit running", "ask [Easy run, today, 7:00 AM: ask skip easy 12-17 | delete easy 12-17] | [Long run, Sat 19 Dec, 8:00 AM: ask skip long 12-19 | delete long 12-19]"],
+  ["move marathon runs to evenings", "none"],
+  ["wake up at 6", "add Wake up, 12-18 06:00"],
+  ["put the kids to bed at 8", "add Kids to bed, 12-17 20:00"],
+  ["I had a bad day", "none"],
+  ["I finished my degree", "none"],
+  ["every day feels the same", "none"],
+  ["drop 5 kg by summer", "none"],
+  ["run a half marathon in 10 days", "none"],
+  ["anything left to do today?", "none"],
+  ["submit the report by friday", "add Submit the report, 12-18 any"],
+  ["finish the report by friday", "add Finish the report, 12-18 any"],
+  ["party on 31 feb", "say"],
+  ["clear tomorrow", "say"],
+  ["skip it", "say"],
+  ["delete everything", "say"],
+  ["gym everyday at 6pm", "add Gym, 12-17 18:00 daily"],
+  ["drop the kids at school tomorrow 8am", "add Drop the kids at school, 12-18 08:00"],
+  ["pause everything", "ask pause p-mar | pause p-spa"],
+  ["log -5 pages", "log read 12-17 5"],
+  ["skip deep work on sunday", "say"],
+];
+for (const [text, want] of AWKWARD) test(`awkward: ${text}`, () => assert.equal(short(A.readRequest(text, week(), NOW)), want));
+
 for (const [text, want] of REQUESTS) test(text, () => assert.equal(short(A.readRequest(text, week(), NOW)), want));

@@ -10,6 +10,7 @@ import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { describeTime, displayTime, firstFreeStart, type GoalDraft, type MilestoneDraft, type PartOfDay, type SchedulePrefs, type TaskPlanDraft } from '@planr/core/lib/ai/assistantBuild';
 import { phaseDates, weeklyMinutes, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { describeMove, describeSlot, type CatchUpMove, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
+import type { ActionCardText } from '@planr/core/lib/ai/assistantActions';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
 import Button, { BUTTON_TEXT } from '../ui/Button';
@@ -427,6 +428,18 @@ export function TodayCard({ tasks }: { tasks: Task[] }) {
       {tasks.slice(0, 8).map((t, i) => (
         <Row key={`${t.id}-${i}`} title={`${t.completed ? '✓ ' : ''}${t.title}`} detail={t.allDay ? 'All day' : `${t.startTime.replace(/^0/, '')}–${t.endTime.replace(/^0/, '')}`} last={i === Math.min(tasks.length, 8) - 1} />
       ))}
+    </View>
+  );
+}
+
+/** One change, filled in and waiting for a tap: what, when, and anything worth knowing first. */
+export function ActionCard({ card }: { card: ActionCardText }) {
+  return (
+    <View className={`${CARD} px-4 py-3`} accessible accessibilityLabel={[card.title, card.before ? `from ${card.before} to ${card.after}` : card.after, card.note].filter(Boolean).join('. ')}>
+      <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">{card.title}</Text>
+      {card.before ? <Text className="mt-1 text-[13px] font-medium tabular-nums text-neutral-500 line-through dark:text-neutral-400">{card.before}</Text> : null}
+      <Text className={`${card.before ? '' : 'mt-1 '}text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100`}>{card.after}</Text>
+      {card.note ? <Text className={`mt-1.5 text-[13px] font-medium leading-snug ${card.clash ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-400'}`}>{card.note}</Text> : null}
     </View>
   );
 }

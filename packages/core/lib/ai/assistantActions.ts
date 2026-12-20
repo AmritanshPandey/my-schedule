@@ -57,6 +57,8 @@ export interface Option {
   action?: AssistantAction;
   /** Read this as if they had typed it. */
   text?: string;
+  /** Picking it leads to another question. */
+  next?: Reading;
   /** Open this plan's page. */
   openPlanId?: string;
 }
@@ -297,7 +299,7 @@ const LEADS_ON = /\b(want|now|next|would|goal|but|haven'?t|not)\b/i;
 const SKIP = /^(?:skip(?: out on)?|i'?m skipping|skipping|miss|i'?m (?:going to|gonna) (?:skip|miss)|(?:i )?(?:can'?t|cannot|won'?t) (?:make(?: it to)?|do|go to)|(?:i'?m )?not (?:doing|going to)|no)\b/i;
 const PAUSE = /^(?:pause|freeze|put (?=.*\bon (?:hold|pause)\b))\s*/i;
 const RESUME = /^(?:resume|unpause|un-pause|restart|unfreeze)\b/i;
-const DELETE = /^(?:delete|remove|cancel|get rid of|scrap|drop(?! off)|clear|call off)\b/i;
+const DELETE = /^(?:delete|remove|cancel|get rid of|scrap|drop(?! off| \d)|clear|call off)\b/i;
 const END = /^(?:stop|quit|end|give up(?: on)?|abandon|ditch|archive)\b/i;
 const MOVE = /^(?:move|reschedule|re-schedule|shift|push|postpone|delay|bring|change|switch|put off|make)\b/i;
 const LOG = /^(?:log|record|track|add|put|enter)\b/i;
@@ -305,7 +307,7 @@ const LOG = /^(?:log|record|track|add|put|enter)\b/i;
 const REMIND = /^(?:remind me|set (?:a |an )?(?:reminder|alarm)|don'?t let me forget)(?: (?:to|about|that|for))?\b/i;
 const ADD = /^(?:add|schedule|put(?: in)?|create|set up|block(?: off| out)?|book in|pencil in|new (?:task|event)|i have|i've got|i got|we have|there'?s)\b(?: (?:a |an )?(?:new )?(?:task|event|reminder|block|time)\b(?: (?:for|to|called|named))?)?/i;
 const ERRAND = /^(buy|call|email|text|pick up|pay|order|return|collect|book|renew|send|drop off|water|clean|fix|wash)\b/i;
-const NOT_A_TASK = /^(?:i|i'm|im|it|its|it's|today|my|we|you|he|she|they|this|that|there|nothing|everything|so|very|too|feeling|feel|not|start|begin|starting|more|fewer|less|plan|planning|move|reschedule|shift|skip|delete|remove|pause|resume|postpone|delay|quit|stop|(?:make|change) (?:my|the))\b|\b(?:was|were|is|are|am|feel|felt|hate|love|lighter|heavier|easier|harder|shorter|longer|fewer|instead|except|without)\b/i;
+const NOT_A_TASK = /^(?:wat|wut|anything|every|i|i'm|im|it|its|it's|today|my|we|you|he|she|they|this|that|there|nothing|everything|so|very|too|feeling|feel|not|start|begin|starting|more|fewer|less|plan|planning|move|reschedule|shift|skip|delete|remove|pause|resume|postpone|delay|quit|stop|(?:make|change) (?:my|the))\b|\b(?:was|were|is|are|am|feels?|felt|hate|love|lighter|heavier|easier|harder|shorter|longer|fewer|instead|except|without)\b/i;
 const A_BUNDLE = /\b(?:a|an|my|new|the|another)\b.*\b(plan|goal|routine|habit|tracker|milestone)s?\b/i;
 const NOTHING_SAID = /^(?:a |an |the )?(?:something|anything|stuff|task|tasks|things?|event|reminder|it|this|that|appointment|plan|meeting time)?$/i;
 
@@ -360,7 +362,7 @@ function aboutTask(c: Ctx, said: string, when: string | undefined, tasks: Task[]
     const next = nextDate(c.schedule, t.id, c.today, c.today);
     if (!found.sure) return none(titleOf(said));
     const where = when ? `${t.title} isn't on ${inSentence(sayDate(when, c.today)).replace(/^(today|tomorrow|yesterday)$/, "$1's list")}.` : `${t.title} isn't coming up.`;
-    return { kind: "say", text: next ? `${where} It's next on ${inSentence(sayDate(next, c.today))}.`.replace(/on (today|tomorrow)\./, "$1.") : where };
+    return { kind: "say", text: next ? `${where} The next one is ${inSentence(sayDate(next, c.today))}.` : where };
   }
   const build = (x: { t: Task; iso: string }): Reading => {
     const made = make(x.t, x.iso);
@@ -370,12 +372,9 @@ function aboutTask(c: Ctx, said: string, when: string | undefined, tasks: Task[]
   const options: Option[] = on.slice(0, MAX_OPTIONS).map((x) => {
     const r = build(x);
     const label = labelOf(c.schedule, x.t.id, x.iso, c.today);
-    // A choice that leads to another question is asked by name, once they've picked.
-    return r.kind === "action" ? { label, action: r.action } : { label };
+    return r.kind === "action" ? { label, action: r.action } : { label, next: r };
   });
-  const usable = options.filter((o) => o.action);
-  if (!usable.length) return build(on[0]);
-  return ask(on.length === 1 ? "Did you mean this one?" : "Which one?", usable);
+  return ask(on.length === 1 ? "Did you mean this one?" : "Which one?", options);
 }
 
 function addFrom(c: Ctx, title: string, w: When, { done = false, byWeekday = false } = {}): AssistantAction {
@@ -514,7 +513,7 @@ function readDone(c: Ctx, text: string): Reading | null {
   }
   if (!did) return { kind: "say", text: `I couldn't find ${said} on ${inSentence(sayDate(when, c.today)).replace(/^(today|yesterday)$/, "$1's list")}.` };
   // Feelings and firsts ("finished my degree") are theirs to tell, not tasks to log.
-  if (words(said).length > 6) return null;
+  if (words(said).length > 6 || /^(?:(?:i|we|just|already|finally)(?:'ve| have)? )*(?:done with|finished|completed|had|ate|took|hit|nailed|drank|logged)\b/i.test(text)) return null;
   return addIt(said);
 }
 
@@ -531,7 +530,7 @@ function readPlan(c: Ctx, text: string): Reading | null {
   const one = (p: { id: string; title: string }): AssistantAction => ({ kind: resuming ? "resume" : "pause", planId: p.id, title: p.title });
   if (pausing || resuming) {
     if (found.sure && found.items.length === 1) return act(one(found.items[0]));
-    const list = found.items.length ? found.items : saysPlan || !words(said).length ? plans : [];
+    const list = found.items.length ? found.items : saysPlan || EVERYTHING.test(said) || !words(said).length ? plans : [];
     if (list.length === 1 && !found.items.length) return act(one(list[0]));
     if (list.length) return ask(`Which plan should I ${resuming ? "resume" : "pause"}?`, list.map((p) => ({ label: p.title, action: one(p) })));
     if (resuming) return { kind: "say", text: "I couldn't find a paused plan with that name." };
@@ -560,6 +559,8 @@ function deleteOptions(c: Ctx, t: Task, iso: string): Option[] {
   ];
 }
 
+const WHICH = "Which one? Say it by name, like “skip gym today” or “move gym to Saturday”.";
+
 function readSkipOrDelete(c: Ctx, text: string): Reading | null {
   const skipping = SKIP.test(text);
   const ending = END.test(text);
@@ -569,6 +570,7 @@ function readSkipOrDelete(c: Ctx, text: string): Reading | null {
   if (/\b(goal|milestone|tracker|routine)s?\b/i.test(said)) return null;
   const w = readWhen(said, c.now);
   if (/^no\b/i.test(text) && !w.dateISO) return null;
+  if (!words(w.rest).length) return ending || (/^clear\b/i.test(text) && !w.dateISO) ? null : { kind: "say", text: WHICH };
   const tasks = upcoming(c.schedule, c.today, { paused: !skipping });
   return aboutTask(
     c,
@@ -583,7 +585,8 @@ function readSkipOrDelete(c: Ctx, text: string): Reading | null {
     },
     (title) => {
       if (!title || ending || skipping) return null; // "quit smoking" is a goal
-      if (/^(cancel|call off|drop)\b/i.test(text) && words(title).length)
+      if (/^(?:drop|clear)\b/i.test(text)) return null;
+      if (/^(cancel|call off)\b/i.test(text) && words(title).length)
         return ask(`I couldn't find ${title} on your schedule. Is it something to do?`, [{ label: `Add “${titleOf(text)}”`.slice(0, 60), action: addFrom(c, titleOf(readWhen(text, c.now).rest), w) }]);
       return { kind: "say", text: `I couldn't find ${title} on your schedule.` };
     },
@@ -610,13 +613,14 @@ function readMove(c: Ctx, text: string): Reading | null {
     said = to.rest;
   }
   const open = upcoming(c.schedule, c.today);
-  if (to.every || from?.every) {
+  if (to.every || from?.every || /\b(?:mornings|afternoons|evenings)\b/i.test(text)) {
     const t = match(said, open, (x) => x.title);
     // Changing a plan's weeks is the Assistant's other job.
     if (!t.sure || t.items.length !== 1 || t.items[0].planId) return null;
     const iso = nextDate(c.schedule, t.items[0].id, c.today, c.today) ?? c.today;
     return { kind: "say", text: `I can move one day at a time. To change ${t.items[0].title} every week, open it and edit its days.`, edit: { taskId: t.items[0].id, dateISO: iso } };
   }
+  if (!words(said).length) return strict ? null : { kind: "say", text: WHICH };
   const where = from?.dates[0];
   const bare = !to.dateISO && to.start === undefined && !to.part && to.shift === undefined;
   if (bare && strict) return null;
@@ -661,25 +665,29 @@ function moveTo(c: Ctx, task: Task, fromISO: string, toISO: string, start: numbe
   return { kind: "move", taskId: task.id, title: task.title, fromISO, toISO, ...(at !== undefined ? { start: at, minutes: len } : {}) };
 }
 
-function readAdd(c: Ctx, text: string, polite: boolean, raw: string): Reading | null {
+function readAdd(c: Ctx, text: string, polite: boolean, raw: string, asked: boolean): Reading | null {
   const remind = REMIND.test(text);
   const lead = remind || ADD.test(text);
   const errand = ERRAND.test(text);
   let body = remind ? text.replace(REMIND, "") : text;
   if (lead && !remind) {
     // "Add 10 minutes to deep work" changes something; it doesn't add one.
-    if (/^add (?:more|another)\b|^(?:add|put) .+ to (?:my |the )?\S.*$/i.test(text) && !/ to (?:my |the )?(?:schedule|calendar|planner|planr|list|to-?do(?: list)?|today|tomorrow)\b/i.test(text) && readWhen(text, c.now).dates.length === 0) return null;
+    if (/^add (?:more|another)\b|^(?:add|put) .+ to (?:my |the )?\S.*$/i.test(text) && !/ to (?:my |the )?(?:schedule|calendar|planner|planr|list|to-?do(?: list)?|today|tomorrow)\b/i.test(text) && readWhen(text, c.now).dates.length === 0 && readWhen(text, c.now).start === undefined) return null;
     body = text.replace(ADD, "");
   }
   const w = readWhen(body, c.now);
+  if (/\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*$/i.test(w.rest)) return { kind: "say", text: "I can't find that date. Say it again with a day that exists." };
   const concrete = w.dates.length > 0 || w.start !== undefined || !!w.days?.length;
   if (!lead && !errand && !concrete && !w.every) return null;
-  if (w.deadline && !(remind || (errand && w.dates.length))) return null;
+  // "Submit the report by Friday" is a task with a day; "run 10k by March" is a goal.
+  const dueSoon = w.deadline && !!w.dateISO && w.dateISO <= addDaysToISO(c.today, 7) && !/\d/.test(w.rest) && !GOAL.test(norm(text).replace(/^(?:finish|write|read|complete|prepare)\b/, ""));
+  if (w.deadline && !remind && !dueSoon && !(errand && w.dates.length)) return null;
   const saysWhen = concrete || !!w.every || w.part !== undefined;
   if (A_BUNDLE.test(body) || /^(?:plan|goal|routine|habit)\b/i.test(body.trim())) return null;
   if (!lead && !errand) {
     const opens = polite ? text : raw;
-    if (QUESTION.test(opens) || NOT_A_TASK.test(text)) return null;
+    if (QUESTION.test(opens) || NOT_A_TASK.test(text) || (asked && !polite)) return null;
+    if (GOAL.test(norm(text)) && /\bin \S+ days?\b/i.test(text)) return null;
     // "Meditate every day" is something to build up to; "meditate every day at 9" is a slot.
     if (w.every && !w.days?.length && w.start === undefined && GOAL.test(norm(text))) return null;
     if (GOAL.test(norm(text)) && w.start === undefined && w.dateISO && w.dateISO > addDaysToISO(c.today, 14)) return null;
@@ -720,7 +728,7 @@ export function readRequest(rawText: string, schedule: Schedule, now: Date = new
     return ask("I do one at a time. Which first?", parts.map((p) => p.trim()).filter(Boolean).map((p) => ({ label: p[0].toUpperCase() + p.slice(1, 60), text: p })));
   }
   if (!lead && QUESTION.test(raw)) return null;
-  return readLog(c, text) ?? readDone(c, text) ?? readPlan(c, text) ?? readSkipOrDelete(c, text) ?? readMove(c, text) ?? readAdd(c, text, !!lead, raw);
+  return readLog(c, text) ?? readDone(c, text) ?? readPlan(c, text) ?? readSkipOrDelete(c, text) ?? readMove(c, text) ?? readAdd(c, text, !!lead, raw, /\?\s*$/.test(rawText));
 }
 
 /** A correction to the card on screen: "make it 4pm", "tomorrow instead", "for 30 min". */

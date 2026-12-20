@@ -11,7 +11,8 @@
  *    plan, progress), with the plan when one is named;
  *  - goal: clearly something to work toward ("Run a 10K by March");
  *  - crisis: someone in distress, who needs a person and not a plan;
- *  - cant: asks it can't do (delete a plan, add one task, another day), so
+ *  - cant: a single change or question that lib/ai/assistantActions.ts reads
+ *    first. What gets here had something missing, and it says what, so
  *    "cancel my marathon training" never starts a marathon plan;
  *  - unknown: anything else, which is the only case that asks the model.
  *
@@ -249,16 +250,16 @@ export function cantDo(what: CantDo, planTitle?: string): string {
   switch (what) {
     case "stopPlan":
       return planTitle
-        ? `I can't delete or pause a plan, so nothing has changed. You can do it on the ${planTitle} page.`
-        : "I can't delete or pause things, so nothing has changed. You can do it from the Plans tab, or on the task itself.";
+        ? `I couldn't tell what to stop, so nothing has changed. You can pause or delete ${planTitle} on its page.`
+        : "I couldn't find that on your schedule, so nothing has changed. Say it by name, like “delete gym” or “pause marathon training”.";
     case "keep":
       return "OK, I haven't changed anything.";
     case "otherDay":
-      return "I can only read out today. Today's page shows any other day if you change the date.";
+      return "I couldn't tell which day. Try “what's on Friday?”";
     case "addTask":
-      return "I can't add a single task yet. Tap + on Today to add it. I can build a whole plan if it's part of something bigger.";
+      return "What should I add, and when? Say it like “Dentist Tuesday at 3”.";
     case "done":
-      return "Nice work. Tick it off on Today so it counts.";
+      return "Nice work. To tick something off, say it by name, like “done with gym”.";
     case "question":
       return "I only help with your plans and schedule, so I can't answer that. Tell me something you want to work toward, or pick one below.";
   }

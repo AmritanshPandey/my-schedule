@@ -14,6 +14,8 @@ import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess'
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
+import { displayTime } from '@planr/core/lib/ai/assistantBuild';
+import type { AssistantAction } from '@planr/core/lib/ai/assistantActions';
 import { subtaskDraftToEntry, type SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { withoutMark } from '@planr/core/lib/subtaskMode';
 import { validateTaskSlots } from '@planr/core/lib/scheduleRules';
@@ -67,6 +69,8 @@ import { nextDateOn, slotMinutes } from './sheet/slots';
 
 export type { TaskSaveData };
 
+export type NewTaskAction = Extract<AssistantAction, { kind: 'add' }>;
+
 export interface TaskSheetProps {
   mode: 'create' | 'edit';
   task?: Task | null;
@@ -88,6 +92,8 @@ export interface TaskSheetProps {
   initialTaskType?: TaskTypeValue;
   initialStartTime?: string;
   initialEndTime?: string;
+  /** A new task already described to the Assistant: the form opens filled in with it. */
+  initialNew?: NewTaskAction | null;
   occurrenceDateISO?: string;
   canEditOccurrence?: boolean;
   onClose: () => void;
@@ -174,6 +180,7 @@ export function TaskSheet({
   initialTaskType,
   initialStartTime,
   initialEndTime,
+  initialNew,
   occurrenceDateISO,
   canEditOccurrence = false,
   onClose,
@@ -311,8 +318,22 @@ export function TaskSheet({
         d.routineId = initialRoutineId;
         touchedRef.current.add('plan');
       }
+      if (initialNew) {
+        d.title = initialNew.title;
+        d.categoryId = initialNew.categoryId ?? d.categoryId;
+        d.schedule.dateISO = initialNew.dateISO;
+        d.schedule.days = initialNew.repeat?.days ?? [dayKeyOfISO(initialNew.dateISO)];
+        if (initialNew.repeat) {
+          d.schedule.mode = 'repeat';
+          d.schedule.every = { unit: initialNew.repeat.unit, interval: initialNew.repeat.interval };
+        }
+        if (initialNew.start === undefined) d.schedule.allDay = true;
+        else d.schedule.slots = [{ startTime: displayTime(initialNew.start), endTime: displayTime((initialNew.start + initialNew.minutes) % 1440) }];
+        d.schedule.touched = true;
+        for (const f of ['time', 'days']) touchedRef.current.add(f);
+      }
       put(d);
-      resetTitle('');
+      resetTitle(d.title);
     }
     // "Add details" on the task page lands on that page; Back goes to the main page.
     const startOn = mode === 'edit' && initialPage === 'details' ? initialPage : null;

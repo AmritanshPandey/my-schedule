@@ -135,7 +135,7 @@ import DayActionsSheet from '../DayActionsSheet';
 import IOSOverview from './IOSOverview';
 import MissedTaskSheet from '../MissedTaskSheet';
 import QuickRetimeSheet, { type QuickRetimeTarget } from '../QuickRetimeSheet';
-import { TaskSheet } from '../task/TaskSheet';
+import { TaskSheet, type NewTaskAction } from '../task/TaskSheet';
 import type { TaskSaveData } from '@planr/core/lib/taskDraft/index';
 import type { MilestoneSaveData } from '../plan/MilestoneSheet';
 import type { CategoryDraft } from '../category/CategorySheet';
@@ -557,6 +557,7 @@ export default function IOSScheduleApp() {
   const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState('');
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<'details' | undefined>(undefined);
+  const [taskSheetNew, setTaskSheetNew] = useState<NewTaskAction | null>(null);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>('task');
   const [addingPlan, setAddingPlan] = useState(false);
   const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
@@ -933,6 +934,7 @@ export default function IOSScheduleApp() {
   function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task', initialRoutineId?: string | null) {
     setTaskSheetPlanId(initialPlanId ?? null);
     setTaskSheetRoutineId(initialRoutineId ?? null);
+    setTaskSheetNew(null);
     setTaskSheetTask(null);
     setTaskSheetMode('create');
     setTaskSheetDateISO('');
@@ -957,6 +959,7 @@ export default function IOSScheduleApp() {
   function closeTaskSheet() {
     setTaskSheetOpen(false);
     setTaskSheetTask(null);
+    setTaskSheetNew(null);
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
     setTaskSheetDateISO('');
@@ -2347,6 +2350,7 @@ export default function IOSScheduleApp() {
         initialRoutineId={taskSheetRoutineId}
         routines={schedule.routines ?? []}
         initialTaskType={taskSheetInitialType}
+        initialNew={taskSheetNew}
         occurrenceDateISO={taskSheetDateISO}
         initialPage={taskSheetMode === 'edit' ? taskSheetInitialPage : undefined}
         canEditOccurrence={!!taskSheetDateISO && taskSheetDateISO >= todayISO()}
@@ -2579,6 +2583,20 @@ export default function IOSScheduleApp() {
             setAssistantOpen(false);
             setSelectedPlanId(planId);
             setActiveTab(1);
+          }}
+          onEditTask={(taskId, dateISO) => {
+            const task = DAYS.flatMap((day) => scheduleRef.current.activities[day] ?? []).find((t) => t.id === taskId);
+            if (!task) return;
+            setAssistantOpen(false);
+            // One native sheet has to be gone before the next one comes up.
+            setTimeout(() => openEditSheet(task, dateISO), 350);
+          }}
+          onEditNew={(action) => {
+            setAssistantOpen(false);
+            setTimeout(() => {
+              openCreateSheet();
+              setTaskSheetNew(action);
+            }, 350);
           }}
           onNavigate={(tab) => {
             setAssistantOpen(false);
