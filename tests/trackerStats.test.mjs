@@ -394,3 +394,11 @@ test("a tracker with a direction but no figure keeps its trend colours", () => {
   assert.equal(stat.trend.state, "positive");
   assert.equal(stat.percent, null);
 });
+
+test("trackers that belong to nothing come last, wherever they are in the list", () => {
+  const stats = [
+    { id: "x", planId: "" }, { id: "a", planId: "p1" }, { id: "y", planId: "gone" }, { id: "b", planId: "", goalId: "g1" },
+  ].map((t) => buildTrackerStat(tracker(t), [], [], TODAY));
+  const groups = groupTrackerStatsByPlan(stats, new Map([["p1", { id: "p1", title: "Fitness" }]]), [{ id: "g1", title: "Get lean" }]);
+  assert.deepEqual(groups.map((g) => [g.title, g.stats.map((s) => s.tracker.id)]), [["Fitness", ["a"]], ["Get lean", ["b"]], [null, ["x", "y"]]]);
+});

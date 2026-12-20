@@ -204,7 +204,7 @@ export interface TrackerGroup<P> {
 
 /**
  * Trackers bucketed under their plan, or under their goal when they have no
- * plan, in first-seen order.
+ * plan, in first-seen order. The ones that belong to neither come last.
  *
  * Grouping rather than a flat list because a metric takes its meaning from the
  * plan it serves — and because two plans can hold a "Score" apiece, which read
@@ -227,7 +227,8 @@ export function groupTrackerStatsByPlan<P extends { id: string; title: string }>
     }
     group.stats.push(stat);
   }
-  return [...groups.values()];
+  const other = groups.get("other");
+  return other ? [...[...groups.values()].filter((g) => g !== other), other] : [...groups.values()];
 }
 
 /** Status-ramp band for the instruments (DESIGN.md): green ≥70, amber 40–69, rose <40. */
