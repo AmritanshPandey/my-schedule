@@ -195,19 +195,23 @@ Where it differs from the plan above, and why:
 - **A plan's work is its own tasks plus those in the routine it was converted to** (`planTasks.ts`). Plan figures, pausing and completing all count both.
 - **The old figure fields are still written.** Setting a finish line also updates the tracker's `goalValue` and direction, and editing that tracker updates the goal, so the two don't drift apart before Phase 4 removes the old fields. `ProgressTracker.planId` is an empty string, not missing, when a tracker has no plan.
 - **Moving a plan to another goal** moves its trackers and converted routine too. If the old goal's finish line used one of those trackers it is cleared, and the form says so first.
-- **Deleting a goal** keeps its plans, trackers, routines and figures, and only unlinks them. **Deleting a plan** keeps the routine it was converted to. If the plan was paused or completed, that routine's tasks end, so they don't start being expected again.
-- **Moving a plan's end date later** takes along its own tasks that ended on the old date. Tasks with another end keep it.
+- **Deleting a goal** keeps its plans, trackers, routines and figures, and only unlinks them. **Deleting a plan** keeps the routine it was converted to. If the plan was paused or completed, that routine's tasks end, so they don't start being expected again. A task that never had a record ends on 1970-01-01 (`NEVER_EXPECTED`); the task sheet shows "Ended" and an empty date instead.
+- **An ended task isn't expected on any day after its end**, past days included, so it can't count as missed there.
+- **A converted plan's tasks still remind as plan tasks do**: every time of a split, all day, the lead from Settings or the task, "Ending soon", and the tasks switch, not "Routine times".
+- **A goal whose plans are all paused reads "Paused"**, unless it has a running routine or milestones to go by.
+- **A plan's page and calendar run to the later of its own end and its last milestone.**
+- **Moving a plan's end date later** takes along its own tasks that ended on the old date. Tasks with another end keep it. After a merge, a weekday copy edited on a device that hadn't seen the new date follows it too.
 - **Paused plans ask for nothing.** Unfinished work from today on is left out of Today, Overview, the week and check-ins. Finished work and past days stay.
 - **The assistant** works with listed plans only and knows converted ones as routines. A goal it builds around a number gets that number as its finish line.
 
 Conversion from v2 to v3 (`goalTargetMigration.ts`, run on load when the stored version is below 3), in this order:
 
-1. A plan with a tracker figure but no goal gets a goal with the plan's title and dates.
+1. A plan with a tracker figure but no goal gets a goal with the plan's title and dates, completed if the plan is.
 2. Each tracker joins its plan's goal.
 3. Running plans with no end date are converted as above. Their repeating tasks keep their ids and history.
 4. A goal without a finish line takes the first figure its plans' trackers have. Other figures stay on their trackers.
 
-The conversion removes nothing. Its ids and sync stamps come from the data, not the clock, so running it twice, or on two devices, gives the same result. An untouched copy of the v2 record is kept on the device first, under `<record>:premigrate:v2`. Sync converts the cloud copy before merging with it, and a merge settles any task, plan and routine that two devices left contradicting each other. A build on v2 shows v3 data read-only.
+The conversion removes nothing. Its ids and sync stamps come from the data, not the clock, so running it twice, or on two devices, gives the same result. An untouched copy of the v2 record is kept on the device first, under `<record>:premigrate:v2`. Sync converts the cloud copy before merging with it, and a merge settles any task, plan and routine that two devices left contradicting each other. A tick made offline stays in the history, but doesn't bring back a task that ended when its paused plan was deleted. Each edit is stamped later than the one it replaces, even within the same second. A build on v2 shows v3 data read-only.
 
 Servers:
 
@@ -220,7 +224,8 @@ Known limits:
 - Days a plan was paused count as missed once they are past, because the pause date isn't stored.
 - A paused plan's times still count as taken when free time is looked for.
 - If one device changes a goal while another, not yet updated, changes the old tracker figure, the goal keeps its own figure and the newer one stays on the tracker only.
-- The plan and tracker edit forms save every field, so a form left open can overwrite an edit that synced in meanwhile.
+- The plan edit form saves every field, so a form left open can overwrite an edit that synced in meanwhile. The goal and tracker forms save only what was changed in them.
+- Once a kept routine's plan is deleted, the routine can't be told from any other, so its tasks remind as routine tasks.
 - A completed plan's trackers are still asked for.
 - On the server, milestone dates are read in UTC, so they can be a day off near midnight.
 - The Assistant's goal safety check reads the person's words and the length, not the drafted or edited figure.
