@@ -12,7 +12,9 @@ import { buildRitualMonthDays } from '@planr/core/lib/consistency/ritualCalendar
 import { quickAmountsForRitual } from '@planr/core/lib/quickAmounts';
 import { describeRecurrence } from '@planr/core/lib/ritualRecurrence';
 import { followedPhrase, formatAmount, routineDetailItems, routineGoalLabel, routineWhenLabel } from '@planr/core/lib/routineDetails';
+import { amountError, parseFigure } from '@planr/core/lib/figure';
 import { haptic } from '../../lib/haptics';
+import { FieldError } from '../ui/FormChips';
 import { iconGlyph, getIconPickerStyle } from '../SectionIcons';
 import DetailHeader from '../ui/DetailHeader';
 import ProgressBar from '../ui/ProgressBar';
@@ -76,6 +78,8 @@ export default function RoutineDetailView({
 }: RoutineDetailViewProps) {
   const insets = useSafeAreaInsets();
   const [customValue, setCustomValue] = useState('');
+  const [logTried, setLogTried] = useState(false);
+  const customError = logTried ? amountError(customValue) : null;
   const today = todayISO();
   const now = new Date(`${today}T00:00:00`);
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -111,11 +115,16 @@ export default function RoutineDetailView({
   }
 
   function handleCustomLog() {
-    const value = parseFloat(customValue);
-    if (!Number.isFinite(value) || value <= 0) return;
+    const value = parseFigure(customValue);
+    if (value === undefined) return;
+    if (value === null || amountError(customValue)) {
+      setLogTried(true);
+      return;
+    }
     haptic('medium');
     onLogAmount(value);
     setCustomValue('');
+    setLogTried(false);
   }
 
   const unit = ritual.unit ? ` ${ritual.unit}` : '';
@@ -340,19 +349,22 @@ export default function RoutineDetailView({
                     returnKeyType="done"
                     placeholder="Other"
                     accessibilityLabel="Other amount"
+                    {...(customError ? { accessibilityHint: customError } : {})}
                     className="w-16 py-0 text-[13px] font-semibold text-neutral-800 dark:text-neutral-100"
                   />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Log other amount"
                     onPress={handleCustomLog}
-                    disabled={!customValue}
-                    className={`h-9 w-9 items-center justify-center rounded-full ${customValue ? '' : 'opacity-30'}`}
+                    disabled={!customValue.trim()}
+                    className={`h-9 w-9 items-center justify-center rounded-full ${customValue.trim() ? '' : 'opacity-30'}`}
                   >
                     <Icon icon={IconPlus} size={14} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
                   </Pressable>
                 </View>
               </View>
+
+              {customError ? <FieldError>{customError}</FieldError> : null}
 
               {/* What was logged today — amounts only. When in the day each one
                   happened isn't the point of a routine. */}

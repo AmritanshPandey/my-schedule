@@ -8,7 +8,7 @@ import { goalOfTracker } from "./goalTarget";
 import { routineIdForPlan } from "./goalTargetMigration";
 import { planEndDateError } from "./planDates";
 import { setPlanWindow } from "./planTaskWindow";
-import { recalculateRoadmapTimeline } from "./roadmapDates";
+import { daysBetweenISO, isValidISODate, shiftMilestones } from "./roadmapDates";
 import type { Goal, Plan, ProgressTracker, Schedule } from "./scheduleTypes";
 import { retarget } from "./trackerMutations";
 
@@ -81,7 +81,9 @@ export interface UpdatePlanInput {
 
 /**
  * Saves the plan form. Ignored when the title is blank or the dates aren't
- * sound (`planEndDateError`). Task colours are the user's own and stay as they are.
+ * sound (`planEndDateError`). Moving the start moves the plan's milestones by as
+ * many days; nothing else here touches their dates. Task colours are the user's
+ * own and stay as they are.
  */
 export function updatePlan(schedule: Schedule, planId: string, input: UpdatePlanInput): Schedule {
   const title = input.title.trim();
@@ -91,6 +93,8 @@ export function updatePlan(schedule: Schedule, planId: string, input: UpdatePlan
   const plan = schedule.plans.find((p) => p.id === planId);
   if (!plan) return schedule;
   const moved = setPlanGoal(schedule, planId, input.goalId);
+  // A start added or cleared isn't a move: the milestones already have their dates.
+  const shiftDays = isValidISODate(plan.startDate) && startDate ? daysBetweenISO(plan.startDate, startDate) : 0;
   return {
     ...moved,
     plans: moved.plans.map((p) =>
@@ -110,7 +114,7 @@ export function updatePlan(schedule: Schedule, planId: string, input: UpdatePlan
     activities: setPlanWindow(moved.activities, planId, { startDate, endDate }, plan.endDate),
     milestones: [
       ...moved.milestones.filter((m) => m.planId !== planId),
-      ...recalculateRoadmapTimeline(moved.milestones.filter((m) => m.planId === planId), startDate),
+      ...shiftMilestones(moved.milestones.filter((m) => m.planId === planId), shiftDays),
     ],
   };
 }
