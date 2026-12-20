@@ -92,10 +92,11 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
   }
   if (streak.streak <= 0) return null;
   return (
+    // Deep enough that white text stays above 4.5:1 all the way across.
     <span
       data-testid="overview-streak"
       title={streak.atRisk ? "Do one thing today to keep it" : undefined}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 px-3.5 py-1.5 text-[14px] font-semibold text-white"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E11D48] to-[#B85C00] px-3.5 py-1.5 text-[14px] font-semibold text-white"
     >
       <IconFlame size={18} strokeWidth={2} aria-hidden="true" />
       <span aria-hidden="true" className="tabular-nums">{streak.streak}</span>
