@@ -3,7 +3,7 @@
  */
 
 import { TurboModuleRegistry } from 'react-native';
-import { emptySchedule } from '@planr/core/lib/scheduleMigrate';
+import { emptySchedule, safeMigrate } from '@planr/core/lib/scheduleMigrate';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import {
   armReminders,
@@ -102,8 +102,15 @@ const { AlarmType, AndroidCategory, EventType, TriggerType } = kit;
 const NOW = new Date('2026-10-12T06:00:00').getTime();
 const MINUTE = 60_000;
 
+/**
+ * A schedule with one daily routine per time, saved before routines became
+ * tasks and loaded the way the app loads it: reminders read routines from
+ * tasks, so this also proves the load converts them.
+ */
 function scheduleWith(times: string[]): Schedule {
-  return { ...emptySchedule(), rituals: times.map((time, i) => ({ id: `r${i}`, title: `Routine ${i}`, time })) };
+  const loaded = safeMigrate({ ...emptySchedule(), modelVersion: 1, rituals: times.map((time, i) => ({ id: `r${i}`, title: `Routine ${i}`, time })) });
+  if (!loaded) throw new Error('the fixture did not load');
+  return loaded;
 }
 
 beforeAll(() => {
@@ -226,7 +233,7 @@ test('Android: reminders get sound channels in place of the old silent one', asy
     const androidKit = jest.requireMock('react-native-notify-kit');
     androidKit.__os.channels.set('planr-reminders', { id: 'planr-reminders', name: 'Reminders' });
     const android = require('../src/lib/reminders');
-    android.setReminderSettings({ enabled: true, rituals: true });
+    android.setReminderSettings({ enabled: true, rituals: true, streakNudge: false });
 
     await android.armReminders(scheduleWith(['07:30']));
     const channels = androidKit.__os.channels;

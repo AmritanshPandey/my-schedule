@@ -162,13 +162,13 @@ test('back discards sub-page changes', () => {
   expect(rowValue(root, 'More')).toContain('Note');
 });
 
-test('commitment hides category and subtasks rows', () => {
+test('a block hides the plan and subtasks rows', () => {
   const root = render(<TaskSheet {...props()} />);
   // A task has them.
   expect(hasRow(root, 'Plan & category')).toBe(true);
   expect(hasRow(root, 'Subtasks')).toBe(true);
 
-  pressText(root, 'Commitment');
+  press(root, 'Block');
   // Its one row is the category alone.
   expect(hasRow(root, 'Plan & category')).toBe(false);
   expect(hasRow(root, 'Category')).toBe(true);
@@ -367,13 +367,19 @@ test('a commitment keeps its category when edited, and picks it on a plan-less p
   expect(onSave.mock.calls[0][0].taskDraft.planId).toBe('');
 });
 
-test('a task cannot be saved without a plan', () => {
-  const root = render(<TaskSheet {...props({ plans: [], initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+test('a task can be saved without a plan, and so can a block', () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, initialStartTime: '19:00', initialEndTime: '20:00' })} />);
   typeTitle(root, 'Evening run');
-  expect(saveButton(root).props.accessibilityState.disabled).toBe(true);
-  // A commitment needs none.
-  pressText(root, 'Commitment');
   expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  // There is a plan to pick, but the task isn't filed into it unasked.
+  expect(onSave.mock.calls[0][0].taskDraft).toMatchObject({ taskType: 'task', planId: '' });
+
+  press(root, 'Block');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave.mock.calls[1][0].taskDraft).toMatchObject({ taskType: 'commitment', planId: '' });
 });
 
 test('"This day only" on an all-day task stays all-day, with no slot and its stored bounds untouched', () => {
