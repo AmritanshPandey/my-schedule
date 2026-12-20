@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
-import { checkFinishDraft, openGoalForm, saveGoal } from "@/lib/goalForm";
+import { checkFinishDraft, finishFigures, openGoalForm, saveGoal } from "@/lib/goalForm";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -60,10 +60,10 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   }, [open, goal]);
 
   const hasFinishLine = finish.kind !== "";
-  // Advisory only — a vague or undated goal still saves.
+  // Advisory only — a vague, undated or unsafe goal still saves.
   const hints = useMemo(
-    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine }),
-    [title, description, startDate, targetDate, hasFinishLine],
+    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine, figures: finishFigures(schedule, finish) }),
+    [title, description, startDate, targetDate, hasFinishLine, schedule, finish],
   );
 
   function handleSubmit() {

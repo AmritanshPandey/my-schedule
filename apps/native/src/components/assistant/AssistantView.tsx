@@ -16,7 +16,7 @@ import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, t
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
-import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
@@ -421,7 +421,7 @@ export default function AssistantView({
   }
 
   /** Why a change isn't safe, when there is a draft to keep. */
-  const keptDraft = (concern: Concern) => concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.');
+  const keptDraft = (concern: Concern) => `${concern.why} I kept the plan as it was.`;
 
   /** The names on the card being worked on, or in the plan being changed: a word from these means the card. */
   const onTheCard = (s: Convo): (string | undefined)[] => [
@@ -731,18 +731,26 @@ export default function AssistantView({
     const weeks = change && s.goal ? revisedWeeks(change, s.goal.weeks, todayISO) : deadlineWeeks(request, todayISO);
     const drafted = goal.weeks;
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
-    const concern = goalConcern(request, goal.weeks);
+    const measure = checkMeasure(r.value.measure) ?? undefined;
+    const concern = draftConcern({ request, change: s.goal ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
     if (concern) {
       if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: keptDraft(concern), card: 'goal' });
-      // They gave no date and the model picked one that's too short: use the shortest safe one.
-      if (!concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
+      // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
+      if (weeks || !concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
       goal.weeks = concern.minWeeks;
     }
-    const measure = checkMeasure(r.value.measure) ?? undefined;
     // Its reply talks about the length it drafted, so it can't introduce a corrected one.
     const plain = change ? pick('goalChanged') : pick('goalIntro');
     const told = goal.weeks === drafted ? voice(r.value, plain) : plain;
     say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: told, card: 'goal', sample: r.sample });
+  }
+
+  /** The goal card is as they want it. It may have been edited by hand, so it's checked again first. */
+  function acceptGoal() {
+    const s = cRef.current;
+    const concern = s.goal && draftConcern({ request: s.request ?? '', change: '', title: s.goal.goalTitle, weeks: s.goal.weeks, figures: s.measure });
+    if (concern) return say({ stage: 'goal' }, { from: 'planr', text: concernAdvice(concern), card: 'goal' });
+    say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' });
   }
 
   async function draftMilestones(change?: string) {
@@ -1137,15 +1145,7 @@ export default function AssistantView({
       case 'goal':
         return (
           <>
-            <Chip
-              primary
-              label="Looks good"
-              onPress={() =>
-                reply('Looks good', () =>
-                  say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' }),
-                )
-              }
-            />
+            <Chip primary label="Looks good" onPress={() => reply('Looks good', acceptGoal)} />
             <Chip label="Try again" onPress={() => reply('Try again', () => void draftGoal(s.request ?? '', s.profile, 'Try a different framing.'))} />
           </>
         );

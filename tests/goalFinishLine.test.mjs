@@ -48,7 +48,7 @@ const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBu
 const { parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
 const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
 const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
-const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions, editFinishDraft } =
+const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions, editFinishDraft, finishFigures } =
   await import("@/packages/core/lib/goalForm.ts");
 const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
@@ -183,6 +183,29 @@ test("a tracker that already exists keeps its own direction", () => {
   assert.equal(draft.direction, "decrease_good");
   // Picking the direction it already has is no edit.
   assert.equal(save(s, "g1", { finish: editFinishDraft(opened.finish, { direction: opened.finish.direction }) }), s);
+});
+
+test("the form's figures for the safety check: a new tracker's as typed, an old one's from where it stands", () => {
+  const s = schedule();
+  const typed = { ...openFinishDraft(s, null), kind: "metric", title: "Weight", unit: "kg", starting: "90", figure: "70,5", direction: "decrease_good" };
+  assert.deepEqual(finishFigures(s, typed), { label: "Weight", unit: "kg", start: 90, goal: 70.5, direction: "decrease_good" });
+  for (const over of [{ starting: "" }, { figure: "" }, { figure: "seventy" }, { kind: "done" }, { kind: "" }]) assert.equal(finishFigures(s, { ...typed, ...over }), undefined, JSON.stringify(over));
+
+  const opened = openFinishDraft(s, goalOf(s, "g1"));
+  assert.equal(finishFigures(s, opened), undefined); // nothing says where it starts
+  const from = (over, entries = []) => finishFigures(schedule({ progressTrackers: [{ ...weight, ...over }], metricEntries: entries }), opened);
+  assert.deepEqual(from({ startingValue: 90 }), { label: "Weight", unit: "kg", start: 90, goal: 70, direction: "decrease_good" });
+  // "Increasing is good" that nobody chose says nothing about the goal.
+  const undirected = { ...weight, startingValue: 90, goalDirection: undefined, goalId: "g2" };
+  const t = schedule({ goals: [goal("g2")], progressTrackers: [undirected] });
+  const picked = pickFinishTracker(t, { ...openFinishDraft(t, null), kind: "metric" }, "w");
+  assert.equal(finishFigures(t, picked).direction, undefined);
+  assert.equal(finishFigures(t, editFinishDraft(picked, { direction: "increase_good" })).direction, "increase_good");
+  const entry = (date, value) => ({ id: date, trackerId: "w", date, value });
+  // Once it's logged, what's left counts, from today.
+  const logged = from({ startingValue: 90 }, [entry("2026-09-01", 84), entry("2026-10-01", 80)]);
+  assert.equal(logged.start, 80);
+  assert.match(logged.sinceISO, /^\d{4}-\d\d-\d\d$/);
 });
 
 test("a finish line that can't be read blocks the save and changes nothing", () => {

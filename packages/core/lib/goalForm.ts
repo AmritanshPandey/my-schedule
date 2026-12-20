@@ -3,6 +3,7 @@
  * what stops it saving, and the save itself. Nothing is written until
  * `saveGoal`, so a cancelled form leaves no tracker behind.
  */
+import type { GoalFigures } from "./ai/assistantSafety";
 import { todayISO } from "./dateUtils";
 import { FIGURE_ERROR, parseFigure } from "./figure";
 import { createGoal, createGoalTracker, setGoalTarget, updateGoal, type CreateGoalInput, type UpdateGoalInput } from "./goalMutations";
@@ -141,6 +142,30 @@ export function checkFinishDraft(draft: FinishDraft): { errors: FinishErrors; va
     if (starting === null) errors.starting = FIGURE_ERROR;
   }
   return { errors, value: value ?? undefined, starting: starting ?? undefined };
+}
+
+/**
+ * Where the finish line starts and ends, for the safety check, or undefined
+ * while that isn't known. A tracker that has been logged starts from its last
+ * reading, and `sinceISO` says that what's left has to fit from today.
+ */
+export function finishFigures(schedule: Schedule, draft: FinishDraft): (GoalFigures & { sinceISO?: string }) | undefined {
+  const goal = draft.kind === "metric" ? parseFigure(draft.figure) : undefined;
+  if (typeof goal !== "number") return undefined;
+  if (!draft.trackerId) {
+    const start = parseFigure(draft.starting);
+    return typeof start === "number" ? { label: draft.title.trim(), unit: draft.unit.trim(), start, goal, direction: draft.direction } : undefined;
+  }
+  const tracker = schedule.progressTrackers.find((t) => t.id === draft.trackerId);
+  if (!tracker) return undefined;
+  const today = todayISO();
+  const stat = buildTrackerStat(tracker, schedule.goals, schedule.metricEntries, today, schedule.preferences?.startDate);
+  const now = stat.isDaily ? null : stat.latestValue;
+  const start = now ?? tracker.startingValue;
+  if (start === undefined) return undefined;
+  // The form opens as "increasing is good" when nobody has said; that isn't an answer.
+  const direction = draft.directionPicked || trackerDirection(schedule, tracker) ? draft.direction : undefined;
+  return { label: tracker.title, unit: tracker.unit ?? "", start, goal, direction, ...(now === null ? {} : { sinceISO: today }) };
 }
 
 /** The goal's fields that differ from what the form opened with, and from what the goal holds now. */

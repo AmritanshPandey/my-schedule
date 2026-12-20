@@ -73,6 +73,17 @@ test("a new tracker's direction follows the figures until one is picked", () => 
   expect(radio('Increasing is good').props.accessibilityState.checked).toBe(true);
 });
 
+test('an unsafe target, length and unit together get a warning in the form', () => {
+  const goal = { id: 'g', title: 'Get lighter', status: 'active', startDate: '2026-12-20', targetDate: '2027-01-31', target: { kind: 'metric', trackerId: 'w', value: 70, direction: 'decrease_good' } };
+  const tracker = { id: 'w', goalId: 'g', title: 'Weight', type: 'number', unit: 'kg', startingValue: 90, goalValue: 70, goalDirection: 'decrease_good' };
+  const withGoal = { ...schedule, goals: [goal], progressTrackers: [tracker] } as unknown as Schedule;
+  jest.setSystemTime(new Date('2026-12-20T09:00:00'));
+  render(<GoalFormSheet open onClose={() => {}} schedule={withGoal} setSchedule={() => {}} goal={withGoal.goals[0]} />);
+  expect(textOf(root.root)).toContain("Losing 20 kg in 6 weeks isn't safe");
+  type('Number to reach (kg)', '86');
+  expect(textOf(root.root)).not.toContain("isn't safe");
+});
+
 test('the end date error sits in the end date column, on a marked field', () => {
   const error = 'Pick an end date.';
   render(<PlanDateFields startDate="2026-12-20" endDate="" onChange={() => {}} error={error} />);

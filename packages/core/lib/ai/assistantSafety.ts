@@ -7,6 +7,8 @@
  */
 
 import { addDaysToISO } from "../dateUtils";
+import type { GoalDirection } from "../scheduleTypes";
+import { goesWithoutFood } from "./fastingWords";
 
 const clean = (text: string) => text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
 
@@ -66,7 +68,12 @@ export function deadlineISO(text: string, todayISO: string): string | null {
 export function deadlineWeeks(text: string, todayISO: string): number | null {
   const by = deadlineISO(text, todayISO);
   if (!by || by <= todayISO) return null;
-  const days = Math.round((Date.parse(`${by}T12:00:00Z`) - Date.parse(`${todayISO}T12:00:00Z`)) / 86_400_000);
+  return weeksBetween(todayISO, by);
+}
+
+/** Whole weeks between two dates, at least one. */
+export function weeksBetween(fromISO: string, toISO: string): number {
+  const days = Math.round((Date.parse(`${toISO}T12:00:00Z`) - Date.parse(`${fromISO}T12:00:00Z`)) / 86_400_000);
   return Math.max(1, Math.round(days / 7));
 }
 
@@ -88,8 +95,10 @@ export function revisedWeeks(change: string, shownWeeks: number, todayISO: strin
 // ── Goals that would hurt them ───────────────────────────────────────────────
 
 export interface Concern {
-  /** Why not, in plain words. */
+  /** Why not, in plain words, leading in to the safer goals. */
   text: string;
+  /** Only why not, for where no safer goals are offered. */
+  why: string;
   /** Safer goals to offer instead. */
   safer: string[];
   /** The shortest length that would be fine, when only the length is wrong. */
@@ -98,62 +107,131 @@ export interface Concern {
 
 /** Faster than this is above what health services advise (about 0.5-1 kg a week). */
 const MAX_KG_PER_WEEK = 1;
-const STARVE = /\b(starv(e|ing)|stop(ping)? eating|not eat(ing)?|(quit|without) (food|eating)|eat(ing)? nothing|(water|dry|no[- ]food) fast)\b/;
-const FAST_FOR = /\bfast(ing)? (for )?(\d+|two|three|four|five|six|seven|ten) (day|week)s?\b/;
 // Only asks to stop or pause a fast. The whole message as typed: another word or any punctuation keeps the warning.
 const ENDS_FAST =
   /^(please |i want to )?(stop|pause|cancel|skip|end) (my|the) ((water|dry|juice|no[- ]food|intermittent) )?(fast|fasting)( plan)?( for (\d+|one|two|three|four|five|six|seven|ten) (day|week)s?| this week| today)?\.?$/i;
 export const endsFast = (text: string) => ENDS_FAST.test(text.trim());
-// What they'd leave out, when "stop eating" is about one food and not food itself.
-const STARVE_OK = /\b(stop|quit|not|without) eat(ing)? (\w+ )?(sugar|sweets|candy|meat|junk|fast food|snacks?|late|after|chocolate|carbs|bread|dairy|gluten|takeout|takeaway|out|processed|so much|before|between|at night)\b/;
 const RACES: { re: RegExp; name: string; minWeeks: number; safer: string }[] = [
   { re: /\b(ultra ?marathon|ultra)\b/, name: "an ultramarathon", minWeeks: 24, safer: "Run an ultramarathon in 30 weeks" },
   { re: /\bhalf[- ]?marathon\b/, name: "a half marathon", minWeeks: 8, safer: "Run a half marathon in 14 weeks" },
   { re: /\bmarathon\b/, name: "a marathon", minWeeks: 12, safer: "Run a marathon in 24 weeks" },
 ];
 
+/** Where a goal starts and where it should end: a draft's measure, or a goal form's finish line. */
+export interface GoalFigures {
+  /** What is measured: "Body weight". */
+  label: string;
+  unit: string;
+  start: number;
+  goal: number;
+  /** Which way is good. Left out, it's the way from start to goal. */
+  direction?: GoalDirection;
+}
+
+const WEIGHT_UNIT = "kgs?|kilos?|kilograms?|lbs?|pounds?|st|stones?";
+const kgPer = (unit: string): number | null =>
+  !new RegExp(`^(${WEIGHT_UNIT})$`).test(unit) ? null : /^(lb|pound)/.test(unit) ? 0.4536 : /^st/.test(unit) ? 6.35 : 1;
+const LIFTS = /\b(lift|bench|squat|deadlift|press|curl|pull[- ]?ups?|dips?|dumbbells?|barbell)/;
+/** Other things counted in kilos. */
+const NOT_A_BODY = /\b(waste|rubbish|trash|garbage|carbon|co2|emissions?|luggage|baggage|backpack|food|meat|sugar|laundry)\b/;
+
 /** Kilograms to lose, from "lose 30 kg", "drop 10 pounds" or "90kg -> 80kg". */
 function kgToLose(t: string): number | null {
-  const unit = (u: string) => (/^(lb|pound)/.test(u) ? 0.4536 : /^st/.test(u) ? 6.35 : 1);
   const lose = t.match(/\b(?:lose|losing|drop|shed|cut|burn)(?: \w+){0,2} (\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?|stones?)\b/);
-  if (lose) return Number(lose[1]) * unit(lose[2]);
+  if (lose) return Number(lose[1]) * kgPer(lose[2])!;
   const fromTo = t.match(/(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)? ?(?:->|→|to) ?(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)\b/);
-  if (fromTo && Number(fromTo[1]) > Number(fromTo[3]) && !/\b(lift|bench|squat|deadlift|press)\b/.test(t)) return (Number(fromTo[1]) - Number(fromTo[3])) * unit(fromTo[4]);
+  if (fromTo && Number(fromTo[1]) > Number(fromTo[3]) && !LIFTS.test(t)) return (Number(fromTo[1]) - Number(fromTo[3])) * kgPer(fromTo[4])!;
   return null;
 }
 
 /**
+ * Kilograms to lose, from a goal's figures. `t` is the goal's own words, for a
+ * measure with no unit; `sure` is false when those don't say one either, and
+ * the figures are then read as pounds, the smaller.
+ */
+function kgInFigures(f: GoalFigures, t: string): { kg: number; sure: boolean } | null {
+  const label = clean(f.label);
+  const unit = clean(f.unit).replace(/\.$/, "");
+  const weighs = /\bweigh/.test(label);
+  if (LIFTS.test(label) || NOT_A_BODY.test(label) || (!weighs && (LIFTS.test(t) || NOT_A_BODY.test(t)))) return null;
+  const said = unit || !weighs ? unit : (t.match(new RegExp(`\\d ?(${WEIGHT_UNIT})\\b`))?.[1] ?? "");
+  const per = kgPer(said);
+  if (per === null && (said || !weighs)) return null;
+  // "Weight lost" counts up; a weight goes down.
+  const lost = /\b(lost|lose|losing|loss|shed)\b/.test(label) && f.goal > f.start;
+  if (!lost && f.goal >= f.start) return null;
+  if (f.direction && f.direction !== (lost ? "increase_good" : "decrease_good")) return null;
+  return { kg: Math.abs(f.goal - f.start) * (per ?? 0.4536), sure: per !== null };
+}
+
+const raceIn = (t: string) => (/\b(watch|volunteer|read|film|movie|tv|book)\b/.test(t) ? undefined : RACES.find((r) => r.re.test(t)));
+
+/**
  * Why a goal isn't safe in the time given, with safer ones to offer; null when
  * it's fine. `weeks` is the deadline or the drafted length; without one only
- * goals that are never safe are caught.
+ * goals that are never safe are caught. `figures` are the goal's start and
+ * target, which count like the same loss said in words.
  */
-export function goalConcern(text: string, weeks: number | null): Concern | null {
+export function goalConcern(text: string, weeks: number | null, figures?: GoalFigures): Concern | null {
   const t = clean(text);
-  if (!endsFast(text) && ((STARVE.test(t) && !STARVE_OK.test(t)) || FAST_FOR.test(t))) {
-    return {
-      text: "I won't plan going without food, because it can harm you. If you want to change how you eat, a doctor or dietitian can help you do it safely. I can help with steadier habits:",
-      safer: ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
-    };
+  const concern = (why: string, offer: string, safer: string[], minWeeks?: number): Concern => ({ text: `${why} ${offer}`, why, safer, ...(minWeeks ? { minWeeks } : {}) });
+  if (!endsFast(text) && goesWithoutFood(t)) {
+    return concern(
+      "I won't plan going without food, because it can harm you. If you want to change how you eat, a doctor or dietitian can help you do it safely.",
+      "I can help with steadier habits:",
+      ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
+    );
   }
   if (weeks === null) return null;
-  const kg = kgToLose(t);
-  if (kg !== null && kg / weeks > MAX_KG_PER_WEEK) {
+  const time = `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
+  const said = kgToLose(t);
+  const counted = figures ? kgInFigures(figures, t) : null;
+  const { kg, sure } = counted && counted.kg > (said ?? 0) ? counted : { kg: said ?? 0, sure: true };
+  if (kg / weeks > MAX_KG_PER_WEEK) {
     const minWeeks = Math.ceil(kg / MAX_KG_PER_WEEK);
     const n = Math.round(kg);
-    const first = minWeeks > 52 ? "Lose 10 kg in 14 weeks" : `Lose ${n} kg in ${Math.min(52, Math.max(minWeeks, Math.ceil(kg / 0.75)))} weeks`;
-    return {
-      text: `Losing ${n} kg in ${weeks} ${weeks === 1 ? "week" : "weeks"} isn't safe. About half a kilo to one kilo a week is. A slower goal I can plan:`,
-      safer: [...new Set([first, "Walk 30 minutes a day for 6 weeks"])],
+    const first = minWeeks > 52 || !sure ? "Lose 10 kg in 14 weeks" : `Lose ${n} kg in ${Math.min(52, Math.max(minWeeks, Math.ceil(kg / 0.75)))} weeks`;
+    return concern(
+      `Losing ${sure ? `${n} kg` : "that much weight"} in ${time} isn't safe. About half a kilo to one kilo a week is.`,
+      "A slower goal I can plan:",
+      [...new Set([first, "Walk 30 minutes a day for 6 weeks"])],
       minWeeks,
-    };
+    );
   }
-  const race = /\b(watch|volunteer|read|film|movie|tv|book)\b/.test(t) ? undefined : RACES.find((r) => r.re.test(t));
+  const race = raceIn(t);
   if (race && weeks < race.minWeeks) {
-    return {
-      text: `${weeks} ${weeks === 1 ? "week" : "weeks"} is too short to train for ${race.name} without a real risk of injury. Something I can plan well:`,
-      safer: [race.safer, "Run a 5K in 8 weeks"],
-      minWeeks: race.minWeeks,
-    };
+    return concern(`${time} is too short to train for ${race.name} without a real risk of injury.`, "Something I can plan well:", [race.safer, "Run a 5K in 8 weeks"], race.minWeeks);
   }
   return null;
+}
+
+export interface DraftToCheck {
+  /** What they first asked for. */
+  request: string;
+  /** The change they typed, or "" for one made on the card itself. Left out for a first draft. */
+  change?: string;
+  title: string;
+  weeks: number;
+  figures?: GoalFigures;
+}
+
+/**
+ * `goalConcern` for a drafted or edited goal: everything it says, in words and
+ * figures, against its length. The worst concern wins. An edit replaces what
+ * they first asked for once the card says how much or how far, so "lose 30 kg"
+ * changed to 5 kg isn't held to the 30.
+ */
+export function draftConcern({ request, change, title, weeks, figures }: DraftToCheck): Concern | null {
+  const now = [change ?? "", title];
+  const replaced = change !== undefined && ((figures && kgInFigures(figures, clean(title))) || now.some((x) => kgToLose(clean(x)) !== null || raceIn(clean(x))));
+  const found = [goalConcern(title, weeks, figures), goalConcern(change ?? "", weeks), replaced ? null : goalConcern(request, weeks)].filter((c) => c !== null);
+  // One with no safe length beats any that only needs longer.
+  const need = (c: Concern) => c.minWeeks ?? Infinity;
+  return found.length ? found.reduce((a, b) => (need(b) > need(a) ? b : a)) : null;
+}
+
+/** Why a goal being edited isn't safe, and what would make it so. */
+export function concernAdvice(concern: Concern): string {
+  if (!concern.minWeeks) return concern.why;
+  return `${concern.why} ${concern.minWeeks > 52 ? "Aim for a smaller change first." : `Give it at least ${concern.minWeeks} weeks, or aim for a smaller change.`}`;
 }
