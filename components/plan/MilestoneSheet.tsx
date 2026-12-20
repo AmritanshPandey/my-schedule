@@ -3,6 +3,7 @@
 import { FieldError, STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
 import { focusFirstInvalid } from "@/components/ui/focusInvalid";
 import { readFigures } from "@/lib/figure";
+import { followSaved } from "@/lib/formDraft";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
@@ -110,6 +111,12 @@ const DURATION_TYPES: Array<{ value: DurationType; label: string }> = [
   { value: "months", label: "Months" },
 ];
 
+/** Fields that are one answer: changing either keeps both. */
+const ANSWERED_TOGETHER = [
+  ["durationValue", "durationType"],
+  ["consistencyOn", "consistencyValue"],
+] as const;
+
 function daysBetween(startDate: string, endDate: string): number {
   const start = new Date(`${startDate}T00:00:00`).getTime();
   const end = new Date(`${endDate}T00:00:00`).getTime();
@@ -181,7 +188,7 @@ function milestoneToDraft(milestone: Milestone): DraftState {
 
 export default function MilestoneSheet({
   mode,
-  milestone,
+  milestone: openedMilestone,
   milestones,
   trackers,
   goals,
@@ -190,6 +197,8 @@ export default function MilestoneSheet({
   onClose,
   onSave,
 }: MilestoneSheetProps) {
+  // The page holds on to the milestone it opened; the list has it as it is now.
+  const milestone = milestones.find((m) => m.id === openedMilestone?.id) ?? openedMilestone;
   const [draft, setDraft] = useState<DraftState>(() =>
     emptyDraft(defaultStartDate(mode, milestone, milestones, planStartDate))
   );
@@ -210,11 +219,25 @@ export default function MilestoneSheet({
   // last, so only the very first one's start is freely editable.
   const canEditStartDate = mode === "edit" || orderedMilestones.length === 0;
 
+  // Fill the form when it opens. If the saved milestones are replaced while it
+  // is open, only the fields the user left alone follow them.
+  const filled = useRef<{ form: string; draft: DraftState } | null>(null);
   useEffect(() => {
-    if (!isOpen) return;
-    setSaveTried(false);
-    const startDate = defaultStartDate(mode, milestone, milestones, planStartDate);
-    setDraft(mode === "edit" && milestone ? milestoneToDraft(milestone) : emptyDraft(startDate));
+    if (!isOpen) {
+      filled.current = null;
+      return;
+    }
+    const before = filled.current;
+    const editing = mode === "edit" ? milestone : null;
+    const form = editing?.id ?? "new";
+    const saved = editing ? milestoneToDraft(editing) : emptyDraft(defaultStartDate(mode, milestone, milestones, planStartDate));
+    filled.current = { form, draft: saved };
+    if (before?.form === form) {
+      setDraft((typed) => followSaved(typed, before.draft, saved, ANSWERED_TOGETHER));
+    } else {
+      setSaveTried(false);
+      setDraft(saved);
+    }
   }, [isOpen, mode, milestone, milestones, planStartDate]);
 
   const durationValue = Number(draft.durationValue);

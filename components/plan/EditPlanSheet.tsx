@@ -9,6 +9,7 @@ import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import Input, { FORM_LABEL } from "@/components/ui/Input";
 import { STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
+import { followSaved } from "@/lib/formDraft";
 import { planEndDateError } from "@/lib/planDates";
 import { planGoalChangeNote, updatePlan } from "@/lib/planMutations";
 import { typography } from "@/components/ui/Typography";
@@ -30,6 +31,18 @@ interface EditPlanSheetProps {
   schedule: Schedule;
 }
 
+function planToDraft(plan: Plan) {
+  return {
+    title: plan.title,
+    description: plan.description ?? "",
+    startDate: plan.startDate ?? "",
+    endDate: plan.endDate ?? "",
+    icon: plan.emoji,
+    color: plan.color,
+    goalId: plan.goalId ?? "",
+  };
+}
+
 export default function EditPlanSheet({ planId, plan, setSchedule, onClose, schedule }: EditPlanSheetProps) {
   const [draft, setDraft] = useState({
     title: "",
@@ -47,19 +60,20 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, sche
   const dateError = planEndDateError(draft.startDate, draft.endDate);
   const goalNote = planId ? planGoalChangeNote(schedule, planId, draft.goalId) : null;
 
-  // Sync draft when the plan being edited changes
+  // Fill the form when it opens on a plan. If that plan is replaced while the
+  // form is open, only the fields the user left alone follow it.
+  const filled = useRef<{ planId: string; draft: ReturnType<typeof planToDraft> } | null>(null);
   useEffect(() => {
-    setSaveTried(false);
-    if (plan) {
-      setDraft({
-        title: plan.title,
-        description: plan.description ?? "",
-        startDate: plan.startDate ?? "",
-        endDate: plan.endDate ?? "",
-        icon: plan.emoji,
-        color: plan.color,
-        goalId: plan.goalId ?? "",
-      });
+    if (!planId) filled.current = null;
+    if (!planId || !plan) return;
+    const before = filled.current;
+    const saved = planToDraft(plan);
+    filled.current = { planId, draft: saved };
+    if (before?.planId === planId) {
+      setDraft((typed) => followSaved(typed, before.draft, saved));
+    } else {
+      setSaveTried(false);
+      setDraft(saved);
     }
   }, [planId, plan]);
 
