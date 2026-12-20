@@ -213,7 +213,7 @@ Servers:
 
 - The reminder worker now runs the app's own load and reminder code instead of a copy of the rules. The old copy missed one-off tasks and read routines from before Phase 2.
 - The milestones function reads routines the same way. Both read v1 to v3, skip data from a newer model, and never write the schedule. They must be deployed before the apps.
-- **CPU:** measured locally in workerd, the worker needs about 3.5 ms per user for the demo data and 10 to 23 ms for 300 tasks with 13 weeks of history. The first run in a new isolate took over 20 ms even for the demo. The free Workers plan allows 10 ms per run. Past that a run can be cut off: later users get no reminder that minute, and one already sent can repeat. The paid plan fixes this with no code change.
+- **CPU:** measured locally in workerd, the worker needs about 3.5 ms per user for the demo data and 10 to 23 ms for 300 tasks with 13 weeks of history. The first run in a new isolate took over 20 ms even for the demo, but that is wall time, not CPU. The free Workers plan allows 10 ms per run. Past that a run can be cut off: later users get no reminder that minute, and one already sent can repeat. The paid plan fixes this with no code change.
 
 Known limits:
 
@@ -223,6 +223,7 @@ Known limits:
 - The plan and tracker edit forms save every field, so a form left open can overwrite an edit that synced in meanwhile.
 - A completed plan's trackers are still asked for.
 - On the server, milestone dates are read in UTC, so they can be a day off near midnight.
+- The Assistant's goal safety check reads the person's words and the length, not the drafted or edited figure.
 
 For Phase 4:
 
