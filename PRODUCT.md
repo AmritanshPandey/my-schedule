@@ -14,8 +14,14 @@ Two contexts, one system:
 - **Mobile (daily execution):** quick check-ins — mark tasks done, log a tracker, keep a
   streak alive. Fast, thumb-driven, often on the go.
 - **Desktop (strategy & setup):** building plans, structuring milestones and subtasks,
-  reviewing trends and consistency over time. The AI assistant lives here: it drafts and
-  adapts plans, and it is a strategy tool, not a coach in the phone app.
+  reviewing trends and consistency over time. The AI assistant drafts and
+  adapts plans here.
+
+On the phone the assistant also acts. Say what you want ("dentist Tuesday at 3", "move gym
+to Saturday", "drank 500 ml of water") and it fills in the change. Three rules hold
+everywhere: nothing changes without the person's tap, every change can be undone, and
+ticking something off stays one tap that never waits for AI. It speaks when there is
+something worth saying, and never nags.
 
 ## Product Purpose
 

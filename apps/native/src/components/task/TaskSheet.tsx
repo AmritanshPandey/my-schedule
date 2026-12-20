@@ -14,6 +14,8 @@ import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess'
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
+import { displayTime } from '@planr/core/lib/ai/assistantBuild';
+import type { AssistantAction } from '@planr/core/lib/ai/assistantActions';
 import { subtaskDraftToEntry, type SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { withoutMark } from '@planr/core/lib/subtaskMode';
 import { validateTaskSlots } from '@planr/core/lib/scheduleRules';
@@ -67,6 +69,10 @@ import { nextDateOn, slotMinutes } from './sheet/slots';
 
 export type { TaskSaveData };
 
+export type TaskFill = Extract<AssistantAction, { kind: 'add' | 'move' }>;
+
+const slotAt = (start: number, minutes: number) => ({ startTime: displayTime(start), endTime: displayTime((start + minutes) % 1440) });
+
 export interface TaskSheetProps {
   mode: 'create' | 'edit';
   task?: Task | null;
@@ -88,6 +94,8 @@ export interface TaskSheetProps {
   initialTaskType?: TaskTypeValue;
   initialStartTime?: string;
   initialEndTime?: string;
+  /** A new task, or a one-off's new time, already described to the Assistant: the form opens filled in with it. */
+  fill?: TaskFill | null;
   occurrenceDateISO?: string;
   canEditOccurrence?: boolean;
   onClose: () => void;
@@ -174,6 +182,7 @@ export function TaskSheet({
   initialTaskType,
   initialStartTime,
   initialEndTime,
+  fill,
   occurrenceDateISO,
   canEditOccurrence = false,
   onClose,
@@ -288,6 +297,15 @@ export function TaskSheet({
     touchedRef.current = new Set();
     if (mode === 'edit' && task) {
       const d = loadFromTask(task);
+      if (fill?.kind === 'move') {
+        d.schedule.dateISO = fill.toISO;
+        d.schedule.days = [dayKeyOfISO(fill.toISO)];
+        if (fill.start !== undefined) {
+          d.schedule.allDay = false;
+          d.schedule.slots = [{ ...d.schedule.slots[0], ...slotAt(fill.start, fill.minutes ?? 60) }];
+        }
+        d.schedule.touched = true;
+      }
       put(d);
       resetTitle(d.title);
     } else {
@@ -311,8 +329,22 @@ export function TaskSheet({
         d.routineId = initialRoutineId;
         touchedRef.current.add('plan');
       }
+      if (fill?.kind === 'add') {
+        d.title = fill.title;
+        d.categoryId = fill.categoryId ?? d.categoryId;
+        d.schedule.dateISO = fill.dateISO;
+        d.schedule.days = fill.repeat?.days ?? [dayKeyOfISO(fill.dateISO)];
+        if (fill.repeat) {
+          d.schedule.mode = 'repeat';
+          d.schedule.every = { unit: fill.repeat.unit, interval: fill.repeat.interval };
+        }
+        if (fill.start === undefined) d.schedule.allDay = true;
+        else d.schedule.slots = [slotAt(fill.start, fill.minutes)];
+        d.schedule.touched = true;
+        for (const f of ['time', 'days']) touchedRef.current.add(f);
+      }
       put(d);
-      resetTitle('');
+      resetTitle(d.title);
     }
     // "Add details" on the task page lands on that page; Back goes to the main page.
     const startOn = mode === 'edit' && initialPage === 'details' ? initialPage : null;

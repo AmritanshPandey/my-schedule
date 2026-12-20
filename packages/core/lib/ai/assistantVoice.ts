@@ -64,6 +64,7 @@ export const LINES = {
   phasesChanged: ["Updated the weeks:", "Reworked the build-up:"],
   prefsAsk: ["How many days a week can you give it, and when suits you?", "How often can you fit it in, and what time of day works?"],
   catchUpDone: ["Done. They're on your Today list on those days.", "Moved. You'll see them on Today."],
+  actReady: ["Here it is. Nothing changes until you tap.", "Ready when you are:", "Like this?"],
   catchUpSkip: ["OK, left as they are.", "Fine, nothing moved."],
   adjustDone: ["Changed. Anything else?", "Done. Anything else to tweak?"],
   adjustCancel: ["Left it as it was.", "No change made."],

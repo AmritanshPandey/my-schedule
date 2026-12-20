@@ -11,7 +11,8 @@
  *    plan, progress), with the plan when one is named;
  *  - goal: clearly something to work toward ("Run a 10K by March");
  *  - crisis: someone in distress, who needs a person and not a plan;
- *  - cant: asks it can't do (delete a plan, add one task, another day), so
+ *  - cant: a single change or question that lib/ai/assistantActions.ts reads
+ *    first. What gets here had something missing, and it says what, so
  *    "cancel my marathon training" never starts a marathon plan;
  *  - unknown: anything else, which is the only case that asks the model.
  *
@@ -96,7 +97,7 @@ const PROGRESS =
 // "I haven't missed anything": the opposite of falling behind.
 const NOT_BEHIND = /\b(haven'?t|have not|didn'?t|did not|never|not) (missed|miss|skipped|skip|behind|fallen behind|fall behind)\b/;
 const ADJUST = /\b(change|move|shift|reschedule|lighter|heavier|easier|harder|less|more|liter|fewer|shorter|longer|reduce|increase|cut|adjust|edit|tweak|evenings?|mornings?)\b/;
-const GOAL =
+export const GOAL =
   /\b(run|running|jog|jogging|marathon|5k|10k|read|reading|learn|learning|lose|losing|gain|save|saving|build|ship|launch|write|writing|practi[cs]e|meditat\w*|study|studying|finish|get better|improve|train|training|swim|cycle|cycling|bike|lift|walk|sleep|quit|cook|code|coding|draw|pass|prepare|master|become|grow|earn|pay off|fit|fitter|healthy|healthier|stronger|habit|exam|course|language)\b/;
 const QUANTITY = /\b\d+(\.\d+)?\s?(k|km|kms|kg|kgs|lb|lbs|books?|pages|words|mins?|minutes|hours?|hrs?|days|weeks|months|miles|mi|reps|songs|chapters|%)\b/;
 const DEADLINE = /\bby (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|next|the end|end of|summer|winter|spring|autumn|fall|\d)/;
@@ -271,18 +272,18 @@ export function cantDo(what: CantDo, title?: string): string {
   switch (what) {
     case "stopPlan":
       return title
-        ? `I can't delete or pause a plan, so nothing has changed. You can do it on the ${title} page.`
-        : "I can't delete or pause things, so nothing has changed. You can do it from the Plans tab, or on the task itself.";
+        ? `I couldn't tell what to stop, so nothing has changed. You can pause or delete ${title} on its page.`
+        : "I couldn't find that on your schedule, so nothing has changed. Say it by name, like “delete gym” or “pause marathon training”.";
     case "routine":
-      return `${title ?? "That"} is a routine, and I can only change plans, so nothing has changed. You can edit or delete it in Routine.`;
+      return `${title ?? "That"} is a routine, and I can't change a whole routine, so nothing has changed. You can edit or delete it in Routine.`;
     case "keep":
       return "OK, I haven't changed anything.";
     case "otherDay":
-      return "I can only read out today. Today's page shows any other day if you change the date.";
+      return "I couldn't tell which day. Try “what's on Friday?”";
     case "addTask":
-      return "I can't add a single task yet. Tap + on Today to add it. I can build a whole plan if it's part of something bigger.";
+      return "What should I add, and when? Say it like “Dentist Tuesday at 3”.";
     case "done":
-      return "Nice work. Tick it off on Today so it counts.";
+      return "Nice work. To tick something off, say it by name, like “done with gym”.";
     case "question":
       return "I only help with your plans and schedule, so I can't answer that. Tell me something you want to work toward, or pick one below.";
   }

@@ -17,6 +17,8 @@ import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase,
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
+import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
@@ -36,7 +38,7 @@ import ChatInput from './ChatInput';
 import AssistantAvatar, { AVATAR_GUTTER } from './AssistantAvatar';
 import ThinkingLine, { PlanProgressCard, isPlanTopic } from './ThinkingLine';
 import { RiseIn, TypedText } from './TypedText';
-import { AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCard, PrefsCard, ReviewCard, StepsCard, TodayCard } from './AssistantCards';
+import { ActionCard, AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCard, PrefsCard, ReviewCard, StepsCard, TodayCard } from './AssistantCards';
 
 /**
  * The Assistant tab: a conversation with Apple's on-device model that knows
@@ -65,8 +67,9 @@ type Stage =
   | 'catchUp'
   | 'adjustPick'
   | 'adjustAsk'
-  | 'adjustReview';
-type CardKind = 'goal' | 'prefs' | 'milestones' | 'phases' | 'steps' | 'review' | 'today' | 'catchUp' | 'adjust';
+  | 'adjustReview'
+  | 'act';
+type CardKind = 'goal' | 'prefs' | 'milestones' | 'phases' | 'steps' | 'review' | 'today' | 'catchUp' | 'adjust' | 'action' | 'day';
 
 interface Msg {
   id: string;
@@ -81,6 +84,14 @@ interface Msg {
   retry?: boolean;
   /** Where to do what the Assistant can't. */
   action?: NoticeAction;
+  /** A task to open and edit by hand. */
+  edit?: { taskId: string; dateISO: string };
+  /** Choices to tap, when more than one thing fits. */
+  options?: Option[];
+  /** Offered when it wasn't clear: add what they typed as a task. */
+  asTask?: AssistantAction;
+  /** The day a list of tasks is for. */
+  dayISO?: string;
   /** Something the Assistant noticed on its own, with what it offers to do. */
   notice?: { id: string; insightId?: string; action?: NoticeAction };
 }
@@ -103,6 +114,8 @@ interface Convo {
   moves?: CatchUpMove[];
   movesPicked?: boolean[];
   adjustPlanId?: string;
+  /** The one change on the card, waiting for a tap. */
+  act?: AssistantAction;
   adjustments?: TaskAdjustment[];
   startISO: string;
   createdPlanId?: string;
@@ -132,7 +145,7 @@ function noticeLog(today: string): NoticeLog {
     return { date: today, seen: [] };
   }
 }
-const OPENER = 'What can I help with? Tell me something you want to work toward, or ask about your schedule.';
+const OPENER = 'What can I help with? Add or move something, tell me what you got done, or describe a goal.';
 
 function fresh(): Convo {
   return {
@@ -192,7 +205,7 @@ function readPrefs(text: string, prev: SchedulePrefs): SchedulePrefs {
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
-function Chip({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {
+function Chip({ label, onPress, primary = false, destructive = false }: { label: string; onPress: () => void; primary?: boolean; destructive?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -201,10 +214,10 @@ function Chip({ label, onPress, primary = false }: { label: string; onPress: () 
         onPress();
       }}
       className={`min-h-[44px] items-center justify-center rounded-full px-4 ${
-        primary ? 'bg-neutral-950 active:opacity-80 dark:bg-white' : 'border border-neutral-300 active:bg-neutral-100 dark:border-white/[0.14] dark:active:bg-white/[0.06]'
+        destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:opacity-80 dark:bg-white' : 'border border-neutral-300 active:bg-neutral-100 dark:border-white/[0.14] dark:active:bg-white/[0.06]'
       }`}
     >
-      <Text className={`text-[14px] font-semibold ${primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
+      <Text className={`text-[14px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -261,6 +274,8 @@ export default function AssistantView({
   schedule,
   setSchedule,
   onOpenPlan,
+  onEditTask,
+  onEditNew,
   onNavigate,
   onToast,
   toast,
@@ -271,6 +286,10 @@ export default function AssistantView({
   schedule: Schedule;
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onOpenPlan: (planId: string) => void;
+  /** Open a task in the normal form. */
+  onEditTask: (taskId: string, dateISO: string, move?: Extract<AssistantAction, { kind: 'move' }>) => void;
+  /** Open the normal form for a new task, filled in. */
+  onEditNew: (action: Extract<AssistantAction, { kind: 'add' }>) => void;
   onNavigate: (tab: number) => void;
   onToast: (t: { message: string; actionLabel?: string; onAction?: () => void }) => void;
   /** The app's toast (with Undo), drawn inside the window while it's open. */
@@ -280,6 +299,11 @@ export default function AssistantView({
   const { height: screenHeight } = useWindowDimensions();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const onScrollToEnd = useCallback(() => scrollRef.current?.scrollToEnd({ animated: true }), []);
+  // A remembered chat opens at its end, and stays there while the sheet settles.
+  const touched = useRef(false);
+  const onOpenScroll = () => {
+    if (!touched.current) scrollRef.current?.scrollToEnd({ animated: false });
+  };
   const ai = useOnDeviceAI();
   const [c, setC] = useState<Convo>(load);
   const [input, setInput] = useState('');
@@ -351,9 +375,11 @@ export default function AssistantView({
   );
 
   /** Not understood: ask what they want to work toward, with goals to tap. No model call. */
-  function clarify(kind: 'noise' | 'smalltalk' | 'vague' | 'unknown') {
+  function clarify(kind: 'noise' | 'smalltalk' | 'vague' | 'unknown', text?: string) {
     const times = cRef.current.unclearCount ?? 0;
-    say({ stage: 'start', unclearCount: times + 1 }, { from: 'planr', text: clarifier(kind, times), examples });
+    // It may just be something to do: offer it as a task.
+    const task = text && text.split(' ').length > 1 ? readRequest(`add a task ${text}`, scheduleRef.current) : null;
+    say({ stage: 'start', unclearCount: times + 1 }, { from: 'planr', text: clarifier(kind, times), examples, asTask: task?.kind === 'action' ? task.action : undefined });
   }
 
   const BUILD_STAGES: Stage[] = ['intake', 'goal', 'prefs', 'milestones', 'phases', 'steps', 'review'];
@@ -409,7 +435,8 @@ export default function AssistantView({
     setBusy(topic);
     const r = await convo.ask<T>(prompt, schema, { temperature, resume: resumed.current });
     resumed.current = false;
-    setBusy(null);
+    // Something they sent may be under way by now; leave its line alone.
+    setBusy((b) => (b === topic ? null : b));
     return r;
   }
 
@@ -428,8 +455,13 @@ export default function AssistantView({
 
   // ── Noticing things ──
 
+  const noticing = useRef<Promise<unknown>>(Promise.resolve());
+  /** Goes up whenever an observation being written no longer matters. */
+  const noticeTurn = useRef(0);
+
   /** One observation from their schedule, said with no model call (or one short, checked rewording a day). */
   async function notice(replaceOpener: boolean) {
+    const turn = ++noticeTurn.current;
     const log = noticeLog(todayISO);
     const n = pickNotice(scheduleRef.current, new Date(), log.seen);
     if (!n) return false;
@@ -438,6 +470,11 @@ export default function AssistantView({
     if (ai.ready && log.worded !== todayISO) {
       storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id], worded: todayISO }));
       const r = await ask<string>('notice', noticePrompt(n), undefined, 0.4);
+      if (turn !== noticeTurn.current) {
+        // They had something to say first. Keep it for next time.
+        storage.set(NOTICE_KEY, JSON.stringify({ ...log, worded: todayISO }));
+        return false;
+      }
       const checked = r.ok && !r.sample ? validateSummary(r.value, { lines: [n.fact, n.text], nextSteps: n.action ? [n.action.label] : [] }) : null;
       if (checked?.ok) text = checked.text;
     }
@@ -459,7 +496,7 @@ export default function AssistantView({
     if (!open) return;
     const s = cRef.current;
     if (busy || s.stage !== 'start' || s.parked || noticeLog(todayISO).seen.length) return;
-    void notice(s.messages.length === 1);
+    noticing.current = notice(s.messages.length === 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -496,6 +533,39 @@ export default function AssistantView({
     say({ stage: 'start' }, { from: 'planr', text: 'Sure. What do you want to work on?', examples });
   }
 
+  // ── One change at a time ──
+
+  /** Answer a request the rules could read: a card, a question, or a day read out. */
+  function answer(r: Reading) {
+    park();
+    retryRef.current = null;
+    switch (r.kind) {
+      case 'action':
+        return say({ stage: 'act', act: r.action, unclearCount: 0 }, { from: 'planr', text: pick('actReady'), card: 'action' });
+      case 'ask':
+        return say({ stage: 'start', act: undefined, unclearCount: 0 }, { from: 'planr', text: r.text, options: r.options });
+      case 'days':
+        return say({ stage: 'start', act: undefined, unclearCount: 0 }, { from: 'planr', text: sayDays(scheduleRef.current, r.dates), ...(r.dates.length === 1 ? { card: 'day' as const, dayISO: r.dates[0] } : {}) });
+      case 'say':
+        return say({ stage: 'start', act: undefined, unclearCount: 0 }, { from: 'planr', text: r.text, edit: r.edit });
+    }
+  }
+
+  function choose(o: Option) {
+    if (o.openPlanId) return onOpenPlan(o.openPlanId);
+    if (o.next) return answer(o.next);
+    if (o.action) return answer({ kind: 'action', action: o.action });
+    if (o.text) return handle(o.text);
+  }
+
+  function doAction(a: AssistantAction) {
+    const problem = actionProblem(a, scheduleRef.current);
+    if (problem) return say({ stage: 'start', act: undefined }, { from: 'planr', text: problem });
+    const text = doneLine(a);
+    undoable(text.split('. ')[0].replace(/\.$/, ''), applyAction(a));
+    say({ stage: 'start', act: undefined }, { from: 'planr', text });
+  }
+
   function undoable(message: string, change: (prev: Schedule) => Schedule) {
     let before: Schedule | null = null;
     setSchedule((prev) => {
@@ -510,7 +580,7 @@ export default function AssistantView({
         if (before) {
           const restore = before;
           setSchedule(() => restore);
-          say({ createdPlanId: undefined }, { from: 'planr', text: 'Undone. Nothing from that change is left.' });
+          say({ createdPlanId: undefined }, { from: 'planr', text: 'Undone. Everything is back as it was.' });
         }
       },
     });
@@ -524,6 +594,9 @@ export default function AssistantView({
     if (t.kind === 'crisis') return crisis();
     // Never safe, whatever the deadline: no need to ask the model what it is.
     if (t.kind === 'unsafe') return warn({ stage: 'start' }, t.concern);
+    // One change, or a question about a day: no model needed.
+    const change = t.kind === 'smalltalk' ? null : readRequest(text, scheduleRef.current);
+    if (change) return answer(change);
     if (t.kind === 'cant') return cant(t);
     if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
     if (t.kind === 'intent') {
@@ -534,8 +607,10 @@ export default function AssistantView({
       say({ unclearCount: 0 });
       return void askIntake(text);
     }
+    // Without the model, the rules are all there is.
+    if (!ai.ready) return clarify('unknown', text);
     const key = text.toLowerCase();
-    if (unclearTexts.current.has(key)) return clarify('unknown');
+    if (unclearTexts.current.has(key)) return clarify('unknown', text);
     const planIds = plans.map((p) => p.id);
     // Only words aimed at a routine can be about one, whatever the model says.
     const meant = routineMeant(text, { plans, routines });
@@ -546,7 +621,7 @@ export default function AssistantView({
     const intent = r.ok ? checkIntent(r.value, planIds, !!meant) : { kind: 'unclear' as const };
     if (intent.kind === 'unclear' || (intent.kind === 'newPlan' && isTooThin(text))) {
       unclearTexts.current.add(key);
-      return clarify('unknown');
+      return clarify('unknown', text);
     }
     if (intent.kind === 'routine') return cant({ what: 'routine', routineId: meant?.routineId });
     say({ unclearCount: 0 });
@@ -781,19 +856,24 @@ export default function AssistantView({
     const next = fresh();
     cRef.current = next;
     setC(next);
-    void notice(true);
+    noticing.current = notice(true);
   }
 
   // ── What the user types ──
 
   function send(textIn?: string) {
     const text = cleanInput(textIn ?? input);
-    if (!text || busy) return;
+    if (!text || (busy && busy !== 'notice')) return;
     setInput('');
     const s = cRef.current;
     if (s.stage === 'intake') return answerIntake(text);
     say({}, { from: 'you', text });
-    handle(text);
+    if (busy !== 'notice') return handle(text);
+    // Only an observation was being written. Drop it: what they said comes first.
+    noticeTurn.current++;
+    convo.cancel();
+    setBusy(null);
+    void Promise.race([noticing.current, new Promise<void>((done) => setTimeout(() => done(), 1000))]).then(() => handle(text));
   }
 
   /** What they typed, after it's shown. Kept apart so Try again can repeat it. */
@@ -804,7 +884,18 @@ export default function AssistantView({
       // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
       const t = firstAnswer(text, { plans, routines: routinesBeside(routines, onTheCard(s)) });
       if (t.kind === 'crisis') return crisis();
+      if (s.stage === 'act') {
+        // "Make it 4 PM" changes the card; anything else is a new request.
+        const revised = s.act ? reviseAction(s.act, text, scheduleRef.current) : null;
+        if (revised) return answer({ kind: 'action', action: revised });
+        say({ stage: 'start', act: undefined });
+        return void route(text);
+      }
       if (t.kind === 'unsafe') return say({}, { from: 'planr', text: keptDraft(t.concern), card: CARD_OF[s.stage] });
+      // Mid-draft, most sentences are about the draft. These can't be.
+      const aside = /^(remind me|mark )/i.test(text) || (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'done'));
+      const other = aside ? readRequest(text, scheduleRef.current) : null;
+      if (other) return answer(other);
       if (t.kind === 'cant' && t.what === 'routine') return say({}, { from: 'planr', text: cantDo('routine', routines.find((r) => r.id === t.routineId)?.title), card: CARD_OF[s.stage] });
       if (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'question' || t.what === 'done')) return say({}, { from: 'planr', text: cantDo(t.what).replace(/ Tell me something.*$/, ''), card: CARD_OF[s.stage] });
       if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
@@ -895,6 +986,15 @@ export default function AssistantView({
         const ids = new Set(c.todayTaskIds ?? []);
         return <TodayCard tasks={todayFacts(schedule).tasks.filter((t) => ids.has(t.id))} />;
       }
+      case 'action': {
+        // Applied or dropped: the reply under it says which.
+        if (!c.act) return null;
+        return <ActionCard card={describeAction(c.act, schedule)} />;
+      }
+      case 'day': {
+        const iso = c.messages[index]?.dayISO;
+        return iso ? <TodayCard tasks={tasksOn(schedule, iso)} /> : null;
+      }
       case 'catchUp':
         return c.moves ? (
           <CatchUpCard
@@ -936,6 +1036,16 @@ export default function AssistantView({
     );
   }
 
+  /** The form edits every day of a repeating task, so only a one-off's move can go there. */
+  const isOneOff = (id: string) => Object.values(schedule.activities).some((ts) => ts.some((t) => t.id === id && t.recurrence?.type === 'once'));
+
+  /** Hand a card over to the form. The card goes, so it can't be applied twice. */
+  function openForm(a: AssistantAction) {
+    say({ stage: 'start', act: undefined }, { from: 'planr', text: `It's in the form now. ${a.title} ${a.kind === 'add' ? 'is added' : 'moves'} when you save there.` });
+    if (a.kind === 'add') onEditNew(a);
+    else if (a.kind === 'move') onEditTask(a.taskId, a.fromISO, a);
+  }
+
   function stageReplies() {
     const s = c;
     const last = s.messages[s.messages.length - 1];
@@ -945,9 +1055,36 @@ export default function AssistantView({
     // Nothing to sell after a message like that: leave the helplines on their own.
     if (last?.text === CRISIS_REPLY) return null;
     switch (s.stage) {
-      case 'start':
+      case 'act': {
+        const a = s.act;
+        if (!a) return null;
+        const info = describeAction(a, schedule);
+        const free = info.clash?.freeStart;
         return (
           <>
+            <Chip primary={!info.destructive} destructive={info.destructive} label={info.confirm} onPress={() => reply(info.confirm, () => doAction(a))} />
+            {free !== undefined && (a.kind === 'add' || a.kind === 'move') ? (
+              <Chip label={`Use ${displayTime(free).replace(/^0/, '')}`} onPress={() => reply(`Use ${displayTime(free).replace(/^0/, '')}`, () => answer({ kind: 'action', action: { ...a, start: free } }))} />
+            ) : null}
+            {(a.kind === 'add' && !a.done) || (a.kind === 'move' && isOneOff(a.taskId)) ? <Chip label="Edit" onPress={() => reply('Edit', () => openForm(a))} /> : null}
+            <Chip label="Not now" onPress={() => reply('Not now', () => say({ stage: 'start', act: undefined }, { from: 'planr', text: "OK, I haven't changed anything." }))} />
+          </>
+        );
+      }
+      case 'start':
+        if (last?.options)
+          return (
+            <>
+              {last.options.map((o) => (
+                <Chip key={o.label} label={o.label} onPress={() => (o.openPlanId ? onOpenPlan(o.openPlanId) : reply(o.label, () => choose(o)))} />
+              ))}
+              <Chip label="Never mind" onPress={() => reply('Never mind', () => say({}, { from: 'planr', text: "OK, I haven't changed anything." }))} />
+            </>
+          );
+        return (
+          <>
+            {last?.edit ? <Chip primary label="Open it" onPress={() => onEditTask(last.edit!.taskId, last.edit!.dateISO)} /> : null}
+            {last?.asTask ? <Chip primary label="Add it as a task" onPress={() => reply('Add it as a task', () => answer({ kind: 'action', action: last.asTask! }))} /> : null}
             {s.parked ? <Chip primary label="Back to your plan draft" onPress={() => reply('Back to my plan draft', unpark)} /> : null}
             {noticed?.action ? <Chip primary label={noticed.action.label} onPress={() => reply(noticed.action!.label, () => actOnNotice(noticed))} /> : null}
             {last?.action ? <Chip primary label={last.action.label} onPress={() => (last.action!.kind === 'checkIn' ? onOpenPlan(last.action!.planId) : onNavigate(last.action!.kind === 'routine' ? 2 : 0))} /> : null}
@@ -1087,16 +1224,20 @@ export default function AssistantView({
   }
 
   const q = c.stage === 'intake' ? c.intake?.[c.intakeIndex ?? 0] : undefined;
-  const typing = ['start', 'intake', 'goal', 'prefs', 'milestones', 'phases', 'adjustAsk', 'adjustReview'].includes(c.stage);
+  const typing = ['start', 'intake', 'goal', 'prefs', 'milestones', 'phases', 'adjustAsk', 'adjustReview', 'act'].includes(c.stage);
   const placeholder =
     c.stage === 'start'
-      ? 'Ask or describe a goal…'
+      ? 'Add a task, move one, or describe a goal…'
       : c.stage === 'intake'
         ? q?.kind === 'number'
           ? `Answer${q.unit ? ` in ${q.unit}` : ''}…`
           : 'Your answer…'
         : c.stage === 'prefs'
           ? 'e.g. 4 days, evenings'
+          : c.stage === 'act'
+            ? c.act?.kind === 'add' || c.act?.kind === 'move'
+              ? 'e.g. make it 4 PM'
+              : 'Or say something else…'
           : c.stage === 'adjustAsk'
             ? 'What should change?'
             : 'Or say what to change…';
@@ -1105,7 +1246,7 @@ export default function AssistantView({
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
   const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
-  const composer = typing && ai.ready ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy} /> : null;
+  const composer = typing ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} /> : null;
   // The composer floats over the end of the conversation; the last message clears it.
   const endPad = (composer ? 56 + 16 : 0) + Math.max(12, insets.bottom) + 24;
 
@@ -1136,13 +1277,18 @@ export default function AssistantView({
           keyboardDismissMode="interactive"
           className="flex-1"
           contentContainerStyle={{ paddingTop: 8, paddingBottom: endPad }}
+          onLayout={onOpenScroll}
+          onContentSizeChange={onOpenScroll}
+          onTouchStart={() => {
+            touched.current = true;
+          }}
         >
           <View className="gap-3 px-4" testID="assistant-view">
             {!ai.ready && ai.availability !== null ? (
               <View className={`${CARD} p-4`}>
                 <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
                 <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
-                  {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still build plans by hand from the Plans tab.
+                  {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still add, move and finish things here. Only building a plan needs it.
                 </Text>
               </View>
             ) : null}
