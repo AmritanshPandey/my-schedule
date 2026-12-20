@@ -70,7 +70,7 @@ test("a mixed day rings exactly what the app rings", () => {
     ["task-all-day-0", "all-day", "All day"],
     ["ritual-water", "water", "Routine · 6:30 AM"],
     ["task-plain-0", "plain", "Starts now · 7:00 AM"],
-    ["ritual-converted", "converted", "In 10 min · 7:30 AM"],
+    ["task-converted-0", "converted", "In 10 min · 7:30 AM"],
     ["task-end-plain-0", "plain", "Ends in 5 min · 8:00 AM"],
     ["task-third-day-0", "third-day", "Starts now · 10:00 AM"],
     ["task-monthly-0", "monthly", "Starts now · 10:10 AM"],
@@ -219,7 +219,22 @@ test("v2 data: routine tasks ring, frozen rituals don't, an ongoing plan becomes
     routines: [{ id: "rt_r1", title: "Read" }],
     activities: { monday: [task("r1", "7:00 AM", { routineId: "rt_r1" }), task("lift", "7:00 AM", { planId: "p1" })] },
   });
-  assert.deepEqual(tags(both(raw, "UTC", `${D}T07:02:00Z`)), [`planr-ritual-r1-${D}`, `planr-ritual-lift-${D}`]);
+  assert.deepEqual(tags(both(raw, "UTC", `${D}T07:02:00Z`)), [`planr-task-lift-${D}-0`, `planr-ritual-r1-${D}`]);
+});
+
+test("a converted plan's tasks ring as they did before it was converted", () => {
+  const tasks = [
+    task("split", "7:00 AM", { endTime: "8:00 AM", planId: "p1", slots: [{ startTime: "7:00 AM", endTime: "8:00 AM" }, { startTime: "6:00 PM", endTime: "7:00 PM" }] }),
+    task("day", "6:00 AM", { endTime: "10:00 PM", planId: "p1", allDay: true }),
+    task("led", "1:00 PM", { endTime: "2:00 PM", planId: "p1", reminderLeadMinutes: 30 }),
+  ];
+  // The same plan as v3 data is left on its plan; as v2 data it is converted on load.
+  const raw = (modelVersion) => rawSchedule({ modelVersion, plans: [ongoing], activities: { monday: tasks } });
+  for (const patch of [{}, { leadMinutes: 10 }, { rituals: false }, { tasks: false }]) {
+    const run = (v) => both(raw(v), "UTC", `${D}T23:59:00Z`, { settings: { ...SETTINGS, ...patch }, window: DAY });
+    assert.deepEqual(run(2), run(3), JSON.stringify(patch));
+    if (patch.tasks !== false) assert.equal(run(2).length, 8, "five starts and ends, the all-day one, the led pair and the nudge");
+  }
 });
 
 test("v3 data is read as it stands", () => {

@@ -36,6 +36,7 @@ import { localISODate, todayISO } from "./dateUtils";
 import { retimeSlot } from "./taskMutations";
 import { isStepsTask } from "./subtaskMode";
 import { isMultiSlot, stepsDayDone } from "./taskCompletion";
+import { isRitualDayComplete } from "./consistency/ritualDayStatus";
 import { isTaskRunning } from "./planTasks";
 import { uid } from "./id";
 
@@ -165,6 +166,19 @@ export function rowsOfHistory(taskId: string, history: readonly TaskCompletionEv
     else if (e.completionType === "subtask" && e.subtaskId) rows.push({ ...base, stepId: e.subtaskId });
   }
   return rows;
+}
+
+/**
+ * Whether a routine task's day is done by its record, which can be ahead of the
+ * live flags: the event may sit on another weekday's copy, and two devices can
+ * reach a target or tick every item only between them. A split is done by its
+ * blocks, so there its items say nothing.
+ */
+export function isRoutineTaskDoneOn(schedule: Pick<Schedule, "activities">, task: Task, dateISO: string): boolean {
+  const onDate = taskHistory(schedule, task.id).filter((e) => dateOf(e) === dateISO);
+  if (onDate.some((e) => e.completionType === "task")) return true;
+  if (isMultiSlot(task) || (!task.amount && !task.subtasks?.length)) return false;
+  return isRitualDayComplete(ritualOfTask(task, undefined, []), rowsOfHistory(task.id, onDate, isStepsTask(task)));
 }
 
 /** What the routine view is built from. */
