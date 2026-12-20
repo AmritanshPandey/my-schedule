@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { Goal, Schedule } from '@planr/core/lib/scheduleTypes';
-import { checkFinishDraft, openGoalForm, saveGoal } from '@planr/core/lib/goalForm';
+import { checkFinishDraft, finishFigures, openGoalForm, saveGoal } from '@planr/core/lib/goalForm';
 import { reviewGoalDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
@@ -32,10 +32,10 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
   const firstError = errors.title ?? errors.starting ?? errors.figure;
 
   const hasFinishLine = finish.kind !== '';
-  // Vague or unmeasurable wording, impossible dates — same checks as the PWA.
+  // Vague or unmeasurable wording, impossible dates, an unsafe pace — same checks as the PWA.
   const hints = useMemo(
-    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine }),
-    [title, description, startDate, targetDate, hasFinishLine],
+    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine, figures: finishFigures(schedule, finish) }),
+    [title, description, startDate, targetDate, hasFinishLine, schedule, finish],
   );
 
   useEffect(() => {

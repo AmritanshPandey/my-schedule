@@ -564,6 +564,37 @@ test("Today's plan marks a task done from Overview", async ({ page }, testInfo) 
   await assertNoRuntimeErrors();
 });
 
+test("a plan can be paused and resumed from its page", async ({ page }, testInfo) => {
+  const assertNoRuntimeErrors = collectRuntimeErrors(page, testInfo);
+  const isMobile = testInfo.project.name === "mobile-chromium";
+
+  await openSeededApp(page, isMobile ? "/?mobileShell=1" : "/");
+  const nav = isMobile ? page.getByRole("navigation", { name: "Main navigation" }) : page;
+  await nav.getByRole("button", { name: "Plans" }).first().click();
+  await page.getByRole("button", { name: /Cardio/ }).first().click();
+
+  const held = page.getByText("Its tasks aren't expected while it's paused");
+  const pause = page.getByRole("button", { name: "Pause plan" });
+  const resume = page.getByRole("button", { name: "Resume plan" });
+  await expect(pause).toHaveCount(1);
+  await expect(held).toBeHidden();
+  if (isMobile) {
+    const box = await pause.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+  }
+
+  await pause.click();
+  await expect(held).toBeVisible();
+  await expect(pause).toHaveCount(0);
+  await expectNoDocumentOverflow(page);
+  await expectVisibleControlsInsideViewport(page);
+
+  await resume.click();
+  await expect(held).toBeHidden();
+  await expect(pause).toBeVisible();
+  await assertNoRuntimeErrors();
+});
+
 test("exports a restorable JSON backup from Settings", async ({ page }, testInfo) => {
   const assertNoRuntimeErrors = collectRuntimeErrors(page, testInfo);
   test.skip(testInfo.project.name === "mobile-chromium", "Backup export covered on desktop nav");

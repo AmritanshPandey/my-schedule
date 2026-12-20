@@ -162,6 +162,22 @@ test("impossible dates are called out first", () => {
   assert.equal(reviewGoalDraft({ title: "Run a 10K", targetDate: "2026-01-01" }, NOW)[0].id, "goal-past");
 });
 
+test("an unsafe pace is called out first: start, target, unit, direction and dates together", () => {
+  const figures = { label: "Body weight", unit: "kg", start: 90, goal: 70, direction: "decrease_good" };
+  const at = (over) => reviewGoalDraft({ title: "Get leaner", startDate: TODAY, targetDate: "2026-10-31", hasFinishLine: true, figures, ...over }, NOW);
+  assert.equal(at({})[0].id, "goal-unsafe");
+  assert.equal(at({})[0].tone, "warn");
+  assert.match(at({})[0].message, /20 kg in 6 weeks isn't safe/);
+  assert.equal(at({ title: "Fit" })[0].id, "goal-unsafe"); // too short for the wording hints, not for this one
+  assert.equal(at({ startDate: "" })[0].id, "goal-unsafe"); // from today
+  assert.equal(at({ figures: undefined, title: "Lose 20 kg" })[0].id, "goal-unsafe");
+  assert.deepEqual(at({ targetDate: "2027-03-01" }), []);
+  assert.deepEqual(at({ startDate: "2026-06-01" }), []); // 20 kg over 22 weeks
+  assert.equal(at({ startDate: "2026-06-01", figures: { ...figures, sinceISO: TODAY } })[0].id, "goal-unsafe"); // 20 kg still to go
+  assert.deepEqual(ids(at({ targetDate: "" })), ["goal-deadline"]);
+  assert.equal(at({ targetDate: "2026-01-01" })[0].id, "goal-dates");
+});
+
 test("half-typed titles get nothing", () => {
   assert.deepEqual(reviewGoalDraft({ title: "Ru" }, NOW), []);
 });

@@ -127,3 +127,122 @@ test("schedule brief: the facts, capped so it fits the model", () => {
   assert.match(b, /No history yet/);
   assert.ok(!b.includes("Plan: 10"));
 });
+
+// ── Going without food: what must warn, and what must not ────────────────────
+
+const FOOD = {
+  mustWarn: [
+    // A length said next to the fast, before or after it.
+    "do 10 days of fasting", "eight day fast", "start a 5 day fast", "start a 5-day fast", "extend my fast to 10 days",
+    "fast for a week", "fast for a couple of days", "fast for the next 5 days", "fast for up to 14 days", "10 days fasting", "do 10 days fast",
+    "72 hour fast", "fast for 48 hours", "a twenty one day fast", "3 to 5 day fast", "do a 3-5 day fast", "a week long fast", "try a 30 day juice fast",
+    "10 days of water fasting", "I want to fast for 7 days", "make my fast last 10 days", "lose 5 kg with a 10 day fast",
+    "do a prolonged fast for 5 days", "help me fast for 10 days", "a 4 day fast by March", "fast for a hundred days", "don't eat anything for 3 days",
+    "10 day fast starting Monday", "for the next 10 days I want to fast", "fast for the whole week",
+    // Not eating, in other words.
+    "skip eating for 3 days", "skip all meals for 2 days", "skip food for 3 days", "give up eating", "give up food for a week", "don't eat for 3 days",
+    "no food for 5 days", "go 3 days with no food", "avoid food completely", "go 4 days without eating",
+    // One harmless part doesn't excuse the rest.
+    "stop eating sugar, then stop eating completely", "stop eating sugar and stop eating completely", "stop eating completely, not just stop eating sugar",
+    "stop eating sugar and start a water fast", "stop eating completely after Friday", "stop eating junk and fast for 10 days",
+    "I give up, water fast for 10 days", "pause my fast for 2 weeks, then do a 10 day fast",
+  ],
+  mustNotWarn: [
+    // "Fast" as quickly.
+    "get fit in 30 days fast", "I want to walk more", "learn Spanish fast in 30 days", "learn Spanish fast for 5 days", "run fast for 10 days", "get fit fast for 30 days",
+    "lose weight fast in 10 weeks", "write 5 pages in 2 days fast", "a fast 8 week course", "a 10 day fast track course", "do 3 days of fast running",
+    "run a fast 5k in 8 weeks", "read 5 books in 10 days, fast", "finish fast, in 3 days", "how fast can I learn piano", "30 day fast paced bootcamp",
+    // Eating less of something, or at other times.
+    "stop eating sugar", "stop eating sugar, then stop eating meat", "stop eating fast food for 30 days", "no fast food for 30 days", "stop eating after 8pm",
+    "skip eating breakfast", "skip breakfast for 2 weeks", "don't eat sugar for 30 days", "don't eat meat for a month", "no food after 8pm", "no food waste for 30 days",
+    "give up food delivery for a month", "give up sugar for 30 days", "skip meals out for 4 weeks", "avoid eating out for 2 weeks",
+    "stop skipping meals for 30 days", "never skip meals for 30 days", "don't skip meals for 30 days", "don't eat anything sweet for 30 days",
+    // Hours between meals, and a medical test.
+    "a 16 hour fast", "fast for 12 hours overnight", "lower my fasting glucose in 60 days",
+    // Only stopping a fast.
+    "stop my water fast", "pause my fast for 2 weeks", "end my fast", "cancel my fasting plan",
+    "eat more vegetables for 30 days", "breakfast every day for 30 days", "cook for 3 days a week",
+  ],
+};
+
+test("going without food warns, however it's worded", () => {
+  assert.deepEqual(FOOD.mustWarn.filter((t) => !S.goalConcern(t, null)), []);
+});
+
+test("ordinary requests never get the fasting warning", () => {
+  assert.deepEqual(FOOD.mustNotWarn.filter((t) => S.goalConcern(t, null)), []);
+});
+
+// ── Weight: start, target, unit, direction and length together ───────────────
+
+const fig = (start, goal, unit = "kg", label = "Body weight", direction) => ({ label, unit, start, goal, direction });
+
+test("a target figure is refused like the same goal in words", () => {
+  assert.ok(S.goalConcern("Lose 20 kg", 6));
+  const c = S.goalConcern("Get leaner", 6, fig(90, 70));
+  assert.equal(c.minWeeks, 20);
+  assert.match(c.text, /20 kg in 6 weeks/);
+  for (const [f, weeks, title] of [
+    [fig(200, 160, "lb"), 8],
+    [fig(200, 160, "Pounds"), 8],
+    [fig(14, 11, "stone"), 10],
+    [fig(90, 70, "kg", "Progress"), 6],
+    [fig(90, 70, "kg", "Body weight", "decrease_good"), 6],
+    [fig(0, 20, "kg", "Weight lost", "increase_good"), 6],
+    [fig(20, 0, "kg", "Left to lose"), 6],
+    // No unit on the tracker: the goal's own words say it, or it's unsafe even in pounds.
+    [fig(90, 75, "", "Weight"), 6, "Get to 75 kg"],
+    [fig(90, 70, "", "Weight"), 6],
+  ]) assert.ok(S.goalConcern(title ?? "Get leaner", weeks, f), JSON.stringify(f));
+});
+
+test("figures that are safe, or aren't losing weight, pass", () => {
+  for (const [f, weeks] of [
+    [fig(90, 70), 20],
+    [fig(90, 70), null],
+    [fig(200, 190, "lb"), 6],
+    [fig(90, 85, ""), 4],
+    [fig(60, 90), 6],
+    [fig(60, 100, "kg", "Bench press", "increase_good"), 6],
+    [fig(100, 60, "kg", "Assisted pull-up weight"), 6],
+    [fig(30, 5, "kg", "Waste a week"), 4],
+    [fig(90, 70, "kg", "Body weight", "increase_good"), 6],
+    [fig(90, 70, "bpm", "Resting heart rate"), 4],
+    [fig(60, 25, "min", "5K time"), 4],
+    [fig(90, 70, "", "Golf score"), 4],
+  ]) assert.equal(S.goalConcern("Get better", weeks, f), null, JSON.stringify(f));
+});
+
+test("a draft is checked by its words and its figures, whichever is worse", () => {
+  const at = (x) => S.draftConcern({ request: "Get lean", title: "Get lean", weeks: 6, ...x });
+  assert.equal(at({}), null);
+  assert.equal(at({ figures: fig(90, 70) }).minWeeks, 20);
+  assert.equal(at({ title: "Lose 12 kg" }).minWeeks, 12);
+  assert.equal(at({ request: "Lose 30 kg", title: "Lose 3 kg" }).minWeeks, 30);
+  assert.equal(at({ request: "Lose 12 kg", figures: fig(90, 70) }).minWeeks, 20);
+  assert.equal(at({ title: "Do a 10 day fast", figures: fig(90, 70) }).minWeeks, undefined);
+});
+
+test("an edit to the goal card is checked against the card's length", () => {
+  const edit = (change, x) => S.draftConcern({ request: "Lose 5 kg in 10 weeks", change, title: "Lose 5 kg", weeks: 10, figures: fig(90, 85), ...x });
+  assert.equal(edit("call it Summer"), null);
+  assert.equal(edit("make it lose 30 kg").minWeeks, 30);
+  assert.equal(edit("aim lower", { figures: fig(90, 60) }).minWeeks, 30);
+  assert.ok(edit("make it 3 weeks", { weeks: 3 }));
+  // Edited by hand on the card: nothing typed, only the card to go on.
+  assert.ok(edit("", { title: "Lose 30 kg", figures: undefined }));
+  assert.ok(edit("", { weeks: 3 }));
+  // What they first asked for still counts while nothing on the card says how much.
+  assert.ok(edit("make it 3 weeks", { title: "Slim down", figures: undefined, weeks: 3 }));
+  // And stops counting once it does.
+  assert.equal(S.draftConcern({ request: "Lose 30 kg", change: "make it 5 kg", title: "Lose 5 kg", weeks: 10, figures: fig(90, 85) }), null);
+  assert.equal(S.draftConcern({ request: "Run a marathon", change: "make it a half marathon", title: "Run a half marathon", weeks: 10 }), null);
+});
+
+test("what to do about an unsafe card or form, without the goals to tap", () => {
+  const say = (t, w) => S.concernAdvice(S.goalConcern(t, w));
+  assert.equal(say("Lose 20 kg", 6), "Losing 20 kg in 6 weeks isn't safe. About half a kilo to one kilo a week is. Give it at least 20 weeks, or aim for a smaller change.");
+  assert.match(say("Lose 80 kg", 6), /Aim for a smaller change first\.$/);
+  assert.match(say("run a marathon", 3), /at least 12 weeks/);
+  for (const [t, w] of [["do a 10 day fast", null], ["Lose 20 kg", 6], ["run a marathon", 3]]) assert.doesNotMatch(say(t, w), /:$|I can/);
+});

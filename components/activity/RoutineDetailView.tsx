@@ -13,11 +13,13 @@
  * TaskDetailView — this reads `window`/IndexedDB-backed state.
  */
 import { type TrackingScope } from "@/lib/vacation";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { IconEdit, IconTrash, IconCheck, IconPlus, IconMinus, IconFlame, IconTrophy, IconX } from "@tabler/icons-react";
 import type { Milestone, Ritual, RitualCompletion } from "@/lib/useScheduleDB";
 import { todayISO } from "@/lib/dateUtils";
 import { haptic } from "@/lib/haptics";
+import { amountError, parseFigure } from "@/lib/figure";
+import { FieldError } from "@/components/ui/FormChips";
 import { calculateRitualStats } from "@/lib/consistency/calculateRitualStreak";
 import { entriesForRitualDate } from "@/lib/ritualCompletions";
 import { ritualDayProgress } from "@/lib/consistency/ritualDayStatus";
@@ -75,6 +77,10 @@ export default function RoutineDetailView({
   routineTitle,
 }: RoutineDetailViewProps) {
   const [customValue, setCustomValue] = useState("");
+  const [logTried, setLogTried] = useState(false);
+  const customRef = useRef<HTMLInputElement>(null);
+  const customErrorId = useId();
+  const customError = logTried ? amountError(customValue) : null;
   const today = todayISO();
   const now = new Date(`${today}T00:00:00`);
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -106,11 +112,17 @@ export default function RoutineDetailView({
   }
 
   function handleCustomLog() {
-    const value = parseFloat(customValue);
-    if (!Number.isFinite(value) || value <= 0) return;
+    const value = parseFigure(customValue);
+    if (value === undefined) return;
+    if (value === null || amountError(customValue)) {
+      setLogTried(true);
+      customRef.current?.focus();
+      return;
+    }
     haptic("medium");
     onLogAmount(value);
     setCustomValue("");
+    setLogTried(false);
   }
 
   const unit = ritual.unit ? ` ${ritual.unit}` : "";
@@ -290,19 +302,21 @@ export default function RoutineDetailView({
                 ))}
                 <div className="flex h-11 items-center gap-1 rounded-full border border-neutral-200 pl-3.5 pr-1 dark:border-white/[0.10]">
                   <input
-                    type="number"
+                    ref={customRef}
                     inputMode="decimal"
+                    autoComplete="off"
                     value={customValue}
                     onChange={(e) => setCustomValue(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") handleCustomLog(); }}
                     placeholder="Other"
                     aria-label="Other amount"
+                    {...(customError ? { "aria-invalid": true, "aria-describedby": customErrorId } : {})}
                     className="w-16 bg-transparent text-[13px] font-semibold text-neutral-800 outline-none placeholder:text-neutral-500 dark:text-neutral-100 dark:placeholder:text-neutral-400"
                   />
                   <button
                     type="button"
                     onClick={handleCustomLog}
-                    disabled={!customValue}
+                    disabled={!customValue.trim()}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 disabled:opacity-30 dark:text-neutral-400"
                     aria-label="Log other amount"
                   >
@@ -310,6 +324,8 @@ export default function RoutineDetailView({
                   </button>
                 </div>
               </div>
+
+              {customError && <FieldError id={customErrorId}>{customError}</FieldError>}
 
               {/* What was logged today — amounts only. When in the day each one
                   happened isn't the point of a routine. */}

@@ -16,7 +16,7 @@ import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, t
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
-import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
@@ -31,6 +31,7 @@ import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr
 import { asksForWeekPlan, draftWeek, weekIsFine } from '@planr/core/lib/weekDraft';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
+import { footerBottomPadding, footerLift, useKeyboardHeight } from '../../lib/keyboard';
 import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -302,10 +303,16 @@ export default function AssistantView({
 }) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
+  // One line until measured; it grows as the message wraps.
+  const [composerHeight, setComposerHeight] = useState(60);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const onScrollToEnd = useCallback(() => scrollRef.current?.scrollToEnd({ animated: true }), []);
   // A remembered chat opens at its end, and stays there while the sheet settles.
   const touched = useRef(false);
+  useEffect(() => {
+    if (open) touched.current = false;
+  }, [open]);
   const onOpenScroll = () => {
     if (!touched.current) scrollRef.current?.scrollToEnd({ animated: false });
   };
@@ -421,7 +428,7 @@ export default function AssistantView({
   }
 
   /** Why a change isn't safe, when there is a draft to keep. */
-  const keptDraft = (concern: Concern) => concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.');
+  const keptDraft = (concern: Concern) => `${concern.why} I kept the plan as it was.`;
 
   /** The names on the card being worked on, or in the plan being changed: a word from these means the card. */
   const onTheCard = (s: Convo): (string | undefined)[] => [
@@ -731,18 +738,26 @@ export default function AssistantView({
     const weeks = change && s.goal ? revisedWeeks(change, s.goal.weeks, todayISO) : deadlineWeeks(request, todayISO);
     const drafted = goal.weeks;
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
-    const concern = goalConcern(request, goal.weeks);
+    const measure = checkMeasure(r.value.measure) ?? undefined;
+    const concern = draftConcern({ request, change: s.goal ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
     if (concern) {
       if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: keptDraft(concern), card: 'goal' });
-      // They gave no date and the model picked one that's too short: use the shortest safe one.
-      if (!concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
+      // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
+      if (weeks || !concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
       goal.weeks = concern.minWeeks;
     }
-    const measure = checkMeasure(r.value.measure) ?? undefined;
     // Its reply talks about the length it drafted, so it can't introduce a corrected one.
     const plain = change ? pick('goalChanged') : pick('goalIntro');
     const told = goal.weeks === drafted ? voice(r.value, plain) : plain;
     say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: told, card: 'goal', sample: r.sample });
+  }
+
+  /** The goal card is as they want it. It may have been edited by hand, so it's checked again first. */
+  function acceptGoal() {
+    const s = cRef.current;
+    const concern = s.goal && draftConcern({ request: s.request ?? '', change: '', title: s.goal.goalTitle, weeks: s.goal.weeks, figures: s.measure });
+    if (concern) return say({ stage: 'goal' }, { from: 'planr', text: concernAdvice(concern), card: 'goal' });
+    say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' });
   }
 
   async function draftMilestones(change?: string) {
@@ -1137,15 +1152,7 @@ export default function AssistantView({
       case 'goal':
         return (
           <>
-            <Chip
-              primary
-              label="Looks good"
-              onPress={() =>
-                reply('Looks good', () =>
-                  say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' }),
-                )
-              }
-            />
+            <Chip primary label="Looks good" onPress={() => reply('Looks good', acceptGoal)} />
             <Chip label="Try again" onPress={() => reply('Try again', () => void draftGoal(s.request ?? '', s.profile, 'Try a different framing.'))} />
           </>
         );
@@ -1263,14 +1270,20 @@ export default function AssistantView({
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
   const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
-  const composer = typing ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} /> : null;
+  const composer = typing ? (
+    <View onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
+      <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} />
+    </View>
+  ) : null;
   // The composer floats over the end of the conversation; the last message clears it.
-  const endPad = (composer ? 56 + 16 : 0) + Math.max(12, insets.bottom) + 24;
+  const endPad = (composer ? 12 + composerHeight : 0) + footerBottomPadding(insets.bottom) + 24;
 
   return (
     <BottomSheet open={open} onClose={onClose} fullHeight scroll={false} footer={composer}>
-      {/* The native sheet doesn't stretch a body that isn't its scroll view: size it to the sheet. */}
-      <View style={{ height: screenHeight - insets.top - 10 }}>
+      {/* The native sheet doesn't stretch a body that isn't its scroll view: size it to the sheet.
+          Nor does it shrink one for the keyboard, which lifts only the composer: end the body
+          with it, so the conversation and the toast stay clear of both. */}
+      <View testID="assistant-body" style={{ height: screenHeight - insets.top - 10 - footerLift(keyboardHeight, insets.bottom) }}>
         <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
           <IconButton label="Close Assistant" size="lg" onPress={onClose}>
             <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />

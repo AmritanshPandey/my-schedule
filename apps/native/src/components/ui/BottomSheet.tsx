@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { useColorScheme } from 'nativewind';
 import { ModalNestingContext, SheetPresentedContext, useModalTurn } from '../../lib/modalTurn';
+import { footerSink } from '../../lib/keyboard';
 import { SHEET_BG, SHEET_BG_CLASS } from './surfaces';
 
 /**
@@ -293,7 +294,7 @@ function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className =
       // The soft edge is iOS 26's blur where content meets the fixed header.
       scrollableOptions={pinned ? { keyboardScrollOffset: footerHeight, topScrollEdgeEffect: 'soft' } : undefined}
       // Over the keyboard, the safe-area padding under the action isn't needed.
-      footerOptions={{ keyboardOffset: -Math.max(0, Math.max(12, insets.bottom) - 12) }}
+      footerOptions={{ keyboardOffset: -footerSink(insets.bottom) }}
       onDidPresent={() => {
         presented.current = true;
         setIsUp(true);

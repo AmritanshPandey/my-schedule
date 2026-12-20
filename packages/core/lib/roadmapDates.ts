@@ -45,6 +45,12 @@ export function resolveMilestoneStatus(
   return "upcoming";
 }
 
+/**
+ * Lays a NEW roadmap back-to-back from one start date. Only for plans being
+ * built (templates, the assistant): on a saved plan it would close the gaps the
+ * user left and move their dates. Use `shiftMilestones`, `cascadeMilestoneDates`
+ * or `moveMilestone` there.
+ */
 export function recalculateRoadmapTimeline(
   milestones: Milestone[],
   roadmapStartDate?: string
@@ -53,62 +59,35 @@ export function recalculateRoadmapTimeline(
   let cursor = roadmapStartDate || sorted[0]?.startDate || todayISO();
 
   return sorted.map((milestone, index) => {
-    const plannedDurationDays = normalizeDurationDays(milestone.plannedDurationDays ?? milestone.estimatedDays);
-    const startDate = cursor;
-    const plannedEndDate = calculateMilestoneEndDate(startDate, plannedDurationDays);
-    const actualCompletedDate = milestone.actualCompletedDate ?? milestone.completedDate;
-    const status = resolveMilestoneStatus({
-      status: actualCompletedDate ? "completed" : milestone.status,
-      startDate,
-      plannedEndDate,
-      actualCompletedDate,
-    });
-
-    cursor = calculateNextMilestoneStart(plannedEndDate);
-
-    return {
-      ...milestone,
-      startDate,
-      plannedDurationDays,
-      plannedEndDate,
-      actualCompletedDate,
-      status,
-      sortOrder: index,
-      updatedAt: milestone.updatedAt ?? new Date().toISOString(),
-      // Legacy fields remain populated so older UI/sync snapshots continue to read safely.
-      targetDate: plannedEndDate,
-      estimatedDays: plannedDurationDays,
-      completionStatus: status === "completed" ? "completed" : "pending",
-      completedDate: actualCompletedDate,
-    };
+    const laid = withDerivedDates({ ...milestone, startDate: cursor, sortOrder: index });
+    cursor = calculateNextMilestoneStart(laid.plannedEndDate);
+    return laid;
   });
 }
 
-export function shiftFutureMilestones(
-  milestones: Milestone[],
-  milestoneId: string,
-  updates: Partial<Milestone>,
-  roadmapStartDate?: string
-): Milestone[] {
-  const updated = milestones.map((milestone) =>
-    milestone.id === milestoneId ? { ...milestone, ...updates } : milestone
+/** Whole days from one date to another; negative when `to` is earlier. */
+export function daysBetweenISO(from: string, to: string): number {
+  return Math.round((parseISODate(to).getTime() - parseISODate(from).getTime()) / 86_400_000);
+}
+
+/** Moves every dated milestone by the same number of days, so lengths and gaps stay. */
+export function shiftMilestones(milestones: Milestone[], days: number): Milestone[] {
+  if (days === 0) return milestones;
+  const updatedAt = new Date().toISOString();
+  return milestones.map((milestone) =>
+    isValidISODate(milestone.startDate)
+      ? withDerivedDates({ ...milestone, startDate: addDaysToISO(milestone.startDate, days), updatedAt })
+      : milestone
   );
-  return recalculateRoadmapTimeline(updated, roadmapStartDate);
 }
 
 /**
- * Swap a milestone with its neighbor one position earlier/later, then re-lay
- * the whole timeline back-to-back in the new order from `roadmapStartDate`.
- * Unlike `normalizeMilestoneTimeline` (used by add/delete/edit to preserve
- * each milestone's own date and any gaps), a reorder is a deliberate "the
- * sequence changed" edit — `recalculateRoadmapTimeline` is the same
- * full-relay the plan's own start-date edit and template generation already
- * use.
+ * Swap a milestone with its neighbor one position earlier/later. The two trade
+ * places inside the dates they already cover, with the same gap between them,
+ * so no other milestone moves. If the new order is the one their dates are in
+ * already, the dates stay too.
  *
- * A no-op move (already at that end, or an id that isn't found) still runs
- * the re-lay rather than short-circuiting, so `sortOrder`/dates stay
- * normalized either way — matching `recalculateRoadmapTimeline`'s own
- * behavior for unchanged input.
+ * A no-op move (already at that end, or an id that isn't found) changes no date.
  */
 export function moveMilestone(
   milestones: Milestone[],
@@ -116,27 +95,58 @@ export function moveMilestone(
   direction: "up" | "down",
   roadmapStartDate?: string
 ): Milestone[] {
-  const sorted = [...milestones].sort((a, b) => a.sortOrder - b.sortOrder);
-  const index = sorted.findIndex((m) => m.id === milestoneId);
-  const swapWith = index === -1 ? -1 : direction === "up" ? index - 1 : index + 1;
-  // Swap the `sortOrder` *values*, not just array position — recalculateRoadmapTimeline
-  // re-sorts its input by that field, so a position-only swap would be silently
-  // undone the moment it re-derives its own order from the (unchanged) field.
-  const withSwap =
-    index !== -1 && swapWith >= 0 && swapWith < sorted.length
-      ? sorted.map((m, i) =>
-          i === index
-            ? { ...m, sortOrder: sorted[swapWith].sortOrder }
-            : i === swapWith
-              ? { ...m, sortOrder: sorted[index].sortOrder }
-              : m
-        )
-      : sorted;
-  return recalculateRoadmapTimeline(withSwap, roadmapStartDate);
+  const ordered = normalizeMilestoneTimeline(milestones, roadmapStartDate);
+  const index = ordered.findIndex((m) => m.id === milestoneId);
+  const firstIndex = direction === "up" ? index - 1 : index;
+  if (index === -1 || firstIndex < 0 || firstIndex + 1 >= ordered.length) return ordered;
+
+  const first = ordered[firstIndex];
+  const second = ordered[firstIndex + 1];
+  const updatedAt = new Date().toISOString();
+  let secondStart = second.startDate;
+  let firstStart = first.startDate;
+  if (second.startDate >= first.startDate) {
+    secondStart = first.startDate;
+    firstStart = addDaysToISO(
+      calculateMilestoneEndDate(secondStart, second.plannedDurationDays),
+      daysBetweenISO(first.plannedEndDate, second.startDate)
+    );
+  }
+  const result = [...ordered];
+  result[firstIndex] = withDerivedDates({ ...second, startDate: secondStart, sortOrder: firstIndex, updatedAt });
+  result[firstIndex + 1] = withDerivedDates({ ...first, startDate: firstStart, sortOrder: firstIndex + 1, updatedAt });
+  return result;
 }
 
 export function isValidISODate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** A milestone with its end date, status and legacy mirror fields worked out from its start and length. */
+function withDerivedDates(milestone: Milestone): Milestone {
+  const { startDate } = milestone;
+  const plannedDurationDays = normalizeDurationDays(milestone.plannedDurationDays ?? milestone.estimatedDays);
+  const plannedEndDate = calculateMilestoneEndDate(startDate, plannedDurationDays);
+  const actualCompletedDate = milestone.actualCompletedDate ?? milestone.completedDate;
+  const status = resolveMilestoneStatus({
+    status: actualCompletedDate ? "completed" : milestone.status,
+    startDate,
+    plannedEndDate,
+    actualCompletedDate,
+  });
+  return {
+    ...milestone,
+    plannedDurationDays,
+    plannedEndDate,
+    actualCompletedDate,
+    status,
+    updatedAt: milestone.updatedAt ?? new Date().toISOString(),
+    // Legacy fields remain populated so older UI/sync snapshots continue to read safely.
+    targetDate: plannedEndDate,
+    estimatedDays: plannedDurationDays,
+    completionStatus: status === "completed" ? "completed" : "pending",
+    completedDate: actualCompletedDate,
+  };
 }
 
 /**
@@ -156,91 +166,45 @@ export function normalizeMilestoneTimeline(
   let prevEnd: string | null = null;
 
   return sorted.map((milestone, index) => {
-    const plannedDurationDays = normalizeDurationDays(milestone.plannedDurationDays ?? milestone.estimatedDays);
     const startDate = isValidISODate(milestone.startDate)
       ? milestone.startDate
       : prevEnd
         ? calculateNextMilestoneStart(prevEnd)
         : roadmapStartDate || todayISO();
-    const plannedEndDate = calculateMilestoneEndDate(startDate, plannedDurationDays);
-    prevEnd = plannedEndDate;
-    const actualCompletedDate = milestone.actualCompletedDate ?? milestone.completedDate;
-    const status = resolveMilestoneStatus({
-      status: actualCompletedDate ? "completed" : milestone.status,
-      startDate,
-      plannedEndDate,
-      actualCompletedDate,
-    });
-
-    return {
-      ...milestone,
-      startDate,
-      plannedDurationDays,
-      plannedEndDate,
-      actualCompletedDate,
-      status,
-      sortOrder: index,
-      updatedAt: milestone.updatedAt ?? new Date().toISOString(),
-      targetDate: plannedEndDate,
-      estimatedDays: plannedDurationDays,
-      completionStatus: status === "completed" ? "completed" : "pending",
-      completedDate: actualCompletedDate,
-    };
+    const normalized = withDerivedDates({ ...milestone, startDate, sortOrder: index });
+    prevEnd = normalized.plannedEndDate;
+    return normalized;
   });
 }
 
 /**
- * Apply `updates` to one milestone and push every later milestone so the
- * remaining ones follow automatically. Milestones BEFORE the edited one keep
- * their dates; the edited one anchors at its (possibly new) start date, and all
- * subsequent milestones are laid back-to-back after it. This is what makes
- * changing one milestone's date cascade to the rest.
+ * Apply `updates` to one milestone and move every later one by as many days as
+ * its end moved, so the gaps the user left between them stay. An edit that
+ * doesn't move its end (a new title, a target) moves nothing. Milestones BEFORE
+ * the edited one always keep their dates.
  */
 export function cascadeMilestoneDates(
   milestones: Milestone[],
   editedId: string,
   updates: Partial<Milestone>
 ): Milestone[] {
-  const sorted = [...milestones].sort((a, b) => a.sortOrder - b.sortOrder);
-  const editedIndex = sorted.findIndex((m) => m.id === editedId);
-  if (editedIndex === -1) return normalizeMilestoneTimeline(sorted);
+  const ordered = normalizeMilestoneTimeline(milestones);
+  const index = ordered.findIndex((m) => m.id === editedId);
+  if (index === -1) return ordered;
 
-  const result: Milestone[] = [];
-  // Earlier milestones are untouched (just re-index sortOrder).
-  for (let i = 0; i < editedIndex; i++) result.push({ ...sorted[i], sortOrder: i });
-
-  // From the edited milestone onward: anchor at its start, lay back-to-back.
-  let cursor = isValidISODate(updates.startDate) ? updates.startDate : sorted[editedIndex].startDate;
-  for (let i = editedIndex; i < sorted.length; i++) {
-    const merged = i === editedIndex ? { ...sorted[i], ...updates } : sorted[i];
-    const plannedDurationDays = normalizeDurationDays(merged.plannedDurationDays ?? merged.estimatedDays);
-    const startDate = cursor;
-    const plannedEndDate = calculateMilestoneEndDate(startDate, plannedDurationDays);
-    const actualCompletedDate = merged.actualCompletedDate ?? merged.completedDate;
-    const status = resolveMilestoneStatus({
-      status: actualCompletedDate ? "completed" : merged.status,
-      startDate,
-      plannedEndDate,
-      actualCompletedDate,
-    });
-    cursor = calculateNextMilestoneStart(plannedEndDate);
-
-    result.push({
-      ...merged,
-      startDate,
-      plannedDurationDays,
-      plannedEndDate,
-      actualCompletedDate,
-      status,
-      sortOrder: i,
-      updatedAt: new Date().toISOString(),
-      targetDate: plannedEndDate,
-      estimatedDays: plannedDurationDays,
-      completionStatus: status === "completed" ? "completed" : "pending",
-      completedDate: actualCompletedDate,
-    });
-  }
-  return result;
+  const before = ordered[index];
+  const edited = withDerivedDates({
+    ...before,
+    ...updates,
+    startDate: isValidISODate(updates.startDate) ? updates.startDate : before.startDate,
+    sortOrder: index,
+    updatedAt: new Date().toISOString(),
+  });
+  return [
+    ...ordered.slice(0, index),
+    edited,
+    ...shiftMilestones(ordered.slice(index + 1), daysBetweenISO(before.plannedEndDate, edited.plannedEndDate)),
+  ];
 }
 
 /**

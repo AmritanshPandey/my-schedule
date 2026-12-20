@@ -118,6 +118,8 @@ import {
   IconLayoutList,
   IconMinus,
   IconPhoto,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconPlus,
   IconSparkles,
   IconTable,
@@ -236,7 +238,7 @@ import EditPlanSheet from "@/components/plan/EditPlanSheet";
 import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
 import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
-import { togglePlanPaused } from "@/lib/planLifecycle";
+import { isPlanRunning, togglePlanPaused } from "@/lib/planLifecycle";
 import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
 import { expectedTasks, selectCarryIn, selectDayTasks } from "@/lib/dayTasks";
@@ -2745,8 +2747,8 @@ export default function ScheduleApp() {
         if (!existing) return prev.milestones ?? [];
         const otherMilestones = (prev.milestones ?? []).filter((m) => m.planId !== existing.planId);
         const planMilestones = (prev.milestones ?? []).filter((m) => m.planId === existing.planId);
-        // Apply the edit to this milestone and push the remaining ones so they
-        // follow its (possibly new) date. Earlier milestones keep their dates.
+        // Apply the edit to this milestone; the later ones move by as many days
+        // as its end did. Earlier milestones keep their dates.
         return [
           ...otherMilestones,
           ...cascadeMilestoneDates(planMilestones, id, { ...data, updatedAt: new Date().toISOString() }),
@@ -3784,6 +3786,14 @@ export default function ScheduleApp() {
           <AppHeader
             back={{ label: "Plans", onBack: () => setSelectedPlanId(null) }}
             actions={[
+              {
+                icon: isPlanRunning(selectedPlan) ? IconPlayerPause : IconPlayerPlay,
+                label: isPlanRunning(selectedPlan) ? "Pause plan" : "Resume plan",
+                onClick: () => {
+                  haptic("light");
+                  setSchedule((prev) => togglePlanPaused(prev, selectedPlan.id));
+                },
+              },
               {
                 icon: IconEdit,
                 label: "Edit plan",

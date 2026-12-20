@@ -1,4 +1,4 @@
-/** Figures people type: a tracker's target, its starting value, an entry. */
+/** Figures people type: a tracker's target, its starting value, an entry, a routine's amount. */
 
 export const FIGURE_ERROR = "Enter a plain number like 1200 or 72.5, without a thousands separator.";
 
@@ -20,6 +20,13 @@ export function parseFigure(text: string): number | undefined | null {
   if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(typed) || THOUSANDS.test(typed)) return null;
   const value = Number(typed.replace(",", "."));
   return Number.isFinite(value) ? value : null;
+}
+
+/** What's wrong with a typed amount, or null. Blank is fine: whether one is needed is the form's call. */
+export function amountError(text: string): string | null {
+  const value = parseFigure(text);
+  if (value === null) return FIGURE_ERROR;
+  return value !== undefined && value <= 0 ? "Enter an amount above 0." : null;
 }
 
 /** A form's typed figures, split into the ones that say something and an error for each that can't be read. */

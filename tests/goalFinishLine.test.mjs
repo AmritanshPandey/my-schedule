@@ -45,10 +45,10 @@ const { pushHistory, popHistory, HISTORY_LIMIT } = await import("@/packages/core
 const { validateSchedule } = await import("@/packages/core/lib/scheduleSchema.ts");
 const { restoreMissing } = await import("@/packages/core/lib/restoreMerge.ts");
 const { applyAssistantBuild } = await import("@/packages/core/lib/ai/assistantBuild.ts");
-const { parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
+const { amountError, parseFigure, readFigures } = await import("@/packages/core/lib/figure.ts");
 const { planEndDateError, planStartOr } = await import("@/packages/core/lib/planDates.ts");
 const { setPlanGoal, planGoalChangeNote, updatePlan } = await import("@/packages/core/lib/planMutations.ts");
-const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions, editFinishDraft } =
+const { openFinishDraft, openGoalForm, chooseFinishKind, pickFinishTracker, checkFinishDraft, saveGoal, finishLineText, finishTrackerOptions, editFinishDraft, finishFigures } =
   await import("@/packages/core/lib/goalForm.ts");
 const { parseAIAction } = await import("@/lib/ai.ts");
 const { parseSchedule } = await import("@/packages/core/lib/scheduleParser.ts");
@@ -185,6 +185,29 @@ test("a tracker that already exists keeps its own direction", () => {
   assert.equal(save(s, "g1", { finish: editFinishDraft(opened.finish, { direction: opened.finish.direction }) }), s);
 });
 
+test("the form's figures for the safety check: a new tracker's as typed, an old one's from where it stands", () => {
+  const s = schedule();
+  const typed = { ...openFinishDraft(s, null), kind: "metric", title: "Weight", unit: "kg", starting: "90", figure: "70,5", direction: "decrease_good" };
+  assert.deepEqual(finishFigures(s, typed), { label: "Weight", unit: "kg", start: 90, goal: 70.5, direction: "decrease_good" });
+  for (const over of [{ starting: "" }, { figure: "" }, { figure: "seventy" }, { kind: "done" }, { kind: "" }]) assert.equal(finishFigures(s, { ...typed, ...over }), undefined, JSON.stringify(over));
+
+  const opened = openFinishDraft(s, goalOf(s, "g1"));
+  assert.equal(finishFigures(s, opened), undefined); // nothing says where it starts
+  const from = (over, entries = []) => finishFigures(schedule({ progressTrackers: [{ ...weight, ...over }], metricEntries: entries }), opened);
+  assert.deepEqual(from({ startingValue: 90 }), { label: "Weight", unit: "kg", start: 90, goal: 70, direction: "decrease_good" });
+  // "Increasing is good" that nobody chose says nothing about the goal.
+  const undirected = { ...weight, startingValue: 90, goalDirection: undefined, goalId: "g2" };
+  const t = schedule({ goals: [goal("g2")], progressTrackers: [undirected] });
+  const picked = pickFinishTracker(t, { ...openFinishDraft(t, null), kind: "metric" }, "w");
+  assert.equal(finishFigures(t, picked).direction, undefined);
+  assert.equal(finishFigures(t, editFinishDraft(picked, { direction: "increase_good" })).direction, "increase_good");
+  const entry = (date, value) => ({ id: date, trackerId: "w", date, value });
+  // Once it's logged, what's left counts, from today.
+  const logged = from({ startingValue: 90 }, [entry("2026-09-01", 84), entry("2026-10-01", 80)]);
+  assert.equal(logged.start, 80);
+  assert.match(logged.sinceISO, /^\d{4}-\d\d-\d\d$/);
+});
+
 test("a finish line that can't be read blocks the save and changes nothing", () => {
   const s = schedule();
   const g = goalOf(s, "g1");
@@ -294,6 +317,12 @@ test("parseFigure reads a comma or a point, blank as no figure, and nothing else
   for (const text of ["abc", "72kg", "1,2,3", "1.000,5", "10,000", "1.000", "10.000", "-1.000", "1.500", "-", ",", "1e5", "NaN", "Infinity", "9".repeat(400)]) {
     assert.equal(parseFigure(text), null, text);
   }
+});
+
+test("amountError asks again for anything that isn't an amount above 0", () => {
+  for (const ok of ["7,5", "7.5", "1200", "0,5", "", "  "]) assert.equal(amountError(ok), null, ok);
+  for (const unreadable of ["10,000", "abc", "7,5,"]) assert.match(amountError(unreadable), /plain number/, unreadable);
+  for (const none of ["0", "0,0", "-5"]) assert.equal(amountError(none), "Enter an amount above 0.", none);
 });
 
 test("readFigures sorts a form's figures into what they say and what can't be read", () => {
@@ -412,6 +441,37 @@ test("dating a kept plan bounds its own tasks and leaves its routine's alone", (
   assert.deepEqual([out.activities.monday[0].activeFrom, out.activities.monday[0].activeUntil], ["2026-08-10", "2026-12-01"]);
   assert.equal(out.activities.monday[1], kept);
   assert.equal(out.routines, s.routines);
+});
+
+/** Two milestones with three weeks between them: a race the user put on fixed days. */
+function gappedMilestones() {
+  const ms = (id, sortOrder, startDate, plannedDurationDays, plannedEndDate) => ({
+    id, planId: "p1", title: id, sortOrder, startDate, plannedDurationDays, plannedEndDate, targetDate: plannedEndDate,
+    estimatedDays: plannedDurationDays, status: "upcoming", completionStatus: "pending", linkedActivities: [], linkedTrackers: [], createdAt: OLD, updatedAt: OLD,
+  });
+  return [ms("base", 0, "2026-08-05", 7, "2026-08-11"), ms("race", 1, "2026-09-02", 7, "2026-09-08")];
+}
+const spans = (s) => s.milestones.map((m) => [m.id, m.startDate, m.plannedEndDate]);
+
+test("saving a plan with nothing changed leaves every milestone as it was", () => {
+  const s = schedule({ milestones: gappedMilestones() });
+  assert.deepEqual(updatePlan(s, "p1", edit()).milestones, s.milestones);
+  assert.deepEqual(updatePlan(s, "p1", edit({ title: "New name", endDate: "2027-01-01" })).milestones, s.milestones);
+});
+
+test("moving a plan's start moves every milestone by as many days, gaps and all", () => {
+  const s = schedule({ milestones: gappedMilestones() });
+  const later = updatePlan(s, "p1", edit({ startDate: "2026-08-04" }));
+  assert.deepEqual(spans(later), [["base", "2026-08-08", "2026-08-14"], ["race", "2026-09-05", "2026-09-11"]]);
+  assert.equal(later.milestones[1].targetDate, "2026-09-11");
+  assert.deepEqual(spans(updatePlan(later, "p1", edit())), spans(s));
+});
+
+test("giving an undated plan a start, or clearing one, leaves its milestones where they are", () => {
+  const undated = schedule({ plans: [plan("p1", { goalId: "g1", endDate: "2026-12-01" })], milestones: gappedMilestones() });
+  assert.deepEqual(updatePlan(undated, "p1", edit()).milestones, undated.milestones);
+  const dated = schedule({ milestones: gappedMilestones() });
+  assert.deepEqual(updatePlan(dated, "p1", edit({ startDate: "" })).milestones, dated.milestones);
 });
 
 /** A plan's own tasks on two weekdays, each with its window. */

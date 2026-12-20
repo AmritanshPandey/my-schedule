@@ -21,6 +21,8 @@ import {
   IconEdit,
   IconMenu2,
   IconPhoto,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconPlus,
   IconTargetArrow,
   IconTemplate,
@@ -94,7 +96,7 @@ import {
 } from '@planr/core/lib/routines';
 import { deleteGoal } from '@planr/core/lib/goalMutations';
 import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from '@planr/core/lib/trackerMutations';
-import { togglePlanPaused } from '@planr/core/lib/planLifecycle';
+import { isPlanRunning, togglePlanPaused } from '@planr/core/lib/planLifecycle';
 import { deletePlan, keptRoutineDeletionCopy } from '@planr/core/lib/planDeletion';
 import { isPlanTask, planForNoteTask } from '@planr/core/lib/planTasks';
 import { selectDayTasks } from '@planr/core/lib/dayTasks';
@@ -2202,6 +2204,14 @@ export default function IOSScheduleApp() {
                     onClick: () => {
                       haptic('light');
                       handleDeletePlan(selectedPlan.id);
+                    },
+                  },
+                  {
+                    icon: isPlanRunning(selectedPlan) ? IconPlayerPause : IconPlayerPlay,
+                    label: isPlanRunning(selectedPlan) ? 'Pause plan' : 'Resume plan',
+                    onClick: () => {
+                      haptic('light');
+                      setSchedule((prev) => togglePlanPaused(prev, selectedPlan.id));
                     },
                   },
                   {
