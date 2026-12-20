@@ -10,7 +10,7 @@ import FoundationModels
 /// Protocol: one JSON request per line on stdin, one JSON answer per line on
 /// stdout, in order. Driven by scripts/assistant-eval/run.mjs.
 ///   {op:"open", id, instructions, context}
-///   {op:"ask", id, prompt, schema, temperature}   -> {text, tools}
+///   {op:"ask", id, prompt, schema, temperature}   -> {text, tools, withoutTools}
 ///   {op:"close", id}
 ///   {op:"parseTask", instructions, text, context}  -> {value}
 ///   {op:"suggestSteps", instructions, prompt}      -> {value}
@@ -38,7 +38,7 @@ final class Calls: @unchecked Sendable {
 @main
 struct Runner {
   static func main() async {
-    var sessions: [String: (LanguageModelSession, Calls)] = [:]
+    var sessions: [String: (AssistantConversation, Calls)] = [:]
     var asked: Calls?
     while let line = readLine() {
       guard let req = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any], let op = req["op"] as? String else {
@@ -52,11 +52,10 @@ struct Runner {
         switch op {
         case "open":
           let calls = Calls()
-          let session = makeAssistantSession(
+          let session = AssistantConversation(
             instructions: req["instructions"] as? String ?? "",
-            context: req["context"] as? String ?? "{}",
-            report: ToolReporter { tool, arg in calls.add(tool, arg) }
-          )
+            context: req["context"] as? String ?? ""
+          ) { tool, arg in calls.add(tool, arg) }
           sessions[req["id"] as? String ?? ""] = (session, calls)
         case "close":
           sessions[req["id"] as? String ?? ""] = nil
@@ -64,14 +63,12 @@ struct Runner {
           guard let (session, calls) = sessions[req["id"] as? String ?? ""] else { throw Bad("no session") }
           calls.clear()
           asked = calls
-          let prompt = req["prompt"] as? String ?? ""
-          let schema = req["schema"] as? String ?? ""
-          let options = GenerationOptions(temperature: (req["temperature"] as? Double) ?? 0.4)
-          if schema.isEmpty {
-            out["text"] = try await session.respond(to: prompt, options: options).content
-          } else {
-            out["text"] = try await session.respond(to: prompt, schema: try SchemaBuilder.build(json: schema), options: options).content.jsonString
-          }
+          out["text"] = try await session.ask(
+            req["prompt"] as? String ?? "",
+            schema: req["schema"] as? String ?? "",
+            temperature: (req["temperature"] as? Double) ?? 0.4
+          ) { _ in }
+          out["withoutTools"] = session.answeredWithoutTools
           out["tools"] = calls.list
         case "parseTask":
           let session = LanguageModelSession(instructions: req["instructions"] as? String ?? "")

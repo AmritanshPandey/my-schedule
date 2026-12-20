@@ -22,6 +22,9 @@ import FoundationModels
 /// with the final text or JSON. Everything is checked in
 /// @planr/core/lib/ai before the user sees it.
 ///
+/// A turn may make only a few lookups. One that keeps going is stopped and
+/// answered from what it already found (AssistantConversation below).
+///
 /// Errors reject with the same codes as PlanRAI: "unavailable", "guardrail",
 /// "contextWindow" (the TS side then reopens the session from a compact
 /// summary), "cancelled", "failed".
@@ -53,6 +56,7 @@ final class PlanRAssistant: RCTEventEmitter {
     if listening { sendEvent(withName: "PlanRAssistantStream", body: body) }
   }
 
+  /// An empty `context` opens a conversation that can't look things up.
   @objc(open:instructions:context:resolver:rejecter:)
   func open(
     _ id: String,
@@ -63,8 +67,9 @@ final class PlanRAssistant: RCTEventEmitter {
   ) {
     #if canImport(FoundationModels)
     if #available(iOS 26.0, *) {
-      let report = ToolReporter { [weak self] tool, arg in self?.emit(["id": id, "tool": tool, "arg": arg]) }
-      let session = makeAssistantSession(instructions: instructions, context: context, report: report)
+      let session = AssistantConversation(instructions: instructions, context: context) { [weak self] tool, arg in
+        self?.emit(["id": id, "tool": tool, "arg": arg])
+      }
       lock.lock()
       sessions[id] = session
       lock.unlock()
@@ -88,30 +93,17 @@ final class PlanRAssistant: RCTEventEmitter {
     #if canImport(FoundationModels)
     if #available(iOS 26.0, *) {
       lock.lock()
-      let found = sessions[id] as? LanguageModelSession
+      let found = sessions[id] as? AssistantConversation
       lock.unlock()
       guard let session = found else {
         reject("failed", "No open conversation.", nil)
         return
       }
-      let options = GenerationOptions(temperature: temperature.doubleValue)
       start(id, reject) { [weak self] in
-        if schema.isEmpty {
-          var last = ""
-          for try await snapshot in session.streamResponse(to: prompt, options: options) {
-            last = snapshot.content
-            self?.emit(["id": id, "text": last])
-          }
-          resolve(last)
-        } else {
-          let built = try SchemaBuilder.build(json: schema)
-          var last = ""
-          for try await snapshot in session.streamResponse(to: prompt, schema: built, options: options) {
-            last = snapshot.content.jsonString
-            self?.emit(["id": id, "json": last])
-          }
-          resolve(last)
+        let answer = try await session.ask(prompt, schema: schema, temperature: temperature.doubleValue) { partial in
+          self?.emit(["id": id, schema.isEmpty ? "text" : "json": partial])
         }
+        resolve(answer)
       }
       return
     }
@@ -187,32 +179,160 @@ struct AssistantSnapshot: Sendable {
   }
 }
 
-/// Tells the JS side when the model looks something up, so the Assistant can
-/// show what it checked ("Checked your evening free time") while it thinks.
-final class ToolReporter: @unchecked Sendable {
-  private let send: (String, String) -> Void
-  init(_ send: @escaping (String, String) -> Void) { self.send = send }
-  func called(_ tool: String, _ arg: String) { send(tool, arg) }
+/// Thrown out of a tool to end a turn that won't stop looking things up.
+struct TooManyLookups: Error {}
+
+/// The lookups of one turn. Reports each to the JS side, so the Assistant can
+/// show what it checked ("Checked your evening free time") while it thinks,
+/// and stops the turn when it goes round in circles: the model can otherwise
+/// repeat the same lookup until the context fills up and never answer.
+final class Lookups: @unchecked Sendable {
+  /// A turn that answers usually makes one to five.
+  static let most = 8
+  /// The same lookup once more is harmless; a third time is a loop.
+  static let mostRepeats = 2
+
+  private let report: (String, String) -> Void
+  private let lock = NSLock()
+  private var total = 0
+  private var counts: [String: Int] = [:]
+  private var found: [String] = []
+
+  init(_ report: @escaping (String, String) -> Void) { self.report = report }
+
+  /// What this turn learned, each answer once.
+  var facts: [String] { lock.withLock { found } }
+
+  func startTurn() {
+    lock.withLock {
+      total = 0
+      counts = [:]
+      found = []
+    }
+  }
+
+  /// Hands `answer` to the model, or throws when the turn has had enough.
+  func answer(_ tool: String, _ arg: String, _ answer: String) throws -> String {
+    try lock.withLock {
+      let key = "\(tool):\(arg.lowercased())"
+      total += 1
+      counts[key, default: 0] += 1
+      if total > Self.most || counts[key]! > Self.mostRepeats { throw TooManyLookups() }
+      let fact = tool == "freeTime" ? "Free time, \(arg): \(answer)" : answer
+      if !found.contains(fact) { found.append(fact) }
+    }
+    report(tool, arg)
+    return answer
+  }
 }
 
-/// One conversation with the schedule tools. Shared with the Mac eval runner
-/// (scripts/assistant-eval), which compiles this file without React so it
-/// tests the same tools and schemas the app uses.
+/// One remembered conversation, with the schedule tools unless it was opened
+/// with no schedule. Shared with the Mac eval runner (scripts/assistant-eval),
+/// which compiles this file without React so it tests what the app runs.
 @available(iOS 26.0, *)
-func makeAssistantSession(instructions: String, context: String, report: ToolReporter) -> LanguageModelSession {
-  let snapshot = AssistantSnapshot(json: context)
-  let tools: [any Tool] = [
-    FreeTimeTool(snapshot: snapshot, report: report),
-    CurrentPlansTool(snapshot: snapshot, report: report),
-    TrackRecordTool(snapshot: snapshot, report: report),
-  ]
-  return LanguageModelSession(tools: tools, instructions: instructions)
+final class AssistantConversation: @unchecked Sendable {
+  private let instructions: String
+  private let tools: [any Tool]
+  private let lookups: Lookups
+  private var session: LanguageModelSession
+  /// Over twice the longest real answer (a plan's phases, about 400 tokens).
+  /// Without a limit the model sometimes writes on without end; a typed answer
+  /// cut off here can't be read, so it's asked again.
+  private static let longestAnswer = 900
+  /// Whether the last turn had to be asked a second time, without tools.
+  private(set) var answeredWithoutTools = false
+
+  init(instructions: String, context: String, onLookup: @escaping (String, String) -> Void) {
+    let lookups = Lookups(onLookup)
+    let snapshot = AssistantSnapshot(json: context)
+    let tools: [any Tool] = context.isEmpty ? [] : [
+      FreeTimeTool(snapshot: snapshot, lookups: lookups),
+      CurrentPlansTool(snapshot: snapshot, lookups: lookups),
+      TrackRecordTool(snapshot: snapshot, lookups: lookups),
+    ]
+    self.instructions = instructions
+    self.lookups = lookups
+    self.tools = tools
+    session = LanguageModelSession(tools: tools, instructions: instructions)
+  }
+
+  /// One turn; `schema` empty means plain text. A turn that loops on lookups,
+  /// or whose answer can't be read, is asked once more with the tools taken
+  /// away and the facts it found written into the prompt.
+  func ask(_ prompt: String, schema: String, temperature: Double, onUpdate: @escaping (String) -> Void) async throws -> String {
+    let before = session.transcript
+    lookups.startTurn()
+    answeredWithoutTools = false
+    do {
+      return try await turn(session, prompt, schema, temperature, onUpdate)
+    } catch {
+      guard !tools.isEmpty, Self.worthAskingAgain(error) else { throw error }
+    }
+    try Task.checkCancellation()
+    answeredWithoutTools = true
+
+    // What was said so far, without the old lookups: they only take up room.
+    let said = before.filter { entry in
+      switch entry {
+      case .prompt, .response: return true
+      default: return false
+      }
+    }
+    let plain = "\(instructions)\nYou have already looked up what you need. Your tools are switched off: answer now."
+    let without = LanguageModelSession(tools: [], transcript: Transcript(entries: [Self.entry(plain, tools: [])] + said))
+    let facts = lookups.facts
+    let asked = facts.isEmpty ? prompt : "\(prompt)\n\nWhat you found in their schedule:\n" + facts.map { "- \($0)" }.joined(separator: "\n")
+    do {
+      let answer = try await turn(without, asked, schema, temperature, onUpdate)
+      // Later turns can look things up again.
+      resume(from: without.transcript.filter { if case .instructions = $0 { false } else { true } })
+      return answer
+    } catch {
+      resume(from: said)
+      throw error
+    }
+  }
+
+  private func resume(from said: [Transcript.Entry]) {
+    session = LanguageModelSession(tools: tools, transcript: Transcript(entries: [Self.entry(instructions, tools: tools)] + said))
+  }
+
+  private func turn(_ session: LanguageModelSession, _ prompt: String, _ schema: String, _ temperature: Double, _ onUpdate: (String) -> Void) async throws -> String {
+    let options = GenerationOptions(temperature: temperature, maximumResponseTokens: Self.longestAnswer)
+    var last = ""
+    if schema.isEmpty {
+      for try await snapshot in session.streamResponse(to: prompt, options: options) {
+        last = snapshot.content
+        onUpdate(last)
+      }
+    } else {
+      let built = try SchemaBuilder.build(json: schema)
+      for try await snapshot in session.streamResponse(to: prompt, schema: built, options: options) {
+        last = snapshot.content.jsonString
+        onUpdate(last)
+      }
+    }
+    return last
+  }
+
+  private static func worthAskingAgain(_ error: Error) -> Bool {
+    if let e = error as? LanguageModelSession.ToolCallError { return e.underlyingError is TooManyLookups }
+    if let e = error as? LanguageModelSession.GenerationError, case .decodingFailure = e { return true }
+    return error is TooManyLookups
+  }
+
+  private static func entry(_ text: String, tools: [any Tool]) -> Transcript.Entry {
+    .instructions(Transcript.Instructions(
+      segments: [.text(Transcript.TextSegment(content: text))],
+      toolDefinitions: tools.map { Transcript.ToolDefinition(tool: $0) }
+    ))
+  }
 }
 
 @available(iOS 26.0, *)
 struct FreeTimeTool: Tool {
   let snapshot: AssistantSnapshot
-  let report: ToolReporter
+  let lookups: Lookups
   let name = "freeTime"
   let description = "How much free time the person has on each day of the week, in the morning, middle of the day or evening."
 
@@ -223,15 +343,14 @@ struct FreeTimeTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
-    report.called(name, arguments.partOfDay)
-    return snapshot.freeTime[arguments.partOfDay] ?? "No free-time information."
+    try lookups.answer(name, arguments.partOfDay, snapshot.freeTime[arguments.partOfDay] ?? "No free-time information.")
   }
 }
 
 @available(iOS 26.0, *)
 struct CurrentPlansTool: Tool {
   let snapshot: AssistantSnapshot
-  let report: ToolReporter
+  let lookups: Lookups
   let name = "currentPlans"
   let description = "The person's active goals and plans, with weeks left and sessions a week. Use it to avoid duplicating a plan they already have."
 
@@ -242,18 +361,23 @@ struct CurrentPlansTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
-    report.called(name, arguments.search)
-    let q = arguments.search.trimmingCharacters(in: .whitespaces).lowercased()
+    try lookups.answer(name, arguments.search, find(arguments.search))
+  }
+
+  /// A search that finds nothing gives every plan: "running" should still
+  /// turn up "Couch to 5K", and there's nothing left to search for.
+  private func find(_ search: String) -> String {
+    let q = search.trimmingCharacters(in: .whitespaces).lowercased()
     guard !q.isEmpty else { return snapshot.plans }
     let hits = snapshot.plans.split(separator: "\n").filter { $0.lowercased().contains(q) }
-    return hits.isEmpty ? "No active plan mentions \(arguments.search)." : hits.joined(separator: "\n")
+    return hits.isEmpty ? "None is called \(search). All of them:\n\(snapshot.plans)" : hits.joined(separator: "\n")
   }
 }
 
 @available(iOS 26.0, *)
 struct TrackRecordTool: Tool {
   let snapshot: AssistantSnapshot
-  let report: ToolReporter
+  let lookups: Lookups
   let name = "trackRecord"
   let description = "How reliably the person has done planned sessions in a category recently: done rate, streak, typical sessions a week. Use it to size a plan to what they really manage."
 
@@ -264,14 +388,18 @@ struct TrackRecordTool: Tool {
   }
 
   func call(arguments: Arguments) async throws -> String {
-    report.called(name, arguments.category)
-    let q = arguments.category.lowercased()
+    try lookups.answer(name, arguments.category, find(arguments.category))
+  }
+
+  /// No such category gives the whole record, so there's no need to guess again.
+  private func find(_ category: String) -> String {
+    let q = category.lowercased()
     if let hit = snapshot.records.first(where: { $0.key.lowercased() == q || $0.key.lowercased().contains(q) || q.contains($0.key.lowercased()) }) {
       return "\(hit.key): \(hit.value)"
     }
-    return snapshot.records.isEmpty
-      ? "No history yet."
-      : "No category called \(arguments.category). Categories: " + snapshot.records.keys.sorted().joined(separator: ", ")
+    guard !snapshot.records.isEmpty else { return "No history yet." }
+    let all = snapshot.records.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+    return "No history for \(category). What there is:\n" + all.joined(separator: "\n")
   }
 }
 

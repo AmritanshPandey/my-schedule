@@ -53,6 +53,9 @@ function failure(code: string | undefined): DraftFailure {
 
 export function useConversation(setup: ConversationSetup) {
   const id = useRef(`c${Date.now().toString(36)}`);
+  // The session answering now: the conversation, or a one-off beside it.
+  const asking = useRef(id.current);
+  const aloneCount = useRef(0);
   const opened = useRef(false);
   const setupRef = useRef(setup);
   setupRef.current = setup;
@@ -67,7 +70,7 @@ export function useConversation(setup: ConversationSetup) {
     if (!emitter) return;
     const sub = emitter.addListener('PlanRAssistantStream', (event) => {
       const e = event as { id: string; text?: string; json?: string; tool?: string; arg?: string };
-      if (e.id !== id.current) return;
+      if (e.id !== asking.current) return;
       lastActivity.current = Date.now();
       if (e.tool) return addStep(toolStep(e.tool, e.arg));
       setStreaming(e.text ?? e.json ?? null);
@@ -77,6 +80,7 @@ export function useConversation(setup: ConversationSetup) {
 
   useEffect(
     () => () => {
+      native?.close(asking.current);
       native?.close(id.current);
     },
     [],
@@ -93,13 +97,18 @@ export function useConversation(setup: ConversationSetup) {
   /**
    * One turn. With a schema, resolves the parsed JSON; without, the text.
    * `resume` reopens from the summary first (after an app restart).
+   * `alone` gives the instructions for a turn whose prompt holds all it
+   * needs: it runs in a session of its own, with no memory and no lookups.
    */
   const ask = useCallback(
-    async <T = unknown>(prompt: string, schema?: SchemaNode, opts: { temperature?: number; resume?: boolean } = {}): Promise<Asked<T>> => {
+    async <T = unknown>(prompt: string, schema?: SchemaNode, opts: { temperature?: number; resume?: boolean; alone?: string } = {}): Promise<Asked<T>> => {
       if (!native || !isAIEnabled()) return { ok: false, why: 'unavailable' };
+      const turnId = opts.alone ? `${id.current}-${(aloneCount.current += 1)}` : id.current;
+      asking.current = turnId;
       const run = async (): Promise<string> => {
-        if (!opened.current) await open(!!opts.resume);
-        return native.ask(id.current, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
+        if (opts.alone) await native.open(turnId, opts.alone, '');
+        else if (!opened.current) await open(!!opts.resume);
+        return native.ask(turnId, prompt, schema ? JSON.stringify(schema) : '', opts.temperature ?? 0.4);
       };
       setStreaming('');
       setSteps([]);
@@ -109,7 +118,7 @@ export function useConversation(setup: ConversationSetup) {
       const stalled = new Promise<never>((_, reject) => {
         watch = setInterval(() => {
           if (Date.now() - lastActivity.current < STALL_MS) return;
-          native.cancel(id.current);
+          native.cancel(turnId);
           reject(Object.assign(new Error('stalled'), { code: 'timeout' }));
         }, 1000);
       });
@@ -118,7 +127,7 @@ export function useConversation(setup: ConversationSetup) {
         try {
           out = await Promise.race([run(), stalled]);
         } catch (e) {
-          if ((e as { code?: string })?.code !== 'contextWindow') throw e;
+          if (opts.alone || (e as { code?: string })?.code !== 'contextWindow') throw e;
           // Too long: start again from what's settled, and retry once.
           native.close(id.current);
           opened.current = false;
@@ -149,6 +158,7 @@ export function useConversation(setup: ConversationSetup) {
         return { ok: false, why: failure(code) };
       } finally {
         clearInterval(watch);
+        if (opts.alone) native.close(turnId);
         setStreaming(null);
         setSteps([]);
       }
@@ -159,11 +169,12 @@ export function useConversation(setup: ConversationSetup) {
   /** Stop the turn being written; it resolves as `stopped`. */
   const cancel = useCallback(() => {
     stopped.current = true;
-    native?.cancel(id.current);
+    native?.cancel(asking.current);
   }, []);
 
   /** Forget the session (Start over); the next ask opens a fresh one. */
   const reset = useCallback(() => {
+    native?.close(asking.current);
     native?.close(id.current);
     id.current = `c${Date.now().toString(36)}`;
     opened.current = false;

@@ -13,7 +13,7 @@ import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
-import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
+import { ASSISTANT_INSTRUCTIONS, FACTS_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, routePrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { bestPartOfDay, buildAssistantSnapshot, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
@@ -366,11 +366,12 @@ export default function AssistantView({
     say({ ...d, parked: undefined }, { from: 'planr', text: q ? `Back to it. ${q.question}` : pick('backToDraft'), card: CARD_OF[d.stage] });
   }
 
-  /** One turn with the model, with the thinking line showing. */
-  async function ask<T>(topic: ThinkingTopic, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number) {
+  /** One turn with the model, with the thinking line showing. `alone`: its own instructions, no memory, no lookups. */
+  async function ask<T>(topic: ThinkingTopic, prompt: string, schema?: Parameters<typeof convo.ask>[1], temperature?: number, alone?: string) {
     setBusy(topic);
-    const r = await convo.ask<T>(prompt, schema, { temperature, resume: resumed.current });
-    resumed.current = false;
+    const r = await convo.ask<T>(prompt, schema, { temperature, resume: resumed.current, alone });
+    // A turn of its own leaves the conversation still to be resumed.
+    if (!alone) resumed.current = false;
     setBusy(null);
     return r;
   }
@@ -399,7 +400,7 @@ export default function AssistantView({
     let text = n.text;
     if (ai.ready && log.worded !== todayISO) {
       storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id], worded: todayISO }));
-      const r = await ask<string>('notice', noticePrompt(n), undefined, 0.4);
+      const r = await ask<string>('notice', noticePrompt(n), undefined, 0.4, FACTS_INSTRUCTIONS);
       const checked = r.ok && !r.sample ? validateSummary(r.value, { lines: [n.fact, n.text], nextSteps: n.action ? [n.action.label] : [] }) : null;
       if (checked?.ok) text = checked.text;
     }
@@ -493,8 +494,7 @@ export default function AssistantView({
     const key = text.toLowerCase();
     if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = schedule.plans.map((p) => p.id);
-    const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join('; ');
-    const r = await ask<unknown>('route', `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds), 0);
+    const r = await ask<unknown>('route', routePrompt(text, schedule.plans), intentSchema(planIds), 0, INTENT_INSTRUCTIONS);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
     const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
     if (intent.kind === 'unclear') {
@@ -649,7 +649,7 @@ export default function AssistantView({
 
   async function showToday() {
     const facts = todayFacts(scheduleRef.current);
-    const r = await ask<string>('today', `${TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join('\n')}`, undefined, 0.3);
+    const r = await ask<string>('today', `${TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join('\n')}`, undefined, 0.3, FACTS_INSTRUCTIONS);
     // A canned simulator answer would misstate the real numbers: use the facts.
     const checked = r.ok && !r.sample ? validateSummary(r.value, facts) : null;
     const text = checked?.ok ? checked.text : `${facts.lines.join('. ')}.`;
@@ -670,7 +670,7 @@ export default function AssistantView({
     const report = analyzeExecution(scheduleRef.current);
     if (report.sampleSize === 0) return say({ stage: 'start' }, { from: 'planr', text: 'There isn’t enough history yet. Check back after a week of ticking things off.' });
     const facts = buildProgressFacts(report, scheduleRef.current);
-    const r = await ask<string>('progress', `${PROGRESS_SUMMARY_PROMPT}\n\n${buildSummaryUserMessage(facts)}`, undefined, 0.3);
+    const r = await ask<string>('progress', `${PROGRESS_SUMMARY_PROMPT}\n\n${buildSummaryUserMessage(facts)}`, undefined, 0.3, FACTS_INSTRUCTIONS);
     const checked = r.ok && !r.sample ? validateSummary(r.value, facts) : null;
     say({ stage: 'start' }, { from: 'planr', text: checked?.ok ? checked.text : templateSummary(facts, report) });
   }

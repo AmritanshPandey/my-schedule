@@ -35,14 +35,31 @@ const REPLY = (what: string) =>
 
 // ── The session ──────────────────────────────────────────────────────────────
 
+const WHO =
+  "You are PlanR's planning assistant, on the person's iPhone. You help them turn what they want into a realistic plan, one step at a time, and help with their existing schedule. ";
+
+const MANNER = "Never invent facts about them. Be brief, specific and calm. No hype, no emojis, no lists unless asked.";
+
 export const ASSISTANT_INSTRUCTIONS =
-  "You are PlanR's planning assistant, on the person's iPhone. You help them turn what they want into a realistic plan, one step at a time, and help with their existing schedule. " +
+  WHO +
   "Before sizing anything, use your tools: freeTime for when they're free, currentPlans for what they already do, trackRecord for how reliably they follow through. Suggest what they will actually manage, not an ideal. " +
   "When you draft something, say in a sentence or two why: name what you saw (their free time, what they already do, how reliably they follow through) and what you chose because of it. " +
   "Talk to them directly, like a sharp coach who knows their week. " +
-  "Never invent facts about them. Be brief, specific and calm. No hype, no emojis, no lists unless asked.";
+  MANNER;
+
+/**
+ * For a one-off turn whose prompt already holds every fact (today, progress,
+ * something noticed). It runs in its own session with no tools: given tools
+ * it doesn't need, the model can look things up in circles and never answer.
+ */
+export const FACTS_INSTRUCTIONS = `${WHO}Everything you need is in the message: use only those facts. ${MANNER}`;
 
 // ── Routing ──────────────────────────────────────────────────────────────────
+
+/** What to route, asked with INTENT_INSTRUCTIONS as a session of its own, with no tools. */
+export function routePrompt(text: string, plans: readonly { id: string; title: string }[]): string {
+  return `Their plans: ${plans.map((p) => `${p.id} = ${p.title}`).join("; ") || "none"}\nThey said: ${text}`;
+}
 
 export function intentSchema(planIds: readonly string[]): SchemaNode {
   return {

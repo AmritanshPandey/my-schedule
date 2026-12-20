@@ -185,3 +185,10 @@ test("days are shared out: a third session goes to the empty offered day, not a 
   const five = B.pickDays(["monday", "tuesday", "wednesday", "thursday", "friday"], new Map(), 2);
   assert.deepEqual(five, ["monday", "thursday"]);
 });
+
+test("turns that hold all their facts aren't told to look anything up", () => {
+  for (const text of [S.FACTS_INSTRUCTIONS, I.INTENT_INSTRUCTIONS]) assert.doesNotMatch(text, /tools|freeTime|currentPlans|trackRecord/);
+  assert.match(S.ASSISTANT_INSTRUCTIONS, /freeTime.*currentPlans.*trackRecord/);
+  assert.equal(S.routePrompt("ease off", [{ id: "p1", title: "Couch to 5K" }, { id: "p2", title: "Site" }]), "Their plans: p1 = Couch to 5K; p2 = Site\nThey said: ease off");
+  assert.equal(S.routePrompt("hello", []), "Their plans: none\nThey said: hello");
+});

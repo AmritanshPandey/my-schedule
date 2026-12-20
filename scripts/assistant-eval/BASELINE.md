@@ -1,5 +1,30 @@
 # Assistant eval baseline
 
+## After the lookup-loop fix (20 December 2026)
+
+Two runs per case. Quick add and steps weren't rerun: they don't use the
+schedule tools and nothing they use changed.
+
+| Kind | Cases passing | Runs passing | Turns with no answer | Median turn |
+|---|---|---|---|---|
+| route | 17 → 28 of 33 | 52% → 85% | 24 → 0 | 30.0 → 0.7 s |
+| intake | 6 → 6 of 8 | 88% → 81% | 2 → 0 | 3.4 → 4.6 s |
+| plan | 0 → 3 of 8 | 0% → 50% | 15 → 0 | 4.5 → 13.7 s |
+| adjust | 8 → 9 of 11 | 77% → 86% | 4 → 0 | 10.3 → 3.1 s |
+| today | 3 → 2 of 3 | 100% → 67% | 0 → 0 | 1.0 → 1.8 s |
+
+- **No turn loops any more**, and all 135 turns answered (45 of 114 didn't before).
+- **Plan turns are slow.** 28 of 63 hit the lookup limit or gave an unreadable
+  answer, and were asked a second time without tools. Other work was running on
+  the Mac during the plan cases (load 11 on average), so their times read high.
+- **Today isn't a regression.** Over 12 runs a case, the new instructions pass
+  27 of 36 and the old ones 25 of 36. The model makes up an end time for
+  "480 min"; the app catches that and shows the facts instead.
+- **Run it on a quiet Mac.** With builds going (load over 100) turns time out, and
+  the model can start refusing everything with ModelManagerError 1013.
+
+## Before
+
 The reference run, before any fixes it led to: 16 December 2026, Assistant code
 at `7b7ebf9`. Compare a new `results/latest.md` with this one. With 2 runs per
 case, a case or two either way is noise.

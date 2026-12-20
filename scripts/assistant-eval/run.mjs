@@ -148,15 +148,24 @@ function startRunner() {
 let runner;
 let sessionCount = 0;
 
+/** A turn of its own, like `alone` in useConversation: no memory, no tools. */
+async function askAlone(instructions, prompt, schema, temperature) {
+  const convo = conversation(schedule, undefined, instructions);
+  const r = await convo.ask(prompt, schema, temperature);
+  await convo.close();
+  return r;
+}
+
 /** A conversation like useConversation: reopens from the summary once when the context fills up. */
-function conversation(schedule, summary = () => "") {
+function conversation(schedule, summary = () => "", alone = undefined) {
   const id = `s${++sessionCount}`;
-  const context = JSON.stringify({ ...Ctx.buildAssistantSnapshot(schedule, F.NOW), records: F.RECORDS });
+  const context = alone ? "" : JSON.stringify({ ...Ctx.buildAssistantSnapshot(schedule, F.NOW), records: F.RECORDS });
+  const base = alone ?? Schemas.ASSISTANT_INSTRUCTIONS;
   let opened = false;
   let lost = false; // the runner died with this session in it
   const open = async (withSummary) => {
     const s = withSummary ? summary() : "";
-    await runner.call({ op: "open", id, instructions: s ? `${Schemas.ASSISTANT_INSTRUCTIONS}\n\n${s}` : Schemas.ASSISTANT_INSTRUCTIONS, context });
+    await runner.call({ op: "open", id, instructions: s ? `${base}\n\n${s}` : base, context });
     opened = true;
   };
   return {
@@ -166,7 +175,7 @@ function conversation(schedule, summary = () => "") {
       const req = { op: "ask", id, prompt, schema: schema ? JSON.stringify(schema) : "", temperature };
       let r = await runner.call(req);
       let reopened = false;
-      if (!r.ok && r.code === "contextWindow") {
+      if (!r.ok && !alone && r.code === "contextWindow") {
         await runner.call({ op: "close", id });
         await open(true);
         r = await runner.call(req);
@@ -176,7 +185,7 @@ function conversation(schedule, summary = () => "") {
         opened = false;
         lost = true;
       }
-      const out = { ok: r.ok, code: r.code === "crashed" ? `crashed ${r.message}` : r.code, ms: r.ms, tools: r.tools ?? [], message: r.ok ? undefined : r.message, reopened, raw: r.text };
+      const out = { ok: r.ok, code: r.code === "crashed" ? `crashed ${r.message}` : r.code, ms: r.ms, tools: r.tools ?? [], withoutTools: r.withoutTools, message: r.ok ? undefined : r.message, reopened, raw: r.text };
       if (r.ok) {
         try {
           out.value = schema ? JSON.parse(r.text) : r.text;
@@ -223,12 +232,9 @@ async function runRoute(c, g) {
   else if (t.kind === "goal") kind = "newPlan";
   else {
     path_ = "model";
-    const convo = conversation(schedule);
     const planIds = schedule.plans.map((p) => p.id);
-    const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join("; ");
-    const r = await convo.ask(`${Intents.INTENT_INSTRUCTIONS}\nTheir plans: ${list}\nThey said: ${c.text}`, Schemas.intentSchema(planIds), 0);
+    const r = await askAlone(Intents.INTENT_INSTRUCTIONS, Schemas.routePrompt(c.text, schedule.plans), Schemas.intentSchema(planIds), 0);
     turns.push(r);
-    await convo.close();
     const intent = r.ok ? Intents.checkIntent(r.value, planIds) : { kind: "unclear" };
     kind = intent.kind;
     planId = intent.planId;
@@ -405,9 +411,7 @@ async function runSteps(c, g) {
 async function runToday(c, g) {
   const now = new Date(c.at);
   const facts = Intents.todayFacts(schedule, now);
-  const convo = conversation(schedule);
-  const r = await convo.ask(`${Intents.TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join("\n")}`, undefined, 0.3);
-  await convo.close();
+  const r = await askAlone(Schemas.FACTS_INSTRUCTIONS, `${Intents.TODAY_PROMPT}\nFacts:\n${facts.lines.map((l) => `- ${l}`).join("\n")}`, undefined, 0.3);
   if (!g.hard("model answered", r.ok, r.code)) return { turns: [r] };
   const check = Facts.validateSummary(r.value, facts);
   g.hard("true to the facts", check.ok, `${check.reason}: ${fmt(r.value)}`);
