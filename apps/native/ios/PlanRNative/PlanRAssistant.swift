@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(React)
 import React
+#endif
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -21,6 +23,7 @@ import FoundationModels
 /// Errors reject with the same codes as PlanRAI: "unavailable", "guardrail",
 /// "contextWindow" (the TS side then reopens the session from a compact
 /// summary), "cancelled", "failed".
+#if canImport(React)
 @objc(PlanRAssistant)
 final class PlanRAssistant: RCTEventEmitter {
   @objc override static func requiresMainQueueSetup() -> Bool { false }
@@ -159,6 +162,7 @@ final class PlanRAssistant: RCTEventEmitter {
   }
   #endif
 }
+#endif
 
 #if canImport(FoundationModels)
 
