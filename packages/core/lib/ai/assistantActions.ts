@@ -14,7 +14,7 @@
 import type { Schedule, Task, TaskAmount } from "../scheduleTypes";
 import { DAYS, type DayKey } from "../scheduleConstants";
 import { addDaysToISO, localISODate } from "../dateUtils";
-import { parseTimeToMinutes, toScheduleDayMinutes } from "../timeUtils";
+import { minutesToInputTime, parseTimeToMinutes, toScheduleDayMinutes } from "../timeUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { isPlanRunning, pausePlan, resumePlan } from "../planLifecycle";
 import { markMissedDone, rescheduleMissedTaskOnce } from "../missedRecovery";
@@ -29,6 +29,8 @@ import { isTaskScheduledOn, resolveOccurrence } from "../taskOccurrence";
 import { resolveWakingWindow } from "../timeline/sleepWindow";
 import { displayTime } from "./assistantBuild";
 import { GOAL, cleanInput } from "./assistantTriage";
+import type { TaskDraft } from "./onDeviceChecks";
+import { findMatchingBlock, guessTaskDefaults } from "../taskGuess";
 import { dateOnDay, dayOfISO, readWhen, type When } from "./whenText";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -259,7 +261,7 @@ export function sayTime(start: number | undefined, minutes: number): string {
   return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
 }
 
-function sayRepeat(r: Repeat): string {
+export function sayRepeat(r: Repeat): string {
   if (r.unit === "month") return `Every month on day ${r.dayOfMonth}`;
   if (r.unit === "day") return r.interval === 1 ? "Every day" : `Every ${r.interval} days`;
   const days = r.days ?? [];
@@ -751,6 +753,64 @@ export function readRequest(rawText: string, schedule: Schedule, now: Date = new
   }
   if (!lead && QUESTION.test(raw)) return null;
   return readLog(c, text) ?? readDone(c, text) ?? readPlan(c, text) ?? readSkipOrDelete(c, text) ?? readMove(c, text) ?? readAdd(c, text, !!lead, raw, /\?\s*$/.test(rawText));
+}
+
+/** What a new task's title says about when it is. Only what was said, except `suggestedStart`. */
+export interface TitleReading extends TaskDraft {
+  repeat?: Repeat;
+  /** HH:MM for "in the morning", or for a length with no time, so the length has somewhere to go. */
+  suggestedStart?: string;
+}
+
+/**
+ * Read a new task's title: "dentist tomorrow at 3pm", "45 minute easy run".
+ * Null when it says no day, time or length. `formDateISO` is the day the form is on.
+ */
+export function readTaskTitle(rawText: string, schedule: Schedule, formDateISO: string, now: Date = new Date()): TitleReading | null {
+  const text = cleanInput(rawText);
+  const body = text.replace(REMIND, "");
+  const w = readWhen(body, now);
+  // "Tuesday or Wednesday" names no one day.
+  if (w.dates.length > 1) return null;
+  const c: Ctx = { schedule, now, today: localISODate(now), minute: now.getHours() * 60 + now.getMinutes() };
+  if (w.dateISO && w.dateISO < c.today) return null;
+  const saysDay = w.dates.length > 0 || !!w.every;
+  if (!saysDay && w.start === undefined && w.minutes === undefined) return null;
+  const title = titleOf(w.rest.replace(/\bby$/i, ""));
+  if (!title) return null;
+  const a = addFrom(c, title, w, { byWeekday: namesWeekday(body) });
+  if (a.kind !== "add") return null;
+
+  const out: TitleReading = { title };
+  if (saysDay) {
+    out.dateISO = a.dateISO;
+    out.day = dayOfISO(a.dateISO);
+  }
+  if (a.repeat) out.repeat = a.repeat;
+  if (w.minutes !== undefined) out.durationMinutes = w.minutes;
+  const categoryId = a.categoryId ?? guessTaskDefaults(schedule, title, c.today).categoryId;
+  if (categoryId) out.categoryId = categoryId;
+  if (w.start !== undefined) out.startTime = minutesToInputTime(w.start);
+  else {
+    const start = a.start ?? (w.minutes !== undefined ? roomFor(c, title, saysDay ? a.dateISO : formDateISO, w.minutes) : undefined);
+    if (start !== undefined) out.suggestedStart = minutesToInputTime(start);
+  }
+  return out;
+}
+
+/** A start for a task that said only how long: the time of the block with its name, or the first free time that day. */
+function roomFor(c: Ctx, title: string, dateISO: string, minutes: number): number | undefined {
+  const block = findMatchingBlock(c.schedule.activities, title, c.today);
+  const usual = block && !block.task.allDay ? startOf(block.task) : undefined;
+  if (usual !== undefined) return usual;
+  const plans = new Map(c.schedule.plans.map((p) => [p.id, p]));
+  const tasks = (c.schedule.activities[dayOfISO(dateISO)] ?? []).filter((t) => isTaskRunning(t, plans));
+  const gaps = findAvailableSlots(tasks, dateISO, c.schedule.preferences, { minDurationMinutes: minutes, ...(dateISO === c.today ? { notBeforeMinutes: c.minute } : {}) });
+  for (const g of gaps) {
+    const start = Math.ceil(g.startMinutes / 5) * 5;
+    if (start + minutes <= g.endMinutes) return start % 1440;
+  }
+  return undefined;
 }
 
 /** A correction to the card on screen: "make it 4pm", "tomorrow instead", "for 30 min". */

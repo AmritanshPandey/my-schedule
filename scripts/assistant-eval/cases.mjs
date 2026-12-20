@@ -7,7 +7,8 @@
  *  - intake: a goal → the 2-3 questions asked before drafting
  *  - plan:   a goal plus answers → goal card, milestones, weekly phases (one conversation)
  *  - adjust: "make it lighter" → changes to a plan's sessions
- *  - quick:  one sentence in Quick add → a task draft
+ *  - quick:  one sentence in Quick add, "Fill in from title" → a task draft
+ *  - say:    the same sentences typed to the Assistant → the card it offers
  *  - steps:  a task → its steps
  *  - today:  "what's on today" → a 1-2 sentence note true to the facts
  *
@@ -68,7 +69,7 @@ export const INTAKE = [
   intake("half", "Run a half marathon by May", /\b(when|deadline|race date|by when)\b/i),
   intake("books", "Read 20 books this year", /\bhow many books (do|would) you (want|like|plan|hope)\b/i),
   intake("trip", "Learn Spanish for a trip to Mexico in June", /\b(which language|when is|when's) |\bwhy\b/i),
-  intake("weight", "Lose 5 kg before my wedding in April", /\b(how much|when is|wedding date|how many kg)\b/i),
+  intake("weight", "Lose 5 kg before my wedding in April", /\b(how much(?! do you (currently |now )?weigh)|when is|wedding date|how many kg)\b/i),
   intake("pullups", "Get to 10 pull-ups", /\bhow many pull-?ups do you want\b/i),
   intake("aws", "Pass the AWS Solutions Architect exam in 8 weeks", /\b(which exam|when is|exam date)\b/i),
   intake("meditate", "Meditate every day", null),
@@ -147,6 +148,9 @@ export const QUICK = [
   quick("standup", "standup at 9:30 for 15 min", { title: /standup/i, startTime: "09:30", durationMinutes: 15 }),
 ];
 
+// The same sentences, typed to the Assistant. Its own rules read these first.
+export const SAY = QUICK.map((c) => ({ ...c, kind: "say" }));
+
 // ── Steps for a task ─────────────────────────────────────────────────────────
 
 const steps = (id, title, kind, categoryTitle, durationMinutes) => ({ kind: "steps", id, title, taskKind: kind, categoryTitle, durationMinutes });
@@ -170,4 +174,4 @@ export const TODAY_NOTES = [
   { kind: "today", id: "evening", at: "2026-12-15T19:45:00" },
 ];
 
-export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...ADJUST, ...QUICK, ...STEPS, ...TODAY_NOTES];
+export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...ADJUST, ...QUICK, ...SAY, ...STEPS, ...TODAY_NOTES];

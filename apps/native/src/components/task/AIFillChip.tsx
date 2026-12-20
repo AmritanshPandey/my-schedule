@@ -4,10 +4,10 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
 /**
- * Quick add with Apple's on-device model. Before: a button that offers to
+ * Quick add from a sentence. Before: a button that offers to
  * fill the form from what was typed. After: what it filled in, with ✕ to put
- * the form back — the same shape as TimingChip, which reads typed times
- * without a model.
+ * the form back — the same shape as TimingChip, which reads times
+ * as they are typed.
  */
 export function AIFillButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   return (

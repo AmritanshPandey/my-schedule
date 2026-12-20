@@ -15,7 +15,7 @@ import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeTo
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
-import type { AssistantAction } from '@planr/core/lib/ai/assistantActions';
+import { readTaskTitle, sayDate, sayRepeat, type AssistantAction, type TitleReading } from '@planr/core/lib/ai/assistantActions';
 import { subtaskDraftToEntry, type SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { withoutMark } from '@planr/core/lib/subtaskMode';
 import { validateTaskSlots } from '@planr/core/lib/scheduleRules';
@@ -23,6 +23,7 @@ import { buildTaskReviewContext, reviewTaskDraft, type BuilderHint } from '@plan
 import {
   applyGuess,
   applyTiming,
+  applyTitleReading,
   detailChips,
   draftFromTask,
   draftToSave,
@@ -266,9 +267,9 @@ export function TaskSheet({
   const touchedRef = useRef<Set<string>>(new Set());
   const [touchedTick, setTouchedTick] = useState(0);
   const [guessNote, setGuessNote] = useState<string | null>(null);
-  // Quick add: the on-device model fills the form from a sentence, undoably.
+  // Quick add: the form is filled from a sentence, undoably.
   const ai = useOnDeviceAI();
-  const [aiFill, setAiFill] = useState<{ before: TaskDraft; label: string } | null>(null);
+  const [aiFill, setAiFill] = useState<{ before: TaskDraft; marked: string[]; label: string } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   /** The first guess's `before`, kept across successive guesses; null once none is in force. */
   const guessBeforeRef = useRef<FillSnapshot | null>(null);
@@ -527,52 +528,44 @@ export function TaskSheet({
   }
 
   /**
-   * "Fill in from title": the on-device model reads the sentence the typed-time
-   * reader couldn't ("run 5k tomorrow morning 7 for 45 min"). Its answer is
-   * checked (onDeviceChecks.ts) and only fills the form; the user still saves.
+   * "Fill in from title": the sentence reader takes the day, time and length
+   * wherever they are ("gym friday 7am for an hour"). When the title says none,
+   * the on-device model tries, and its answer is checked (onDeviceChecks.ts).
+   * Either only fills the form; the user still saves.
    */
   async function fillFromTitle() {
     const text = draftRef.current.title;
     haptic('light');
-    setAiBusy(true);
-    const res = await draftTask(text, { todayISO: todayISOValue, categories: categories.map((c) => ({ id: c.id, title: c.title })) });
-    setAiBusy(false);
+    let res: TitleReading | null = readTaskTitle(text, scheduleLike, draftRef.current.schedule.dateISO);
+    if (!res && ai.ready) {
+      setAiBusy(true);
+      res = await draftTask(text, { todayISO: todayISOValue, categories: categories.map((c) => ({ id: c.id, title: c.title })) });
+      setAiBusy(false);
+    }
     if (!res) {
       setGuessNote("Couldn't read a time or day from that. Set them below.");
       return;
     }
     const before = draftRef.current;
-    const next: TaskDraft = { ...before, title: res.title, schedule: { ...before.schedule }, guessed: new Set(before.guessed) };
+    const { draft: next, filled } = applyTitleReading(before, res);
     const parts: string[] = [];
-    if (res.dateISO && res.day) {
-      next.schedule.mode = 'once';
-      next.schedule.dateISO = res.dateISO;
-      next.schedule.days = [res.day];
-      next.guessed.delete('days');
-      parts.push(res.dateISO === todayISOValue ? 'Today' : DAY_FULL_LABELS[res.day].slice(0, 3));
-    }
-    if (res.startTime) {
-      const end = plusMinutes(res.startTime, res.durationMinutes ?? 30);
-      next.schedule.slots = toDisplaySlots([{ startTime: res.startTime, endTime: end }]);
-      next.schedule.allDay = false;
-      next.guessed.delete('time');
-      parts.push(`${inputToDisplayTime(res.startTime).replace(/^0/, '')}${res.durationMinutes ? ` · ${res.durationMinutes} min` : ''}`);
-    }
-    if (res.categoryId) {
-      next.categoryId = res.categoryId;
-      next.guessed.delete('category');
-      const c = categories.find((x) => x.id === res.categoryId);
-      if (c) parts.push(c.title);
-    }
-    next.schedule.touched = next.schedule.touched || parts.length > 0;
+    if (res.repeat) parts.push(sayRepeat(res.repeat));
+    else if (res.dateISO) parts.push(sayDate(res.dateISO, todayISOValue));
+    const slot = next.schedule.slots[0];
+    if (filled.includes('time') && slot) parts.push(`${slot.startTime.replace(/^0/, '')}${res.durationMinutes ? ` · ${res.durationMinutes} min` : ''}`);
+    const category = categories.find((x) => x.id === res.categoryId);
+    if (category) parts.push(category.title);
+    const marked = filled.filter((f) => !touchedRef.current.has(f));
+    markTouched(...marked);
     put(next);
     resetTitle(res.title);
     setGuessNote(null);
-    setAiFill({ before, label: parts.length ? parts.join(' · ') : 'Title tidied' });
+    setAiFill({ before, marked, label: parts.length ? parts.join(' · ') : 'Title tidied' });
   }
 
   function undoAIFill() {
     if (!aiFill) return;
+    for (const f of aiFill.marked) touchedRef.current.delete(f);
     put(aiFill.before);
     resetTitle(aiFill.before.title);
     setAiFill(null);
@@ -824,11 +817,17 @@ export function TaskSheet({
     })()
   );
 
+  // The reader needs no model; the model is only worth asking about a whole sentence.
+  const canFill = useMemo(
+    () => isOpen && isCreate && ((ai.ready && draft.title.trim().split(/\s+/).length >= 3) || readTaskTitle(draft.title, scheduleLike, s.dateISO) !== null),
+    [isOpen, isCreate, ai.ready, draft.title, scheduleLike, s.dateISO],
+  );
+
   const titleExtras = (
     <>
       {isCreate && timing ? <TimingChip label={formatTimingChip(timing.parsed)} onUndo={undoTiming} /> : null}
       {isCreate && aiFill ? <AIFillChip label={aiFill.label} onUndo={undoAIFill} /> : null}
-      {isCreate && ai.ready && !timing && !aiFill && draft.title.trim().split(/\s+/).length >= 3 ? (
+      {isCreate && !timing && !aiFill && canFill ? (
         <AIFillButton busy={aiBusy} onPress={() => void fillFromTitle()} />
       ) : null}
       {offer ? <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} /> : null}

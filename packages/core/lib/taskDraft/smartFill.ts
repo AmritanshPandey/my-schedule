@@ -20,6 +20,8 @@ import type { SubtaskDraft } from "../subtaskDraft";
 import { entryToSubtaskDraft } from "../subtaskDraft";
 import type { TaskGuess } from "../taskGuess";
 import type { ParsedTiming } from "../taskTiming";
+import type { TitleReading } from "../ai/assistantActions";
+import { inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from "../timeUtils";
 import { groupsFromPerDay } from "./groups";
 import type { DayGroup, DraftSchedule, DraftSlot, TaskDraft } from "./types";
 
@@ -134,6 +136,37 @@ export function applyTiming(
 
   return { draft: { ...d, schedule, guessed }, before: snap };
 }
+
+/**
+ * Fills the draft from a title that was read ("Fill in from title"). `filled`
+ * lists what it set: the caller counts those as touched, so a guess from a
+ * block with the same name can't replace what the title said.
+ */
+export function applyTitleReading(d: TaskDraft, read: TitleReading): { draft: TaskDraft; filled: ("days" | "time" | "category")[] } {
+  const schedule = cloneSchedule(d.schedule);
+  const filled: ("days" | "time" | "category")[] = [];
+  if (read.dateISO && read.day) {
+    schedule.mode = read.repeat ? "repeat" : "once";
+    schedule.dateISO = read.dateISO;
+    schedule.days = read.repeat?.days ? [...read.repeat.days] : [read.day];
+    schedule.groups = [];
+    if (read.repeat) schedule.every = { unit: read.repeat.unit, interval: read.repeat.interval };
+    filled.push("days");
+  }
+  const start = parseTimeToMinutes(read.startTime ?? read.suggestedStart ?? "");
+  if (start !== null) {
+    schedule.slots = [{ startTime: displayAt(start), endTime: displayAt(start + (read.durationMinutes ?? 30)) }];
+    schedule.allDay = false;
+    filled.push("time");
+  }
+  if (read.categoryId) filled.push("category");
+  if (filled.some((f) => f !== "category")) schedule.touched = true;
+  const guessed = new Set(d.guessed);
+  for (const f of filled) guessed.delete(f);
+  return { draft: { ...d, title: read.title, categoryId: read.categoryId ?? d.categoryId, schedule, guessed }, filled };
+}
+
+const displayAt = (minutes: number) => inputToDisplayTime(minutesToInputTime(minutes % 1440));
 
 /**
  * Applies a guess from the user's blocks. A "default" guess changes nothing
