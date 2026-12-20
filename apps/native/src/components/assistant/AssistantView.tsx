@@ -21,7 +21,7 @@ import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } 
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
 import { partialReply, partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
-import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, firstAnswer, isTooThin, namedPlan, routinesBeside, triage, type CantDo } from '@planr/core/lib/ai/assistantTriage';
+import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, firstAnswer, isTooThin, routineMeant, routinesBeside, type CantDo } from '@planr/core/lib/ai/assistantTriage';
 import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
@@ -537,16 +537,18 @@ export default function AssistantView({
     const key = text.toLowerCase();
     if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = plans.map((p) => p.id);
+    // Only words aimed at a routine can be about one, whatever the model says.
+    const meant = routineMeant(text, { plans, routines });
     setBusy('route');
-    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, routePrompt(text, plans, routines), intentSchema(planIds, routines.length > 0));
+    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, routePrompt(text, plans, meant ? routines : []), intentSchema(planIds, !!meant));
     setBusy(null);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
-    const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
+    const intent = r.ok ? checkIntent(r.value, planIds, !!meant) : { kind: 'unclear' as const };
     if (intent.kind === 'unclear' || (intent.kind === 'newPlan' && isTooThin(text))) {
       unclearTexts.current.add(key);
       return clarify('unknown');
     }
-    if (intent.kind === 'routine') return cant({ what: 'routine', routineId: namedPlan(text, routines) });
+    if (intent.kind === 'routine') return cant({ what: 'routine', routineId: meant?.routineId });
     say({ unclearCount: 0 });
     begin(intent.kind, text, intent.kind === 'adjustPlan' ? intent.planId : undefined);
   }
@@ -598,10 +600,15 @@ export default function AssistantView({
     const q = s.intake?.[s.intakeIndex ?? 0];
     if (!q) return;
     if (answer !== null) {
-      const t = triage(answer, { plans, routines });
+      const t = firstAnswer(answer, { plans, routines });
       if (t.kind === 'crisis') {
         say({}, { from: 'you', text: answer });
         return crisis();
+      }
+      if (t.kind === 'unsafe') {
+        say({}, { from: 'you', text: answer });
+        park();
+        return warn({ stage: 'start' }, t.concern);
       }
       if (t.kind === 'intent') {
         say({}, { from: 'you', text: answer });

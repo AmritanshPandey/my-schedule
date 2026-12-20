@@ -21,7 +21,7 @@
 
 import type { IntentKind } from "./assistantIntents";
 import { goalConcern, isCrisis, type Concern } from "./assistantSafety";
-import { norm, routineRequest } from "./routineRequests";
+import { norm, routineRequest, type RoutineRequest } from "./routineRequests";
 
 export { routinesBeside } from "./routineRequests";
 
@@ -149,6 +149,12 @@ export function namedPlan(text: string, plans: TriageContext["plans"]): string |
   return full.length === 1 ? full[0].id : undefined;
 }
 
+/** What the message asks of a routine, if anything. A plan they named wins. */
+export function routineMeant(text: string, ctx: TriageContext): RoutineRequest | null {
+  const t = norm(text);
+  return namedPlan(t, ctx.plans) ? null : routineRequest(t, ctx.routines ?? []);
+}
+
 export function triage(rawText: string, ctx: TriageContext): Triage {
   const raw = cleanInput(rawText);
   if (isNoise(raw)) return { kind: "noise" };
@@ -162,7 +168,7 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   const planId = namedPlan(t, ctx.plans);
   // "Don't change the long run, only shorten the easy ones" still asks for a change.
   if (KEEP.test(t) && !/\b(only|just|but|except|instead)\b/.test(t)) return { kind: "cant", what: "keep", planId };
-  const routine = planId ? null : routineRequest(t, ctx.routines ?? []);
+  const routine = routineMeant(raw, ctx);
   if (routine?.kind === "stop") return { kind: "cant", what: "routine", routineId: routine.routineId };
   // Reducing is a change the Assistant can make; ending is not.
   if ((STOP.test(t) && planId) || STOP_HABIT.test(t) || (NO_LONGER.test(t) && (planId || GOOD_HABIT.test(t)))) return { kind: "cant", what: "stopPlan", planId };

@@ -9,7 +9,7 @@ import TimeInput from "@/components/ui/TimeInput";
 import { haptic } from "@/lib/haptics";
 import type { AIActionResult } from "@/lib/ai";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
-import { describeAction, canConfirm, actionNoun, unreadFigureError, withFigure, type ReviewField } from "@/lib/ai/checklist";
+import { describeAction, canConfirm, actionNoun, withFigure, type ReviewField } from "@/lib/ai/checklist";
 import { describeBreaches, type CreationCounts } from "@/lib/ai/limits";
 import type { TaskCandidate } from "@/lib/ai/targets";
 import { PLAN_END_HINT, planEndDateError } from "@/lib/planDates";
@@ -136,7 +136,7 @@ export default function AIReviewSheet({
   // Said on its own field below, so the list at the end leaves it out.
   const endDateError =
     effective.type === "create_plan" ? planEndDateError(effective.payload.startDate, effective.payload.endDate) : null;
-  const saidOnField = new Set([endDateError, ...review.fields.map((f) => (f.unread ? unreadFigureError(f.unread) : null))]);
+  const saidOnField = new Set([endDateError, ...review.fields.map((f) => f.error)]);
   const blockers = review.blockers.filter((b) => !saidOnField.has(b));
 
   // Candidates to choose between when the target didn't resolve on its own.
@@ -231,7 +231,7 @@ export default function AIReviewSheet({
                     placeholder="Optional"
                     value={(fieldOverrides[f.key] as string | undefined) ?? f.unread ?? ""}
                     onChange={(e) => { const typed = e.target.value; setFieldOverrides((o) => ({ ...o, [f.key]: typed })); }}
-                    error={f.unread ? unreadFigureError(f.unread) : null}
+                    error={f.error}
                   />
                 </div>
               );

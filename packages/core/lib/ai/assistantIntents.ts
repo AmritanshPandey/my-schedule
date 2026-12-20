@@ -37,10 +37,10 @@ export interface Intent {
   planId?: string;
 }
 
-export function checkIntent(raw: unknown, planIds: readonly string[]): Intent {
+export function checkIntent(raw: unknown, planIds: readonly string[], routineMeant = false): Intent {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   // Never guess a new plan from something unreadable: ask instead.
-  const kind = r.kind === "routine" || (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "unclear";
+  const kind = (r.kind === "routine" && routineMeant) || (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "unclear";
   const planId = typeof r.planId === "string" && planIds.includes(r.planId) ? r.planId : undefined;
   return kind === "adjustPlan" ? { kind, planId } : { kind };
 }

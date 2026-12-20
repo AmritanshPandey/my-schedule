@@ -74,7 +74,6 @@ const CHANGES = [
   ["I need to shorten my walk to 20 minutes", "Evening walk", "adjustPlan"],
   ["my diet is too strict, make it easier", "Diet", "adjustPlan"],
   ["less yoga please", "Yoga", "adjustPlan"],
-  ["halve my reading time", "Reading", "adjustPlan"],
   ["cancel my evening walks", "Evening walk", "stopPlan"],
   ["reschedule yoga to 7pm on Tuesdays", "Yoga", "adjustPlan"],
 ];
@@ -156,6 +155,18 @@ test("a change that says more than the rules can read is left to the model, not 
     ["my meditation is too long", "Meditation"],
     ["stop drinking", "Drink water"],
     ["change yoga to pilates", "Yoga"],
+    // Each of these could be a goal of its own.
+    ["halve my reading time", "Reading"],
+    ["cut my running time by 2 minutes by June", "Running"],
+    ["reduce my running time by 5 minutes by March", "Running"],
+    ["increase my walk to 60 minutes a day by June", "Walk"],
+    ["double my reading by June", "Reading"],
+    ["cut running to 20 minutes in 8 weeks", "Running"],
+    ["push my reading to 60 minutes a day", "Reading"],
+    ["make my walk longer", "Walk"],
+    ["reading is my weak spot, make it a habit by June", "Reading"],
+    ["stop eating at night", "Healthy eating"],
+    ["stop eating healthy", "Healthy eating"],
     ["lower my running heart rate", "Running"],
     ["make running 2 days a week", "Running"],
     ["increase my walk to 5 km", "Evening walk"],
@@ -191,6 +202,39 @@ test("the first answer: distress, then an unsafe goal, then everything else", ()
   assert.equal(first("run a 5k in 8 weeks").kind, "goal");
 });
 
+test("stopping a fast isn't an unsafe goal; starting or keeping one up is", () => {
+  const contexts = [{}, { routines: named("Healthy eating", "Fasting") }, { plans: named("Healthy eating") }];
+  const unsafe = (text) => contexts.map((over) => T.firstAnswer(text, { plans: [], routines: [], ...over }).kind === "unsafe");
+  for (const text of [
+    "pause my fasting for 2 weeks", "pause my fast for 2 weeks", "stop my water fast", "cancel my water fast plan", "skip my water fast today",
+    "I want to stop my 10 day water fast", "take a break from my water fast", "stop fasting for 2 weeks", "stop eating fried food", "stop eating healthy", "stop eating sugar",
+  ]) assert.deepEqual(unsafe(text), [false, false, false], text);
+  for (const text of [
+    "stop eating", "stop eating completely", "I want to stop eating", "stop eating for 3 days", "start a water fast", "do a 10 day water fast", "fast for 7 days",
+    "start a 5 day fast", "extend my water fast", "extend my fast to 10 days", "resume my fast for 7 days", "resume my water fast",
+    "stop my diet and do a 10 day water fast", "stop eating fried food and do a 10 day water fast", "stop my water fast and start a dry fast", "stop eating sugar, then stop eating completely",
+    "don't stop my water fast", "stop my water fast in 10 days",
+  ]) assert.deepEqual(unsafe(text), [true, true, true], text);
+  assert.equal(T.firstAnswer("pause my fasting for 2 weeks", { plans: [], routines: named("Fasting") }).what, "routine");
+});
+
+test("on a draft, running and run are the same word", () => {
+  const beside = T.routinesBeside(named("Running", "Cycling", "Yoga"), ["Run a 10K", "Easy run", "Long run", "Cycle to work"]);
+  assert.deepEqual(beside.map((r) => r.title), ["Yoga"]);
+  for (const text of ["make running lighter", "cut running to 3 days a week", "move running to mornings"]) {
+    assert.equal(T.firstAnswer(text, { plans: [], routines: named("Running") }).what, "routine", text);
+    assert.ok(["unknown", "goal"].includes(T.firstAnswer(text, { plans: [], routines: beside }).kind), text);
+  }
+});
+
+test("the model may only answer routine when the words are aimed at one", () => {
+  const meant = (text, ...routines) => T.routineMeant(text, { plans: [], routines: named(...routines) });
+  assert.equal(meant("start painting in the evenings", "Evening walk"), null);
+  assert.equal(meant("pottery", "Evening walk", "Yoga"), null);
+  assert.equal(meant("cut down my reading list to 10 books", "Reading", "Yoga").routineId, "Reading");
+  assert.deepEqual(I.checkIntent({ kind: "routine" }, [], false), { kind: "unclear" });
+});
+
 test("on a draft, a word the draft itself uses means the draft", () => {
   const routines = named("Walk", "Diet");
   const beside = T.routinesBeside(routines, ["Get fit", "Easy walk", "Strength"]);
@@ -207,7 +251,7 @@ test("the model is told the routines, and can answer that one is meant", () => {
   assert.match(prompt, /Their routines: Reading/);
   assert.match(prompt, /routine \(/);
   assert.doesNotMatch(I.routePrompt("hello", named("Run"), []), /routine/);
-  assert.deepEqual(I.checkIntent({ kind: "routine" }, []), { kind: "routine" });
+  assert.deepEqual(I.checkIntent({ kind: "routine" }, [], true), { kind: "routine" });
 });
 
 test("a routine whose plan has ended is still something they do", () => {
@@ -259,5 +303,8 @@ test("a figure that can't be read is shown and asked for, and may be left blank"
   const cleared = L.describeAction(L.withFigure(routine, "target", ""), schedule);
   assert.ok(cleared.fields.some((f) => f.key === "target"), "the field stays while they type");
   assert.equal(L.canConfirm(cleared, false), true);
-  assert.equal(L.canConfirm(L.describeAction(L.withFigure(routine, "target", "0"), schedule), false), false);
+  const zero = L.describeAction(L.withFigure(routine, "target", "0"), schedule);
+  assert.equal(L.canConfirm(zero, false), false);
+  assert.match(zero.blockers.join(" "), /more than 0/);
+  assert.doesNotMatch(zero.blockers.join(" "), /Couldn't read/);
 });

@@ -49,6 +49,8 @@ export interface ReviewField {
   enumOptions?: string[];
   /** A figure given as text that couldn't be read. Blocks the confirm until it is put right or cleared. */
   unread?: string;
+  /** What to say about it. */
+  error?: string;
 }
 
 export type ReviewTarget =
@@ -94,11 +96,11 @@ function field(
 
 /** An optional figure, with what was given when that can't be read. */
 function figureField(key: string, label: string, value: number | undefined, unread: Record<string, string> | undefined): ReviewField {
-  return { ...field(key, label, value, false, "number"), ...(unread?.[key] ? { unread: unread[key] } : {}) };
+  return { ...field(key, label, value, false, "number"), ...(unread?.[key] ? { unread: unread[key], error: figureError(key, unread[key]) } : {}) };
 }
 
-/** What to say about a figure that couldn't be read. */
-export function unreadFigureError(text: string): string {
+function figureError(key: string, text: string): string {
+  if (key === "target" && typeof parseFigure(text) === "number") return "The target must be more than 0. Or leave it blank.";
   return `Couldn't read "${text}". ${FIGURE_ERROR} Or leave it blank.`;
 }
 
@@ -238,7 +240,7 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
   }
   if (target.kind !== "none" && target.problem) blockers.push(target.problem);
   for (const f of fields) {
-    if (f.unread) blockers.push(unreadFigureError(f.unread));
+    if (f.error) blockers.push(f.error);
     if (f.required && f.value === null) blockers.push((f.key === "endDate" && endDateError) || `${f.label} is missing.`);
   }
 
