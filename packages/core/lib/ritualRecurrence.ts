@@ -9,6 +9,7 @@
 import type { DayKey, Ritual, RitualRecurrence } from "./scheduleTypes";
 import { DAYS, DAY_LABELS } from "./scheduleConstants";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
+import { everyLabel } from "./taskDraft/summary";
 
 // Re-exported for existing importers (RitualView.tsx, ritualCalendar.ts, tests) —
 // the actual date-aware check lives in calculateRitualStreak.ts now, so the
@@ -50,7 +51,16 @@ export function repeatDaysToRecurrence(repeatDays: DayKey[] | undefined): Ritual
   return { kind: "custom", days: repeatDays };
 }
 
-export function describeRecurrence(ritual: Pick<Ritual, "repeatDays" | "recurrence">): string {
+/**
+ * How often a routine runs, in words. A rule a Ritual can't hold (monthly, every
+ * few weeks, a single date) is read from the task behind it, and said as the
+ * task sheet says it.
+ */
+export function describeRecurrence(ritual: Pick<Ritual, "repeatDays" | "recurrence" | "copies">): string {
+  const rule = Object.values(ritual.copies ?? {})[0]?.recurrence;
+  if (rule?.type === "once") return "One time";
+  if (rule?.type === "monthly") return everyLabel({ unit: "month" }, []);
+  if (rule?.type === "weekly" && rule.interval > 1) return everyLabel({ unit: "week", interval: rule.interval }, ritual.repeatDays ?? []);
   const recurrence = ritual.recurrence ?? repeatDaysToRecurrence(ritual.repeatDays);
   switch (recurrence.kind) {
     case "daily": return "Every day";

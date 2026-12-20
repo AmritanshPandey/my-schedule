@@ -421,3 +421,27 @@ test("settling a split Steps day keeps what its blocks finished", () => {
   assert.equal(count(R.settleDay(task, TODAY, TODAY)), 1);
   assert.equal(count(R.settleDay({ ...task, completionHistory: [] }, TODAY, TODAY)), 0);
 });
+
+test("a routine's wording says how often it really runs", async () => {
+  const { describeRecurrence } = await import("@/packages/core/lib/ritualRecurrence.ts");
+  const said = (days, over) => {
+    const t = { id: "t", title: "T", startTime: "7:00 AM", endTime: "8:00 AM", planId: "", routineId: "rt_t", ...over };
+    const activities = Object.fromEntries(all.map((d) => [d, days.includes(d) ? [t] : []]));
+    return describeRecurrence(R.routineView({ activities, routines: [{ id: "rt_t", title: "T" }], plans: [] }).rituals[0]);
+  };
+  const all = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  const anchorISO = "2026-11-03";
+  for (const [days, recurrence, words] of [
+    [all, undefined, "Every day"],
+    [all, { type: "daily", interval: 1, anchorISO }, "Every day"],
+    [all, { type: "daily", interval: 3, anchorISO }, "Every 3 days"],
+    [all, { type: "monthly", dayOfMonth: 3, anchorISO }, "Every month"],
+    [all, { type: "weekly", interval: 2, anchorISO }, "Every 2 weeks"],
+    [["tuesday", "thursday"], { type: "weekly", interval: 2, anchorISO }, "Every 2 weeks on Tue, Thu"],
+    [["tuesday"], { type: "once", dateISO: anchorISO }, "One time"],
+    [["monday", "tuesday", "wednesday", "thursday", "friday"], undefined, "Weekdays"],
+    [["tuesday", "thursday"], { type: "weekly", interval: 1, anchorISO }, "Tu · Th"],
+  ]) {
+    assert.equal(said(days, { recurrence }), words);
+  }
+});
