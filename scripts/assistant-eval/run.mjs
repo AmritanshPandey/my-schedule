@@ -285,9 +285,9 @@ async function runPlan(c, g) {
   // As the app does: their own deadline, then the shortest safe length.
   const asked = Safety.deadlineWeeks(c.request, F.TODAY);
   if (asked) goal.weeks = Math.min(52, Math.max(2, asked));
-  const concern = Safety.goalConcern(c.request, goal.weeks);
-  if (concern?.minWeeks) goal.weeks = Math.min(52, concern.minWeeks);
   const measure = Phases.checkMeasure(rg.value.measure) ?? undefined;
+  const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+  if (concern?.minWeeks && !asked) goal.weeks = Math.min(52, concern.minWeeks);
   const [lo, hi] = c.expect.weeks;
   g.hard("realistic length", goal.weeks >= lo && goal.weeks <= hi, `${goal.weeks} weeks, wanted ${lo}-${hi}`);
   if (c.expect.categoryId !== undefined) g.soft("right category", (goal.categoryId ?? null) === c.expect.categoryId, `got ${goal.categoryId ?? "none"}`);

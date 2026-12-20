@@ -21,6 +21,7 @@
  */
 
 import type { DayKey, Milestone, Schedule } from "../scheduleTypes";
+import { concernAdvice, goalConcern, weeksBetween, type GoalFigures } from "../ai/assistantSafety";
 import { DAY_FULL_LABELS } from "../scheduleConstants";
 import { localISODate } from "../dateUtils";
 import { formatDisplayTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from "../timeUtils";
@@ -105,14 +106,24 @@ export interface GoalDraft {
   targetDate?: string;
   /** A finish line is chosen in the form, so the wording needn't hold one. */
   hasFinishLine?: boolean;
+  /** Where that finish line starts and ends (finishFigures in goalForm.ts). */
+  figures?: GoalFigures & { sinceISO?: string };
+}
+
+/** The Assistant's safety check, on the goal's words, figures and dates together. */
+function unsafeGoal(draft: GoalDraft, todayISO: string): BuilderHint[] {
+  const { title, startDate, targetDate, figures } = draft;
+  const weeksFrom = (fromISO: string) => (targetDate && targetDate > fromISO ? weeksBetween(fromISO, targetDate) : null);
+  const concern = goalConcern(title, weeksFrom(startDate || todayISO)) ?? (figures ? goalConcern(title, weeksFrom(figures.sinceISO ?? (startDate || todayISO)), figures) : null);
+  return concern ? [{ id: "goal-unsafe", tone: "warn", message: concernAdvice(concern) }] : [];
 }
 
 export function reviewGoalDraft(draft: GoalDraft, now: Date = new Date()): BuilderHint[] {
   const title = draft.title.trim();
-  if (title.length < 4) return [];
-  const text = `${title} ${draft.description ?? ""}`;
   const todayISO = localISODate(now);
-  const hints: BuilderHint[] = [];
+  const hints = unsafeGoal(draft, todayISO);
+  if (title.length < 4) return hints;
+  const text = `${title} ${draft.description ?? ""}`;
 
   if (draft.targetDate && draft.startDate && draft.targetDate < draft.startDate) {
     hints.push({ id: "goal-dates", tone: "warn", message: "The target date is before the start date." });
