@@ -66,7 +66,7 @@ export const TOUR_STEPS: Record<TourId, CoachMarkStep[]> = {
     {
       target: "tracking-view",
       title: "Log it the moment it happens",
-      body: "Every metric you track, grouped by plan. Tap an amount to log it — the ring fills toward today's target.",
+      body: "Tap + to log a number. Tap a tracker to see how it's moving against your plan.",
     },
   ],
 };
