@@ -15,6 +15,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build-finetune-dataset": "node --experimental-strip-types scripts/build-finetune-dataset.mjs",
     "eval-finetune": "node --experimental-strip-types scripts/eval-finetune.mjs",
+    "eval:assistant": "node --experimental-strip-types scripts/assistant-eval/run.mjs",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
