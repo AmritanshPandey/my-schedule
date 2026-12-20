@@ -114,6 +114,7 @@ export default function IOSMenu({
         aria-label="Close menu"
         tabIndex={open ? 0 : -1}
         onClick={onClose}
+        data-glass
         className="absolute inset-0 bg-black/25 backdrop-blur-[6px] dark:bg-black/45"
       />
       <div

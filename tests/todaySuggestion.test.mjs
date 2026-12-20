@@ -240,6 +240,8 @@ test("the Assistant doesn't open with what Today shows or had answered", () => {
   assert.deepEqual(T.noticesOnToday(T.dismissSuggestion(m, T.pickTodaySuggestion(m, NOON), NOON), NOON), [`catchup:${TODAY}`]);
   assert.deepEqual(T.noticesOnToday(sched([]), NOON), []);
 });
+// GitHub's machines are about 6x slower than a Mac. A lost date index costs 8x or more, so both limits still catch it.
+const limit = (ms) => (process.env.CI ? ms * 6 : ms);
 test("a year of history on 25 daily tasks stays quick", () => {
   const clock = (m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
   const build = () => sched(Array.from({ length: 25 }, (_, k) => task(`T${k}`, clock(300 + k * 30), clock(320 + k * 30), (n) => ((n * 7 + k) % 5 ? "task" : "missed"), { back: 365 })));
@@ -250,7 +252,8 @@ test("a year of history on 25 daily tasks stays quick", () => {
     return performance.now() - t0;
   });
   console.log(`# a year: ${runs.map((r) => r.toFixed(0)).join(", ")} ms`);
-  assert.ok(Math.min(...runs) < 150); // generous for a busy machine; it was ~300 before dates were indexed
+  const best = Math.min(...runs);
+  assert.ok(best < limit(150), `${best.toFixed(0)} ms`); // it was ~300 on a Mac before dates were indexed
 });
 test("demo data at any hour: whatever is offered can be accepted and undone, quickly", () => {
   let slowest = 0;
@@ -266,5 +269,5 @@ test("demo data at any hour: whatever is offered can be accepted and undone, qui
     accept(s, now);
   }
   console.log(`# demo: slowest pick ${slowest.toFixed(1)} ms, kinds: ${[...kinds].join(", ")}`);
-  assert.ok(slowest < 250);
+  assert.ok(slowest < limit(250), `${slowest.toFixed(0)} ms`);
 });
