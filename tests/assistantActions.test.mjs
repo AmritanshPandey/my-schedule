@@ -161,7 +161,7 @@ test("corrections to the card on screen", () => {
 
 test("a day read out", () => {
   const s = week();
-  assert.equal(A.sayDays(s, ["2026-12-19"], NOW), "Sat 19 Dec: 4 things.");
+  assert.equal(A.sayDays(s, ["2026-12-19"], NOW), "Here's Sat 19 Dec.");
   assert.match(A.sayDays(s, ["2026-12-19", "2026-12-20"], NOW), /^Sat 19 Dec: .*Long run.*\nSun 20 Dec: /);
   assert.equal(A.sayDays({ ...s, activities: Object.fromEntries(Object.keys(s.activities).map((d) => [d, []])) }, ["2026-12-18"], NOW), "Nothing is planned tomorrow.");
 });
@@ -175,4 +175,23 @@ test("every card has a title, a line and a button", () => {
     assert.ok(A.doneLine(a, NOW).endsWith("."), text);
     assert.doesNotMatch(JSON.stringify(c) + A.doneLine(a, NOW), /undefined|NaN|—/, text);
   }
+});
+
+test("which one: identical twins count as one, and look-alikes say what sets them apart", () => {
+  const twins = does("pilates saturday at 11am", does("pilates saturday at 11am"));
+  assert.equal(twins.activities.saturday.filter((t) => t.title === "Pilates").length, 2);
+  assert.equal(A.readRequest("skip pilates", twins, NOW).kind, "action");
+  const once = read("delete pilates", twins);
+  assert.equal(A.applyAction(once, NOW)(twins).activities.saturday.filter((t) => t.title === "Pilates").length, 1);
+  const alike = does("pilates every saturday at 11am", does("pilates saturday at 11am"));
+  const r = A.readRequest("skip pilates", alike, NOW);
+  assert.equal(r.kind, "ask");
+  assert.equal(new Set(r.options.map((o) => o.label)).size, 2, r.options.map((o) => o.label).join(" | "));
+});
+
+test("today's line: one thing is one thing, and an any-time task has no clock time", async () => {
+  const { todayFacts } = await import("../packages/core/lib/ai/assistantIntents.ts");
+  const empty = { ...week(), activities: Object.fromEntries(Object.keys(week().activities).map((d) => [d, []])) };
+  const s = does("buy milk", empty);
+  assert.deepEqual(todayFacts(s, NOW).lines, ["1 thing planned today, 0 done", "Next: Buy milk, any time"]);
 });

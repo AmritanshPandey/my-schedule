@@ -69,7 +69,9 @@ import { nextDateOn, slotMinutes } from './sheet/slots';
 
 export type { TaskSaveData };
 
-export type NewTaskAction = Extract<AssistantAction, { kind: 'add' }>;
+export type TaskFill = Extract<AssistantAction, { kind: 'add' | 'move' }>;
+
+const slotAt = (start: number, minutes: number) => ({ startTime: displayTime(start), endTime: displayTime((start + minutes) % 1440) });
 
 export interface TaskSheetProps {
   mode: 'create' | 'edit';
@@ -92,8 +94,8 @@ export interface TaskSheetProps {
   initialTaskType?: TaskTypeValue;
   initialStartTime?: string;
   initialEndTime?: string;
-  /** A new task already described to the Assistant: the form opens filled in with it. */
-  initialNew?: NewTaskAction | null;
+  /** A new task, or a one-off's new time, already described to the Assistant: the form opens filled in with it. */
+  fill?: TaskFill | null;
   occurrenceDateISO?: string;
   canEditOccurrence?: boolean;
   onClose: () => void;
@@ -180,7 +182,7 @@ export function TaskSheet({
   initialTaskType,
   initialStartTime,
   initialEndTime,
-  initialNew,
+  fill,
   occurrenceDateISO,
   canEditOccurrence = false,
   onClose,
@@ -295,6 +297,15 @@ export function TaskSheet({
     touchedRef.current = new Set();
     if (mode === 'edit' && task) {
       const d = loadFromTask(task);
+      if (fill?.kind === 'move') {
+        d.schedule.dateISO = fill.toISO;
+        d.schedule.days = [dayKeyOfISO(fill.toISO)];
+        if (fill.start !== undefined) {
+          d.schedule.allDay = false;
+          d.schedule.slots = [{ ...d.schedule.slots[0], ...slotAt(fill.start, fill.minutes ?? 60) }];
+        }
+        d.schedule.touched = true;
+      }
       put(d);
       resetTitle(d.title);
     } else {
@@ -318,17 +329,17 @@ export function TaskSheet({
         d.routineId = initialRoutineId;
         touchedRef.current.add('plan');
       }
-      if (initialNew) {
-        d.title = initialNew.title;
-        d.categoryId = initialNew.categoryId ?? d.categoryId;
-        d.schedule.dateISO = initialNew.dateISO;
-        d.schedule.days = initialNew.repeat?.days ?? [dayKeyOfISO(initialNew.dateISO)];
-        if (initialNew.repeat) {
+      if (fill?.kind === 'add') {
+        d.title = fill.title;
+        d.categoryId = fill.categoryId ?? d.categoryId;
+        d.schedule.dateISO = fill.dateISO;
+        d.schedule.days = fill.repeat?.days ?? [dayKeyOfISO(fill.dateISO)];
+        if (fill.repeat) {
           d.schedule.mode = 'repeat';
-          d.schedule.every = { unit: initialNew.repeat.unit, interval: initialNew.repeat.interval };
+          d.schedule.every = { unit: fill.repeat.unit, interval: fill.repeat.interval };
         }
-        if (initialNew.start === undefined) d.schedule.allDay = true;
-        else d.schedule.slots = [{ startTime: displayTime(initialNew.start), endTime: displayTime((initialNew.start + initialNew.minutes) % 1440) }];
+        if (fill.start === undefined) d.schedule.allDay = true;
+        else d.schedule.slots = [slotAt(fill.start, fill.minutes)];
         d.schedule.touched = true;
         for (const f of ['time', 'days']) touchedRef.current.add(f);
       }

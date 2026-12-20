@@ -278,6 +278,24 @@ function labelOf(schedule: Schedule, taskId: string, dateISO: string, todayISO: 
   return `${t.title}, ${inSentence(sayDate(dateISO, todayISO))}${at === undefined ? "" : `, ${clock(at)}`}`;
 }
 
+/** Everything that tells two tasks apart for the person. Same here means twins: either will do. */
+const shapeOf = (t: Task) => JSON.stringify([t.title, t.startTime, t.endTime, !!t.allDay, t.recurrence ?? null, t.planId ?? null, t.routineId ?? null]);
+const noTwins = <T>(items: T[], task: (x: T) => Task): T[] => {
+  const seen = new Set<string>();
+  return items.filter((x) => !seen.has(shapeOf(task(x))) && seen.add(shapeOf(task(x))));
+};
+
+/** Labels for a choice of tasks. Two that read the same also say how they repeat, or their plan. */
+function labelsOf(c: Ctx, items: { t: Task; iso: string }[]): string[] {
+  const plain = items.map((x) => labelOf(c.schedule, x.t.id, x.iso, c.today));
+  return plain.map((l, i) => {
+    if (plain.indexOf(l) === plain.lastIndexOf(l)) return l;
+    const t = items[i].t;
+    const plan = c.schedule.plans.find((p) => p.id === t.planId)?.title;
+    return `${l} (${[t.recurrence?.type === "once" ? "one time" : "repeats", plan].filter(Boolean).join(", ")})`;
+  });
+}
+
 // ── Reading ──────────────────────────────────────────────────────────────────
 
 const POLITE = /^(?:(?:hey|hi|ok|okay|please|pls|can you|could you|would you|will you|can we|i want to|i'd like to|i would like to|i wanna|i need to|i have to|i've got to|i gotta|i should|i must|i'll|let's|lets|help me|go ahead and|just|also|then|and|planr)[, ]+)+/i;
@@ -356,7 +374,7 @@ function aboutTask(c: Ctx, said: string, when: string | undefined, tasks: Task[]
   const found = match(said, tasks, (t) => t.title);
   if (!found.items.length) return none(titleOf(said));
   const dated = found.items.map((t) => ({ t, iso: week ? nextDate(c.schedule, t.id, week, c.today, 7) : when ? (taskOn(c.schedule, t.id, when) ? when : null) : nextDate(c.schedule, t.id, c.today, c.today) }));
-  const on = dated.filter((x): x is { t: Task; iso: string } => x.iso !== null);
+  const on = noTwins(dated.filter((x): x is { t: Task; iso: string } => x.iso !== null), (x) => x.t);
   if (!on.length) {
     const t = found.items[0];
     const next = nextDate(c.schedule, t.id, c.today, c.today);
@@ -369,9 +387,10 @@ function aboutTask(c: Ctx, said: string, when: string | undefined, tasks: Task[]
     return "kind" in made && ["action", "ask", "days", "say"].includes(made.kind) ? (made as Reading) : act(made as AssistantAction);
   };
   if (on.length === 1 && found.sure) return build(on[0]);
-  const options: Option[] = on.slice(0, MAX_OPTIONS).map((x) => {
+  const labels = labelsOf(c, on.slice(0, MAX_OPTIONS));
+  const options: Option[] = on.slice(0, MAX_OPTIONS).map((x, i) => {
     const r = build(x);
-    const label = labelOf(c.schedule, x.t.id, x.iso, c.today);
+    const label = labels[i];
     return r.kind === "action" ? { label, action: r.action } : { label, next: r };
   });
   return ask(on.length === 1 ? "Did you mean this one?" : "Which one?", options);
@@ -499,11 +518,12 @@ function readDone(c: Ctx, text: string): Reading | null {
   const addIt = (title: string): Reading => act(addFrom(c, title, { ...w, dateISO: when, every: undefined, days: undefined }, { done: true }));
   const found = match(said, open, (t) => t.title);
   if (finish && !found.sure) return null;
-  const undone = found.items.filter((t) => !isDoneOn(c.schedule, taskOn(c.schedule, t.id, when)!, when, c.today));
+  const undone = noTwins(found.items.filter((t) => !isDoneOn(c.schedule, taskOn(c.schedule, t.id, when)!, when, c.today)), (t) => t);
+  const names = labelsOf(c, undone.slice(0, 3).map((t) => ({ t, iso: when })));
   if (found.items.length && found.sure && !undone.length) return { kind: "say", text: `${found.items[0].title} is already done ${when === c.today ? "today" : `on ${inSentence(sayDate(when, c.today))}`.replace("on yesterday", "yesterday")}.` };
   const doneOn = (t: Task, iso: string): AssistantAction => ({ kind: "done", taskId: t.id, title: taskOn(c.schedule, t.id, iso)!.title, dateISO: iso });
   if (undone.length === 1 && found.sure) return act(doneOn(undone[0], when));
-  if (undone.length) return ask(undone.length === 1 ? "Did you mean this one?" : "Which one?", [...undone.slice(0, 3).map((t) => ({ label: labelOf(c.schedule, t.id, when, c.today), action: doneOn(t, when) })), ...(did ? [{ label: "Something else", action: (addIt(said) as { action: AssistantAction }).action }] : [])]);
+  if (undone.length) return ask(undone.length === 1 ? "Did you mean this one?" : "Which one?", [...undone.slice(0, 3).map((t, i) => ({ label: names[i], action: doneOn(t, when) })), ...(did ? [{ label: "Something else", action: (addIt(said) as { action: AssistantAction }).action }] : [])]);
   // Not on today, but on yesterday and never ticked.
   if (!w.dateISO) {
     const yesterday = addDaysToISO(c.today, -1);
@@ -820,7 +840,7 @@ export function describeAction(action: AssistantAction, schedule: Schedule, now:
       const once = !task || isOnce(task);
       return {
         title: action.title,
-        after: once ? day(action.dateISO) : "Every day it's on",
+        after: once ? day(action.dateISO) : "All of them",
         note: once ? undefined : "Its history goes too.",
         confirm: "Delete",
         destructive: true,
@@ -954,7 +974,7 @@ export function doneLine(action: AssistantAction, now: Date = new Date()): strin
   const at = (start: number | undefined) => (start === undefined ? "" : ` at ${clock(start)}`);
   switch (action.kind) {
     case "add":
-      return action.done ? `Added ${action.title}, done.` : `Added. ${action.repeat ? sayRepeat(action.repeat) : sayDate(action.dateISO, today)}${at(action.start)}.`;
+      return action.done ? `Added ${action.title}, done.` : `Added ${action.title}. ${action.repeat ? sayRepeat(action.repeat) : sayDate(action.dateISO, today)}${at(action.start)}.`;
     case "move":
       return `Moved. ${action.title} is now ${inSentence(sayDate(action.toISO, today))}${at(action.start)}.`;
     case "done":
@@ -991,8 +1011,8 @@ export function sayDays(schedule: Schedule, dates: string[], now: Date = new Dat
     const tasks = tasksOn(schedule, dates[0], now);
     const name = sayDate(dates[0], today);
     if (!tasks.length) return `Nothing ${dates[0] < today ? "was" : "is"} planned ${inSentence(name) === name ? `on ${name}` : inSentence(name)}.`;
-    const n = `${tasks.length} ${tasks.length === 1 ? "thing" : "things"}`;
-    return dates[0] < today ? `${name}: ${n}, ${tasks.filter((t) => t.completed).length} done.` : `${name}: ${n}.`;
+    // No count: the list under this line stays live, and would outgrow it.
+    return `Here's ${inSentence(name)}.`;
   }
   return dates
     .map((d) => {

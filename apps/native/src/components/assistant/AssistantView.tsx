@@ -285,7 +285,7 @@ export default function AssistantView({
   setSchedule: (updater: (prev: Schedule) => Schedule) => void;
   onOpenPlan: (planId: string) => void;
   /** Open a task in the normal form. */
-  onEditTask: (taskId: string, dateISO: string) => void;
+  onEditTask: (taskId: string, dateISO: string, move?: Extract<AssistantAction, { kind: 'move' }>) => void;
   /** Open the normal form for a new task, filled in. */
   onEditNew: (action: Extract<AssistantAction, { kind: 'add' }>) => void;
   onNavigate: (tab: number) => void;
@@ -297,6 +297,11 @@ export default function AssistantView({
   const { height: screenHeight } = useWindowDimensions();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const onScrollToEnd = useCallback(() => scrollRef.current?.scrollToEnd({ animated: true }), []);
+  // A remembered chat opens at its end, and stays there while the sheet settles.
+  const touched = useRef(false);
+  const onOpenScroll = () => {
+    if (!touched.current) scrollRef.current?.scrollToEnd({ animated: false });
+  };
   const ai = useOnDeviceAI();
   const [c, setC] = useState<Convo>(load);
   const [input, setInput] = useState('');
@@ -412,7 +417,8 @@ export default function AssistantView({
     setBusy(topic);
     const r = await convo.ask<T>(prompt, schema, { temperature, resume: resumed.current });
     resumed.current = false;
-    setBusy(null);
+    // Something they sent may be under way by now; leave its line alone.
+    setBusy((b) => (b === topic ? null : b));
     return r;
   }
 
@@ -431,8 +437,13 @@ export default function AssistantView({
 
   // ── Noticing things ──
 
+  const noticing = useRef<Promise<unknown>>(Promise.resolve());
+  /** Goes up whenever an observation being written no longer matters. */
+  const noticeTurn = useRef(0);
+
   /** One observation from their schedule, said with no model call (or one short, checked rewording a day). */
   async function notice(replaceOpener: boolean) {
+    const turn = ++noticeTurn.current;
     const log = noticeLog(todayISO);
     const n = pickNotice(scheduleRef.current, new Date(), log.seen);
     if (!n) return false;
@@ -441,6 +452,11 @@ export default function AssistantView({
     if (ai.ready && log.worded !== todayISO) {
       storage.set(NOTICE_KEY, JSON.stringify({ ...log, seen: [...log.seen, n.id], worded: todayISO }));
       const r = await ask<string>('notice', noticePrompt(n), undefined, 0.4);
+      if (turn !== noticeTurn.current) {
+        // They had something to say first. Keep it for next time.
+        storage.set(NOTICE_KEY, JSON.stringify({ ...log, worded: todayISO }));
+        return false;
+      }
       const checked = r.ok && !r.sample ? validateSummary(r.value, { lines: [n.fact, n.text], nextSteps: n.action ? [n.action.label] : [] }) : null;
       if (checked?.ok) text = checked.text;
     }
@@ -462,7 +478,7 @@ export default function AssistantView({
     if (!open) return;
     const s = cRef.current;
     if (busy || s.stage !== 'start' || s.parked || noticeLog(todayISO).seen.length) return;
-    void notice(s.messages.length === 1);
+    noticing.current = notice(s.messages.length === 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -544,7 +560,7 @@ export default function AssistantView({
         if (before) {
           const restore = before;
           setSchedule(() => restore);
-          say({ createdPlanId: undefined }, { from: 'planr', text: 'Undone. Nothing from that change is left.' });
+          say({ createdPlanId: undefined }, { from: 'planr', text: 'Undone. Everything is back as it was.' });
         }
       },
     });
@@ -812,19 +828,24 @@ export default function AssistantView({
     const next = fresh();
     cRef.current = next;
     setC(next);
-    void notice(true);
+    noticing.current = notice(true);
   }
 
   // ── What the user types ──
 
   function send(textIn?: string) {
     const text = cleanInput(textIn ?? input);
-    if (!text || busy) return;
+    if (!text || (busy && busy !== 'notice')) return;
     setInput('');
     const s = cRef.current;
     if (s.stage === 'intake') return answerIntake(text);
     say({}, { from: 'you', text });
-    handle(text);
+    if (busy !== 'notice') return handle(text);
+    // Only an observation was being written. Drop it: what they said comes first.
+    noticeTurn.current++;
+    convo.cancel();
+    setBusy(null);
+    void Promise.race([noticing.current, new Promise<void>((done) => setTimeout(() => done(), 1000))]).then(() => handle(text));
   }
 
   /** What they typed, after it's shown. Kept apart so Try again can repeat it. */
@@ -985,6 +1006,16 @@ export default function AssistantView({
     );
   }
 
+  /** The form edits every day of a repeating task, so only a one-off's move can go there. */
+  const isOneOff = (id: string) => Object.values(schedule.activities).some((ts) => ts.some((t) => t.id === id && t.recurrence?.type === 'once'));
+
+  /** Hand a card over to the form. The card goes, so it can't be applied twice. */
+  function openForm(a: AssistantAction) {
+    say({ stage: 'start', act: undefined }, { from: 'planr', text: `It's in the form now. ${a.title} ${a.kind === 'add' ? 'is added' : 'moves'} when you save there.` });
+    if (a.kind === 'add') onEditNew(a);
+    else if (a.kind === 'move') onEditTask(a.taskId, a.fromISO, a);
+  }
+
   function stageReplies() {
     const s = c;
     const last = s.messages[s.messages.length - 1];
@@ -1005,8 +1036,7 @@ export default function AssistantView({
             {free !== undefined && (a.kind === 'add' || a.kind === 'move') ? (
               <Chip label={`Use ${displayTime(free).replace(/^0/, '')}`} onPress={() => reply(`Use ${displayTime(free).replace(/^0/, '')}`, () => answer({ kind: 'action', action: { ...a, start: free } }))} />
             ) : null}
-            {a.kind === 'add' && !a.done ? <Chip label="Edit" onPress={() => onEditNew(a)} /> : null}
-            {a.kind === 'move' ? <Chip label="Edit" onPress={() => onEditTask(a.taskId, a.fromISO)} /> : null}
+            {(a.kind === 'add' && !a.done) || (a.kind === 'move' && isOneOff(a.taskId)) ? <Chip label="Edit" onPress={() => reply('Edit', () => openForm(a))} /> : null}
             <Chip label="Not now" onPress={() => reply('Not now', () => say({ stage: 'start', act: undefined }, { from: 'planr', text: "OK, I haven't changed anything." }))} />
           </>
         );
@@ -1175,7 +1205,9 @@ export default function AssistantView({
         : c.stage === 'prefs'
           ? 'e.g. 4 days, evenings'
           : c.stage === 'act'
-            ? 'e.g. make it 4 PM'
+            ? c.act?.kind === 'add' || c.act?.kind === 'move'
+              ? 'e.g. make it 4 PM'
+              : 'Or say something else…'
           : c.stage === 'adjustAsk'
             ? 'What should change?'
             : 'Or say what to change…';
@@ -1184,7 +1216,7 @@ export default function AssistantView({
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
   const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
-  const composer = typing ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy} /> : null;
+  const composer = typing ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} /> : null;
   // The composer floats over the end of the conversation; the last message clears it.
   const endPad = (composer ? 56 + 16 : 0) + Math.max(12, insets.bottom) + 24;
 
@@ -1215,6 +1247,11 @@ export default function AssistantView({
           keyboardDismissMode="interactive"
           className="flex-1"
           contentContainerStyle={{ paddingTop: 8, paddingBottom: endPad }}
+          onLayout={onOpenScroll}
+          onContentSizeChange={onOpenScroll}
+          onTouchStart={() => {
+            touched.current = true;
+          }}
         >
           <View className="gap-3 px-4" testID="assistant-view">
             {!ai.ready && ai.availability !== null ? (

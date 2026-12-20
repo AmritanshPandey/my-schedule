@@ -61,8 +61,9 @@ export function todayFacts(schedule: Schedule, now: Date = new Date()): TodayFac
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const left = tasks.filter((t) => !t.completed);
   const next = left.find((t) => (parseTimeToMinutes(t.endTime) ?? 0) > nowMin) ?? left[0];
-  const lines = total === 0 ? ["Nothing is planned today"] : [`${total} things planned today, ${done} done`];
-  if (next) lines.push(`Next: ${next.title} at ${unpad(next.startTime)}, ${taskDurationMinutes(next)} min`);
+  const lines = total === 0 ? ["Nothing is planned today"] : [`${total} ${total === 1 ? "thing" : "things"} planned today, ${done} done`];
+  // An any-time task carries a placeholder time; saying it would be wrong.
+  if (next) lines.push(next.allDay ? `Next: ${next.title}, any time` : `Next: ${next.title} at ${unpad(next.startTime)}, ${taskDurationMinutes(next)} min`);
   if (left.length > 1) lines.push(`Still to do after that: ${left.filter((t) => t !== next).map((t) => t.title).slice(0, 4).join(", ")}`);
   return { lines, nextSteps: [], tasks };
 }
