@@ -14,14 +14,14 @@ import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, t
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
-import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
+import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
 import { partialReply, partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
-import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, isTooThin, triage, type CantDo } from '@planr/core/lib/ai/assistantTriage';
+import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, firstAnswer, isTooThin, namedPlan, routinesBeside, triage, type CantDo } from '@planr/core/lib/ai/assistantTriage';
 import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
@@ -389,6 +389,18 @@ export default function AssistantView({
     say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: cantDo(what, plan?.title ?? routine?.title), action, examples: what === 'question' ? examples : undefined });
   }
 
+  /** Why a change isn't safe, when there is a draft to keep. */
+  const keptDraft = (concern: Concern) => concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.');
+
+  /** The names on the card being worked on, or in the plan being changed: a word from these means the card. */
+  const onTheCard = (s: Convo): (string | undefined)[] => [
+    s.goal?.goalTitle,
+    s.goal?.planTitle,
+    ...(s.milestones ?? []).map((m) => m.title),
+    ...(s.phases ?? []).flatMap((p) => p.sessions.map((x) => x.title)),
+    ...(s.adjustPlanId ? [plans.find((p) => p.id === s.adjustPlanId)?.title, ...planTasks(schedule, s.adjustPlanId, todayISO).map((x) => x.title)] : []),
+  ];
+
   /** A goal that isn't safe as asked: say why and offer safer ones to tap. */
   const warn = (patch: Partial<Convo>, concern: Concern) => say(patch, { from: 'planr', text: concern.text, examples: concern.safer });
 
@@ -508,12 +520,11 @@ export default function AssistantView({
 
   async function route(text: string) {
     // Plain rules first: most messages never need the model to say what they are.
-    const t = triage(text, { plans, routines });
+    const t = firstAnswer(text, { plans, routines });
     if (t.kind === 'crisis') return crisis();
-    if (t.kind === 'cant') return cant(t);
     // Never safe, whatever the deadline: no need to ask the model what it is.
-    const concern = goalConcern(text, null);
-    if (concern) return warn({ stage: 'start' }, concern);
+    if (t.kind === 'unsafe') return warn({ stage: 'start' }, t.concern);
+    if (t.kind === 'cant') return cant(t);
     if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
     if (t.kind === 'intent') {
       say({ unclearCount: 0 });
@@ -526,9 +537,8 @@ export default function AssistantView({
     const key = text.toLowerCase();
     if (unclearTexts.current.has(key)) return clarify('unknown');
     const planIds = plans.map((p) => p.id);
-    const list = plans.map((p) => `${p.id} = ${p.title}`).join('; ');
     setBusy('route');
-    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds));
+    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, routePrompt(text, plans, routines), intentSchema(planIds, routines.length > 0));
     setBusy(null);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
     const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
@@ -536,6 +546,7 @@ export default function AssistantView({
       unclearTexts.current.add(key);
       return clarify('unknown');
     }
+    if (intent.kind === 'routine') return cant({ what: 'routine', routineId: namedPlan(text, routines) });
     say({ unclearCount: 0 });
     begin(intent.kind, text, intent.kind === 'adjustPlan' ? intent.planId : undefined);
   }
@@ -548,6 +559,8 @@ export default function AssistantView({
         return;
       case 'unclear':
         return clarify('unknown');
+      case 'routine':
+        return cant({ what: 'routine' });
       case 'today':
         return void showToday();
       case 'catchUp':
@@ -622,7 +635,7 @@ export default function AssistantView({
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
     const concern = goalConcern(request, goal.weeks);
     if (concern) {
-      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.'), card: 'goal' });
+      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: keptDraft(concern), card: 'goal' });
       // They gave no date and the model picked one that's too short: use the shortest safe one.
       if (!concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
       goal.weeks = concern.minWeeks;
@@ -782,8 +795,10 @@ export default function AssistantView({
     const s = cRef.current;
     if (s.stage !== 'start') {
       // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
-      const t = triage(text, { plans, routines });
+      const t = firstAnswer(text, { plans, routines: routinesBeside(routines, onTheCard(s)) });
       if (t.kind === 'crisis') return crisis();
+      if (t.kind === 'unsafe') return say({}, { from: 'planr', text: keptDraft(t.concern), card: CARD_OF[s.stage] });
+      if (t.kind === 'cant' && t.what === 'routine') return say({}, { from: 'planr', text: cantDo('routine', routines.find((r) => r.id === t.routineId)?.title), card: CARD_OF[s.stage] });
       if (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'question' || t.what === 'done')) return say({}, { from: 'planr', text: cantDo(t.what).replace(/ Tell me something.*$/, ''), card: CARD_OF[s.stage] });
       if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
       const adjusting = s.stage === 'adjustAsk' || s.stage === 'adjustReview';

@@ -9,7 +9,7 @@ import TimeInput from "@/components/ui/TimeInput";
 import { haptic } from "@/lib/haptics";
 import type { AIActionResult } from "@/lib/ai";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
-import { describeAction, canConfirm, actionNoun, type ReviewField } from "@/lib/ai/checklist";
+import { describeAction, canConfirm, actionNoun, unreadFigureError, withFigure, type ReviewField } from "@/lib/ai/checklist";
 import { describeBreaches, type CreationCounts } from "@/lib/ai/limits";
 import type { TaskCandidate } from "@/lib/ai/targets";
 import { PLAN_END_HINT, planEndDateError } from "@/lib/planDates";
@@ -116,6 +116,10 @@ export default function AIReviewSheet({
       default:
         break;
     }
+    for (const key of ["goalValue", "target"] as const) {
+      const typed = str(key);
+      if (typed !== undefined) next = withFigure(next, key, typed);
+    }
     return next;
   }, [action, targetOverride, fieldOverrides]);
 
@@ -132,7 +136,8 @@ export default function AIReviewSheet({
   // Said on its own field below, so the list at the end leaves it out.
   const endDateError =
     effective.type === "create_plan" ? planEndDateError(effective.payload.startDate, effective.payload.endDate) : null;
-  const blockers = review.blockers.filter((b) => b !== endDateError);
+  const saidOnField = new Set([endDateError, ...review.fields.map((f) => (f.unread ? unreadFigureError(f.unread) : null))]);
+  const blockers = review.blockers.filter((b) => !saidOnField.has(b));
 
   // Candidates to choose between when the target didn't resolve on its own.
   const candidates: Array<{ key: string; label: string }> =
@@ -208,6 +213,29 @@ export default function AIReviewSheet({
             silently keeping whatever lib/ai.ts's parser backfilled. */}
         <div className="flex flex-col gap-1.5">
           {review.fields.map((f) => {
+            // A figure written in a way that could mean two numbers: show it and let them put it right.
+            if (f.kind === "number" && (f.unread || f.key in fieldOverrides)) {
+              return (
+                <div
+                  key={f.key}
+                  className={`rounded-xl border px-3 py-2.5 ${
+                    f.unread
+                      ? "border-rose-200 bg-rose-50/50 dark:border-rose-500/20 dark:bg-rose-500/[0.06]"
+                      : "border-neutral-100 dark:border-white/[0.05]"
+                  }`}
+                >
+                  <Input
+                    label={f.label}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Optional"
+                    value={(fieldOverrides[f.key] as string | undefined) ?? f.unread ?? ""}
+                    onChange={(e) => { const typed = e.target.value; setFieldOverrides((o) => ({ ...o, [f.key]: typed })); }}
+                    error={f.unread ? unreadFigureError(f.unread) : null}
+                  />
+                </div>
+              );
+            }
             // Stays an editor once answered, so a wrong answer can be put right.
             if (f.required && f.kind && (f.value === null || f.key in fieldOverrides)) {
               const isEndDate = effective.type === "create_plan" && f.key === "endDate";

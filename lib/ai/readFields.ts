@@ -6,6 +6,7 @@
  * Pure — no React, no DB.
  */
 
+import { parseFigure } from "../figure";
 import { DAYS, type DayKey } from "../scheduleConstants";
 
 const TITLE_MAX = 120;
@@ -71,7 +72,17 @@ export function readDate(v: unknown): string | undefined {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? undefined : iso;
 }
 
+/** A number, or one written as text by the rules typed figures follow: "7,5" is 7.5, and "10,000" can't be read. */
 export function readNumber(v: unknown): number | undefined {
-  const n = typeof v === "string" && v.trim() ? Number(v.replace(/,/g, "")) : v;
+  const n = typeof v === "string" ? parseFigure(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+}
+
+/** The figures written as text that `readNumber` can't read, by field, so the review can show them and ask. */
+export function unreadFigures(p: Record<string, unknown>, keys: readonly string[]): { _unread?: Record<string, string> } {
+  const unread = keys.flatMap((k) => {
+    const v = p[k];
+    return typeof v === "string" && v.trim() && readNumber(v) === undefined ? [[k, v.trim().slice(0, 40)]] : [];
+  });
+  return unread.length ? { _unread: Object.fromEntries(unread) } : {};
 }

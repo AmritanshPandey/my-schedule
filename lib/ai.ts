@@ -1,6 +1,5 @@
 import type { DayKey, Goal, Milestone, Plan, ProgressTracker, RitualColor, RitualTrackingType, Schedule, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
-import { parseFigure } from "./figure";
 import { planEndDateError } from "./planDates";
 import { trackerDirection, trackerTarget } from "./goalTarget";
 import { withAutoLinks } from "./milestoneAutoLinks";
@@ -13,7 +12,7 @@ import {
   VALID_TASK_TYPES,
   VALID_GOAL_DIRECTIONS,
 } from "./ai/domainFacts";
-import { addMinutes, readDate, readDay, readDays, readNumber, readTime, readTimeRange, readTitle } from "./ai/readFields";
+import { addMinutes, readDate, readDay, readDays, readNumber, readTime, readTimeRange, readTitle, unreadFigures } from "./ai/readFields";
 import { repairTruncatedJSON } from "./ai/jsonRepair";
 
 // The icon list is duplicated three times across this file and
@@ -41,9 +40,9 @@ export interface AIMilestone {
 
 export type AIActionResult =
   | { type: "create_plan"; payload: { title: string; description: string; emoji: string; color: string; startDate?: string; endDate?: string; tasks?: AITask[]; milestones?: AIMilestone[] } }
-  | { type: "create_ritual"; payload: { title: string; time: string; duration: number; repeatDays: DayKey[]; color: RitualColor; trackingType?: RitualTrackingType; target?: number; unit?: string; steps?: string[]; _unspecified?: ("time" | "repeatDays")[] } }
+  | { type: "create_ritual"; payload: { title: string; time: string; duration: number; repeatDays: DayKey[]; color: RitualColor; trackingType?: RitualTrackingType; target?: number; unit?: string; steps?: string[]; _unspecified?: ("time" | "repeatDays")[]; _unread?: Record<string, string> } }
   | { type: "suggest_milestones"; payload: { milestones: AIMilestone[]; planTitle?: string } }
-  | { type: "add_tracker"; payload: { planTitle?: string; title: string; unit?: string; goalDirection: "increase_good" | "decrease_good"; goalValue?: number } }
+  | { type: "add_tracker"; payload: { planTitle?: string; title: string; unit?: string; goalDirection: "increase_good" | "decrease_good"; goalValue?: number; _unread?: Record<string, string> } }
   | { type: "add_task"; payload: { title: string; taskType: TaskTypeValue; day: DayKey; days?: DayKey[]; startTime: string; endTime: string; icon: string; subtasks?: string[]; planTitle?: string; _unspecified?: ("day" | "startTime" | "endTime")[] } }
   | { type: "add_subtasks"; payload: { taskTitle: string; subtasks: string[] } }
   /**
@@ -432,6 +431,7 @@ export function parseAIAction(text: string): AIActionResult | null {
           ...(trackingType && trackingType !== "checklist" && target !== undefined ? { target } : {}),
           ...(trackingType && trackingType !== "checklist" && unit ? { unit } : {}),
           ...(unspecified.length > 0 ? { _unspecified: unspecified } : {}),
+          ...(trackingType && trackingType !== "checklist" ? unreadFigures(p, ["target"]) : {}),
         },
       };
     }
@@ -460,8 +460,8 @@ export function parseAIAction(text: string): AIActionResult | null {
           goalDirection: VALID_GOAL_DIRECTIONS.includes(p.goalDirection as typeof VALID_GOAL_DIRECTIONS[number])
             ? (p.goalDirection as "increase_good" | "decrease_good")
             : "increase_good",
-          // It can become a goal's finish line, so text is read as a typed figure is: "72,5" is 72.5.
-          goalValue: typeof p.goalValue === "string" ? parseFigure(p.goalValue) ?? undefined : readNumber(p.goalValue),
+          goalValue: readNumber(p.goalValue),
+          ...unreadFigures(p, ["goalValue"]),
         },
       };
     }

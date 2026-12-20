@@ -78,13 +78,13 @@ export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = n
     if (g.status !== "active") continue;
     lines.push(`Goal: ${g.title}${g.targetDate ? `, by ${g.targetDate}` : ""}`);
   }
-  for (const p of listedPlans(schedule.plans)) {
-    if (p.endDate && p.endDate < today) continue;
+  const plans = listedPlans(schedule.plans).filter((p) => !p.endDate || p.endDate >= today);
+  for (const p of plans) {
     const weeksLeft = p.endDate ? Math.max(0, Math.ceil((Date.parse(`${p.endDate}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / (7 * 86_400_000))) : null;
     lines.push(`Plan: ${p.title}${weeksLeft !== null ? `, ${weeksLeft} weeks left` : ""}, ${sessionsPerWeekOf(schedule, (t) => isPlanTask(t, p.id))}`);
   }
-  // What they already do without a plan, an old ongoing plan included, so it isn't suggested again.
-  for (const r of standaloneRoutines(schedule, today)) {
+  // What they already do without a plan named above, an old ongoing plan included, so it isn't suggested again.
+  for (const r of standaloneRoutines(schedule, today, plans)) {
     lines.push(`Routine: ${r.title}, ${sessionsPerWeekOf(schedule, (t) => t.routineId === r.id && !(t.activeUntil && t.activeUntil < today))}`);
   }
 

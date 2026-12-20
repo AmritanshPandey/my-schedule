@@ -29,7 +29,8 @@ import { displayTime, firstFreeStart, spreadDays, type PartOfDay, type Taken } f
 import { PART_WINDOWS } from "./assistantContext";
 
 export const INTENTS = ["newPlan", "today", "catchUp", "adjustPlan", "progress", "unclear"] as const;
-export type IntentKind = (typeof INTENTS)[number];
+/** "routine": they want one of their routines stopped or changed, which the Assistant can't do. */
+export type IntentKind = (typeof INTENTS)[number] | "routine";
 
 export interface Intent {
   kind: IntentKind;
@@ -39,7 +40,7 @@ export interface Intent {
 export function checkIntent(raw: unknown, planIds: readonly string[]): Intent {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   // Never guess a new plan from something unreadable: ask instead.
-  const kind = (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "unclear";
+  const kind = r.kind === "routine" || (INTENTS as readonly string[]).includes(r.kind as string) ? (r.kind as IntentKind) : "unclear";
   const planId = typeof r.planId === "string" && planIds.includes(r.planId) ? r.planId : undefined;
   return kind === "adjustPlan" ? { kind, planId } : { kind };
 }
@@ -274,6 +275,18 @@ export const ADJUST_INSTRUCTIONS =
 
 export const INTENT_INSTRUCTIONS =
   "Decide what the person wants: newPlan (start working toward something new), today (what's on today), catchUp (they fell behind or missed sessions), adjustPlan (change an existing plan: lighter, heavier, other times), progress (how they are doing). For adjustPlan, give the planId from the list if one fits. Choose unclear when it is none of these: random words, a question about something else, or too little to tell what they want. Only choose newPlan when they name something to work toward.";
+
+const ROUTINE_INTENT = " Choose routine (stop, pause or change something they already do) when it is about one of their routines and not a new goal.";
+
+/** What the model is asked when the rules can't sort a message. */
+export function routePrompt(text: string, plans: readonly { id: string; title: string }[], routines: readonly { title: string }[]): string {
+  return [
+    INTENT_INSTRUCTIONS + (routines.length ? ROUTINE_INTENT : ""),
+    `Their plans: ${plans.map((p) => `${p.id} = ${p.title}`).join("; ") || "none"}`,
+    ...(routines.length ? [`Their routines: ${routines.slice(0, 15).map((r) => r.title).join("; ")}`] : []),
+    `They said: ${text}`,
+  ].join("\n");
+}
 
 /** The one-off session that sorts a message: no schedule and no history, so it answers fast. */
 export const ROUTE_INSTRUCTIONS = "You sort one message sent to a personal planning app into the kind of request it is.";

@@ -49,9 +49,14 @@ export function goalIdOfTask(
 /**
  * The routines with no listed plan behind them: one a plan was converted to, or
  * one made as a routine. A kept plan's routine is left out, since the plan
- * itself is listed. So is one with nothing left to do.
+ * itself is listed. So is one with nothing left to do. `listed` is the plans the
+ * caller shows, when it shows fewer.
  */
-export function standaloneRoutines(schedule: Pick<Schedule, "plans" | "activities"> & Partial<Pick<Schedule, "routines">>, todayISO: string): Routine[] {
+export function standaloneRoutines(
+  schedule: Pick<Schedule, "plans" | "activities"> & Partial<Pick<Schedule, "routines">>,
+  todayISO: string,
+  listed: readonly Plan[] = listedPlans(schedule.plans),
+): Routine[] {
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
   const live = new Set<string>();
   for (const day of DAYS) {
@@ -59,7 +64,7 @@ export function standaloneRoutines(schedule: Pick<Schedule, "plans" | "activitie
       if (!task.routineId || task.planId) continue;
       if (task.activeUntil && task.activeUntil < todayISO) continue;
       const plan = planOfTask(task, plansById);
-      if (!plan || !isListedPlan(plan)) live.add(task.routineId);
+      if (!plan || !listed.includes(plan)) live.add(task.routineId);
     }
   }
   return (schedule.routines ?? []).filter((r) => !r.archived && live.has(r.id));

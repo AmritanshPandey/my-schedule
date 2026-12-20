@@ -20,7 +20,10 @@
  */
 
 import type { IntentKind } from "./assistantIntents";
-import { isCrisis } from "./assistantSafety";
+import { goalConcern, isCrisis, type Concern } from "./assistantSafety";
+import { norm, routineRequest } from "./routineRequests";
+
+export { routinesBeside } from "./routineRequests";
 
 /** Things people ask for that the Assistant can't do. It says so, rather than starting a plan. */
 export type CantDo = "stopPlan" | "keep" | "otherDay" | "addTask" | "done" | "question" | "routine";
@@ -42,14 +45,6 @@ export function cleanInput(text: string, max = 300): string {
   const t = text.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max).replace(/\s+\S*$/, "")}…` : t;
 }
-
-const norm = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/[^\p{L}\p{M}\p{N}' ]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 
 const DISTANCE = /^\d+(\.\d+)?\s?(k|km|mi|miles)$/i;
 const FROM_TO = /\d\s?(kg|lb|lbs|km|k|min|h)?\s?(->|→|to)\s?\d+(\.\d+)?\s?(kg|lbs?|km|k|min|h)\b/i;
@@ -154,19 +149,6 @@ export function namedPlan(text: string, plans: TriageContext["plans"]): string |
   return full.length === 1 ? full[0].id : undefined;
 }
 
-/** The text without a title's words. The opening verb is theirs: "ship my app" isn't "Ship the Side Project". */
-function besidesTitle(t: string, title: string): string {
-  const words = norm(title).split(" ");
-  return t.split(" ").filter((w, i) => i === 0 || !words.includes(w)).join(" ");
-}
-
-/** Asks to end or change the thing named, rather than naming a goal that shares a word with it ("read more books"). */
-function changesNamed(t: string, title: string): boolean {
-  const rest = besidesTitle(t, title).replace(STOP, "");
-  if (GOAL.test(rest) || QUANTITY.test(t) || DEADLINE.test(t)) return false;
-  return STOP.test(t) || NO_LONGER.test(t) || ADJUST.test(rest);
-}
-
 export function triage(rawText: string, ctx: TriageContext): Triage {
   const raw = cleanInput(rawText);
   if (isNoise(raw)) return { kind: "noise" };
@@ -180,8 +162,8 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   const planId = namedPlan(t, ctx.plans);
   // "Don't change the long run, only shorten the easy ones" still asks for a change.
   if (KEEP.test(t) && !/\b(only|just|but|except|instead)\b/.test(t)) return { kind: "cant", what: "keep", planId };
-  const routineId = planId ? undefined : namedPlan(t, ctx.routines ?? []);
-  if (routineId && changesNamed(t, ctx.routines?.find((r) => r.id === routineId)?.title ?? "")) return { kind: "cant", what: "routine", routineId };
+  const routine = planId ? null : routineRequest(t, ctx.routines ?? []);
+  if (routine?.kind === "stop") return { kind: "cant", what: "routine", routineId: routine.routineId };
   // Reducing is a change the Assistant can make; ending is not.
   if ((STOP.test(t) && planId) || STOP_HABIT.test(t) || (NO_LONGER.test(t) && (planId || GOOD_HABIT.test(t)))) return { kind: "cant", what: "stopPlan", planId };
   if (NOT_BEHIND.test(t)) return { kind: "intent", intent: "progress" };
@@ -193,10 +175,13 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   if (PROGRESS.test(t)) return { kind: "intent", intent: "progress" };
   if (OTHER_DAY.test(t) && !GOAL.test(t)) return { kind: "cant", what: "otherDay" };
   if (TODAY.test(t)) return { kind: "intent", intent: "today" };
+  if (routine?.kind === "change") return { kind: "cant", what: "routine", routineId: routine.routineId };
+  if (routine) return { kind: "unknown" };
   if (!starting && ADJUST.test(t) && (planId || /\b(my|a|the) (plan|schedule)\b/.test(t))) return { kind: "intent", intent: "adjustPlan", planId };
   // "Ease up on the marathon" names a plan they have, and nothing else in it says to start one.
   if (planId && !starting && !QUESTION.test(t) && t.split(" ").length > 2) {
-    const rest = besidesTitle(t, ctx.plans.find((p) => p.id === planId)?.title ?? "");
+    const title = norm(ctx.plans.find((p) => p.id === planId)?.title ?? "").split(" ");
+    const rest = t.split(" ").filter((w, i) => i === 0 || !title.includes(w)).join(" "); // the opening verb is theirs: "ship my app" isn't "Ship the Side Project"
     if (!GOAL.test(rest) && !DEADLINE.test(rest)) return { kind: "intent", intent: "adjustPlan", planId };
   }
   if (ONE_TASK.test(t) || (ERRAND.test(t) && !DEADLINE.test(t) && !/\b(every|daily|each|weekly|off)\b/.test(t)) || (ADD_ONE.test(t) && WHEN.test(t))) return { kind: "cant", what: "addTask" };
@@ -208,6 +193,21 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   if (DISTANCE.test(raw) || FROM_TO.test(raw)) return { kind: "goal" };
   if (GOAL.test(t) || QUANTITY.test(t) || DEADLINE.test(t)) return { kind: "goal" };
   return { kind: "unknown" };
+}
+
+/** What `triage` says, or a goal that isn't safe however long it takes. */
+export type FirstAnswer = Triage | { kind: "unsafe"; concern: Concern };
+
+/**
+ * Where a message goes first: someone in distress, then a goal that would hurt
+ * them, and only then what they asked for. "Stop eating" must get the warning,
+ * even with a plan or routine called "Healthy eating".
+ */
+export function firstAnswer(text: string, ctx: TriageContext): FirstAnswer {
+  const t = triage(text, ctx);
+  if (t.kind === "crisis") return t;
+  const concern = goalConcern(text, null);
+  return concern ? { kind: "unsafe", concern } : t;
 }
 
 /**
