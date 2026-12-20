@@ -107,7 +107,9 @@ export function calculateLinkedTaskProgress(
   const representative = copies[0];
   if (!isTrackedTask(representative)) return null;
 
-  const totalCount = getTaskSubtaskSummary(representative, plan).totalCount;
+  // Only a task still in the plan falls back to the plan's own steps.
+  const ownPlan = representative.planId ? plan : null;
+  const totalCount = getTaskSubtaskSummary(representative, ownPlan).totalCount;
   const snapshot = durableTaskSnapshot(copies);
   // Reuse the existing task-level completion math unmodified — this module
   // only supplies a durable input, never reimplements how "done" is derived.
@@ -116,8 +118,8 @@ export function calculateLinkedTaskProgress(
 }
 
 /**
- * A milestone's progress from its `linkedActivities` (or, when it has none,
- * the plan's tasks due in its window — lib/milestoneAutoLinks.ts) — the % of linked
+ * A milestone's progress from the tasks it counts
+ * (lib/milestoneAutoLinks.ts) — the % of linked
  * tasks/subtasks ever completed. Does NOT drive `milestone.status`, which
  * stays manual ("Mark as Done") and date-derived otherwise; this is a
  * separate, purely informational live number layered on top.
@@ -129,7 +131,6 @@ export function calculateMilestoneProgress(
 ): MilestoneProgress {
   const seen = new Set<string>();
   const taskBreakdown: LinkedTaskProgress[] = [];
-  // No hand-made task links = the plan's own tasks due in this stretch.
   for (const taskId of withAutoLinks(milestone, activities).linkedActivities ?? []) {
     if (seen.has(taskId)) continue;
     seen.add(taskId);

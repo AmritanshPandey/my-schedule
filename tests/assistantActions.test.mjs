@@ -195,3 +195,41 @@ test("today's line: one thing is one thing, and an any-time task has no clock ti
   const s = does("buy milk", empty);
   assert.deepEqual(todayFacts(s, NOW).lines, ["1 thing planned today, 0 done", "Next: Buy milk, any time"]);
 });
+
+/** A plan kept as a plan whose tasks live in its routine, and one that became a routine outright. */
+function withRoutines() {
+  const s = week();
+  s.plans.push(
+    { id: "p-kept", title: "Strength block", emoji: "gym", startDate: "2026-11-01", endDate: "2027-04-01" },
+    { id: "p-conv", title: "Healthy Diet", emoji: "food", startDate: "2026-11-01", convertedToRoutineId: "rt_p-conv" },
+  );
+  s.routines = [
+    { id: "rt_p-kept", title: "Strength block", icon: "gym", sortOrder: 0 },
+    { id: "rt_p-conv", title: "Healthy Diet", icon: "food", sortOrder: 1 },
+  ];
+  s.activities.friday.push(
+    { id: "squat", title: "Squats", startTime: "12:00 PM", endTime: "12:30 PM", planId: "", routineId: "rt_p-kept", completionHistory: [] },
+    { id: "salad", title: "Salad lunch", startTime: "01:00 PM", endTime: "01:30 PM", planId: "", routineId: "rt_p-conv", completionHistory: [] },
+  );
+  return s;
+}
+
+test("a kept plan's routine tasks pause with it", () => {
+  const s = withRoutines();
+  const r = A.readRequest("pause strength block", s, NOW);
+  assert.equal(short(r), "pause p-kept");
+  assert.match(A.describeAction(r.action, s, NOW).after, /\b1 task\b/);
+  const friday = (x) => A.tasksOn(x, "2026-12-18").map((t) => t.id);
+  assert.ok(friday(s).includes("squat"));
+  const paused = A.applyAction(r.action, NOW)(s);
+  assert.ok(!friday(paused).includes("squat"));
+  assert.ok(friday(paused).includes("salad"));
+});
+
+test("a plan that became a routine is not offered as a plan", () => {
+  const s = withRoutines();
+  for (const text of ["pause healthy diet", "pause my plan", "delete healthy diet", "delete my healthy diet routine"]) {
+    assert.ok(!short(A.readRequest(text, s, NOW)).includes("p-conv"), text);
+  }
+  assert.equal(short(A.readRequest("move salad lunch to saturday", s, NOW)), "move salad 12-18>12-19 13:00");
+});

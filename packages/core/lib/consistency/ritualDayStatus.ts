@@ -44,10 +44,11 @@ export function clampFollowed(value: unknown): number {
  * this is exactly what every completion row looked like before trackingType
  * existed, so it always counts as complete regardless of the ritual's
  * current trackingType. This is the backward-compat guarantee: converting an
- * old checkbox routine to quantity/checklist never erases its history.
+ * old checkbox routine to quantity/checklist never erases its history. An
+ * `auto` row isn't a mark: see `RitualCompletion.auto`.
  */
 export function isSentinelRow(e: RitualCompletion): boolean {
-  return e.value === undefined && e.stepId === undefined;
+  return e.value === undefined && e.stepId === undefined && !e.auto;
 }
 
 export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): RitualDayProgress {
@@ -68,6 +69,11 @@ export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): 
       markedDone: true,
       followed: clampFollowed(sentinels[sentinels.length - 1].followed),
     };
+  }
+
+  // Done by the task's own rule (a Steps task): the steps left don't hold it open.
+  if (entries.some((e) => e.auto)) {
+    return { value, target: ritual.target, complete: true, stepsDone: doneIds.size, stepsTotal, entries, markedDone: false, followed: 100 };
   }
 
   switch (ritual.trackingType) {

@@ -120,7 +120,7 @@ test("task progress: milestoneHealth surfaces lib/planProgress.ts's calculateMil
   const activities = activitiesFor([{ id: "t1", events }]);
   const m = milestone({ linkedActivities: ["t1"] });
   const direct = calculateMilestoneProgress(m, activities, plan());
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, trackers: [], metricEntries: [], now: NOW("2026-09-05") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-05") });
   assert.equal(state.taskProgress, direct.pct);
   assert.equal(direct.hasLinkedTasks, true);
 });
@@ -191,7 +191,7 @@ test("increasing metric: savings progress toward a higher target", () => {
   const t = tracker({ id: "tr1", title: "Savings", unit: "INR", goalDirection: "increase_good", goalValue: 100000, startingValue: 50000 });
   const entries = [entry("tr1", "2026-09-01", 50000), entry("tr1", "2026-09-15", 75000)];
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], entries, NOW("2026-09-15"));
+  const result = calculateMetricProgress(m, [t], [], entries, NOW("2026-09-15"));
   assert.equal(result.progress, 50); // (75000-50000)/(100000-50000) = 50%
   assert.equal(result.current, 75000);
   assert.equal(result.wrongDirection, false);
@@ -203,7 +203,7 @@ test("decreasing metric: weight progress toward a lower target", () => {
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 82 });
   const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-22", 80.3)];
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], entries, NOW("2026-09-22"));
+  const result = calculateMetricProgress(m, [t], [], entries, NOW("2026-09-22"));
   // (82-80.3)/(82-75) = 1.7/7 ≈ 24.3% -> rounds to 24
   assert.equal(result.progress, 24);
   assert.equal(result.current, 80.3);
@@ -213,7 +213,7 @@ test("metric progress: starting value falls back to the earliest logged entry wh
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: undefined });
   const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-08", 81)];
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], entries, NOW("2026-09-08"));
+  const result = calculateMetricProgress(m, [t], [], entries, NOW("2026-09-08"));
   assert.equal(result.startingValue, 82);
 });
 
@@ -221,7 +221,7 @@ test("metric progress: target exceeded reads over 100% raw, clamped to 100% for 
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 82 });
   const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-10-01", 74)]; // past the target
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], entries, NOW("2026-10-01"));
+  const result = calculateMetricProgress(m, [t], [], entries, NOW("2026-10-01"));
   assert.equal(result.progress, 100);
   assert.ok(result.raw > 100, "raw value preserves the overshoot");
 });
@@ -230,7 +230,7 @@ test("metric progress: moving the wrong direction never shows a negative %, just
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 80 });
   const entries = [entry("tr1", "2026-09-01", 80), entry("tr1", "2026-09-15", 82)]; // moved up, wrong way
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], entries, NOW("2026-09-15"));
+  const result = calculateMetricProgress(m, [t], [], entries, NOW("2026-09-15"));
   assert.equal(result.progress, 0, "never negative");
   assert.ok(result.raw < 0, "raw shows the real regression");
   assert.equal(result.wrongDirection, true);
@@ -238,20 +238,20 @@ test("metric progress: moving the wrong direction never shows a negative %, just
 
 test("metric progress: null when no tracker is linked", () => {
   const m = milestone({ linkedTrackers: [] });
-  const result = calculateMetricProgress(m, [tracker()], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-05"));
+  const result = calculateMetricProgress(m, [tracker()], [], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-05"));
   assert.equal(result.progress, null);
 });
 
 test("metric progress: null when the tracker has no target set", () => {
   const t = tracker({ goalValue: undefined });
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [t], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-05"));
+  const result = calculateMetricProgress(m, [t], [], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-05"));
   assert.equal(result.progress, null);
 });
 
 test("metric progress: null (not zero) when there's no logged data yet — 'no data' vs 'no progress'", () => {
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const result = calculateMetricProgress(m, [tracker()], [], NOW("2026-09-05"));
+  const result = calculateMetricProgress(m, [tracker()], [], [], NOW("2026-09-05"));
   assert.equal(result.progress, null);
   assert.equal(result.current, null);
 });
@@ -259,8 +259,8 @@ test("metric progress: null (not zero) when there's no logged data yet — 'no d
 test("metric update: adding a new entry moves current value and progress", () => {
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 82 });
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const before = calculateMetricProgress(m, [t], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-01"));
-  const after = calculateMetricProgress(m, [t], [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-08", 80)], NOW("2026-09-08"));
+  const before = calculateMetricProgress(m, [t], [], [entry("tr1", "2026-09-01", 82)], NOW("2026-09-01"));
+  const after = calculateMetricProgress(m, [t], [], [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-08", 80)], NOW("2026-09-08"));
   assert.equal(before.progress, 0);
   assert.equal(after.progress, 29); // (82-80)/7 ≈ 28.6 -> 29
 });
@@ -272,7 +272,7 @@ test("forecast: metric trend projects a completion date beyond the trailing wind
   // Losing ~0.5kg/week: at that pace, 5.3kg remaining takes ~11 weeks.
   const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-22", 80.3)]; // 3 weeks, -1.7kg
   const m = milestone({ linkedTrackers: ["tr1"], plannedEndDate: "2026-10-31" });
-  const forecast = calculateForecastDate(m, activitiesFor([]), [t], entries, NOW("2026-09-22"));
+  const forecast = calculateForecastDate(m, activitiesFor([]), [t], [], entries, NOW("2026-09-22"));
   assert.ok(forecast > "2026-09-22", "projects into the future");
 });
 
@@ -281,14 +281,14 @@ test("forecast: task rate projects from remaining occurrences ÷ recent completi
   const events = ["2026-09-01", "2026-09-02", "2026-09-03"].map((d) => taskEvent("t1", d));
   const activities = activitiesFor([{ id: "t1", events }]);
   const m = milestone({ linkedActivities: ["t1"] });
-  const forecast = calculateForecastDate(m, activities, [], [], NOW("2026-09-09"));
+  const forecast = calculateForecastDate(m, activities, [], [], [], NOW("2026-09-09"));
   assert.ok(forecast === null || forecast > "2026-09-30", "a slow start should not project on-time completion");
 });
 
 test("forecast: null when there's no rate to extrapolate from (single data point)", () => {
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 82 });
   const m = milestone({ linkedTrackers: ["tr1"] });
-  const forecast = calculateForecastDate(m, activitiesFor([]), [t], [entry("tr1", "2026-09-01", 80)], NOW("2026-09-01"));
+  const forecast = calculateForecastDate(m, activitiesFor([]), [t], [], [entry("tr1", "2026-09-01", 80)], NOW("2026-09-01"));
   assert.equal(forecast, null);
 });
 
@@ -296,7 +296,7 @@ test("forecast: target already reached forecasts today", () => {
   const t = tracker({ goalDirection: "decrease_good", goalValue: 75, startingValue: 82 });
   const m = milestone({ linkedTrackers: ["tr1"] });
   const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-15", 74)];
-  const forecast = calculateForecastDate(m, activitiesFor([]), [t], entries, NOW("2026-09-15"));
+  const forecast = calculateForecastDate(m, activitiesFor([]), [t], [], entries, NOW("2026-09-15"));
   assert.equal(forecast, "2026-09-15");
 });
 
@@ -471,7 +471,7 @@ test("end-to-end AND-gate: a metric on pace to its target still reads delayed wh
   const events = ["2026-09-01", "2026-09-03"].map((d) => taskEvent("t1", d));
   const activities = activitiesFor([{ id: "t1", events }]);
   const m = milestone({ linkedTrackers: ["tr1"], linkedActivities: ["t1"] });
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, trackers: [t], metricEntries: entries, now: NOW("2026-09-15") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, goals: [], trackers: [t], metricEntries: entries, now: NOW("2026-09-15") });
 
   assert.ok(state.paceGap !== null, "three clean entries are enough for a trustworthy regression");
   assert.notEqual(state.paceGap.level, "wrong_way", "the metric itself really is trending toward the target");
@@ -493,7 +493,7 @@ test("end-to-end AND-gate: consistently completing linked tasks doesn't rescue a
     .map((d) => taskEvent("t1", d));
   const activities = activitiesFor([{ id: "t1", events }]);
   const m = milestone({ linkedTrackers: ["tr1"], linkedActivities: ["t1"] });
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, trackers: [t], metricEntries: entries, now: NOW("2026-09-15") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, goals: [], trackers: [t], metricEntries: entries, now: NOW("2026-09-15") });
 
   assert.equal(state.paceGap?.level, "wrong_way");
   assert.equal(state.consistency, 100);
@@ -508,7 +508,7 @@ test("end-to-end: a milestone with a tracker and tasks blends both into the head
   const events = ["2026-09-01", "2026-09-02"].map((d) => taskEvent("t1", d));
   const m = milestone({ linkedTrackers: ["tr1"], linkedActivities: ["t1"] });
   const activities = activitiesFor([{ id: "t1", events }]);
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, trackers: [t], metricEntries: entries, now: NOW("2026-09-22") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, goals: [], trackers: [t], metricEntries: entries, now: NOW("2026-09-22") });
   // The headline is the equal-weight mean of every linked source (metric,
   // tasks, routines), each still reported on its own for the breakdown.
   assert.notEqual(state.metricProgress, null);
@@ -521,13 +521,13 @@ test("end-to-end: activity-driven milestone (no tracker) uses task progress as t
   const events = [taskEvent("t1", "2026-09-01")];
   const m = milestone({ linkedActivities: ["t1"] });
   const activities = activitiesFor([{ id: "t1", events }]);
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, trackers: [], metricEntries: [], now: NOW("2026-09-05") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities, goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-05") });
   assert.equal(state.overallProgress, state.taskProgress);
 });
 
 test("end-to-end: no linked tasks and no linked tracker reads as 'no data', not fake 0% progress", () => {
   const m = milestone();
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([]), trackers: [], metricEntries: [], now: NOW("2026-09-05") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([]), goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-05") });
   assert.equal(state.hasData, false);
   assert.equal(state.overallProgress, null);
   assert.equal(state.health, "getting_started");
@@ -537,7 +537,7 @@ test("end-to-end: status message references the milestone's real dates, not a ge
   const m = milestone({ plannedEndDate: "2026-09-30" });
   const events = ["2026-09-01", "2026-09-02", "2026-09-03"].map((d) => taskEvent("t1", d));
   const activities = activitiesFor([{ id: "t1", events }]);
-  const state = calculateMilestoneState({ milestone: { ...m, linkedActivities: ["t1"] }, plan: plan(), activities, trackers: [], metricEntries: [], now: NOW("2026-09-05") });
+  const state = calculateMilestoneState({ milestone: { ...m, linkedActivities: ["t1"] }, plan: plan(), activities, goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-05") });
   assert.ok(state.statusMessage.length > 0);
   assert.notEqual(state.statusMessage, "");
 });
@@ -555,14 +555,14 @@ test("health: nothing logged inside the grace period reads getting_started, not 
 
 test("end-to-end: a milestone starting today with one daily task and nothing done is getting_started", () => {
   const m = milestone({ startDate: "2026-10-27", plannedEndDate: "2026-11-02", linkedActivities: ["t1"] });
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), trackers: [], metricEntries: [], now: NOW("2026-10-27") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), goals: [], trackers: [], metricEntries: [], now: NOW("2026-10-27") });
   assert.equal(state.health, "getting_started");
   assert.doesNotMatch(state.statusMessage, /past its target/);
 });
 
 test("end-to-end: delayed with nothing logged and a future target says so, not that the target has passed", () => {
   const m = milestone({ linkedActivities: ["t1"] });
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), trackers: [], metricEntries: [], now: NOW("2026-09-10") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-10") });
   assert.equal(state.health, "delayed");
   assert.equal(state.forecastDate, null);
   assert.doesNotMatch(state.statusMessage, /past its target/);
@@ -572,7 +572,7 @@ test("end-to-end: delayed with nothing logged and a future target says so, not t
 
 test("end-to-end: delayed with nothing logged and the target behind us says it's past its target date", () => {
   const m = milestone({ plannedEndDate: "2026-09-10", linkedActivities: ["t1"] });
-  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), trackers: [], metricEntries: [], now: NOW("2026-09-15") });
+  const state = calculateMilestoneState({ milestone: m, plan: plan(), activities: activitiesFor([{ id: "t1" }]), goals: [], trackers: [], metricEntries: [], now: NOW("2026-09-15") });
   assert.equal(state.health, "delayed");
   assert.match(state.statusMessage, /past its target date/);
 });
@@ -593,4 +593,35 @@ test("health: a reached target never reads as behind, however patchy the days", 
   // Past the deadline too: the work is done, it just hasn't been closed.
   const late = calculateMilestoneHealth(healthInput({ now: NOW("2026-10-05"), overallProgress: 100, consistency: 10 }));
   assert.equal(late, "on_track");
+});
+
+// ── The goal owns the target ─────────────────────────────────────────────────
+
+test("a tracker with no goalValue is measured against its goal's metric target", () => {
+  const bare = tracker({ goalDirection: undefined, goalValue: undefined, startingValue: 82 });
+  const goals = [{
+    id: "g1", title: "Get lean", status: "active", createdAt: "", updatedAt: "", schemaVersion: 1,
+    target: { kind: "metric", trackerId: "tr1", value: 75, direction: "decrease_good" },
+  }];
+  const entries = [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-08", 81), entry("tr1", "2026-09-15", 80), entry("tr1", "2026-09-22", 79)];
+  const m = milestone({ linkedTrackers: ["tr1"], plannedEndDate: "2026-10-31" });
+  const at = (trackers, withGoals) => calculateMilestoneState({
+    milestone: m, plan: plan(), activities: activitiesFor([]), goals: withGoals, trackers, metricEntries: entries, now: NOW("2026-09-22"),
+  });
+  const state = at([bare], goals);
+  assert.equal(state.metricTargetValue, 75);
+  assert.equal(state.metricProgress, 43); // (82-79)/(82-75)
+  assert.equal(state.metricMovedWrongDirection, false);
+  assert.equal(state.paceGap.remaining, 4);
+  assert.equal(state.forecastDate, "2026-10-20"); // 4 kg at 1 kg a week
+  // The same as the figure stored on the tracker.
+  assert.deepEqual(state, at([tracker({ startingValue: 82 })], []));
+});
+
+test("a tracker with a direction but no figure keeps its direction against a milestone's own target", () => {
+  const t = tracker({ goalDirection: "decrease_good", goalValue: undefined, startingValue: 82 });
+  const m = milestone({ linkedTrackers: ["tr1"], trackerTargets: { tr1: 78 } });
+  const result = calculateMetricProgress(m, [t], [], [entry("tr1", "2026-09-01", 82), entry("tr1", "2026-09-15", 80)], NOW("2026-09-15"));
+  assert.equal(result.progress, 50);
+  assert.equal(result.wrongDirection, false);
 });

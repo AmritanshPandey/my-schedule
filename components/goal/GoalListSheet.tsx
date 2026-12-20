@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { Goal, Schedule } from "@/lib/useScheduleDB";
-import { archiveGoal, completeGoal, plansForGoal } from "@/lib/goalMutations";
-import { calculateGoalProgress, type GoalProgressState } from "@/lib/goalProgress";
+import { finishLineText } from "@/lib/goalForm";
+import { archiveGoal, completeGoal } from "@/lib/goalMutations";
+import { calculateGoalProgress, goalWorkLabel, showsGoalHealth, type GoalProgressState } from "@/lib/goalProgress";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -21,6 +22,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import GoalFormSheet from "./GoalFormSheet";
+import GoalWork from "./GoalWork";
 import GoalConnectionsSection from "./GoalConnectionsSection";
 import { typography } from "@/components/ui/Typography";
 
@@ -163,7 +165,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
               <div>
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <StatusPill status={selectedGoal.status} />
-                  {selectedGoal.status === "active" && (
+                  {selectedGoal.status === "active" && showsGoalHealth(progressByGoal.get(selectedGoal.id)!) && (
                     <HealthBadge health={progressByGoal.get(selectedGoal.id)!.health} />
                   )}
                   {formatDate(selectedGoal.targetDate) && (
@@ -175,6 +177,20 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                 <h2 className="text-[20px] font-bold leading-snug text-neutral-950 dark:text-white">{selectedGoal.title}</h2>
                 {selectedGoal.description && (
                   <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{selectedGoal.description}</p>
+                )}
+              </div>
+
+              <div>
+                <p className={`mb-1 ${typography.eyebrow}`}>Finish line</p>
+                {finishLineText(schedule, selectedGoal) ? (
+                  <p className="text-[14px] font-semibold text-neutral-900 dark:text-white">{finishLineText(schedule, selectedGoal)}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] text-neutral-500 dark:text-neutral-400">No finish line yet</p>
+                    <Button size="md" variant="secondary" onClick={() => openEdit(selectedGoal)}>
+                      Set finish line
+                    </Button>
+                  </div>
                 )}
               </div>
 
@@ -239,33 +255,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
 
               <GoalConnectionsSection goal={selectedGoal} schedule={schedule} setSchedule={setSchedule} />
 
-              <div>
-                <p className={`mb-2 ${typography.eyebrow}`}>
-                  Plans
-                </p>
-                {(() => {
-                  const linkedPlans = plansForGoal(schedule, selectedGoal.id);
-                  if (linkedPlans.length === 0) {
-                    return (
-                      <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
-                        No plans linked yet — link one from a Plan&apos;s Goal field.
-                      </p>
-                    );
-                  }
-                  return (
-                    <div className="space-y-1.5">
-                      {linkedPlans.map((p) => (
-                        <div
-                          key={p.id}
-                          className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] font-medium text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300"
-                        >
-                          {p.title}
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
+              <GoalWork schedule={schedule} goalId={selectedGoal.id} />
             </>
           ) : (
             <>
@@ -283,6 +273,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                   <div className="space-y-2">
                     {goals.map((goal) => {
                       const progress = progressByGoal.get(goal.id)!;
+                      const finishLine = finishLineText(schedule, goal);
                       return (
                         <button
                           key={goal.id}
@@ -295,8 +286,11 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                               <p className="truncate text-[14px] font-bold text-neutral-950 dark:text-white">{goal.title}</p>
                               {/* Only graded goals carry a health badge — an
                                   archived or paused goal isn't being measured. */}
-                              {goal.status === "active" && <HealthBadge health={progress.health} />}
+                              {goal.status === "active" && showsGoalHealth(progress) && <HealthBadge health={progress.health} />}
                             </div>
+                            {finishLine && (
+                              <p className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{finishLine}</p>
+                            )}
                             <div className="mt-1 flex flex-wrap items-center gap-2">
                               <StatusPill status={goal.status} />
                               {formatDate(goal.targetDate) && (
@@ -305,7 +299,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
                                 </span>
                               )}
                               <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                                {progress.planCount} {progress.planCount === 1 ? "plan" : "plans"}
+                                {goalWorkLabel(progress)}
                               </span>
                             </div>
                             <GoalProgressBlock state={progress} compact />
@@ -329,6 +323,7 @@ export default function GoalListSheet({ open, onClose, schedule, setSchedule, on
       <GoalFormSheet
         open={formOpen}
         onClose={() => setFormOpen(false)}
+        schedule={schedule}
         setSchedule={setSchedule}
         goal={editingGoal}
       />

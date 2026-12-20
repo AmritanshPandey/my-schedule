@@ -19,6 +19,7 @@
 
 import type { DayKey, Plan, Schedule, Task } from "../scheduleTypes";
 import { DAYS } from "../scheduleConstants";
+import { isListedPlan } from "../goalTarget";
 
 export type TargetMatch<T> =
   /** Exactly one best match. */
@@ -95,9 +96,9 @@ function resolve<T>(items: readonly T[], titleOf: (item: T) => string, query?: s
   return { status: "ambiguous", query: q, candidates: winners };
 }
 
-/** Which plan the AI meant. Never falls back to an arbitrary plan. */
+/** Which plan the AI meant. Never falls back to an arbitrary plan, nor to one that was converted to a routine. */
 export function resolvePlanTarget(plans: readonly Plan[], title?: string): TargetMatch<Plan> {
-  return resolve(plans, (p) => p.title, title);
+  return resolve(plans.filter(isListedPlan), (p) => p.title, title);
 }
 
 /** A task as the resolver sees it — one entry per task id, not per weekday copy. */

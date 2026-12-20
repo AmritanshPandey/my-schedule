@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   categoryFromIcon,
   type SummaryConfig,
@@ -10,6 +10,8 @@ import {
   type Goal,
 } from "@/lib/useScheduleDB";
 import { uid } from "@/lib/id";
+import { planEndDateError, planStartOr } from "@/lib/planDates";
+import { addTracker } from "@/lib/trackerMutations";
 import { colorFromIcon, type AccentColor } from "@/lib/colorSystem";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import { IconPlus, IconSparkles, IconX } from "@tabler/icons-react";
@@ -24,10 +26,10 @@ import { stableFieldHash } from "@/lib/hash";
 import { typography } from "@/components/ui/Typography";
 import {
   PLAN_TITLE_MAX,
-  DurationPresets,
+  PlanDateFields,
   iconPickerClass,
 } from "./planFormShared";
-import DateInput from "@/components/ui/DateInput";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
 import IconButton from "@/components/ui/IconButton";
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
@@ -74,6 +76,9 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
   const [metaFields, setMetaFields] = useState<string[]>([]);
   const [metaInput, setMetaInput] = useState("");
   const [goalId, setGoalId] = useState("");
+  const [saveTried, setSaveTried] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const dateError = planEndDateError(startDate, endDate);
 
   function reset() {
     setTitle("");
@@ -85,6 +90,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
     setMetaFields([]);
     setMetaInput("");
     setGoalId("");
+    setSaveTried(false);
   }
 
   function handleClose() {
@@ -95,13 +101,18 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
   function handleSubmit() {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
+    if (dateError) {
+      setSaveTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
     setSchedule((prev) => {
       const plan: Plan = {
         id: uid(),
         title: trimmedTitle,
         description: description.trim() || undefined,
-        startDate: startDate || prev.preferences?.startDate,
-        endDate: endDate || undefined,
+        startDate: planStartOr(startDate, prev.preferences?.startDate, endDate),
+        endDate,
         category: categoryFromIcon(iconName),
         emoji: iconName,
         color,
@@ -117,11 +128,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
         type: "number",
         unit: inferUnit(field),
       }));
-      return {
-        ...prev,
-        plans: [...prev.plans, plan],
-        progressTrackers: [...prev.progressTrackers, ...trackers],
-      };
+      return trackers.reduce(addTracker, { ...prev, plans: [...prev.plans, plan] });
     });
     reset();
     onClose();
@@ -137,7 +144,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
 
   return (
     <BottomSheet open={open} onClose={handleClose} className="scroll-pb-24">
-      <div className="space-y-7 px-5 pt-5">
+      <div ref={formRef} className="space-y-7 px-5 pt-5">
         <SheetHeader eyebrow="New" title="Create plan" onClose={handleClose} />
 
         {aiEnabled && onUseAI && (
@@ -177,21 +184,11 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What it's for, in a line"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className={FORM_LABEL}>Start date</p>
-              <DateInput value={startDate} onChange={(v) => setStartDate(v)} />
-            </div>
-            <div>
-              <p className={FORM_LABEL}>End date</p>
-              <DateInput value={endDate} onChange={(v) => setEndDate(v)} />
-            </div>
-          </div>
-
-          <DurationPresets
+          <PlanDateFields
             startDate={startDate}
             endDate={endDate}
-            onSelect={(s, e) => { setStartDate(s); setEndDate(e); }}
+            onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+            error={saveTried ? dateError : null}
           />
         </div>
 

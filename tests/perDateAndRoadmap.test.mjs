@@ -50,6 +50,7 @@ const { resolveOccurrence, occurrenceNote, diffException, isTaskScheduledOn } =
   await import("@/lib/taskOccurrence.ts");
 const { setTaskException } = await import("@/lib/taskMutations.ts");
 const { planEffectiveEndDate } = await import("@/lib/roadmapDates.ts");
+const { computeRoadmapStats } = await import("@/packages/core/lib/roadmapEngine.ts");
 const { normalizeTasks } = await import("@/lib/scheduleNormalize.ts");
 const { DAYS } = await import("@/lib/scheduleConstants.ts");
 
@@ -184,8 +185,15 @@ test("milestones missing a planned end are ignored, not treated as the end", () 
   assert.equal(planEffectiveEndDate(plan, [broken, milestone("m2", "2026-10-05", 1)]), "2026-10-05");
 });
 
-test("a roadmap that ends BEFORE the typed date still wins", () => {
-  // Consistent in both directions: the roadmap is the plan's real shape, so a
-  // plan whose milestones all finish early is finished early.
-  assert.equal(planEffectiveEndDate({ endDate: "2026-12-31" }, [milestone("m1", "2026-08-15", 0)]), "2026-08-15");
+test("a roadmap that ends before the plan's own end doesn't cut the plan short", () => {
+  // Its tasks run to the plan's end, and the plan list shows that date.
+  assert.equal(planEffectiveEndDate({ endDate: "2026-12-31" }, [milestone("m1", "2026-08-15", 0)]), "2026-12-31");
+  assert.equal(planEffectiveEndDate({ endDate: "2027-06-06" }, [milestone("m1", "2027-06-05", 0)]), "2027-06-06");
+});
+
+test("the plan's calendar runs to the same end as its page", () => {
+  const plan = { id: "p1", title: "P", items: [], startDate: "2026-01-01", endDate: "2026-01-20" };
+  const stats = computeRoadmapStats("p1", {}, [milestone("m1", "2026-01-15", 0)], plan);
+  const inPlan = stats.dailyCells.filter((c) => !c.isOutsidePlan).map((c) => c.date);
+  assert.equal(inPlan[inPlan.length - 1], "2026-01-20");
 });

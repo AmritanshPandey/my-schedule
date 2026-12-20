@@ -18,6 +18,8 @@ import { parseTimeToMinutes, toScheduleDayMinutes } from "../timeUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { isPlanRunning, pausePlan, resumePlan } from "../planLifecycle";
 import { markMissedDone, rescheduleMissedTaskOnce } from "../missedRecovery";
+import { listedPlans } from "../goalTarget";
+import { isPlanTask, isTaskRunning, planOfTask } from "../planTasks";
 import { logRoutineAmount, loggedOn } from "../routines";
 import { quickAmountsForUnit } from "../quickAmounts";
 import { updateTaskOn } from "../taskActions";
@@ -194,7 +196,7 @@ function upcoming(schedule: Schedule, todayISO: string, opts: { tracked?: boolea
   for (const day of DAYS) for (const t of schedule.activities[day] ?? []) if (!seen.has(t.id)) seen.set(t.id, t);
   return [...seen.values()].filter((t) => {
     if (opts.tracked && !isTrackedTask(t)) return false;
-    if (!opts.paused && !isPlanRunning(t.planId ? plans.get(t.planId) : undefined)) return false;
+    if (!opts.paused && !isTaskRunning(t, plans)) return false;
     return isOnce(t) ? (t.recurrence as { dateISO: string }).dateISO >= addDaysToISO(todayISO, -7) : !t.activeUntil || t.activeUntil >= todayISO;
   });
 }
@@ -211,7 +213,7 @@ const lengthOf = (t: Task) => {
 export function findClash(schedule: Schedule, dateISO: string, start: number | undefined, minutes: number, now: Date, exceptId?: string): Clash | null {
   if (start === undefined) return null;
   const plans = new Map(schedule.plans.map((p) => [p.id, p]));
-  const tasks = (schedule.activities[dayOfISO(dateISO)] ?? []).filter((t) => t.id !== exceptId && isPlanRunning(t.planId ? plans.get(t.planId) : undefined));
+  const tasks = (schedule.activities[dayOfISO(dateISO)] ?? []).filter((t) => t.id !== exceptId && isTaskRunning(t, plans));
   const from = toScheduleDayMinutes(start);
   const hit = tasks.find((t) => {
     if (!isTaskScheduledOn(t, dateISO, true, schedule.preferences?.startDate)) return false;
@@ -291,7 +293,7 @@ function labelsOf(c: Ctx, items: { t: Task; iso: string }[]): string[] {
   return plain.map((l, i) => {
     if (plain.indexOf(l) === plain.lastIndexOf(l)) return l;
     const t = items[i].t;
-    const plan = c.schedule.plans.find((p) => p.id === t.planId)?.title;
+    const plan = planOfTask(t, new Map(listedPlans(c.schedule.plans).map((p) => [p.id, p])))?.title;
     return `${l} (${[t.recurrence?.type === "once" ? "one time" : "repeats", plan].filter(Boolean).join(", ")})`;
   });
 }
@@ -543,7 +545,7 @@ function readPlan(c: Ctx, text: string): Reading | null {
   const ending = END.test(text) || DELETE.test(text);
   if (!pausing && !resuming && !ending) return null;
   const said = text.replace(PAUSE, "").replace(RESUME, "").replace(END, "").replace(DELETE, "").replace(/\bon (hold|pause)\b/i, "").trim();
-  const plans = c.schedule.plans.filter((p) => (resuming ? (p.status ?? "active") !== "active" : isPlanRunning(p)));
+  const plans = listedPlans(c.schedule.plans).filter((p) => (resuming ? (p.status ?? "active") !== "active" : isPlanRunning(p)));
   const found = match(said, plans, (p) => p.title);
   const saysPlan = /\bplans?\b/i.test(said);
   const saysTask = /\b(task|session|appointment|reminder|event)\b/i.test(said) || readWhen(said, c.now).dates.length > 0;
@@ -636,7 +638,7 @@ function readMove(c: Ctx, text: string): Reading | null {
   if (to.every || from?.every || /\b(?:mornings|afternoons|evenings)\b/i.test(text)) {
     const t = match(said, open, (x) => x.title);
     // Changing a plan's weeks is the Assistant's other job.
-    if (!t.sure || t.items.length !== 1 || t.items[0].planId) return null;
+    if (!t.sure || t.items.length !== 1 || planOfTask(t.items[0], new Map(listedPlans(c.schedule.plans).map((p) => [p.id, p])))) return null;
     const iso = nextDate(c.schedule, t.items[0].id, c.today, c.today) ?? c.today;
     return { kind: "say", text: `I can move one day at a time. To change ${t.items[0].title} every week, open it and edit its days.`, edit: { taskId: t.items[0].id, dateISO: iso } };
   }
@@ -829,7 +831,7 @@ export function describeAction(action: AssistantAction, schedule: Schedule, now:
     }
     case "pause":
     case "resume": {
-      const ids = new Set(DAYS.flatMap((d) => schedule.activities[d] ?? []).filter((t) => t.planId === action.planId).map((t) => t.id));
+      const ids = new Set(DAYS.flatMap((d) => schedule.activities[d] ?? []).filter((t) => isPlanTask(t, action.planId)).map((t) => t.id));
       const n = `${ids.size} ${ids.size === 1 ? "task" : "tasks"}`;
       return action.kind === "pause"
         ? { title: action.title, after: `Pause the plan and its ${n}`, note: "Nothing is deleted. Nothing counts as missed while it's paused.", confirm: "Pause" }
@@ -1000,7 +1002,7 @@ export function tasksOn(schedule: Schedule, dateISO: string, now: Date = new Dat
   const plans = new Map(schedule.plans.map((p) => [p.id, p]));
   return sortTasksByTime(
     (schedule.activities[dayOfISO(dateISO)] ?? [])
-      .filter((t) => isTrackedTask(t) && isTaskScheduledOn(t, dateISO, true, schedule.preferences?.startDate) && isPlanRunning(t.planId ? plans.get(t.planId) : undefined))
+      .filter((t) => isTrackedTask(t) && isTaskScheduledOn(t, dateISO, true, schedule.preferences?.startDate) && isTaskRunning(t, plans))
       .map((t) => ({ ...resolveOccurrence(t, dateISO), completed: isDoneOn(schedule, t, dateISO, today) })),
   );
 }

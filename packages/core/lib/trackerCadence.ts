@@ -14,6 +14,8 @@
  *    too, after the tracker had already been in use. That is a slip worth
  *    naming.
  *
+ * A tracker whose plan is paused asks for nothing: it is neither.
+ *
  * The record is judged only from the first period anything was logged in.
  * There is no creation date on a tracker, and treating the weeks before it
  * existed as missed would punish starting.
@@ -21,7 +23,7 @@
  * Pure and React-free so it can be unit-tested directly.
  */
 
-import type { MetricEntry, ProgressTracker, TrackerCadence } from "./scheduleTypes";
+import type { MetricEntry, Plan, ProgressTracker, TrackerCadence } from "./scheduleTypes";
 import { addDaysToISO, formatDate } from "./dateUtils";
 
 /** Periods of history each cadence shows — roughly a quarter's worth of signal
@@ -112,10 +114,12 @@ export interface CheckInState {
   /** Entries in the current period. */
   entriesThisPeriod: number;
   loggedThisPeriod: boolean;
-  /** Nothing logged yet this period. */
+  /** Nothing logged yet this period, and its plan isn't paused. */
   due: boolean;
   /** Due, and the previous period went by without an entry too. */
   overdue: boolean;
+  /** Its plan is paused, so no entry is asked for. */
+  paused: boolean;
   lastLoggedDate: string | null;
   /**
    * Consecutive periods with an entry, ending now. The current period counts
@@ -130,10 +134,11 @@ export interface CheckInState {
 }
 
 export function buildCheckIn(
-  tracker: Pick<ProgressTracker, "id" | "cadence" | "dailyTarget">,
+  tracker: Pick<ProgressTracker, "id" | "cadence" | "dailyTarget" | "planId">,
   entries: readonly MetricEntry[],
   todayISO: string,
-  trackingStart?: string,
+  trackingStart: string | undefined,
+  plans: readonly Pick<Plan, "id" | "status">[],
 ): CheckInState {
   const cadence = trackerCadence(tracker);
   const mine = entries.filter(
@@ -154,7 +159,8 @@ export function buildCheckIn(
   const previousStart = shiftPeriodISO(cadence, todayISO, -1);
   const entriesThisPeriod = mine.filter((e) => periodStartISO(cadence, e.date) === periodStart).length;
   const loggedThisPeriod = entriesThisPeriod > 0;
-  const due = !loggedThisPeriod;
+  const paused = plans.find((p) => p.id === tracker.planId)?.status === "paused";
+  const due = !loggedThisPeriod && !paused;
   const overdue = due && firstPeriod !== null && firstPeriod <= previousStart && !loggedPeriods.has(previousStart);
 
   let streak = loggedThisPeriod ? 1 : 0;
@@ -184,6 +190,7 @@ export function buildCheckIn(
     loggedThisPeriod,
     due,
     overdue,
+    paused,
     lastLoggedDate,
     streak,
     history,
@@ -192,8 +199,9 @@ export function buildCheckIn(
   };
 }
 
-/** "Due today" / "Due this week" / "Missed last month" / "Logged this year". */
-export function checkInStatusLabel(state: Pick<CheckInState, "cadence" | "due" | "overdue">): string {
+/** "Due today" / "Due this week" / "Missed last month" / "Logged this year" / "Plan paused". */
+export function checkInStatusLabel(state: Pick<CheckInState, "cadence" | "due" | "overdue" | "paused" | "loggedThisPeriod">): string {
+  if (state.paused && !state.loggedThisPeriod) return "Plan paused";
   const noun = PERIOD_NOUN[state.cadence];
   if (state.overdue) return state.cadence === "daily" ? "Missed yesterday" : `Missed last ${noun}`;
   if (state.due) return state.cadence === "daily" ? "Due today" : `Due this ${noun}`;
@@ -235,11 +243,23 @@ export function dueCheckIns(
   trackers: readonly ProgressTracker[],
   entries: readonly MetricEntry[],
   todayISO: string,
-  trackingStart?: string,
+  trackingStart: string | undefined,
+  plans: readonly Pick<Plan, "id" | "status">[],
 ): DueCheckIn[] {
   return trackers
-    .map((tracker, index) => ({ tracker, state: buildCheckIn(tracker, entries, todayISO, trackingStart), index }))
+    .map((tracker, index) => ({ tracker, state: buildCheckIn(tracker, entries, todayISO, trackingStart, plans), index }))
     .filter(({ state }) => state.due)
     .sort((a, b) => Number(b.state.overdue) - Number(a.state.overdue) || a.index - b.index)
     .map(({ tracker, state }) => ({ tracker, state }));
+}
+
+/**
+ * "X of Y checked in". A paused plan's trackers ask for nothing, so they are
+ * left out of Y, unless one was logged this period anyway.
+ */
+export function checkInTally(states: readonly Pick<CheckInState, "loggedThisPeriod" | "paused">[]): { done: number; total: number } {
+  return {
+    done: states.filter((s) => s.loggedThisPeriod).length,
+    total: states.filter((s) => s.loggedThisPeriod || !s.paused).length,
+  };
 }

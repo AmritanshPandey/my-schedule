@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dimensions, Pressable, View } from 'react-native';
 import { IconCheck } from '@tabler/icons-react-native';
+import { FIGURE_ERROR, parseFigure } from '@planr/core/lib/figure';
 import { todayISO } from '@planr/core/lib/dateUtils';
 import BottomSheet from './ui/BottomSheet';
 import SheetHeader from './ui/SheetHeader';
@@ -30,18 +31,25 @@ interface AddEntryModalProps {
 export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAmounts, todayTotal }: AddEntryModalProps) {
   const [value, setValue] = useState('');
   const [date, setDate] = useState(todayISO);
+  const [saveTried, setSaveTried] = useState(false);
 
   // Each opening starts on today. This sheet stays mounted for the life of the
   // app, so the initial state alone is the day the app launched: left open for
   // days, entries silently landed in an earlier week or month and the check-in
   // they were meant to clear stayed due.
   useEffect(() => {
-    if (isOpen) setDate(todayISO());
+    if (!isOpen) return;
+    setDate(todayISO());
+    setSaveTried(false);
   }, [isOpen]);
 
   function handleSave() {
-    const num = parseFloat(value);
-    if (isNaN(num) || !date) return;
+    const num = parseFigure(value);
+    if (num === undefined || !date) return;
+    if (num === null) {
+      setSaveTried(true);
+      return;
+    }
     onSave(num, date);
     setValue('');
     setDate(todayISO());
@@ -57,11 +65,11 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
   function addQuickAmount(amount: number) {
     // Functional updater — two chip taps in quick succession must each build
     // on the other's result, not both read the same stale `value` closure.
-    setValue((current) => String((parseFloat(current) || 0) + amount));
+    setValue((current) => String((parseFigure(current) ?? 0) + amount));
   }
 
   const metricLabel = metric ? `${metric.name}${metric.unit ? ` (${metric.unit})` : ''}` : 'Value';
-  const canSave = !!value && !isNaN(parseFloat(value));
+  const canSave = !!value.trim();
 
   return (
     <BottomSheet open={isOpen} onClose={handleClose} maxHeight={Dimensions.get('window').height * 0.8}>
@@ -77,6 +85,7 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
 
         <Input
           label={metricLabel}
+          error={saveTried && parseFigure(value) === null ? FIGURE_ERROR : null}
           keyboardType="decimal-pad"
           value={value}
           onChangeText={setValue}

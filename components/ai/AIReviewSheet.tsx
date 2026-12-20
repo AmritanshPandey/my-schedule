@@ -9,11 +9,14 @@ import TimeInput from "@/components/ui/TimeInput";
 import { haptic } from "@/lib/haptics";
 import type { AIActionResult } from "@/lib/ai";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
-import { describeAction, canConfirm, actionNoun, type ReviewField } from "@/lib/ai/checklist";
+import { describeAction, canConfirm, actionNoun, withFigure, type ReviewField } from "@/lib/ai/checklist";
 import { describeBreaches, type CreationCounts } from "@/lib/ai/limits";
 import type { TaskCandidate } from "@/lib/ai/targets";
+import { PLAN_END_HINT, planEndDateError } from "@/lib/planDates";
+import { listedPlans } from "@/lib/goalTarget";
 import { DAYS, DAY_LABELS, type DayKey } from "@/lib/scheduleConstants";
 import DateInput from "@/components/ui/DateInput";
+import { FieldError } from "@/components/ui/FormChips";
 import Button from "@/components/ui/Button";
 
 /**
@@ -113,6 +116,10 @@ export default function AIReviewSheet({
       default:
         break;
     }
+    for (const key of ["goalValue", "target"] as const) {
+      const typed = str(key);
+      if (typed !== undefined) next = withFigure(next, key, typed);
+    }
     return next;
   }, [action, targetOverride, fieldOverrides]);
 
@@ -126,10 +133,16 @@ export default function AIReviewSheet({
   const ready = canConfirm(review, acknowledged);
   const capNote = describeBreaches(review.limits.softBreaches);
 
+  // Said on its own field below, so the list at the end leaves it out.
+  const endDateError =
+    effective.type === "create_plan" ? planEndDateError(effective.payload.startDate, effective.payload.endDate) : null;
+  const saidOnField = new Set([endDateError, ...review.fields.map((f) => f.error)]);
+  const blockers = review.blockers.filter((b) => !saidOnField.has(b));
+
   // Candidates to choose between when the target didn't resolve on its own.
   const candidates: Array<{ key: string; label: string }> =
     review.target.kind === "plan" && review.target.match.status !== "resolved"
-      ? planCandidates(review.target.match, schedule.plans)
+      ? planCandidates(review.target.match, listedPlans(schedule.plans))
       : review.target.kind === "task" && review.target.match.status !== "resolved"
       ? taskCandidateOptions(review.target.match)
       : [];
@@ -200,20 +213,56 @@ export default function AIReviewSheet({
             silently keeping whatever lib/ai.ts's parser backfilled. */}
         <div className="flex flex-col gap-1.5">
           {review.fields.map((f) => {
-            if (f.required && f.value === null && f.kind) {
+            // A figure written in a way that could mean two numbers: show it and let them put it right.
+            if (f.kind === "number" && (f.unread || f.key in fieldOverrides)) {
               return (
                 <div
                   key={f.key}
-                  className="flex flex-col gap-1.5 rounded-xl border border-rose-200 bg-rose-50/50 px-3 py-2.5 dark:border-rose-500/20 dark:bg-rose-500/[0.06]"
+                  className={`rounded-xl border px-3 py-2.5 ${
+                    f.unread
+                      ? "border-rose-200 bg-rose-50/50 dark:border-rose-500/20 dark:bg-rose-500/[0.06]"
+                      : "border-neutral-100 dark:border-white/[0.05]"
+                  }`}
                 >
-                  <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                    {f.label} — needs an answer
+                  <Input
+                    label={f.label}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Optional"
+                    value={(fieldOverrides[f.key] as string | undefined) ?? f.unread ?? ""}
+                    onChange={(e) => { const typed = e.target.value; setFieldOverrides((o) => ({ ...o, [f.key]: typed })); }}
+                    error={f.error}
+                  />
+                </div>
+              );
+            }
+            // Stays an editor once answered, so a wrong answer can be put right.
+            if (f.required && f.kind && (f.value === null || f.key in fieldOverrides)) {
+              const isEndDate = effective.type === "create_plan" && f.key === "endDate";
+              const error = isEndDate ? endDateError : null;
+              return (
+                <div
+                  key={f.key}
+                  className={`flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 ${
+                    f.value === null
+                      ? "border-rose-200 bg-rose-50/50 dark:border-rose-500/20 dark:bg-rose-500/[0.06]"
+                      : "border-neutral-100 dark:border-white/[0.05]"
+                  }`}
+                >
+                  <span className={`text-[11px] font-semibold ${f.value === null ? "text-rose-600 dark:text-rose-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+                    {f.label}{f.value === null ? " — needs an answer" : ""}
                   </span>
                   <FieldEditor
                     field={f}
                     value={fieldOverrides[f.key]}
                     onChange={(v) => setFieldOverrides((o) => ({ ...o, [f.key]: v }))}
+                    invalid={!!error}
+                    describedBy={isEndDate ? `${error ? "ai-review-end-error " : ""}ai-review-end-hint` : undefined}
                   />
+                  {error && <FieldError id="ai-review-end-error">{error}</FieldError>}
+                  {isEndDate && (
+                    <p id="ai-review-end-hint" className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{PLAN_END_HINT}</p>
+                  )}
                 </div>
               );
             }
@@ -267,9 +316,9 @@ export default function AIReviewSheet({
           </button>
         )}
 
-        {review.blockers.length > 0 && (
-          <ul className="flex flex-col gap-1">
-            {review.blockers.map((b) => (
+        {blockers.length > 0 && (
+          <ul role="alert" className="flex flex-col gap-1">
+            {blockers.map((b) => (
               <li key={b} className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
                 {b}
               </li>
@@ -344,10 +393,15 @@ function FieldEditor({
   field,
   value,
   onChange,
+  invalid,
+  describedBy,
 }: {
   field: ReviewField;
   value: string | string[] | undefined;
   onChange: (value: string | string[]) => void;
+  /** Dates only: whether the value stops the save, and the ids of what says so. */
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   switch (field.kind) {
     case "text":
@@ -360,7 +414,13 @@ function FieldEditor({
       );
     case "date":
       return (
-        <DateInput value={(value as string) ?? ""} onChange={(v) => onChange(v)} />
+        <DateInput
+          value={(value as string) ?? ""}
+          onChange={(v) => onChange(v)}
+          ariaLabel={field.label}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+        />
       );
     case "time":
       return <TimeInput value={(value as string) ?? ""} onChange={onChange} ariaLabel={field.label} />;

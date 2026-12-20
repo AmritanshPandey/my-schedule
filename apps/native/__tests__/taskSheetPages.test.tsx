@@ -5,7 +5,8 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Plan, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import type { Plan, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
+import { NEVER_EXPECTED } from '@planr/core/lib/planTaskWindow';
 import { emptyDraft, switchMode } from '@planr/core/lib/taskDraft/index';
 import { TaskSheet, type TaskSheetProps } from '../src/components/task/TaskSheet';
 import DayAllocationPage from '../src/components/task/sheet/DayAllocationPage';
@@ -162,13 +163,13 @@ test('back discards sub-page changes', () => {
   expect(rowValue(root, 'More')).toContain('Note');
 });
 
-test('commitment hides category and subtasks rows', () => {
+test('a block hides the plan and subtasks rows', () => {
   const root = render(<TaskSheet {...props()} />);
   // A task has them.
   expect(hasRow(root, 'Plan & category')).toBe(true);
   expect(hasRow(root, 'Subtasks')).toBe(true);
 
-  pressText(root, 'Commitment');
+  press(root, 'Block');
   // Its one row is the category alone.
   expect(hasRow(root, 'Plan & category')).toBe(false);
   expect(hasRow(root, 'Category')).toBe(true);
@@ -367,13 +368,19 @@ test('a commitment keeps its category when edited, and picks it on a plan-less p
   expect(onSave.mock.calls[0][0].taskDraft.planId).toBe('');
 });
 
-test('a task cannot be saved without a plan', () => {
-  const root = render(<TaskSheet {...props({ plans: [], initialStartTime: '19:00', initialEndTime: '20:00' })} />);
+test('a task can be saved without a plan, and so can a block', () => {
+  const onSave = jest.fn();
+  const root = render(<TaskSheet {...props({ onSave, initialStartTime: '19:00', initialEndTime: '20:00' })} />);
   typeTitle(root, 'Evening run');
-  expect(saveButton(root).props.accessibilityState.disabled).toBe(true);
-  // A commitment needs none.
-  pressText(root, 'Commitment');
   expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  // There is a plan to pick, but the task isn't filed into it unasked.
+  expect(onSave.mock.calls[0][0].taskDraft).toMatchObject({ taskType: 'task', planId: '' });
+
+  press(root, 'Block');
+  expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
+  ReactTestRenderer.act(() => saveButton(root).props.onPress());
+  expect(onSave.mock.calls[1][0].taskDraft).toMatchObject({ taskType: 'commitment', planId: '' });
 });
 
 test('"This day only" on an all-day task stays all-day, with no slot and its stored bounds untouched', () => {
@@ -401,4 +408,20 @@ test('a range with a day or month rule has no weekday toggle', () => {
   ReactTestRenderer.act(() => weekly.unmount());
   const monthly = render(<DayAllocationPage draft={{ ...base, schedule: { ...range, every: { unit: 'month' as const } } }} env={env} onCommit={() => {}} onBack={() => {}} />);
   expect(textOf(monthly.root)).not.toContain('Repeat within range');
+});
+
+test('a task that ended with its paused plan shows that it has ended and an empty end date, and saving keeps it', () => {
+  for (const [label, over] of [['End repeat on', {}], ['Range end', { activeFrom: '2026-11-03' }]] as const) {
+    const task = { id: 't1', title: 'Lift', startTime: '7:00 AM', endTime: '8:00 AM', planId: '', routineId: 'rt_p1', activeUntil: NEVER_EXPECTED, ...over } as Task;
+    const onSave = jest.fn();
+    const root = render(<TaskSheet {...props({ mode: 'edit', task, onSave })} />);
+    expect(textOf(root.root)).toContain('Ended');
+    press(root, 'row-schedule');
+    expect(byLabel(root, label).some((n) => /Select date|End date/.test(n.props.accessibilityHint))).toBe(true);
+    expect(textOf(root.root)).not.toContain('1970');
+    press(root, 'page-save');
+    ReactTestRenderer.act(() => saveButton(root).props.onPress());
+    expect(onSave.mock.calls[0][0].taskDraft.activeUntil).toBe(NEVER_EXPECTED);
+    ReactTestRenderer.act(() => root.unmount());
+  }
 });

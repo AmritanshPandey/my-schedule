@@ -32,7 +32,7 @@ import type {
   Schedule,
   Task,
 } from "./scheduleTypes";
-import { isPlanRunning } from "./planLifecycle";
+import { goalIdOfTask, isTaskRunning } from "./planTasks";
 import { calculateGoalProgress, type GoalHealth } from "./goalProgress";
 import { isTrackedTask } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
@@ -205,17 +205,16 @@ function isOffTrack(health: GoalHealth): boolean {
   return OFF_TRACK.includes(health);
 }
 
-/** Minutes of tracked work a goal's running plans schedule in a normal week. */
+/** Minutes of tracked work a goal's running plans and routines schedule in a normal week. */
 export function weeklyLoadMinutes(schedule: Schedule, goalId: string): number {
-  const planIds = new Set(
-    schedule.plans.filter((p) => p.goalId === goalId && isPlanRunning(p)).map((p) => p.id),
-  );
-  if (planIds.size === 0) return 0;
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+  const routinesById = new Map((schedule.routines ?? []).filter((r) => !r.archived).map((r) => [r.id, r]));
 
   let total = 0;
   for (const day of DAYS) {
     for (const task of schedule.activities[day] ?? ([] as Task[])) {
-      if (!planIds.has(task.planId) || !isTrackedTask(task) || task.allDay) continue;
+      if (!isTrackedTask(task) || task.allDay) continue;
+      if (goalIdOfTask(task, plansById, routinesById) !== goalId || !isTaskRunning(task, plansById)) continue;
       for (const slot of getSlots(task)) {
         const start = parseTimeToMinutes(slot.startTime);
         const end = parseTimeToMinutes(slot.endTime);

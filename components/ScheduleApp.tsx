@@ -235,7 +235,13 @@ import AddPlanSheet from "@/components/plan/AddPlanSheet";
 import EditPlanSheet from "@/components/plan/EditPlanSheet";
 import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
+import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
+import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
+import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { expectedTasks, selectCarryIn, selectDayTasks } from "@/lib/dayTasks";
+import { doneGoalNote, goalOfTracker, isListedPlan, listedPlans } from "@/lib/goalTarget";
+import { planEndDateError, planStartOr } from "@/lib/planDates";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import type { NeedsAttention } from "@/lib/needsAttention";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
@@ -246,7 +252,7 @@ import { haptic } from "@/lib/haptics";
 import { buildDeleteConfirmationCopy } from "@/lib/deleteConfirm";
 import { resolveCustomVisibleDates } from "@/lib/customView";
 import { typography } from "@/components/ui/Typography";
-import { setMilestoneLink } from "@/lib/milestoneAutoLinks";
+import { milestonesByTask, setMilestoneLink } from "@/lib/milestoneAutoLinks";
 import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
@@ -255,7 +261,7 @@ import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/Foc
 import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
 import SessionDetailSheet from "@/components/session/SessionDetailSheet";
 import RunPlanSetupSheet from "@/components/session/RunPlanSetupSheet";
-import { actualFor, deletePlanSessions, sessionState } from "@/lib/sessions";
+import { actualFor, sessionState } from "@/lib/sessions";
 import { createRunPlan, updateRunInputs } from "@/lib/runPlan";
 import { decideAdjustment, evaluateFinishedWeeks } from "@/lib/runAdjustments";
 import type { RunPlanInputs } from "@/lib/useScheduleDB";
@@ -331,7 +337,7 @@ function IOSSafeDashboard({
     return isTaskCompleted(task, getTaskSubtaskSummary(task, linkedPlan).totalCount);
   }).length;
   const total = trackedToday.length;
-  const plans = schedule.plans.length;
+  const plans = listedPlans(schedule.plans).length;
   const rituals = schedule.routines?.length ?? 0;
   // Hoisted out of the task loop below — one Map per render, not per row.
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
@@ -703,7 +709,7 @@ function WeekSummary({
         const isToday = day === todayKey;
         // Commitments never count. Existing occurrence behaviour is otherwise
         // untouched, so no pre-existing number shifts.
-        const tasks = (schedule.activities[day] ?? []).filter(isTrackedTask).map((task) =>
+        const tasks = expectedTasks(schedule, dateISO, day, todayISO()).filter(isTrackedTask).map((task) =>
           isToday ? task : { ...task, ...completionForDate(task, dateISO) }
         );
         const total = tasks.length;
@@ -720,7 +726,7 @@ function WeekSummary({
           isToday,
         };
       }),
-    [schedule.activities, thisWeekDates, todayMidnight, todayKey]
+    [schedule, thisWeekDates, todayMidnight, todayKey]
   );
 
   const trackedDays = dayStats.filter((d) => d.isPastOrToday);
@@ -1005,8 +1011,8 @@ export default function ScheduleApp() {
   // Routines are bundles of tasks (model v2); the routine screens read them
   // through this view, shaped the way they were written against.
   const routineData = useMemo(
-    () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
-    [schedule.activities, schedule.routines],
+    () => routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }),
+    [schedule.activities, schedule.routines, schedule.plans],
   );
   const completedRitualIds = useMemo(
     () => completedRitualIdsOn(routineData.rituals, routineData.ritualCompletions, todayISO()),
@@ -1925,7 +1931,7 @@ export default function ScheduleApp() {
             const plan =
               (t.planRef ? refToPlan.get(t.planRef) : null) ??
               prev.plans.find((p) => p.id === t.planId) ??
-              prev.plans[0] ??
+              listedPlans(prev.plans)[0] ??
               null;
             const subtasks = t.subtasks?.map((s) => ({
               id: uid(),
@@ -2065,11 +2071,9 @@ export default function ScheduleApp() {
   function handleCreateTaskFromNote(input: CreateTaskFromNoteInput): string | undefined {
     const current = scheduleRef.current;
     const note = current.notes.find((item) => item.id === input.noteId);
-    const linkedPlanId = note?.linkedTaskIds
-      ?.map((taskId) => DAYS.flatMap((day) => current.activities[day] ?? []).find((task) => task.id === taskId)?.planId)
-      .find(Boolean);
-    const plan = current.plans.find((item) => item.id === (input.planId ?? linkedPlanId)) ?? current.plans[0];
-    if (!plan) {
+    const plan = planForNoteTask(current, note?.linkedTaskIds ?? [], input.planId);
+    // With nothing but converted plans there is none to join, and it stays loose.
+    if (!plan && current.plans.length === 0) {
       setToastMessage("Create a plan first");
       return undefined;
     }
@@ -2083,8 +2087,8 @@ export default function ScheduleApp() {
         title: input.title,
         description: "Created from note",
         ...quickTaskTimeRange(),
-        categoryId: ensureCategoryIn(categoryDraft, plan.emoji),
-        planId: plan.id,
+        categoryId: plan ? ensureCategoryIn(categoryDraft, plan.emoji) : "",
+        planId: plan?.id ?? "",
         taskType: "task",
       };
       return {
@@ -2151,6 +2155,7 @@ export default function ScheduleApp() {
           milestone: m,
           plan,
           activities: schedule.activities,
+          goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
@@ -2161,7 +2166,7 @@ export default function ScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
 
   const handleOpenLinkedTask = useCallback((taskId: string) => {
     const task = DAYS.flatMap((d) => scheduleRef.current.activities[d] ?? []).find((t) => t.id === taskId);
@@ -2219,27 +2224,23 @@ export default function ScheduleApp() {
     }));
   }
 
+  /** Open a plan's page. A plan converted to a routine has none, so its routine opens instead. */
+  function openPlan(planId: string) {
+    const plan = plansById.get(planId);
+    const hidden = !!plan && !isListedPlan(plan);
+    setActiveTab(hidden ? 2 : 1);
+    setSelectedPlanId(hidden ? null : planId);
+  }
+
   function handleDeletePlan(planId: string) {
     const plan = schedule.plans.find((p) => p.id === planId);
     openConfirm(
       buildDeleteConfirmationCopy("plan", {
         name: plan?.title,
-        description: "All tasks, trackers, and entries linked to this plan will also be deleted.",
+        description: keptRoutineDeletionCopy(schedule, planId) ?? "All tasks, trackers, and entries linked to this plan will also be deleted.",
       }),
       () => {
-        setSchedule((current) => {
-          const prev = deletePlanSessions(current, planId);
-          return {
-          ...prev,
-          plans: prev.plans.filter((p) => p.id !== planId),
-          activities: Object.fromEntries(
-            DAYS.map((day) => [day, prev.activities[day].filter((t) => t.planId !== planId)])
-          ) as typeof prev.activities,
-          metricEntries: prev.metricEntries.filter((e) => e.planId !== planId),
-          progressTrackers: prev.progressTrackers.filter((t) => t.planId !== planId),
-          milestones: prev.milestones.filter((m) => m.planId !== planId),
-          };
-        });
+        setSchedule((current) => deletePlan(current, planId, todayISO()));
         setSelectedPlanId((cur) => (cur === planId ? null : cur));
       }
     );
@@ -2281,7 +2282,7 @@ export default function ScheduleApp() {
     openConfirm(
       buildDeleteConfirmationCopy("goal", {
         name: goal?.title,
-        description: "Linked plans are kept — they'll just no longer be tied to this goal.",
+        description: "Linked plans, trackers and routines are kept, but no longer tied to this goal.",
       }),
       () => setSchedule((prev) => deleteGoal(prev, goalId))
     );
@@ -2404,13 +2405,13 @@ export default function ScheduleApp() {
 
   function createPlanFromAIAction(data: import("@/components/plan/AIPlanCreatorSheet").AIPlanCreatorData) {
     const planId = uid();
-    const planStartDate = data.startDate || schedule.preferences?.startDate;
+    const planStartDate = planStartOr(data.startDate ?? "", schedule.preferences?.startDate, data.endDate);
     const plan: Plan = {
       id: planId,
       title: data.title,
       description: data.description || undefined,
       startDate: planStartDate,
-      endDate: data.endDate || undefined,
+      endDate: data.endDate,
       category: categoryFromIcon(data.emoji),
       emoji: data.emoji,
       color: resolveAccentColor(data.color, data.emoji),
@@ -2500,13 +2501,19 @@ export default function ScheduleApp() {
 
   function applyReviewedAction(action: AIActionResult) {
     if (action.type === "create_plan") {
+      const { endDate } = action.payload;
+      const dateError = planEndDateError(action.payload.startDate, endDate);
+      if (!endDate || dateError) {
+        setToastMessage(dateError);
+        return;
+      }
       createPlanFromAIAction({
         title: action.payload.title,
         description: action.payload.description,
         emoji: action.payload.emoji,
         color: action.payload.color,
         startDate: action.payload.startDate,
-        endDate: action.payload.endDate,
+        endDate,
         tasks: action.payload.tasks ?? [],
         milestones: action.payload.milestones ?? [],
       });
@@ -2578,6 +2585,8 @@ export default function ScheduleApp() {
         setToastMessage("Create a plan first, then I can add a tracker to it");
         return;
       }
+      const goalId = goalOfTracker(schedule, { planId: targetPlan.id });
+      const noFigure = action.payload.goalValue !== undefined ? doneGoalNote(schedule, goalId) : null;
       const tracker: ProgressTracker = {
         id: uid(),
         planId: targetPlan.id,
@@ -2585,13 +2594,10 @@ export default function ScheduleApp() {
         type: "number",
         unit: action.payload.unit || undefined,
         goalDirection: action.payload.goalDirection,
-        goalValue: action.payload.goalValue,
+        goalValue: noFigure ? undefined : action.payload.goalValue,
       };
-      setSchedule((prev) => ({
-        ...prev,
-        progressTrackers: [...prev.progressTrackers, tracker],
-      }));
-      setToastMessage(`Added tracker "${action.payload.title}" to "${targetPlan.title}"`);
+      setSchedule((prev) => addTracker(prev, tracker));
+      setToastMessage(`Added tracker "${action.payload.title}" to "${targetPlan.title}".${noFigure ? ` ${noFigure}` : ""}`);
       setActiveTab(1);
       setSelectedPlanId(targetPlan.id);
       return;
@@ -2688,13 +2694,9 @@ export default function ScheduleApp() {
     openConfirm(
       buildDeleteConfirmationCopy("tracker", {
         name: tracker?.title,
-        description: "All logged entries for this tracker will also be deleted.",
+        description: deleteTrackerNote(schedule, trackerId),
       }),
-      () => setSchedule((prev) => ({
-        ...prev,
-        progressTrackers: prev.progressTrackers.filter((t) => t.id !== trackerId),
-        metricEntries: prev.metricEntries.filter((e) => e.trackerId !== trackerId),
-      }))
+      () => setSchedule((prev) => deleteTrackers(prev, [trackerId]))
     );
   }
 
@@ -2835,17 +2837,12 @@ export default function ScheduleApp() {
       const date = addDaysToISO(today, i - 6);
       const jsDay = new Date(date + "T00:00:00").getDay();
       const due = rituals.filter((r) => ritualScheduledOnDate(r, date, schedule.preferences?.startDate)).length;
-      const done = completions.filter((c) => c.date === date).length;
+      const done = completedRitualIdsOn(rituals, completions, date).size;
       return { date, label: SHORT[jsDay], isToday: date === today, completedCount: done, dueCount: due };
     });
   }, [routineData, todayKey, schedule.preferences?.startDate]);
 
   // ─── Derived data ──────────────────────────────────────────────────────────
-
-  const dayTasks = useMemo(
-    () => sortTasksByTime(schedule.activities[activeDay]),
-    [schedule.activities, activeDay]
-  );
 
   // Real calendar date of the selected weekday (current week ± weekOffset).
   const activeDateISO = useMemo(() => {
@@ -2856,32 +2853,29 @@ export default function ScheduleApp() {
   const isViewingToday = activeDateISO === todayISO();
   const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
-  // Resolve each weekday-template task to its occurrence on the selected date:
-  // drop ones skipped for this date, apply per-date field overrides, and (for
-  // days other than today) overlay completion from the dated history — the live
-  // flag only holds today.
+  // The weekday's stored tasks, without what a paused plan holds back.
+  const dayTasks = useMemo(
+    () => sortTasksByTime(expectedTasks(schedule, activeDateISO, activeDay, todayISO())),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // Those tasks on the selected date, and on today whichever day is selected.
   const dayTasksView = useMemo(
-    () =>
-      dayTasks
-        .filter((t) => isTaskScheduledOn(t, activeDateISO, true, schedule.preferences?.startDate))
-        .map((t) => {
-          const resolved = resolveOccurrence(t, activeDateISO);
-          return isViewingToday ? resolved : { ...resolved, ...completionForDate(t, activeDateISO) };
-        }),
-    [dayTasks, isViewingToday, activeDateISO, schedule.preferences?.startDate]
+    () => selectDayTasks(schedule, activeDateISO, activeDay, todayISO()),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const todayTasksView = useMemo(
+    () => selectDayTasks(schedule, todayISO(), todayKey, todayISO()),
+    [schedule, todayKey]
   );
 
   // Yesterday's overnight tails, which finish inside the day being viewed.
   // Resolved against the previous date so a skipped or retimed occurrence
   // carries in what it actually ran rather than what the template says.
-  const carryInTasks = useMemo(() => {
-    const prevDay = DAYS[(DAYS.indexOf(activeDay) + 6) % 7];
-    const prevISO = addDaysToISO(activeDateISO, -1);
-    return (schedule.activities[prevDay] ?? [])
-      .filter((t) => isTaskScheduledOn(t, prevISO, true, schedule.preferences?.startDate))
-      .map((t) => resolveOccurrence(t, prevISO))
-      .filter((t) => !t.allDay && taskContinuations(t).length > 0);
-  }, [schedule.activities, activeDay, activeDateISO, schedule.preferences?.startDate]);
+  const carryInTasks = useMemo(
+    () => selectCarryIn(schedule, activeDateISO, activeDay, todayISO())
+      .filter((t) => !t.allDay && taskContinuations(t).length > 0),
+    [schedule, activeDay, activeDateISO, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const timelineStartMinutes = useMemo(
     () =>
@@ -3034,20 +3028,6 @@ export default function ScheduleApp() {
     [plansById]
   );
 
-  // Trackers to surface on Today tab — only plans with an active milestone, or plans with no milestones at all
-  const activePlanTrackers = useMemo(() => {
-    const activePlanIds = new Set(
-      schedule.plans
-        .filter((p) => {
-          const planMilestones = schedule.milestones.filter((m) => m.planId === p.id);
-          if (planMilestones.length === 0) return true; // no milestones → still show
-          return planMilestones.some((m) => m.status === "active");
-        })
-        .map((p) => p.id)
-    );
-    return schedule.progressTrackers.filter((t) => activePlanIds.has(t.planId));
-  }, [schedule.plans, schedule.milestones, schedule.progressTrackers]);
-
   const dayProgress = useMemo(() => {
     // Count only tracked work. dayTasksView itself must keep commitments —
     // it also drives the rendered list and timeline, which do show them.
@@ -3062,15 +3042,10 @@ export default function ScheduleApp() {
   // ── Today Command Center derived data ──────────────────────────────────────
 
   /** Reverse map: task ID → the Milestone it's linked to (if any) */
-  const taskToMilestoneMap = useMemo(() => {
-    const map = new Map<string, Milestone>();
-    for (const m of schedule.milestones ?? []) {
-      for (const taskId of m.linkedActivities ?? []) {
-        map.set(taskId, m);
-      }
-    }
-    return map;
-  }, [schedule.milestones]);
+  const taskToMilestoneMap = useMemo(
+    () => milestonesByTask(schedule.milestones ?? [], schedule.activities, activeDateISO),
+    [schedule.milestones, schedule.activities, activeDateISO],
+  );
 
   const taskDeleteDetails = useMemo(() => {
     if (!taskDeleteRequest) return null;
@@ -3192,8 +3167,8 @@ export default function ScheduleApp() {
     if (activeDay !== todayKey) return null;
     // A commitment is never "next to do" — it can't be resolved, so it would
     // otherwise pin itself here permanently.
-    return dayTasks.find((t) => isTrackedTask(t) && !isTaskResolved(t, taskEffectiveItemCount(t))) ?? null;
-  }, [dayTasks, activeDay, todayKey, taskEffectiveItemCount]);
+    return todayTasksView.find((t) => isTrackedTask(t) && !isTaskResolved(t, taskEffectiveItemCount(t))) ?? null;
+  }, [todayTasksView, activeDay, todayKey, taskEffectiveItemCount]);
 
   /** Rituals due on the active day (for summary line) */
   const todayDueRituals = useMemo(
@@ -3250,8 +3225,9 @@ export default function ScheduleApp() {
 
 
   const selectedPlan = useMemo(
-    () => (selectedPlanId ? plansById.get(selectedPlanId) ?? null : null),
-    [selectedPlanId, plansById]
+    // A plan converted to a routine has no page, so it can't be the open one.
+    () => listedPlans(schedule.plans).find((p) => p.id === selectedPlanId) ?? null,
+    [selectedPlanId, schedule.plans]
   );
 
   const sessionLinkedPlan = useMemo(
@@ -3264,7 +3240,7 @@ export default function ScheduleApp() {
       const seen = new Map<string, { task: Task; activeDays: DayKey[] }>();
       for (const day of DAYS) {
         for (const task of schedule.activities[day]) {
-          if (task.planId !== planId) continue;
+          if (!isPlanTask(task, planId)) continue;
           const key = `${task.title.trim().toLowerCase()}|${task.startTime}|${task.endTime}`;
           if (!seen.has(key)) seen.set(key, { task, activeDays: [day] });
           else seen.get(key)!.activeDays.push(day);
@@ -3623,7 +3599,7 @@ export default function ScheduleApp() {
   // ─── Plan list ─────────────────────────────────────────────────────────────
 
   function renderPlanList() {
-    const planRows = schedule.plans.map((plan) => {
+    const planRows = listedPlans(schedule.plans).map((plan) => {
       const uniqueTasks = getUniquePlanTasks(plan.id);
       const trackerCount = schedule.progressTrackers.filter((t) => t.planId === plan.id).length;
       const planIconEntry = SECTION_ICONS.find((e) => e.name === plan.emoji) ?? SECTION_ICONS[0];
@@ -3675,7 +3651,7 @@ export default function ScheduleApp() {
           />
 
           {/* Empty state */}
-          {schedule.plans.length === 0 && (
+          {planRows.length === 0 && (
             <EmptyState
               icon={IconClipboardList}
               title="No plans yet"
@@ -3685,7 +3661,7 @@ export default function ScheduleApp() {
             />
           )}
 
-          {schedule.plans.length > 0 && (
+          {planRows.length > 0 && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
               <section className="min-w-0">
                 <button
@@ -3959,7 +3935,7 @@ export default function ScheduleApp() {
               plans={schedule.plans}
               onOpenTask={handleOpenLinkedTask}
               onCreateTaskFromNote={handleCreateTaskFromNote}
-              onOpenPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+              onOpenPlan={openPlan}
               onTurnIntoPlan={aiEnabled && aiAvailable && !iosSafeMode ? handleTurnNoteIntoPlan : undefined}
               todayDateISO={todayISO()}
               disableMotion={iosSafeMode}
@@ -4239,7 +4215,12 @@ export default function ScheduleApp() {
                 metricEntries={schedule.metricEntries}
                 trackingStart={schedule.preferences?.startDate}
                 onLog={setEntryTracker}
-                onNavigate={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+                onNavigate={(planId) => {
+                  // A tracker with no plan page behind it opens where it is logged.
+                  const plan = plansById.get(planId);
+                  if (plan && isListedPlan(plan)) openPlan(planId);
+                  else setActiveTab(8);
+                }}
               />
               <div className="flex min-h-0 flex-1 flex-col">
               <ViewPresence mode="wait" initial={false}>
@@ -4251,7 +4232,7 @@ export default function ScheduleApp() {
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
                   >
-                    {dayTasks.length === 0 ? (
+                    {(editMode && !iosSafeMode ? dayTasks : dayTasksView).length === 0 ? (
                       schedule.plans.length === 0 ? (
                         <EmptyState
                           icon={IconCalendar}
@@ -4339,7 +4320,7 @@ export default function ScheduleApp() {
                     transition={{ duration: 0.2, ease: "easeOut" }}
                     className="flex min-h-0 flex-1 flex-col"
                   >
-                    {dayTasks.length === 0 && (
+                    {dayTasksView.length === 0 && (
                       <div className="mb-3 shrink-0 rounded-2xl border border-dashed border-neutral-200 py-8 text-center dark:border-white/10">
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06] mx-auto mb-2">
                           <IconCalendar size={17} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
@@ -4589,34 +4570,21 @@ export default function ScheduleApp() {
               onDeleteLinkedTask={handleDeleteLinkedTask}
               onDeleteTaskSlot={handleDeleteTaskSlot}
               onAddTracker={(planId, title, unit, goalDirection, id, goalValue, startingValue, dailyTarget, cadence) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: [
-                    ...prev.progressTrackers,
-                    {
-                      id: id ?? uid(),
-                      planId,
-                      title,
-                      type: "number",
-                      unit: unit || undefined,
-                      goalDirection,
-                      goalValue,
-                      startingValue,
-                      dailyTarget,
-                      cadence,
-                    },
-                  ],
+                setSchedule((prev) => addTracker(prev, {
+                  id: id ?? uid(),
+                  planId,
+                  title,
+                  type: "number",
+                  unit: unit || undefined,
+                  goalDirection,
+                  goalValue,
+                  startingValue,
+                  dailyTarget,
+                  cadence,
                 }));
               }}
               onUpdateTracker={(trackerId, data) => {
-                setSchedule((prev) => ({
-                  ...prev,
-                  progressTrackers: prev.progressTrackers.map((t) =>
-                    t.id === trackerId
-                      ? { ...t, ...data, unit: data.unit || undefined }
-                      : t
-                  ),
-                }));
+                setSchedule((prev) => updateTracker(prev, trackerId, data));
               }}
               onDeleteTracker={handleDeleteTracker}
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
@@ -4676,6 +4644,7 @@ export default function ScheduleApp() {
               schedule={schedule}
               milestones={schedule.milestones}
               trackers={schedule.progressTrackers}
+              goals={schedule.goals}
               metricEntries={schedule.metricEntries}
               plans={schedule.plans}
               trackingStart={schedule.preferences?.startDate}
@@ -4684,6 +4653,8 @@ export default function ScheduleApp() {
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
               onDeleteEntry={handleDeleteEntry}
               onSetCadence={handleSetTrackerCadence}
+              onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
+              onDeleteTracker={handleDeleteTracker}
               onNavigateToPlans={() => setActiveTab(1)}
             />
             </ErrorBoundary>
@@ -4702,7 +4673,7 @@ export default function ScheduleApp() {
             {iosSafeMode ? (
               <IOSSafeDashboard
                 schedule={schedule}
-                todayTasks={schedule.activities[todayKey] ?? []}
+                todayTasks={todayTasksView}
                 plansById={plansById}
                 authLabel={authLabel}
                 onNavigate={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
@@ -4720,7 +4691,7 @@ export default function ScheduleApp() {
                 onMarkTaskDone={(id, subtaskIds) => handleToggleTaskComplete(id, subtaskIds, todayKey)}
                 onToggleSlot={(id, slotIndex) => handleToggleSlot(id, slotIndex, todayKey, todayISO())}
                 onOpenSubtasks={(id) => setSubtasksRef({ id, day: todayKey, dateISO: todayISO() })}
-                onOpenPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); }}
+                onOpenPlan={openPlan}
                 completedRitualIds={completedRitualIds}
                 onLogTracker={(tracker) => setEntryTracker(tracker)}
                 onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
@@ -4798,7 +4769,7 @@ export default function ScheduleApp() {
           plan={plansById.get(editingPlanId) ?? null}
           setSchedule={setSchedule}
           onClose={() => setEditingPlanId(null)}
-          goals={schedule.goals ?? []}
+          schedule={schedule}
         />
       )}
       {/* ── Goals Sheet (list + detail + create/edit) ───────────────────────── */}
@@ -4813,6 +4784,7 @@ export default function ScheduleApp() {
                   milestone: adaptingMilestone,
                   plan: adaptingMilestonePlan,
                   activities: schedule.activities,
+                  goals: schedule.goals,
                   trackers: schedule.progressTrackers,
                   metricEntries: schedule.metricEntries,
                   trackingStart: schedule.preferences?.startDate,
@@ -4853,7 +4825,7 @@ export default function ScheduleApp() {
           open={aiPlanCreating}
           onClose={() => { setAiPlanCreating(false); setNotePlanSeed(null); }}
           onCreatePlan={handleCreateAIPlan}
-          existingPlans={schedule.plans.map((p) => ({ title: p.title, category: p.category, description: p.description }))}
+          existingPlans={listedPlans(schedule.plans).map((p) => ({ title: p.title, category: p.category, description: p.description }))}
           schedule={schedule}
           todayKey={todayKey}
           initialGoal={notePlanSeed?.goal}
@@ -4885,7 +4857,7 @@ export default function ScheduleApp() {
       {bulkImportOpen && (
         <BulkImportSheet
           open={bulkImportOpen}
-          plans={schedule.plans}
+          plans={listedPlans(schedule.plans)}
           fallbackDay={activeDay}
           onClose={() => setBulkImportOpen(false)}
           onCommit={handleBulkImport}
@@ -5268,12 +5240,12 @@ export default function ScheduleApp() {
           <AIAssistant
             open={aiOpen}
             onClose={() => { setAiOpen(false); setAiInitialMessage(""); }}
-            plans={schedule.plans}
+            plans={listedPlans(schedule.plans)}
             schedule={schedule}
             initialPlanId={selectedPlanId}
             onAddGeneratedTasks={handleAddGeneratedTasks}
             onApplyAction={handleApplyAction}
-            onNavigateToPlan={(planId) => { setActiveTab(1); setSelectedPlanId(planId); setAiOpen(false); }}
+            onNavigateToPlan={(planId) => { openPlan(planId); setAiOpen(false); }}
             onOpenAISettings={() => { setAiOpen(false); setActiveTab(7); }}
           />
         </ErrorBoundary>
@@ -5284,7 +5256,7 @@ export default function ScheduleApp() {
         <ErrorBoundary section name="AI Chat">
           <AIFab
             context="plans"
-            plans={schedule.plans}
+            plans={listedPlans(schedule.plans)}
             rituals={routineData.rituals}
             schedule={schedule}
             activePlan={selectedPlan ?? undefined}

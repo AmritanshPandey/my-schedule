@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
-import type { MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from "@/lib/useScheduleDB";
+import { useMemo, useRef, useState } from "react";
+import { IconChartLine, IconChevronRight, IconChevronDown, IconChevronUp, IconEdit, IconFlag3, IconPlus, IconTargetArrow, IconTrash } from "@tabler/icons-react";
+import type { Goal, MetricEntry, Milestone, Plan, ProgressTracker, Schedule, TrackerCadence } from "@/lib/useScheduleDB";
 import { categorySummaries, formatDelta, type CategorySummary } from "@/lib/categoryAnalysis";
 import { accentStyles } from "@/lib/colorSystem";
 import { iconGlyph } from "@/components/SectionIcons";
@@ -13,6 +13,7 @@ import { buildTrackerStat, groupTrackerStatsByPlan, trackerRampTone, type Tracke
 import { plannedTrackerPath, planGap, type PlannedTrackerPath, type PlanGap } from "@/lib/milestoneTargets";
 import {
   buildCheckIn,
+  checkInTally,
   checkInRecordLabel,
   checkInStatusLabel,
   nextCheckInLabel,
@@ -21,6 +22,9 @@ import {
 import { CadenceSelect } from "@/components/tracking/CadencePicker";
 import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { todayISO } from "@/lib/dateUtils";
+import { hasPlanPage } from "@/lib/goalTarget";
+import type { UpdateTrackerInput } from "@/lib/trackerMutations";
+import TrackerEditForm from "@/components/plan/TrackerEditForm";
 import { haptic } from "@/lib/haptics";
 import { CARD } from "@/components/ui/surfaces";
 import { MainTitleSection } from "@/components/ui/MainTitleSection";
@@ -38,6 +42,8 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export interface TrackingViewProps {
   trackers: readonly ProgressTracker[];
+  /** Where the trackers' targets are read from (lib/goalTarget.ts). */
+  goals: readonly Goal[];
   metricEntries: readonly MetricEntry[];
   plans: readonly Plan[];
   /** `preferences.startDate` — history before it is not this page's business. */
@@ -57,7 +63,13 @@ export interface TrackingViewProps {
   onDeleteEntry: (entryId: string) => void;
   /** Change how often a tracker asks for an entry. */
   onSetCadence: (trackerId: string, cadence: TrackerCadence) => void;
-  /** Sends the user to Plans, the only place a tracker can be created. */
+  /**
+   * Edit or delete a tracker here. Only offered for one that has no plan page
+   * to do it on: made for a goal, left by a deleted goal, or on a hidden plan.
+   */
+  onUpdateTracker: (trackerId: string, data: UpdateTrackerInput) => void;
+  onDeleteTracker: (trackerId: string) => void;
+  /** Sends the user to Plans, where a tracker is usually created. */
   onNavigateToPlans: () => void;
   /** The phone shell's header bar and tab already say "Tracking", so the page title is left out there. */
   phoneShell?: boolean;
@@ -205,10 +217,12 @@ function CheckInRow({
             ? "text-rose-700 dark:text-rose-400"
             : state.due
               ? "text-amber-800 dark:text-amber-300"
-              : "text-emerald-700 dark:text-emerald-400"
+              : state.paused
+                ? "text-neutral-600 dark:text-neutral-300"
+                : "text-emerald-700 dark:text-emerald-400"
         }`}>
           {checkInStatusLabel(state)}
-          {!state.due && (
+          {!state.due && !state.paused && (
             <span className="font-semibold text-neutral-500 dark:text-neutral-400"> · next {nextCheckInLabel(state)}</span>
           )}
         </p>
@@ -251,6 +265,7 @@ function MetricCard({
   onOpenAddEntry,
   onDeleteEntry,
   onSetCadence,
+  manage,
 }: {
   stat: TrackerStat;
   checkIn: CheckInState;
@@ -264,6 +279,8 @@ function MetricCard({
   onOpenAddEntry: TrackingViewProps["onOpenAddEntry"];
   onDeleteEntry: TrackingViewProps["onDeleteEntry"];
   onSetCadence: TrackingViewProps["onSetCadence"];
+  /** Edit and delete, for a tracker that has no plan page for them. */
+  manage: { goals: readonly Goal[]; onSave: (data: UpdateTrackerInput) => void; onDelete: () => void } | null;
 }) {
   const { tracker } = stat;
   const unit = tracker.unit?.trim() ?? "";
@@ -271,6 +288,12 @@ function MetricCard({
   const todaysEntries = stat.todayEntries;
   const chartColor = plan?.color ?? "cyan";
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  function closeEdit() {
+    setEditing(false);
+    requestAnimationFrame(() => editRef.current?.focus());
+  }
   const gap = stat.isDaily ? null : planned?.gap ?? null;
   const pace = milestoneLink ? paceNarrative(milestoneLink.state.paceGap) : null;
 
@@ -294,11 +317,11 @@ function MetricCard({
     if (stat.isDaily) {
       return { entries, goalValue: tracker.dailyTarget, startingValue: undefined };
     }
-    const startingValue = tracker.goalValue !== undefined && stat.startingValue !== null
+    const startingValue = stat.overallTarget !== null && stat.startingValue !== null
       ? stat.startingValue
       : undefined;
     if (entries.length === 0 && startingValue === undefined && !planned) return null;
-    return { entries, goalValue: tracker.goalValue, startingValue };
+    return { entries, goalValue: stat.overallTarget ?? undefined, startingValue };
   }, [stat, tracker, planned]);
 
   return (
@@ -463,6 +486,27 @@ function MetricCard({
               </ul>
             </div>
           )}
+
+          {manage && (editing ? (
+            <TrackerEditForm
+              tracker={tracker}
+              goals={manage.goals}
+              onSave={(data) => {
+                manage.onSave(data);
+                closeEdit();
+              }}
+              onCancel={closeEdit}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button ref={editRef} variant="secondary" size="md" aria-label={`Edit ${tracker.title}`} onClick={() => setEditing(true)} icon={<IconEdit size={16} strokeWidth={2} />}>
+                Edit
+              </Button>
+              <Button variant="destructiveSecondary" size="md" aria-label={`Delete ${tracker.title}`} onClick={manage.onDelete} icon={<IconTrash size={16} strokeWidth={2} />}>
+                Delete
+              </Button>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -470,7 +514,7 @@ function MetricCard({
 }
 
 /**
- * "Tracking" — every metric at once, grouped by the plan it serves.
+ * "Tracking" — every metric at once, grouped by the plan it serves, or by its goal.
  *
  * PRODUCT.md names logging a tracker one of the two primary daily actions, but
  * it had no surface of its own: a read-mostly Overview card, a pill row on
@@ -479,6 +523,7 @@ function MetricCard({
  */
 export default function TrackingView({
   trackers,
+  goals,
   metricEntries,
   plans,
   trackingStart,
@@ -487,6 +532,8 @@ export default function TrackingView({
   onOpenAddEntry,
   onDeleteEntry,
   onSetCadence,
+  onUpdateTracker,
+  onDeleteTracker,
   onNavigateToPlans,
   phoneShell = false,
   milestones,
@@ -501,28 +548,25 @@ export default function TrackingView({
     const map = new Map<string, { path: PlannedTrackerPath; gap: PlanGap | null }>();
     if (!milestones) return map;
     for (const t of trackers) {
-      const path = plannedTrackerPath(t, milestones, metricEntries, trackingStart);
-      if (path) map.set(t.id, { path, gap: planGap(t, path, metricEntries, today, trackingStart) });
+      const path = plannedTrackerPath(t, goals, milestones, metricEntries, trackingStart);
+      if (path) map.set(t.id, { path, gap: planGap(t, goals, path, metricEntries, today, trackingStart) });
     }
     return map;
-  }, [milestones, trackers, metricEntries, today, trackingStart]);
+  }, [milestones, trackers, goals, metricEntries, today, trackingStart]);
 
   const groups = useMemo(() => {
-    const stats = trackers.map((t) => buildTrackerStat(t, metricEntries, today, trackingStart));
-    return groupTrackerStatsByPlan(stats, plansById);
-  }, [trackers, metricEntries, today, trackingStart, plansById]);
+    const stats = trackers.map((t) => buildTrackerStat(t, goals, metricEntries, today, trackingStart));
+    return groupTrackerStatsByPlan(stats, plansById, goals);
+  }, [trackers, goals, metricEntries, today, trackingStart, plansById]);
 
   const checkIns = useMemo(
-    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart)])),
-    [trackers, metricEntries, today, trackingStart],
+    () => new Map(trackers.map((t) => [t.id, buildCheckIn(t, metricEntries, today, trackingStart, plans)])),
+    [trackers, metricEntries, today, trackingStart, plans],
   );
 
   // Each tracker asks once per its own period, so "done" here means this
   // period's entry is in — a weekly weigh-in done on Monday counts all week.
-  const checkedIn = useMemo(
-    () => [...checkIns.values()].filter((c) => c.loggedThisPeriod).length,
-    [checkIns],
-  );
+  const checkedIn = useMemo(() => checkInTally([...checkIns.values()]), [checkIns]);
 
   const due = useMemo(
     () =>
@@ -547,16 +591,16 @@ export default function TrackingView({
     <div className={`px-4 lg:pb-10 lg:pt-6 ${phoneShell ? "pb-8 pt-2" : "py-6"}`}>
       <div className="mx-auto w-full max-w-[1500px]">
         {phoneShell ? (
-          trackers.length > 0 && (
+          checkedIn.total > 0 && (
             <p className="mb-4 text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-              {checkedIn} of {trackers.length} checked in
+              {checkedIn.done} of {checkedIn.total} checked in
             </p>
           )
         ) : (
           <MainTitleSection
             label="Keep the record honest"
             title="Tracking"
-            progressMeta={trackers.length > 0 ? { done: checkedIn, total: trackers.length } : undefined}
+            progressMeta={checkedIn.total > 0 ? checkedIn : undefined}
             className="mb-6"
           />
         )}
@@ -615,10 +659,10 @@ export default function TrackingView({
               </section>
             )}
 
-            {groups.map((group, i) => (
-              <section key={group.plan?.id ?? `ungrouped-${i}`}>
+            {groups.map((group) => (
+              <section key={group.key}>
                 <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
-                  {group.plan?.title ?? "Other"}
+                  {group.title ?? "Other"}
                 </h2>
                 <div className="grid gap-3 lg:grid-cols-2">
                   {group.stats.map((stat) => (
@@ -634,6 +678,15 @@ export default function TrackingView({
                       onOpenAddEntry={onOpenAddEntry}
                       onDeleteEntry={onDeleteEntry}
                       onSetCadence={onSetCadence}
+                      manage={
+                        hasPlanPage(plans, stat.tracker)
+                          ? null
+                          : {
+                              goals,
+                              onSave: (data) => onUpdateTracker(stat.tracker.id, data),
+                              onDelete: () => onDeleteTracker(stat.tracker.id),
+                            }
+                      }
                     />
                   ))}
                 </div>

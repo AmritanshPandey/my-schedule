@@ -149,6 +149,14 @@ test("a concrete, dated goal gets no hints", () => {
   assert.deepEqual(reviewGoalDraft({ title: "Pass the GMAT with 705", targetDate: "2027-03-01" }, NOW), []);
 });
 
+test("a goal with a finish line isn't asked for something to check", () => {
+  for (const title of ["Learn the piano", "Get better at Spanish"]) {
+    assert.equal(reviewGoalDraft({ title, targetDate: "2026-12-01" }, NOW).length, 1);
+    assert.deepEqual(reviewGoalDraft({ title, targetDate: "2026-12-01", hasFinishLine: true }, NOW), []);
+    assert.deepEqual(ids(reviewGoalDraft({ title, hasFinishLine: true }, NOW)), ["goal-deadline"]);
+  }
+});
+
 test("impossible dates are called out first", () => {
   assert.equal(reviewGoalDraft({ title: "Run a 10K", startDate: "2026-10-01", targetDate: "2026-09-01" }, NOW)[0].id, "goal-dates");
   assert.equal(reviewGoalDraft({ title: "Run a 10K", targetDate: "2026-01-01" }, NOW)[0].id, "goal-past");

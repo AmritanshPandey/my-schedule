@@ -15,6 +15,7 @@ import { isTaskCompleted, isTrackedTask } from "./taskCompletion";
 import { isTaskScheduledOn } from "./taskOccurrence";
 import { localISODate } from "./dateUtils";
 import { planEffectiveEndDate } from "./roadmapDates";
+import { isPlanTask } from "./planTasks";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,7 +56,7 @@ function buildCompletionDateSet(
 
   for (const day of DAYS) {
     for (const task of activities[day as DayKey] ?? []) {
-      if (task.planId !== planId) continue;
+      if (!isPlanTask(task, planId)) continue;
 
       if (Array.isArray(task.completionHistory)) {
         for (const event of task.completionHistory) {
@@ -153,7 +154,7 @@ export function getPlanCardStats(
 ): PlanCardStats {
   const todayISO = localISODate(new Date());
   const todayTasks = (activities[todayKey] ?? []).filter(
-    (t) => t.planId === plan.id && isTaskScheduledOn(t, todayISO, true, trackingStartISO) && isTrackedTask(t)
+    (t) => isPlanTask(t, plan.id) && isTaskScheduledOn(t, todayISO, true, trackingStartISO) && isTrackedTask(t)
   );
   const dayState = resolvePlanDayState(todayTasks, plan.items.length);
   const consistency = calculateConsistency(

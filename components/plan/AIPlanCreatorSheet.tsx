@@ -1,6 +1,6 @@
 "use client";
 
-import { routinesOf } from "@/lib/routines";
+import { currentRituals, routinesOf } from "@/lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -19,7 +19,8 @@ import { useAIActions } from "@/lib/ai/useAIActions";
 import { getAIProviderState } from "@/lib/ai/config";
 import { streamGenerateMilestones, parseGeneratedMilestones } from "@/lib/aiActions";
 import { resolveAccentColor, type AccentColor } from "@/lib/colorSystem";
-import { localISODate, todayISO } from "@/lib/dateUtils";
+import { todayISO } from "@/lib/dateUtils";
+import { planEndDateError } from "@/lib/planDates";
 import { validateTaskShapes, type TaskShapeIssue } from "@/lib/ai/validation/taskSchema";
 import { runBusinessRules, resolveDayWindowMinutes, type RuleIssue } from "@/lib/ai/validation/businessRules";
 import { computeCapacityModel, plannedWeeklyMinutes } from "@/lib/capacityModel";
@@ -28,8 +29,9 @@ import { AICyclingStatus } from "@/components/ai/AIThinkingStatus";
 import { formatDisplayTime } from "@/lib/timeUtils";
 import { DAYS, type DayKey, type Plan, type Schedule } from "@/lib/useScheduleDB";
 import { typography } from "@/components/ui/Typography";
-import DateInput from "@/components/ui/DateInput";
-import Input, { FORM_LABEL } from "@/components/ui/Input";
+import Input from "@/components/ui/Input";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import { PlanDateFields } from "./planFormShared";
 import { ChipRow, ChoiceChip, STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
 import IconButton from "@/components/ui/IconButton";
 
@@ -41,7 +43,7 @@ export interface AIPlanCreatorData {
   emoji: string;
   color: string;
   startDate?: string;
-  endDate?: string;
+  endDate: string;
   tasks: AITask[];
   milestones: AIMilestone[];
 }
@@ -92,19 +94,12 @@ const COLOR_OPTIONS: { value: AccentColor; bg: string; ring: string }[] = [
 
 // ── Duration presets ──────────────────────────────────────────────────────────
 
-const DURATION_PRESETS: { label: string; days: number | null }[] = [
+const DURATION_PRESETS: { label: string; days: number }[] = [
   { label: "30 days",  days: 30 },
   { label: "60 days",  days: 60 },
   { label: "90 days",  days: 90 },
   { label: "6 months", days: 180 },
-  { label: "Ongoing",  days: null },
 ];
-
-function addDays(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return localISODate(d);
-}
 
 // ── Example chips ─────────────────────────────────────────────────────────────
 
@@ -144,6 +139,9 @@ export default function AIPlanCreatorSheet({
   const [color, setColor] = useState<AccentColor>("violet");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [saveTried, setSaveTried] = useState(false);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const dateError = planEndDateError(startDate, endDate);
   const [tasks, setTasks] = useState<AITask[]>([]);
   const [milestones, setMilestones] = useState<AIMilestone[]>([]);
   const [ruleIssues, setRuleIssues] = useState<RuleIssue[]>([]);
@@ -170,6 +168,7 @@ export default function AIPlanCreatorSheet({
         setTitle(""); setDesc(""); setEmoji("brain");
         setColor("violet"); setStartDate(""); setEndDate(""); setTasks([]); setMilestones([]);
         setRuleIssues([]);
+        setSaveTried(false);
       }, 300);
       return () => clearTimeout(t);
     }
@@ -346,19 +345,24 @@ export default function AIPlanCreatorSheet({
       existingTasksByDay,
       sustainedWeeklyMinutes: capacity.sustainedWeeklyMinutes,
       existingWeeklyMinutes: plannedWeeklyMinutes(schedule),
-      rituals: routinesOf(schedule).rituals,
+      rituals: currentRituals(routinesOf(schedule).rituals, todayISO()),
       dayStartMinutes,
       dayEndMinutes,
       planEndDate: endDate || undefined,
       todayISO: todayISO(),
     });
-  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.routines, tasks]);
+  }, [endDate, milestones, schedule.activities, schedule.preferences, schedule.routines, schedule.plans, tasks]);
 
   const displayedRuleIssues = [...ruleIssues, ...businessRuleIssues];
   const hasBlockingIssues = displayedRuleIssues.some((i) => i.severity === "error");
 
   function handleCreate() {
     if (!title.trim() || hasBlockingIssues) return;
+    if (dateError) {
+      setSaveTried(true);
+      focusFirstInvalid(reviewRef.current);
+      return;
+    }
     onCreatePlan({ title, description: desc, emoji, color, startDate, endDate, tasks, milestones });
   }
 
@@ -506,10 +510,8 @@ export default function AIPlanCreatorSheet({
   // ── Step 3: Review & Edit ─────────────────────────────────────────────────
 
   function renderReview() {
-    const today = todayISO();
-
     return (
-      <div className="space-y-6 px-5 pt-5">
+      <div ref={reviewRef} className="space-y-6 px-5 pt-5">
         {/* Header with a back chevron */}
         <div className="flex items-center gap-2">
           <IconButton label="Back" variant="ghost" size="sm" onClick={() => setStep("input")}>
@@ -583,39 +585,13 @@ export default function AIPlanCreatorSheet({
           </div>
         </div>
 
-        {/* Dates */}
-        <div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className={FORM_LABEL}>Start date</p>
-              <DateInput value={startDate} onChange={(v) => setStartDate(v)} />
-            </div>
-            <div>
-              <p className={FORM_LABEL}>End date</p>
-              <DateInput value={endDate} onChange={(v) => setEndDate(v)} />
-            </div>
-          </div>
-          <div className="mt-4">
-            <ChipRow label="Quick duration">
-              {DURATION_PRESETS.map(({ label, days }) => {
-                const isActive = days !== null
-                  ? startDate === today && endDate === addDays(days)
-                  : startDate === today && !endDate;
-                return (
-                  <ChoiceChip
-                    key={label}
-                    active={isActive}
-                    label={label}
-                    onClick={() => {
-                      setStartDate(today);
-                      setEndDate(days !== null ? addDays(days) : "");
-                    }}
-                  />
-                );
-              })}
-            </ChipRow>
-          </div>
-        </div>
+        <PlanDateFields
+          startDate={startDate}
+          endDate={endDate}
+          onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+          error={saveTried ? dateError : null}
+          presets={DURATION_PRESETS}
+        />
 
         {/* Rule issues — shape drops + business-rule warnings, surfaced before commit */}
         {displayedRuleIssues.length > 0 && (

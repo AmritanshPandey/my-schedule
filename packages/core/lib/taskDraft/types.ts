@@ -17,6 +17,7 @@ export type RepeatEvery =
   | { unit: "month" };
 export type RepeatEnd =
   | { kind: "never" }
+  /** "" = it has ended, on no date there is to show (`NEVER_EXPECTED`). Kept as that end on save. */
   | { kind: "on"; dateISO: string }
   | { kind: "after"; count: number };
 
@@ -38,7 +39,7 @@ export interface DraftSchedule {
   mode: ScheduleMode;
   /** once: the date; repeat/range: the start/anchor. */
   dateISO: string;
-  /** Range end; custom: end of the active window. */
+  /** Range end; custom: end of the active window. "" = ended, as in `RepeatEnd`. */
   untilISO?: string;
   /** Custom: start of the active window (range uses dateISO). */
   startISO?: string;

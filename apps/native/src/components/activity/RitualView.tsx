@@ -20,6 +20,7 @@ import { DAYS } from '@planr/core/lib/scheduleConstants';
 import { localISODate, todayISO } from '@planr/core/lib/dateUtils';
 import { ritualScheduledOnDate } from '@planr/core/lib/ritualRecurrence';
 import { groupRitualsIntoBuckets, type RitualTimeBucketKey } from '@planr/core/lib/ritualGrouping';
+import { currentRituals } from '@planr/core/lib/routines';
 import { summarizeRoutineDay } from '@planr/core/lib/consistency/ritualDayStatus';
 import { buildAllRoutinesMonthDays } from '@planr/core/lib/consistency/ritualCalendar';
 import { buildRoutineInsights } from '@planr/core/lib/consistency/routineInsights';
@@ -341,9 +342,13 @@ export default function RitualView({
     [rituals],
   );
 
+  // Routines that ended before the selected day leave the lists; the calendar,
+  // insights and week strip keep them, so past days still count.
+  const current = useMemo(() => currentRituals(sorted, selectedDateISO), [sorted, selectedDateISO]);
+
   const filteredRituals = useMemo(() => {
-    return sorted.filter((r) => appliesToDay(r, selectedDateISO, trackingStart));
-  }, [sorted, selectedDateISO, trackingStart]);
+    return current.filter((r) => appliesToDay(r, selectedDateISO, trackingStart));
+  }, [current, selectedDateISO, trackingStart]);
 
   // The day said back to you: what's done, what's open, and how much of the
   // routine you followed overall — the number that matters more than a tally.

@@ -36,7 +36,7 @@
 
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
-import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { isOnVacation, trackingScope } from "./vacation";
 import { isTrackedTask, completionForDate } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
@@ -264,7 +264,7 @@ export function plannedWeeklyMinutes(schedule: Schedule, now: Date = new Date())
     const dateISO = addDaysToISO(weekStart, offset);
     for (const task of schedule.activities[day] ?? []) {
       if (!isTrackedTask(task)) continue;
-      if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
+      if (!isTaskRunning(task, plansById)) continue;
       if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
       total += taskMinutes(task);
     }
@@ -361,7 +361,7 @@ export function heaviestDay(
     let planned = 0;
     for (const task of schedule.activities[day] ?? []) {
       if (!isTrackedTask(task)) continue;
-      if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
+      if (!isTaskRunning(task, plansById)) continue;
       if (!isTaskScheduledOn(task, dateISO, true, trackingScope(schedule.preferences))) continue;
       planned += taskMinutes(task);
     }

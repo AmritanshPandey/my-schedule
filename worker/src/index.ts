@@ -4,9 +4,10 @@
  *
  * 1. `scheduled` (1-minute cron): sends Web Push notifications while the app
  *    is closed. Each run walks every user with reminders enabled, reads their
- *    synced schedule + settings + timezone from Firestore (REST), computes
- *    which reminders just came due in their local time, and sends a Web Push
- *    to each registered subscription. A per-user/per-day "sent" marker makes
+ *    synced schedule + settings + timezone from Firestore (REST), asks the
+ *    app's own logic (packages/core, via reminders.ts) which reminders just
+ *    came due in their local time, and sends a Web Push to each registered
+ *    subscription. A per-user/per-day "sent" marker makes
  *    each reminder fire at most once; subscriptions that 404/410 are pruned.
  *    Notifications use the same `tag` as the in-app foreground reminders
  *    (lib/reminders.ts), so the two collapse into one instead of double-notifying.
@@ -28,7 +29,8 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { Firestore, uidFromName, idFromName, type Env } from "./firestore.js";
 import { isVapidFailure, vapidConfigProblem } from "./vapid.js";
-import { computeDueReminders, type ReminderSettings, type Schedule } from "./reminders.js";
+import { computeDueReminders, localDate } from "./reminders.js";
+import type { ReminderSettings } from "@planr/core/lib/reminders";
 
 interface Subscription {
   endpoint: string;
@@ -220,34 +222,44 @@ async function run(env: Env): Promise<void> {
   const now = new Date();
 
   // Every user's config doc lives at users/{uid}/push/config.
-  const configs = (await fs.collectionGroup("push")).filter((d) => d.name.endsWith("/push/config"));
+  const pushDocs = await fs.collectionGroup("push");
+  const configs = pushDocs.filter((d) => d.name.endsWith("/push/config") && (d.fields.settings as ReminderSettings | undefined)?.enabled);
+  if (configs.length === 0) return;
+  // The dedup markers sit beside the configs, so they came along too.
+  const sentDocs = new Map(pushDocs.filter((d) => d.name.endsWith("/push/sent")).map((d) => [uidFromName(d.name), d.fields]));
+  // Every device in one query: reading a schedule and working it out is the
+  // costly part, and pointless for a user with nowhere to send.
+  const devices = new Map<string | null, { id: string; sub: Subscription }[]>();
+  for (const d of await fs.collectionGroup("pushSubscriptions")) {
+    const sub = d.fields.subscription as Subscription | undefined;
+    if (!sub?.endpoint) continue;
+    const uid = uidFromName(d.name);
+    devices.set(uid, [...(devices.get(uid) ?? []), { id: idFromName(d.name), sub }]);
+  }
   let sent = 0;
 
   for (const config of configs) {
     const uid = uidFromName(config.name);
     if (!uid) continue;
-    const settings = config.fields.settings as ReminderSettings | undefined;
-    if (!settings?.enabled) continue;
+    const subs = devices.get(uid);
+    if (!subs) continue;
+    const settings = config.fields.settings as ReminderSettings;
     const tz = (config.fields.timeZone as string) || "UTC";
 
     try {
       const snap = await fs.getDoc(`users/${uid}/data/snapshot`);
-      const schedule = (snap?.fields.schedule ?? {}) as Schedule;
-      const due = computeDueReminders(schedule, settings, tz, now);
+      if (!snap?.fields.schedule) continue;
+      const due = computeDueReminders(snap.fields.schedule, settings, tz, now, undefined, (reason) =>
+        console.warn("reminders skipped", uid, reason),
+      );
       if (due.length === 0) continue;
 
       // Dedup marker — reset when the user's local day rolls over.
-      const tagDate = (due[0].tag.match(/\d{4}-\d{2}-\d{2}/) ?? [""])[0];
-      const sentDoc = await fs.getDoc(`users/${uid}/push/sent`);
-      const sameDay = sentDoc?.fields.date === tagDate;
-      const already = new Set<string>(sameDay ? ((sentDoc?.fields.keys as string[]) ?? []) : []);
+      const today = localDate(tz, now);
+      const sentDoc = sentDocs.get(uid);
+      const already = new Set<string>(sentDoc?.date === today ? ((sentDoc.keys as string[]) ?? []) : []);
       const fresh = due.filter((r) => !already.has(r.tag));
       if (fresh.length === 0) continue;
-
-      const subs = (await fs.listDocs(`users/${uid}/pushSubscriptions`))
-        .map((d) => ({ id: idFromName(d.name), sub: d.fields.subscription as Subscription | undefined }))
-        .filter((s): s is { id: string; sub: Subscription } => !!s.sub?.endpoint);
-      if (subs.length === 0) continue;
 
       for (const r of fresh) {
         await Promise.all(
@@ -279,7 +291,7 @@ async function run(env: Env): Promise<void> {
         );
       }
 
-      await fs.setDoc(`users/${uid}/push/sent`, { date: tagDate, keys: [...already, ...fresh.map((r) => r.tag)] });
+      await fs.setDoc(`users/${uid}/push/sent`, { date: today, keys: [...already, ...fresh.map((r) => r.tag)] });
     } catch (err) {
       console.error("reminder run failed for user", uid, String(err));
     }

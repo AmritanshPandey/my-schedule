@@ -33,7 +33,8 @@ interface SegmentedControlProps<T extends string> {
   /** Names the group for assistive tech — usually the visible section label. */
   ariaLabel: string;
   options: readonly SegmentedOption<T>[];
-  value: T;
+  /** "" = nothing chosen yet. */
+  value: T | "";
   onChange: (value: T) => void;
   className?: string;
 }
@@ -46,6 +47,7 @@ export default function SegmentedControl<T extends string>({
   className = "",
 }: SegmentedControlProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null);
+  const noneChosen = !options.some((option) => option.value === value);
 
   /** Arrows move the selection, which is how a radio group is expected to behave. */
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -68,7 +70,7 @@ export default function SegmentedControl<T extends string>({
       className={`grid gap-1 rounded-2xl bg-neutral-100 p-1 dark:bg-white/[0.05] ${className}`}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
-      {options.map((option) => {
+      {options.map((option, i) => {
         const active = option.value === value;
         return (
           <button
@@ -77,8 +79,9 @@ export default function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={active}
             data-value={option.value}
-            // Roving tabindex: the whole group is one tab stop.
-            tabIndex={active ? 0 : -1}
+            // Roving tabindex: the whole group is one tab stop, the first
+            // option's while nothing is chosen.
+            tabIndex={active || (noneChosen && i === 0) ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={`flex h-11 min-w-0 items-center justify-center rounded-xl px-2 text-[13px] font-semibold transition-colors duration-150 ${
               active

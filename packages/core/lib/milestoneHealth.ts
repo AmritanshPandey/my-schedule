@@ -16,7 +16,7 @@
  * Pure and React-free, matching planProgress.ts / planInsights.ts / roadmapDates.ts.
  */
 
-import type { Milestone, Plan, Task, ProgressTracker, MetricEntry, DayKey, Ritual, RitualCompletion } from "./scheduleTypes";
+import type { Goal, Milestone, Plan, Task, ProgressTracker, MetricEntry, DayKey, Ritual, RitualCompletion } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { isTaskScheduledOn } from "./taskOccurrence";
 import { isTrackedTask } from "./taskCompletion";
@@ -25,6 +25,7 @@ import { addDaysToISO, localISODate, formatDateShort } from "./dateUtils";
 import { trackerPace, milestonePace, type PaceGap } from "./paceModel";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { ritualDayProgress } from "./consistency/ritualDayStatus";
+import { trackerDirection } from "./goalTarget";
 import { milestoneSpan, type MilestoneSpan } from "./milestoneTargets";
 import { autoLinkedKinds, withAutoLinks, type AutoLinked } from "./milestoneAutoLinks";
 
@@ -376,7 +377,7 @@ export interface MetricProgressResult {
 }
 
 /**
- * Progress toward the milestone's primary linked tracker's goalValue, per
+ * Progress toward the milestone's primary linked tracker's target, per
  * the spec's increase/decrease formula. `startingValue` falls back to the
  * tracker's earliest logged entry when not explicitly set. Clamped 0-100 for
  * display; `raw` is preserved uncapped so "target exceeded" reads as ahead,
@@ -385,18 +386,19 @@ export interface MetricProgressResult {
 export function calculateMetricProgress(
   milestone: Milestone,
   trackers: ProgressTracker[],
+  goals: readonly Goal[],
   metricEntries: MetricEntry[],
   now: Date = new Date(),
   trackingStart?: string,
   /** Sibling milestones, so this one is measured over its own stretch of the
    *  tracker's planned path (lib/milestoneTargets.ts). Absent = the tracker's
-   *  own startingValue → goalValue, as before milestones had figures. */
+   *  own startingValue → overall target, as before milestones had figures. */
   milestones?: readonly Milestone[],
 ): MetricProgressResult {
   const tracker = resolvePrimaryTracker(milestone, trackers);
   if (!tracker) return EMPTY_METRIC;
-  const span = milestoneSpan(milestone, tracker, milestones, metricEntries, trackingStart);
-  return metricProgressOver(tracker, span, metricEntries, now, trackingStart);
+  const span = milestoneSpan(milestone, tracker, goals, milestones, metricEntries, trackingStart);
+  return metricProgressOver(tracker, goals, span, metricEntries, now, trackingStart);
 }
 
 const EMPTY_METRIC: MetricProgressResult = { progress: null, raw: null, wrongDirection: false, current: null, startingValue: null };
@@ -404,6 +406,7 @@ const EMPTY_METRIC: MetricProgressResult = { progress: null, raw: null, wrongDir
 /** Progress for one tracker over one span — shared by the primary tracker and the blend's secondary ones. */
 function metricProgressOver(
   tracker: ProgressTracker,
+  goals: readonly Goal[],
   span: MilestoneSpan | null,
   metricEntries: MetricEntry[],
   now: Date,
@@ -416,7 +419,7 @@ function metricProgressOver(
 
   const current = entries[entries.length - 1].value;
   const startingValue = span.from;
-  const direction = tracker.goalDirection ?? "increase_good";
+  const direction = trackerDirection({ goals }, tracker) ?? "increase_good";
   const target = span.to;
 
   let raw: number;
@@ -448,6 +451,7 @@ function metricProgressOver(
 function forecastMetricDate(
   milestone: Milestone,
   trackers: ProgressTracker[],
+  goals: readonly Goal[],
   metricEntries: MetricEntry[],
   now: Date,
   trackingStart?: string,
@@ -455,13 +459,13 @@ function forecastMetricDate(
 ): string | null {
   const tracker = resolvePrimaryTracker(milestone, trackers);
   if (!tracker) return null;
-  const span = milestoneSpan(milestone, tracker, milestones, metricEntries, trackingStart);
+  const span = milestoneSpan(milestone, tracker, goals, milestones, metricEntries, trackingStart);
   if (!span) return null;
   const nowStr = localISODate(now);
   const entries = entriesForTracker(tracker.id, metricEntries, trackingStart).filter((e) => e.date <= nowStr);
   if (entries.length === 0) return null;
 
-  const direction = tracker.goalDirection ?? "increase_good";
+  const direction = trackerDirection({ goals }, tracker) ?? "increase_good";
   const current = entries[entries.length - 1].value;
   const target = span.to;
   const remaining = direction === "decrease_good" ? current - target : target - current;
@@ -530,6 +534,7 @@ export function calculateForecastDate(
   milestone: Milestone,
   activities: Record<string, Task[]>,
   trackers: ProgressTracker[],
+  goals: readonly Goal[],
   metricEntries: MetricEntry[],
   now: Date = new Date(),
   trackingStart?: string,
@@ -537,7 +542,7 @@ export function calculateForecastDate(
   milestones?: readonly Milestone[],
 ): string | null {
   if ((milestone.linkedTrackers?.length ?? 0) > 0) {
-    return forecastMetricDate(milestone, trackers, metricEntries, now, trackingStart, milestones);
+    return forecastMetricDate(milestone, trackers, goals, metricEntries, now, trackingStart, milestones);
   }
   if (hasActivityLinks(milestone, routines)) {
     return forecastTaskDate(milestone, activities, now, routines);
@@ -720,6 +725,8 @@ export function calculateMilestoneState(params: {
   plan: Plan;
   activities: Record<string, Task[]>;
   trackers: ProgressTracker[];
+  /** Trackers read their target from the goal they belong to (lib/goalTarget.ts). */
+  goals: readonly Goal[];
   metricEntries: MetricEntry[];
   now?: Date;
   /** `preferences.startDate` — entries before it are not counted. */
@@ -732,7 +739,7 @@ export function calculateMilestoneState(params: {
   rituals?: readonly Ritual[];
   ritualCompletions?: readonly RitualCompletion[];
 }): MilestoneState {
-  const { plan, activities, trackers, metricEntries, trackingStart } = params;
+  const { plan, activities, trackers, goals, metricEntries, trackingStart } = params;
   // Hand-made links where there are any, the plan's own work where there
   // aren't — every number below reads the milestone this way.
   const milestone = withAutoLinks(params.milestone, activities, trackers);
@@ -761,10 +768,10 @@ export function calculateMilestoneState(params: {
 
   const consistency = calculateConsistency(milestone, activities, now, routines);
   const expectedProgress = calculateExpectedProgress(milestone, activities, now, routines);
-  const metric = calculateMetricProgress(milestone, trackers, metricEntries, now, trackingStart, milestones);
+  const metric = calculateMetricProgress(milestone, trackers, goals, metricEntries, now, trackingStart, milestones);
   const primaryTracker = resolvePrimaryTracker(milestone, trackers);
-  const primarySpan = primaryTracker ? milestoneSpan(milestone, primaryTracker, milestones, metricEntries, trackingStart) : null;
-  const forecastDate = calculateForecastDate(milestone, activities, trackers, metricEntries, now, trackingStart, routines, milestones);
+  const primarySpan = primaryTracker ? milestoneSpan(milestone, primaryTracker, goals, milestones, metricEntries, trackingStart) : null;
+  const forecastDate = calculateForecastDate(milestone, activities, trackers, goals, metricEntries, now, trackingStart, routines, milestones);
   const daysAheadBehind = forecastDate !== null ? daysBetweenSigned(forecastDate, milestone.plannedEndDate) : null;
 
   // The headline blends every linked source with equal weight: the metric
@@ -777,7 +784,7 @@ export function calculateMilestoneState(params: {
   for (const id of (milestone.linkedTrackers ?? []).slice(1)) {
     const t = trackers.find((x) => x.id === id);
     if (!t) continue;
-    const p = metricProgressOver(t, milestoneSpan(milestone, t, milestones, metricEntries, trackingStart), metricEntries, now, trackingStart).progress;
+    const p = metricProgressOver(t, goals, milestoneSpan(milestone, t, goals, milestones, metricEntries, trackingStart), metricEntries, now, trackingStart).progress;
     if (p !== null) metricPcts.push(p);
   }
   if (metricPcts.length > 0) {
@@ -794,7 +801,14 @@ export function calculateMilestoneState(params: {
   // so it never resolves a different tracker, target or "expected" than the
   // rest of this state does.
   const paceGap: PaceGap | null = primaryTracker && primarySpan
-    ? trackerPace({ tracker: { ...primaryTracker, goalValue: primarySpan.to }, entries: metricEntries, deadlineISO: milestone.plannedEndDate, now, trackingStart })
+    ? trackerPace({
+        tracker: primaryTracker,
+        target: { value: primarySpan.to, direction: trackerDirection({ goals }, primaryTracker) ?? "increase_good" },
+        entries: metricEntries,
+        deadlineISO: milestone.plannedEndDate,
+        now,
+        trackingStart,
+      })
     : hasActivity
     ? milestonePace({
         milestone,

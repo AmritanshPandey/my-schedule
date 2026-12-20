@@ -17,8 +17,9 @@
  * (`milestonesReadyToComplete`), unless someone undid an earlier automatic
  * completion (`autoComplete: false`), after which it is completed by hand.
  */
-import type { Milestone, MetricEntry, ProgressTracker, Ritual, RitualCompletion, Schedule, Task } from "./scheduleTypes";
+import type { Goal, Milestone, MetricEntry, ProgressTracker, Ritual, RitualCompletion, Schedule, Task } from "./scheduleTypes";
 import { localISODate } from "./dateUtils";
+import { trackerDirection } from "./goalTarget";
 import { aggregateOccurrences, type RoutineInputs } from "./milestoneHealth";
 import { milestoneTrackerTargets, withAutoLinks } from "./milestoneAutoLinks";
 import { normalizeMilestoneTimeline } from "./roadmapDates";
@@ -55,6 +56,8 @@ export type MilestoneCriterion =
 
 export interface CriteriaContext {
   activities: Record<string, Task[]>;
+  /** A tracker's direction comes from the goal it is the finish line of. */
+  goals: readonly Goal[];
   trackers: readonly ProgressTracker[];
   metricEntries: readonly MetricEntry[];
   rituals?: readonly Ritual[];
@@ -82,7 +85,7 @@ export function milestoneCriteria(milestone: Milestone, ctx: CriteriaContext, no
     const tracker = ctx.trackers.find((t) => t.id === trackerId);
     if (!tracker) continue;
     const current = latestValue(trackerId, ctx.metricEntries, todayISO, ctx.trackingStart);
-    const decreasing = tracker.goalDirection === "decrease_good";
+    const decreasing = trackerDirection(ctx, tracker) === "decrease_good";
     criteria.push({
       kind: "tracker",
       trackerId,
@@ -131,6 +134,7 @@ export function milestonesReadyToComplete(schedule: Schedule, now: Date = new Da
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
   const ctx: CriteriaContext = {
     activities: schedule.activities as unknown as Record<string, Task[]>,
+    goals: schedule.goals ?? [],
     trackers: schedule.progressTrackers ?? [],
     metricEntries: schedule.metricEntries ?? [],
     rituals: routinesOf(schedule).rituals,

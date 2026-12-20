@@ -43,6 +43,7 @@ import type {
   TaskCompletionEvent,
 } from "./scheduleTypes";
 import { DAYS, MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
+import { planIdOfRoutine, settleConvertedPlans } from "./goalTargetMigration";
 import { NS, entityKey, ritualCompletionKey, taskKey } from "./stampSchedule";
 import { laterMark } from "./subtaskMode";
 
@@ -95,9 +96,9 @@ export const PLACEHOLDER_STAMP = 0;
  * carries the stamp. One side having no stamp therefore means it has not seen
  * the edit, not that it made a competing one.
  *
- * Deterministic tiebreak: on an exact tie side "a" wins — and because pickBase
- * already made the sides' roles content-derived rather than positional, both
- * devices reach the same answer.
+ * An exact tie with different content is settled by `settleTie`, never by which
+ * side is "a": every caller passes its own copy as "a", so that would leave two
+ * devices each keeping their own for good.
  */
 function pickWinner<T>(
   inA: T,
@@ -106,16 +107,102 @@ function pickWinner<T>(
   bStamp: number | undefined,
   aFallback: number,
   bFallback: number,
+  sources?: TieSources<T>,
 ): T {
   // A placeholder loses to anything real, including an unstamped copy.
   const aPlaceholder = aStamp === PLACEHOLDER_STAMP;
   const bPlaceholder = bStamp === PLACEHOLDER_STAMP;
   if (aPlaceholder !== bPlaceholder) return aPlaceholder ? inB : inA;
 
-  if (aStamp !== undefined && bStamp !== undefined) return bStamp > aStamp ? inB : inA;
+  if (aStamp !== undefined && bStamp !== undefined) {
+    if (aStamp !== bStamp) return bStamp > aStamp ? inB : inA;
+    return settleTie(inA, inB, sources);
+  }
   if (aStamp !== undefined) return inA;
   if (bStamp !== undefined) return inB;
-  return bFallback > aFallback ? inB : inA;
+  if (aFallback !== bFallback) return bFallback > aFallback ? inB : inA;
+  return settleTie(inA, inB, sources);
+}
+
+/**
+ * When the records an entity was derived from were last edited, most important
+ * first, read from that entity's own side. See `tieSourcesOf`.
+ */
+interface TieSources<T> {
+  a: (item: T) => number[];
+  b: (item: T) => number[];
+}
+
+/**
+ * Two copies with the same stamp. A model migration makes these: it derives new
+ * content without an edit to date it by (lib/goalTargetMigration.ts). The copy
+ * derived from newer records wins; failing that, the content decides.
+ *
+ * The document clocks are not used. They differ per device for the same data:
+ * the local one is the last local write, the cloud's is the time of a push.
+ */
+function settleTie<T>(inA: T, inB: T, sources?: TieSources<T>): T {
+  const order = compareContent(inA, inB);
+  if (order === 0) return inA;
+  if (sources) {
+    const a = sources.a(inA);
+    const b = sources.b(inB);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const diff = (b[i] ?? 0) - (a[i] ?? 0);
+      if (diff !== 0) return diff > 0 ? inB : inA;
+    }
+  }
+  return order > 0 ? inB : inA;
+}
+
+/**
+ * A fixed order over JSON content: 0 when equal, negative when `x` comes first.
+ * Ignores key order and treats `undefined` as absent. At the first difference a
+ * copy that has a field (or a longer list) comes before one that lacks it, so a
+ * tie never drops something only one copy has at that point.
+ */
+function compareContent(x: unknown, y: unknown): number {
+  if (x === y) return 0;
+  if (x === undefined) return 1;
+  if (y === undefined) return -1;
+  if (typeof x === "number" && typeof y === "number") return x - y;
+  if (x && y && typeof x === "object" && typeof y === "object") {
+    const left = x as Record<string, unknown>;
+    const right = y as Record<string, unknown>;
+    // For arrays the keys are the indices, in the same order on both sides.
+    for (const key of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
+      const order = compareContent(left[key], right[key]);
+      if (order !== 0) return order;
+    }
+    return 0;
+  }
+  const left = JSON.stringify(x);
+  const right = JSON.stringify(y);
+  return left === right ? 0 : left < right ? -1 : 1;
+}
+
+/**
+ * What a migrated record was derived from. A tracker's goal came from its plan.
+ * A goal's finish line came from a tracker, and that comes first: a goal must
+ * not go back to an old figure because its plan was renamed later. A routine
+ * made from a plan, and its tasks' steps, came from that plan; the plan's end
+ * date came from its milestones.
+ */
+function tieSourcesOf(side: MergeSide, times: Times) {
+  const stampOf = (ns: string, id: string | undefined) => (id ? times.updated[entityKey(ns, id)] ?? 0 : 0);
+  return {
+    tracker: (t: ProgressTracker) => [stampOf(NS.plan, t.planId)],
+    routine: (r: Routine) => [stampOf(NS.plan, planIdOfRoutine(r.id))],
+    task: (t: Task) => [stampOf(NS.plan, planIdOfRoutine(t.routineId))],
+    plan: (p: Plan) => [
+      Math.max(0, ...(side.schedule.milestones ?? []).filter((m) => m.planId === p.id).map((m) => stampOf(NS.milestone, m.id))),
+    ],
+    goal: (g: Goal) => {
+      const id = g.target?.kind === "metric" ? g.target.trackerId : undefined;
+      const planId = id && side.schedule.progressTrackers?.find((t) => t.id === id)?.planId;
+      return [stampOf(NS.tracker, id), stampOf(NS.plan, planId)];
+    },
+  };
 }
 
 // -- Ordering ----------------------------------------------------------------
@@ -146,6 +233,7 @@ interface KeyedResult<T> {
  * @param combine optional per-entity reconciliation applied after a winner is
  *                chosen (used to union task completion history, which must
  *                survive whichever side wins).
+ * @param sources what to settle a tie between equal stamps by, before content.
  */
 function mergeKeyed<T>(
   a: T[] | undefined,
@@ -154,6 +242,7 @@ function mergeKeyed<T>(
   at: Times,
   bt: Times,
   combine?: (winner: T, loser: T) => T,
+  sources?: TieSources<T>,
 ): KeyedResult<T> {
   const aMap = new Map<string, T>();
   for (const item of a ?? []) aMap.set(keyOf(item), item);
@@ -175,7 +264,7 @@ function mergeKeyed<T>(
     const inB = bMap.get(key);
 
     if (inA !== undefined && inB !== undefined) {
-      const winner = pickWinner(inA, inB, at.updated[key], bt.updated[key], at.fallback, bt.fallback);
+      const winner = pickWinner(inA, inB, at.updated[key], bt.updated[key], at.fallback, bt.fallback, sources);
       const loser = winner === inA ? inB : inA;
       items.push(combine ? combine(winner, loser) : winner);
       survivors.add(key);
@@ -331,6 +420,8 @@ function mergeEvents(a: ScheduleEvent[] | undefined, b: ScheduleEvent[] | undefi
 export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
   const at = timesOf(a);
   const bt = timesOf(b);
+  const aSources = tieSourcesOf(a, at);
+  const bSources = tieSourcesOf(b, bt);
   const survivors = new Set<string>();
   const collect = <T,>(r: KeyedResult<T>): T[] => {
     for (const key of r.survivors) survivors.add(key);
@@ -347,6 +438,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
         at,
         bt,
         combineTasks,
+        { a: aSources.task, b: bSources.task },
       ),
     );
   }
@@ -359,7 +451,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
   const merged: Schedule = {
     // The newer model wins: a merge never steps the data back to an older shape.
     ...(versions.length > 0 ? { modelVersion: Math.max(...versions) } : {}),
-    goals: collect(mergeKeyed<Goal>(a.schedule.goals, b.schedule.goals, byId(NS.goal), at, bt)),
+    goals: collect(
+      mergeKeyed<Goal>(a.schedule.goals, b.schedule.goals, byId(NS.goal), at, bt, undefined, {
+        a: aSources.goal,
+        b: bSources.goal,
+      }),
+    ),
     goalConnections: collect(
       mergeKeyed<GoalConnection>(
         a.schedule.goalConnections,
@@ -369,7 +466,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
         bt,
       ),
     ),
-    plans: collect(mergeKeyed<Plan>(a.schedule.plans, b.schedule.plans, byId(NS.plan), at, bt)),
+    plans: collect(
+      mergeKeyed<Plan>(a.schedule.plans, b.schedule.plans, byId(NS.plan), at, bt, undefined, {
+        a: aSources.plan,
+        b: bSources.plan,
+      }),
+    ),
     categories: collect(
       mergeKeyed<TaskCategory>(a.schedule.categories, b.schedule.categories, byId(NS.category), at, bt),
     ),
@@ -381,6 +483,8 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
         byId(NS.tracker),
         at,
         bt,
+        undefined,
+        { a: aSources.tracker, b: bSources.tracker },
       ),
     ),
     metricEntries: collect(
@@ -389,7 +493,12 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
     milestones: collect(
       mergeKeyed<Milestone>(a.schedule.milestones, b.schedule.milestones, byId(NS.milestone), at, bt),
     ),
-    routines: collect(mergeKeyed<Routine>(a.schedule.routines ?? [], b.schedule.routines ?? [], byId(NS.routine), at, bt)),
+    routines: collect(
+      mergeKeyed<Routine>(a.schedule.routines ?? [], b.schedule.routines ?? [], byId(NS.routine), at, bt, undefined, {
+        a: aSources.routine,
+        b: bSources.routine,
+      }),
+    ),
     rituals: collect(mergeKeyed<Ritual>(a.schedule.rituals, b.schedule.rituals, byId(NS.ritual), at, bt)),
     ritualCompletions: collect(
       mergeKeyed<RitualCompletion>(
@@ -421,7 +530,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
   };
 
   const syncMeta = mergeSyncMeta(at, bt, survivors);
-  return syncMeta ? { ...merged, syncMeta } : merged;
+  return settleConvertedPlans(syncMeta ? { ...merged, syncMeta } : merged, [a.schedule, b.schedule]);
 }
 
 /**

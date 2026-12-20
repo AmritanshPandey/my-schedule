@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import Select from '../../ui/Select';
 import { Text } from '../../ui/Text';
 import { PageLabel, SheetPage } from './SheetPager';
+import { offeredPlans } from '@planr/core/lib/goalTarget';
 
 const TILE = 'min-h-[76px] items-center justify-center gap-1.5 rounded-2xl border px-2 py-3';
 const TILE_OFF = 'border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-white/[0.04]';
@@ -47,7 +48,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
   const groupId = resolved?.group.id ?? '';
   const typeId = resolved?.type?.id ?? '';
   const types = groupId ? childrenOf(categories, groupId) : [];
-  const planOptions = [{ value: '', label: 'No plan' }, ...plans.map((p) => ({ value: p.id, label: p.title }))];
+  const planOptions = [{ value: '', label: 'No plan' }, ...offeredPlans(plans, draft.planId).map((p) => ({ value: p.id, label: p.title }))];
   const routineOptions = [{ value: '', label: 'No routine' }, ...liveRoutines.map((r) => ({ value: r.id, label: r.title }))];
   const pickPlan = (id: string) => {
     setPlanId(id);

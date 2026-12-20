@@ -20,9 +20,11 @@ import { addDaysToISO, localISODate } from "./dateUtils";
 import { formatDisplayTime, parseTimeToMinutes } from "./timeUtils";
 import { headline, sessionState, sessionsForDate, type SessionState } from "./sessions";
 import { isPlanRunning } from "./planLifecycle";
+import { listedPlans } from "./goalTarget";
 import { getPlanCardStats } from "./planInsights";
 import { getSlots } from "./taskMutations";
 import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
+import { expectedTasks } from "./dayTasks";
 import { selectTodayTasks } from "./todayTasks";
 import { computeExecutionTrend } from "./executionAnalytics";
 import { collectOccurrences, occurrenceKey } from "./taskProgress";
@@ -37,7 +39,7 @@ import { routineGoalLabel } from "./routineDetails";
 import { buildTrackerStat, type TrackerStat } from "./trackerStats";
 import { buildCheckIn, type CheckInState } from "./trackerCadence";
 import { paceNarrative } from "./paceModel";
-import { routinesOf } from "./routines";
+import { currentRituals, routinesOf } from "./routines";
 
 // ── Status ramp ──────────────────────────────────────────────────────────────
 
@@ -294,7 +296,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     // A day before the tracking start, or on a vacation, isn't part of the
     // record at all.
     const tracked = !isOffTracking(trackingStart, dateISO);
-    const tasks = tracked ? (schedule.activities[day] ?? []).filter(isTrackedTask) : [];
+    const tasks = tracked ? expectedTasks(schedule, dateISO, day, todayISO).filter(isTrackedTask) : [];
     const isToday = dateISO === todayISO;
     const outcome = (task: Task) => occurrences.get(occurrenceKey(task.id, dateISO));
     const isDone = (task: Task) =>
@@ -424,7 +426,7 @@ export function selectGoalPace(
   const todayKey = DAYS[(now.getDay() + 6) % 7];
   const allMilestones = schedule.milestones ?? [];
 
-  const rows = schedule.plans
+  const rows = listedPlans(schedule.plans)
     .filter((plan) => isPlanRunning(plan))
     .map((plan): GoalPaceRow => {
       const milestones = allMilestones
@@ -437,6 +439,7 @@ export function selectGoalPace(
             milestone,
             plan,
             activities: schedule.activities,
+            goals: schedule.goals ?? [],
             trackers: schedule.progressTrackers ?? [],
             metricEntries: schedule.metricEntries ?? [],
             now,
@@ -605,8 +608,8 @@ export function selectActiveTracking(schedule: Schedule, todayISO: string): Acti
   const trackingStart = schedule.preferences?.startDate;
   return (schedule.progressTrackers ?? [])
     .map((tracker, index) => ({
-      stat: buildTrackerStat(tracker, entries, todayISO, trackingStart),
-      checkIn: buildCheckIn(tracker, entries, todayISO, trackingStart),
+      stat: buildTrackerStat(tracker, schedule.goals ?? [], entries, todayISO, trackingStart),
+      checkIn: buildCheckIn(tracker, entries, todayISO, trackingStart, schedule.plans),
       index,
     }))
     .sort((a, b) => Number(b.checkIn.due) - Number(a.checkIn.due) || a.index - b.index)
@@ -632,7 +635,8 @@ export function selectRoutineConsistency(schedule: Schedule, todayISO: string): 
   const todayIdx = new Date(`${todayISO}T00:00:00`).getDay();
   const monday = addDaysToISO(todayISO, -((todayIdx + 6) % 7));
   const dates = DAYS.map((_, i) => addDaysToISO(monday, i));
-  const { rituals, ritualCompletions } = routinesOf(schedule);
+  const { rituals: all, ritualCompletions } = routinesOf(schedule);
+  const rituals = currentRituals(all, monday);
   const doneByDate = new Map(dates.map((dateISO) => [dateISO, completedRitualIdsOn(rituals, ritualCompletions, dateISO)]));
   let allDue = 0;
   let allDone = 0;

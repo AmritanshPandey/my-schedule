@@ -39,6 +39,11 @@ export interface PlanMetricGoal {
  * states (at-risk, overdue, blocked) belong to a future intelligence layer. */
 export type GoalStatus = "active" | "completed" | "paused" | "archived";
 
+/** A goal's finish line: reach a figure on a tracker, or just get it done. */
+export type GoalTarget =
+  | { kind: "metric"; trackerId: string; value: number; direction: GoalDirection }
+  | { kind: "done" };
+
 /**
  * A first-class outcome the user is ultimately trying to achieve — the "why"
  * above a Plan's "what". Purely descriptive for now: no health/risk/score,
@@ -50,6 +55,12 @@ export interface Goal {
   title: string;
   description?: string;
   status: GoalStatus;
+  /**
+   * The goal's finish line: a tracker figure to reach, or "done". Absent =
+   * not set yet. Owns the target that used to live on `ProgressTracker.goalValue`;
+   * read it through `trackerTarget()` (lib/goalTarget.ts).
+   */
+  target?: GoalTarget;
   startDate?: string;
   targetDate?: string;
   createdAt: string;
@@ -349,6 +360,11 @@ export interface Plan {
   metric?: { name: string; unit: string };
   coachMessages?: PlanCoachMessage[];
   /**
+   * Set on an ongoing plan whose tasks moved into this routine. Such a plan is
+   * hidden from plan lists (`isListedPlan`) but kept so old references resolve.
+   */
+  convertedToRoutineId?: string;
+  /**
    * Optional link to a first-class Goal (the outcome this plan serves).
    * Undefined = no Goal, which is the default for every existing Plan and
    * remains fully valid — never made mandatory. A Goal's plans are derived
@@ -463,7 +479,10 @@ export interface PlanAdjustment {
 
 export interface ProgressTracker {
   id: string;
+  /** "" = no plan: the tracker belongs to a goal, or did until that was deleted. */
   planId: string;
+  /** The goal that owns this tracker. Absent = not owned by a goal. */
+  goalId?: string;
   title: string;
   type: "number";
   unit?: string;
@@ -704,6 +723,18 @@ export interface Ritual {
   anyTime?: boolean;       // true ⇒ `time` is ignored by grouping/timeline/reminders
   icon?: string;           // key into components/SectionIcons.tsx's registry (iconGlyph/getIconPickerStyle)
   description?: string;
+  /**
+   * The task behind this ritual, per weekday it has a copy in. Set only on the
+   * rituals `routineView` builds (lib/routines.ts), never stored: it is what
+   * `ritualScheduledOnDate` and reminders read the task's own dates, repeat rule
+   * and lead time from.
+   */
+  copies?: Partial<Record<DayKey, Task>>;
+  /**
+   * The last day this was expected, when the plan its task answers to is paused
+   * or completed ("" when it never was). View only, like `copies`.
+   */
+  expectedUntil?: string;
 }
 
 export type Activity = Task;
@@ -744,6 +775,12 @@ export interface RitualCompletion {
    * `ritualDayProgress` in lib/consistency/ritualDayStatus.ts.
    */
   followed?: number;
+  /**
+   * The day is done by the task's own rule, not by a mark made by hand: a Steps
+   * task, where any step finishes the day. Only in the rows built from tasks
+   * (`rowsOfHistory`, lib/routines.ts), never stored.
+   */
+  auto?: true;
 }
 
 export interface Note {

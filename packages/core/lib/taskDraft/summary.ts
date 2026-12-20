@@ -112,18 +112,23 @@ function slotMinutes(slots: DraftSlot[]): number {
 
 const durationLabel = (minutes: number) => (minutes < 60 ? `${minutes} min` : formatMinutes(minutes));
 
-/** "Every Tue, Thu", "Every day", "Every 2 weeks on Tue, Thu". */
-function repeatLabel(d: TaskDraft): string {
-  const s = d.schedule;
-  const e = s.every;
+/** "Every Tue, Thu", "Every day", "Every 2 weeks on Tue, Thu". No weekdays, or all of them, means any. */
+export function everyLabel(e: RepeatEvery, weekdays: DayKey[]): string {
   if (e.unit === "day") return e.interval > 1 ? `Every ${e.interval} days` : "Every day";
   if (e.unit === "month") return "Every month";
-  if (s.mode === "range" && !s.rangeWeekdaysOn) return e.interval > 1 ? `Every ${e.interval} weeks` : "Every day";
-  const days = sortedDays(s.days);
+  const days = sortedDays(weekdays);
   const list = days.length === 0 || days.length === DAYS.length ? null : days.map(shortDay).join(", ");
   if (e.interval > 1) return list ? `Every ${e.interval} weeks on ${list}` : `Every ${e.interval} weeks`;
   return list ? `Every ${list}` : "Every day";
 }
+
+function repeatLabel(d: TaskDraft): string {
+  const s = d.schedule;
+  return everyLabel(s.every, s.mode === "range" && !s.rangeWeekdaysOn ? [] : s.days);
+}
+
+/** The chip for a task that has ended with no date to show. */
+const ENDED = "Ended";
 
 function slotsLine(d: TaskDraft): string {
   const s = d.schedule;
@@ -144,7 +149,7 @@ export function scheduleChips(d: TaskDraft): Chip[] {
     case "repeat":
       chips.push({ label: repeatLabel(d), guessed: d.guessed.has("days") || undefined });
       if (s.end.kind === "after") chips.push({ label: plural(s.end.count, "time") });
-      else if (s.end.kind === "on") chips.push({ label: `Until ${shortDate(s.end.dateISO)}` });
+      else if (s.end.kind === "on") chips.push({ label: s.end.dateISO ? `Until ${shortDate(s.end.dateISO)}` : ENDED });
       break;
     case "range": {
       if (s.untilISO) {
@@ -153,11 +158,13 @@ export function scheduleChips(d: TaskDraft): Chip[] {
         if (span) chips.push({ label: span });
       } else {
         chips.push({ label: `From ${numericDate(s.dateISO)}` });
+        if (s.untilISO === "") chips.push({ label: ENDED });
       }
       break;
     }
     case "custom":
       chips.push({ label: plural(s.groups.length, "schedule group") });
+      if (s.untilISO === "") chips.push({ label: ENDED });
       break;
   }
   if (s.mode === "custom") return chips;
@@ -175,21 +182,22 @@ export function scheduleChips(d: TaskDraft): Chip[] {
 
 export function scheduleSummary(d: TaskDraft): { title: string; line: string } {
   const s = d.schedule;
+  const ended = s.untilISO === "" ? `${ENDED} · ` : "";
   switch (s.mode) {
     case "once":
       return { title: `${shortDate(s.dateISO)}, ${parseISO(s.dateISO).y}`, line: `One time · ${slotsLine(d)}` };
     case "range":
       return {
         title: s.untilISO ? rangeTitle(s.dateISO, s.untilISO) : `From ${shortDate(s.dateISO)}, ${parseISO(s.dateISO).y}`,
-        line: `${repeatLabel(d)} · ${slotsLine(d)}`,
+        line: `${ended}${repeatLabel(d)} · ${slotsLine(d)}`,
       };
     case "custom": {
-      const window = s.startISO && s.untilISO ? `${rangeTitle(s.startISO, s.untilISO)} · ` : "";
+      const window = s.startISO && s.untilISO ? `${rangeTitle(s.startISO, s.untilISO)} · ` : ended;
       return { title: plural(s.groups.length, "schedule group"), line: `${window}${slotsLine(d)}` };
     }
     case "repeat": {
       const end =
-        s.end.kind === "on" ? ` · Until ${shortDate(s.end.dateISO)}, ${parseISO(s.end.dateISO).y}` : s.end.kind === "after" ? ` · ${plural(s.end.count, "time")}` : "";
+        s.end.kind === "on" ? (s.end.dateISO ? ` · Until ${shortDate(s.end.dateISO)}, ${parseISO(s.end.dateISO).y}` : ` · ${ENDED}`) : s.end.kind === "after" ? ` · ${plural(s.end.count, "time")}` : "";
       return { title: repeatLabel(d), line: `From ${shortDate(s.dateISO)}${end} · ${slotsLine(d)}` };
     }
   }

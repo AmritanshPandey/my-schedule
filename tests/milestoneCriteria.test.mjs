@@ -66,7 +66,7 @@ function oneOffs(dates, doneDates = []) {
   for (const t of tasks) activities[DAY[new Date(`${t.recurrence.dateISO}T00:00:00`).getDay()]].push(t);
   return activities;
 }
-const ctx = (over = {}) => ({ activities: oneOffs([]), trackers: [weight, pages], metricEntries: [], ...over });
+const ctx = (over = {}) => ({ activities: oneOffs([]), goals: [], trackers: [weight, pages], metricEntries: [], ...over });
 
 // ── Tracker targets ─────────────────────────────────────────────────────────
 
@@ -149,4 +149,28 @@ test("complete, then undo: back as it was and handed to the person", () => {
   assert.notEqual(undone.milestones[0].status, "completed");
   assert.equal(undone.milestones[0].autoComplete, false);
   assert.deepEqual(milestonesReadyToComplete(undone, NOW), []);
+});
+
+// ── The goal owns the target ────────────────────────────────────────────────
+
+test("a tracker with no direction of its own follows its goal's", () => {
+  const bare = { ...weight, goalDirection: undefined, goalValue: undefined };
+  const goals = [{
+    id: "g1", title: "G", status: "active", createdAt: "", updatedAt: "", schemaVersion: 1,
+    target: { kind: "metric", trackerId: "w", value: 70, direction: "decrease_good" },
+  }];
+  const m = milestone({ trackerTargets: { w: 75 } });
+  const entries = [entry("w", "2026-09-10", 74)];
+  const [c] = milestoneCriteria(m, ctx({ goals, trackers: [bare], metricEntries: entries }), NOW);
+  assert.equal(c.decreasing, true);
+  assert.equal(c.met, true);
+  const s = schedule([m], { goals, progressTrackers: [bare], metricEntries: entries });
+  assert.deepEqual(milestonesReadyToComplete(s, NOW).map((x) => x.id), ["m1"]);
+});
+
+test("a tracker with a direction but no figure keeps it", () => {
+  const t = { ...weight, goalValue: undefined };
+  const [c] = milestoneCriteria(milestone({ trackerTargets: { w: 75 } }), ctx({ trackers: [t], metricEntries: [entry("w", "2026-09-10", 74)] }), NOW);
+  assert.equal(c.decreasing, true);
+  assert.equal(c.met, true);
 });

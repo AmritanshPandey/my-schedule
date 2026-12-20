@@ -30,7 +30,7 @@
 import { trackingScope, trackingStartOf } from "./vacation";
 import type { DayKey, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
-import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { isTrackedTask, completionForDate } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
 import { isTaskScheduledOn, resolveOccurrence } from "./taskOccurrence";
@@ -158,7 +158,7 @@ export function computeSlotReliability(
 
     for (const task of byDay.get(weekday) ?? []) {
       if (!isTrackedTask(task) || task.allDay) continue; // all-day has no time band
-      if (task.planId && !isPlanRunning(plansById.get(task.planId))) continue;
+      if (!isTaskRunning(task, plansById)) continue;
       if (!isTaskScheduledOn(task, dateISO, true, trackingStart)) continue;
 
       const state = completionForDate(task, dateISO);

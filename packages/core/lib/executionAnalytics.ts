@@ -24,6 +24,7 @@ import { trackingScope } from "./vacation";
 import type { Schedule } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { localISODate } from "./dateUtils";
+import { expectedTasks } from "./dayTasks";
 import { isTaskScheduledOn } from "./taskOccurrence";
 import { isTrackedTask } from "./taskCompletion";
 import { collectOccurrences, occurrenceKey } from "./taskProgress";
@@ -75,6 +76,7 @@ function mondayOf(d: Date): Date {
 export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: Date = new Date()): ExecutionTrend {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
+  const todayISO = localISODate(today);
   const currentMonday = mondayOf(today);
   // Settings → Tracking → "Tracking starts": nothing before it counts — not
   // its scheduled days, and not done or missed events dated before it.
@@ -91,7 +93,7 @@ export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: D
       const d = new Date(mon);
       d.setDate(mon.getDate() + di);
       const dateISO = localISODate(d);
-      for (const task of schedule.activities[DAYS[di]] ?? []) {
+      for (const task of expectedTasks(schedule, dateISO, DAYS[di], todayISO)) {
         if (isTaskScheduledOn(task, dateISO, true, scope) && isTrackedTask(task)) count++;
       }
     }
@@ -101,7 +103,6 @@ export function computeExecutionTrend(schedule: Schedule, weeksCount = 8, now: D
   // An occurrence is a task on a date; lib/taskProgress.ts counts each once
   // however many weekday copies hold it, and gives a partly done one its share.
   const weekMondayOf = (iso: string): string => localISODate(mondayOf(new Date(iso + "T00:00:00")));
-  const todayISO = localISODate(today);
   interface Tally { completed: number; missed: number; partial: number; partialCredit: number }
   const byWeek = new Map<string, Tally>();
   const tally = (dateISO: string): Tally => {

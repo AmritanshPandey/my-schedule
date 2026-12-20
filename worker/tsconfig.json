@@ -10,7 +10,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "esModuleInterop": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@planr/core/*": ["../packages/core/*"]
+    }
   },
   "include": ["src"]
 }

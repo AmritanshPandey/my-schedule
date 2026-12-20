@@ -56,7 +56,7 @@ function activitiesWith(workoutHistory) {
   return Object.fromEntries(DAYS.map((d) => [d, [task("workout", workoutHistory), task("stretch")]]));
 }
 function stateAt(m, activities, nowISO) {
-  return calculateMilestoneState({ milestone: m, plan, activities, trackers: [], metricEntries: [], now: new Date(`${nowISO}T14:00:00`) });
+  return calculateMilestoneState({ milestone: m, plan, activities, goals: [], trackers: [], metricEntries: [], now: new Date(`${nowISO}T14:00:00`) });
 }
 
 test("a short milestone gets a shorter grace period, a long one the full week", () => {

@@ -1,4 +1,5 @@
 import type { DayKey, Goal, Plan, PlanAdjustment, RunPlanInputs, Schedule, Session, SessionTask } from "./scheduleTypes";
+import { setPlanWindow } from "./planTaskWindow";
 import { uid } from "./id";
 import { formatPace, logsFor, plannedDistanceM } from "./sessions";
 
@@ -335,10 +336,12 @@ export function rebuildRunPlan(schedule: Schedule, planId: string, todayISO: str
     .map((s) => ({ ...s, generated: { ...s.generated!, inputsVersion: version } }));
   const sessions = [...all.filter((s) => s.planId !== planId), ...kept, ...fresh];
   const endISO = lastDate([...kept, ...fresh]);
+  if (!endISO || endISO === plan.endDate) return { ...schedule, sessions };
   return {
     ...schedule,
     sessions,
-    plans: schedule.plans.map((p) => (p.id === planId && endISO ? { ...p, endDate: endISO } : p)),
+    plans: schedule.plans.map((p) => (p.id === planId ? { ...p, endDate: endISO } : p)),
+    activities: setPlanWindow(schedule.activities, planId, { startDate: plan.startDate, endDate: endISO }, plan.endDate),
   };
 }
 

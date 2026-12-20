@@ -131,7 +131,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
             <PageLabel>Date range</PageLabel>
             <View accessibilityRole="none" className="flex-row items-center gap-2">
               <View className="min-w-0 flex-1">
-                <DateInput compact ariaLabel="Range start" value={s.dateISO} max={s.untilISO} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} />
+                <DateInput compact ariaLabel="Range start" value={s.dateISO} max={s.untilISO || undefined} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} />
               </View>
               <Icon icon={IconArrowRight} size={18} strokeWidth={2} className="text-neutral-700 dark:text-neutral-300" />
               <View className="min-w-0 flex-1">

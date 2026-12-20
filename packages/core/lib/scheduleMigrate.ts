@@ -19,6 +19,7 @@ import type {
   GoalConnection,
   GoalConnectionType,
   GoalStatus,
+  GoalTarget,
   MetricEntry,
   ProgressionStep,
   SetLog,
@@ -52,6 +53,7 @@ import { CategoryRegistry } from "./taskCategories";
 import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
 import { retireTimesRituals } from "./ritualMigrations";
+import { migrateTargetsToGoals } from "./goalTargetMigration";
 import { MODEL_VERSION, modelVersionOf } from "./modelVersion";
 import { migrateRitualsToRoutines } from "./routineMigration";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
@@ -188,6 +190,9 @@ function normalizePlan(value: unknown): Plan | null {
       ? (value as Plan).generator
       : undefined,
     goalId: typeof (p as Plan & { goalId?: unknown }).goalId === "string" ? (p as Plan & { goalId: string }).goalId : undefined,
+    ...(typeof p.convertedToRoutineId === "string" && p.convertedToRoutineId
+      ? { convertedToRoutineId: p.convertedToRoutineId }
+      : {}),
     // Anything unrecognised (including absent, the case for every Plan that
     // predates this field) normalizes to "active" — a stored plan must never
     // come back paused because of a typo in the payload.
@@ -207,6 +212,7 @@ function normalizeGoal(value: unknown): Goal | null {
   const now = new Date().toISOString();
   const status: GoalStatus =
     g.status === "completed" || g.status === "paused" || g.status === "archived" ? g.status : "active";
+  const target = normalizeGoalTarget(g.target);
   return {
     id: g.id,
     title: g.title,
@@ -217,7 +223,23 @@ function normalizeGoal(value: unknown): Goal | null {
     createdAt: typeof g.createdAt === "string" ? g.createdAt : now,
     updatedAt: typeof g.updatedAt === "string" ? g.updatedAt : now,
     schemaVersion: typeof g.schemaVersion === "number" ? g.schemaVersion : 1,
+    ...(target ? { target } : {}),
   };
+}
+
+function normalizeGoalTarget(raw: unknown): GoalTarget | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const t = raw as Record<string, unknown>;
+  if (t.kind === "done") return { kind: "done" };
+  if (
+    t.kind === "metric" &&
+    typeof t.trackerId === "string" && t.trackerId &&
+    typeof t.value === "number" && Number.isFinite(t.value) &&
+    (t.direction === "increase_good" || t.direction === "decrease_good")
+  ) {
+    return { kind: "metric", trackerId: t.trackerId, value: t.value, direction: t.direction };
+  }
+  return undefined;
 }
 
 function normalizeGoals(raw: unknown): Goal[] {
@@ -300,11 +322,14 @@ function defaultTrackerId(planId: string): string {
 function normalizeTracker(value: unknown): ProgressTracker | null {
   if (!value || typeof value !== "object") return null;
   const t = value as ProgressTracker;
-  if (!t.id || !t.planId || !t.title) return null;
+  if (!t.id || !t.title) return null;
+  // "" means no plan: made for a goal, and kept with its entries when that goal is deleted.
+  if (!t.planId && t.planId !== "") return null;
   const gd = (t as ProgressTracker & { goalDirection?: unknown }).goalDirection;
   return {
     id: t.id,
     planId: t.planId,
+    ...(typeof t.goalId === "string" && t.goalId ? { goalId: t.goalId } : {}),
     title: t.title,
     type: "number",
     unit: t.unit,
@@ -462,7 +487,9 @@ function normalizeProgressionSteps(value: unknown): ProgressionStep[] {
 function normalizeMetricEntry(value: unknown, trackers: ProgressTracker[]): MetricEntry | null {
   if (!value || typeof value !== "object") return null;
   const e = value as MetricEntry;
-  if (!e.id || !e.planId || typeof e.value !== "number" || !e.date) return null;
+  if (!e.id || typeof e.value !== "number" || !e.date) return null;
+  // An entry on a goal-owned tracker has no plan (""), so it must name its tracker.
+  if (!e.planId && !(e.planId === "" && e.trackerId)) return null;
   const fallbackTracker = trackers.find((tracker) => tracker.planId === e.planId);
   const trackerId = e.trackerId || fallbackTracker?.id;
   if (!trackerId) return null;
@@ -599,8 +626,16 @@ export function normalizeRoutines(raw: unknown): Routine[] {
   return out;
 }
 
-/** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */
+/** Any stored schedule, whatever wrote it, in this build's shape. */
 export function migrate(raw: unknown): Schedule {
+  const schedule = normalizeStored(raw);
+  // Model v3: targets and trackers move onto goals. Once a schedule is v3, a
+  // target or goal the user removed must not come back from the old fields.
+  return modelVersionOf(raw) < 3 ? migrateTargetsToGoals(schedule) : schedule;
+}
+
+/** Migrate legacy day-activity data into flat per-day tasks plus dynamic plans. */
+function normalizeStored(raw: unknown): Schedule {
   const empty = emptySchedule();
   if (!raw || typeof raw !== "object") return empty;
   const r = raw as Record<string, unknown>;

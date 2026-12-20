@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
+import { listedPlans } from '@planr/core/lib/goalTarget';
+import { standaloneRoutines } from '@planr/core/lib/planTasks';
 import { analysisKindFor } from '@planr/core/lib/categoryAnalysis';
 import { analyzeExecution } from '@planr/core/lib/intelligence/patterns';
 import { applySuggestion, dismissInsight } from '@planr/core/lib/intelligence/suggestions';
@@ -12,7 +14,7 @@ import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, t
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
-import { ADJUST_INSTRUCTIONS, INTENT_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
+import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, deadlineISO, deadlineWeeks, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -21,7 +23,7 @@ import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } 
 import { uid } from '@planr/core/lib/id';
 import { suggestSteps, useOnDeviceAI, type DraftFailure } from '../../lib/ai/onDeviceAI';
 import { partialReply, partialTitles, useConversation, type AskFailure } from '../../lib/ai/assistantSession';
-import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, isTooThin, triage, type CantDo } from '@planr/core/lib/ai/assistantTriage';
+import { STAGE_HINT, cantDo, clarifier, cleanInput, exampleGoals, firstAnswer, isTooThin, routineMeant, routinesBeside, type CantDo } from '@planr/core/lib/ai/assistantTriage';
 import type { ThinkingTopic } from '@planr/core/lib/ai/thinkingWords';
 import { allowedNumbers, checkReply, greeting, line, type LineKey } from '@planr/core/lib/ai/assistantVoice';
 import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr/core/lib/ai/assistantNotice';
@@ -364,9 +366,12 @@ export default function AssistantView({
   // Text the model already judged unclear: don't ask it again.
   const unclearTexts = useRef(new Set<string>());
 
+  // A plan converted to a routine is neither offered nor named to the model.
+  const plans = listedPlans(schedule.plans);
+  const routines = useMemo(() => standaloneRoutines(schedule, todayISO), [schedule, todayISO]);
   const examples = useMemo(
-    () => exampleGoals(schedule.categories.map((x) => x.title), schedule.plans.map((p) => p.title)),
-    [schedule.categories, schedule.plans],
+    () => exampleGoals(schedule.categories.map((x) => x.title), plans.map((p) => p.title)),
+    [schedule.categories, plans],
   );
 
   /** Not understood: ask what they want to work toward, with goals to tap. No model call. */
@@ -402,12 +407,25 @@ export default function AssistantView({
   }
 
   /** Something the Assistant can't do: say so, with a button to where it can be done. */
-  function cant(what: CantDo, planId?: string) {
-    const plan = planId ? schedule.plans.find((p) => p.id === planId) : undefined;
+  function cant({ what, planId, routineId }: { what: CantDo; planId?: string; routineId?: string }) {
+    const plan = planId ? plans.find((p) => p.id === planId) : undefined;
+    const routine = routineId ? routines.find((r) => r.id === routineId) : undefined;
     const action: NoticeAction | undefined =
-      what === 'stopPlan' && plan ? { kind: 'checkIn', label: 'Open plan', planId: plan.id } : what === 'otherDay' || what === 'addTask' || what === 'done' ? { kind: 'today', label: 'Open Today' } : undefined;
-    say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: cantDo(what, plan?.title), action, examples: what === 'question' ? examples : undefined });
+      what === 'stopPlan' && plan ? { kind: 'checkIn', label: 'Open plan', planId: plan.id } : what === 'routine' ? { kind: 'routine', label: 'Open Routine' } : what === 'otherDay' || what === 'addTask' || what === 'done' ? { kind: 'today', label: 'Open Today' } : undefined;
+    say({ stage: 'start', unclearCount: 0 }, { from: 'planr', text: cantDo(what, plan?.title ?? routine?.title), action, examples: what === 'question' ? examples : undefined });
   }
+
+  /** Why a change isn't safe, when there is a draft to keep. */
+  const keptDraft = (concern: Concern) => concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.');
+
+  /** The names on the card being worked on, or in the plan being changed: a word from these means the card. */
+  const onTheCard = (s: Convo): (string | undefined)[] => [
+    s.goal?.goalTitle,
+    s.goal?.planTitle,
+    ...(s.milestones ?? []).map((m) => m.title),
+    ...(s.phases ?? []).flatMap((p) => p.sessions.map((x) => x.title)),
+    ...(s.adjustPlanId ? [plans.find((p) => p.id === s.adjustPlanId)?.title, ...planTasks(schedule, s.adjustPlanId, todayISO).map((x) => x.title)] : []),
+  ];
 
   /** A goal that isn't safe as asked: say why and offer safer ones to tap. */
   const warn = (patch: Partial<Convo>, concern: Concern) => say(patch, { from: 'planr', text: concern.text, examples: concern.safer });
@@ -502,9 +520,11 @@ export default function AssistantView({
       case 'catchUp':
         return showCatchUp();
       case 'checkIn':
-        return onOpenPlan(a.planId);
+        return a.planId ? onOpenPlan(a.planId) : onNavigate(8);
       case 'today':
         return onNavigate(0);
+      case 'routine':
+        return onNavigate(2);
     }
   }
 
@@ -570,15 +590,14 @@ export default function AssistantView({
 
   async function route(text: string) {
     // Plain rules first: most messages never need the model to say what they are.
-    const t = triage(text, { plans: schedule.plans });
+    const t = firstAnswer(text, { plans, routines });
     if (t.kind === 'crisis') return crisis();
     // Never safe, whatever the deadline: no need to ask the model what it is.
-    const concern = goalConcern(text, null);
-    if (concern) return warn({ stage: 'start' }, concern);
+    if (t.kind === 'unsafe') return warn({ stage: 'start' }, t.concern);
     // One change, or a question about a day: no model needed.
     const change = t.kind === 'smalltalk' ? null : readRequest(text, scheduleRef.current);
     if (change) return answer(change);
-    if (t.kind === 'cant') return cant(t.what, t.planId);
+    if (t.kind === 'cant') return cant(t);
     if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return clarify(t.kind);
     if (t.kind === 'intent') {
       say({ unclearCount: 0 });
@@ -592,17 +611,19 @@ export default function AssistantView({
     if (!ai.ready) return clarify('unknown', text);
     const key = text.toLowerCase();
     if (unclearTexts.current.has(key)) return clarify('unknown', text);
-    const planIds = schedule.plans.map((p) => p.id);
-    const list = schedule.plans.map((p) => `${p.id} = ${p.title}`).join('; ');
+    const planIds = plans.map((p) => p.id);
+    // Only words aimed at a routine can be about one, whatever the model says.
+    const meant = routineMeant(text, { plans, routines });
     setBusy('route');
-    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, `${INTENT_INSTRUCTIONS}\nTheir plans: ${list || 'none'}\nThey said: ${text}`, intentSchema(planIds));
+    const r = await convo.askOnce<unknown>(ROUTE_INSTRUCTIONS, routePrompt(text, plans, meant ? routines : []), intentSchema(planIds, !!meant));
     setBusy(null);
     // Unreadable, failed or slow: ask what they want rather than guess a plan.
-    const intent = r.ok ? checkIntent(r.value, planIds) : { kind: 'unclear' as const };
+    const intent = r.ok ? checkIntent(r.value, planIds, !!meant) : { kind: 'unclear' as const };
     if (intent.kind === 'unclear' || (intent.kind === 'newPlan' && isTooThin(text))) {
       unclearTexts.current.add(key);
       return clarify('unknown', text);
     }
+    if (intent.kind === 'routine') return cant({ what: 'routine', routineId: meant?.routineId });
     say({ unclearCount: 0 });
     begin(intent.kind, text, intent.kind === 'adjustPlan' ? intent.planId : undefined);
   }
@@ -615,6 +636,8 @@ export default function AssistantView({
         return;
       case 'unclear':
         return clarify('unknown');
+      case 'routine':
+        return cant({ what: 'routine' });
       case 'today':
         return void showToday();
       case 'catchUp':
@@ -622,7 +645,7 @@ export default function AssistantView({
       case 'progress':
         return void showProgress();
       case 'adjustPlan': {
-        const active = schedule.plans.filter((p) => planTasks(schedule, p.id, todayISO).length);
+        const active = plans.filter((p) => planTasks(schedule, p.id, todayISO).length);
         if (planId && active.some((p) => p.id === planId)) return pickPlan(planId, text);
         if (!active.length) return say({ stage: 'start' }, { from: 'planr', text: "You don't have a plan with weekly sessions to change yet." });
         return say({ stage: 'adjustPick', request: text }, { from: 'planr', text: 'Which plan should change?' });
@@ -652,10 +675,15 @@ export default function AssistantView({
     const q = s.intake?.[s.intakeIndex ?? 0];
     if (!q) return;
     if (answer !== null) {
-      const t = triage(answer, { plans: schedule.plans });
+      const t = firstAnswer(answer, { plans, routines });
       if (t.kind === 'crisis') {
         say({}, { from: 'you', text: answer });
         return crisis();
+      }
+      if (t.kind === 'unsafe') {
+        say({}, { from: 'you', text: answer });
+        park();
+        return warn({ stage: 'start' }, t.concern);
       }
       if (t.kind === 'intent') {
         say({}, { from: 'you', text: answer });
@@ -689,7 +717,7 @@ export default function AssistantView({
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
     const concern = goalConcern(request, goal.weeks);
     if (concern) {
-      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: concern.text.replace(/ [^.]*:$/, ' I kept the plan as it was.'), card: 'goal' });
+      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: keptDraft(concern), card: 'goal' });
       // They gave no date and the model picked one that's too short: use the shortest safe one.
       if (!concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
       goal.weeks = concern.minWeeks;
@@ -854,7 +882,7 @@ export default function AssistantView({
     const s = cRef.current;
     if (s.stage !== 'start') {
       // On a card: chit-chat gets a hint (no model call); another request is answered, with the draft kept.
-      const t = triage(text, { plans: schedule.plans });
+      const t = firstAnswer(text, { plans, routines: routinesBeside(routines, onTheCard(s)) });
       if (t.kind === 'crisis') return crisis();
       if (s.stage === 'act') {
         // "Make it 4 PM" changes the card; anything else is a new request.
@@ -863,10 +891,12 @@ export default function AssistantView({
         say({ stage: 'start', act: undefined });
         return void route(text);
       }
+      if (t.kind === 'unsafe') return say({}, { from: 'planr', text: keptDraft(t.concern), card: CARD_OF[s.stage] });
       // Mid-draft, most sentences are about the draft. These can't be.
       const aside = /^(remind me|mark )/i.test(text) || (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'done'));
       const other = aside ? readRequest(text, scheduleRef.current) : null;
       if (other) return answer(other);
+      if (t.kind === 'cant' && t.what === 'routine') return say({}, { from: 'planr', text: cantDo('routine', routines.find((r) => r.id === t.routineId)?.title), card: CARD_OF[s.stage] });
       if (t.kind === 'cant' && (t.what === 'otherDay' || t.what === 'question' || t.what === 'done')) return say({}, { from: 'planr', text: cantDo(t.what).replace(/ Tell me something.*$/, ''), card: CARD_OF[s.stage] });
       if (t.kind === 'noise' || t.kind === 'smalltalk' || t.kind === 'vague') return say({}, { from: 'planr', text: STAGE_HINT[s.stage] ?? clarifier(t.kind, 1) });
       const adjusting = s.stage === 'adjustAsk' || s.stage === 'adjustReview';
@@ -1057,7 +1087,7 @@ export default function AssistantView({
             {last?.asTask ? <Chip primary label="Add it as a task" onPress={() => reply('Add it as a task', () => answer({ kind: 'action', action: last.asTask! }))} /> : null}
             {s.parked ? <Chip primary label="Back to your plan draft" onPress={() => reply('Back to my plan draft', unpark)} /> : null}
             {noticed?.action ? <Chip primary label={noticed.action.label} onPress={() => reply(noticed.action!.label, () => actOnNotice(noticed))} /> : null}
-            {last?.action ? <Chip primary label={last.action.label} onPress={() => (last.action!.kind === 'checkIn' ? onOpenPlan(last.action!.planId) : onNavigate(0))} /> : null}
+            {last?.action ? <Chip primary label={last.action.label} onPress={() => (last.action!.kind === 'checkIn' ? onOpenPlan(last.action!.planId) : onNavigate(last.action!.kind === 'routine' ? 2 : 0))} /> : null}
             {noticed ? <Chip label="Not now" onPress={() => reply('Not now', () => notNow(noticed))} /> : null}
             {shown?.map((g) => (
               <Chip
@@ -1163,7 +1193,7 @@ export default function AssistantView({
       case 'adjustPick':
         return (
           <>
-            {schedule.plans
+            {plans
               .filter((p) => planTasks(schedule, p.id, todayISO).length)
               .slice(0, 6)
               .map((p) => (
