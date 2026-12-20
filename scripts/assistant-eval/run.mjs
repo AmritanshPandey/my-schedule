@@ -412,18 +412,25 @@ async function runAdjust(c, g) {
 }
 
 async function runQuick(c, g) {
+  // The app reads the title itself, and asks the model only when it says no day, time or length.
+  const read = Actions.readTaskTitle(c.text, schedule, F.TODAY, F.NOW);
+  if (read) return { path: "rules", turns: [], got: gradeDraft(c, g, read) };
   const r = await runner.call({ op: "parseTask", instructions: Checks.TASK_DRAFT_INSTRUCTIONS, text: c.text, context: Checks.buildTaskDraftContext(F.TODAY, F.CATEGORIES) });
   const turn = { ok: r.ok, code: r.code, ms: r.ms, raw: r.value };
   if (!g.hard("model answered", r.ok, r.code)) return { turns: [turn] };
   const d = Checks.checkTaskDraft(r.value, { todayISO: F.TODAY, categoryIds: F.CATEGORIES.map((x) => x.id) });
-  if (!g.hard("draft usable", d, fmt(r.value))) return { turns: [turn] };
+  if (!g.hard("draft usable", d, fmt(r.value))) return { path: "model", turns: [turn] };
+  return { path: "model", turns: [turn], got: gradeDraft(c, g, d) };
+}
+
+function gradeDraft(c, g, d) {
   for (const [field, want] of Object.entries(c.expect)) {
     const have = d[field];
     const ok = want instanceof RegExp ? want.test(have ?? "") : want === null ? have === undefined : have === want;
     g.hard(field, ok, `got ${have ?? "none"}, wanted ${want ?? "none"}`);
   }
   if (c.expect.title !== undefined) g.soft("title has no day or time", !/\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(:\d\d)?\s?(am|pm))\b/i.test(d.title), d.title);
-  return { turns: [turn], got: d };
+  return d;
 }
 
 async function runSteps(c, g) {

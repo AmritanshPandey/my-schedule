@@ -10,7 +10,7 @@ per case, a few cases either way is noise.
 | intake | 4/8 | 69% | 2.7 s | 7/8 |
 | plan | 7/8 | 88% | 3.9 s | 6/8 |
 | adjust | 7/11 | 73% | 4.5 s | 7/11 |
-| quick | 2/15 | 13% | 1.2 s | 2/15 |
+| quick | 13/15 (was 2/15) | 87% | rules | 2/15 |
 | say | 12/15 | 80% | rules | new |
 | steps | 7/8 | 94% | 3.2 s | 7/8 |
 | today | 2/3 | 83% | 4.9 s | 1/3 |
@@ -32,11 +32,14 @@ come back as the right task, at the right time, with no model call. The other
 three ("read 20 pages", "45 minute easy run", "study for the exam in 3 days, 2
 hours") start a new goal. `say` checks the category softly, because the rules often leave it out.
 
-`quick` is "Fill in from title" in the new-task form, which still asks the model.
+`quick` is "Fill in from title" in the new-task form. It was rerun on its own
+after the form started using the same reader (`readTaskTitle`), and asks the
+model only when the title says no day, time or length. Both misses lack only
+the category. The rest of the table is from before that change.
 
 ## What still fails
 
-- **Fill in from title** drops or misplaces dates, times and lengths.
+- **Fill in from title** leaves the category empty when no block of yours has a similar name.
 - **The app's own rules misread requests:** "make the 5k plan lighter", "can I
   only run twice a week instead" and "am I on track for the 5k?" start a new goal;
   "how consistent have I been with spanish" changes a plan; "what should I be
@@ -65,63 +68,13 @@ hours") start a new goal. `say` checks the category softly, because the rules of
 - `plan/books` #1 realistic length: 10 weeks, wanted 48-52
 - `plan/books` #1 measure starts and ends right: 6 → 20 books, wanted 0 → 20
 - `plan/books` #1 milestones usable: kept 0: [{"title":"Read 10 books in 10 weeks","week":10,"target":10},{"target":15,"week":10,"title":"Read 15 books in 15 weeks"},{"target":20,"title":"Read 20 books in 20 weeks","week":10}]
-- `plan/books` #2 counts progress: 
+- `plan/books` #2 counts progress:
 - `adjust/5k-lighter` #2 only goes down: t-long.sessionsPerWeek=2
 - `adjust/5k-harder` #1 only goes up: t-easy.sessionsPerWeek=2
 - `adjust/5k-harder` #2 only goes up: t-easy.sessionsPerWeek=1
 - `adjust/5k-long-hour` #2 leaves the rest alone: also changed t-easy
 - `adjust/es-conv-morning` #1 leaves the rest alone: also changed t-lesson
 - `adjust/es-conv-morning` #2 leaves the rest alone: also changed t-lesson
-- `quick/dentist` #1 startTime: got none, wanted 15:00
-- `quick/dentist` #2 startTime: got none, wanted 15:00
-- `quick/gym-fri` #1 dateISO: got 2026-12-16, wanted 2026-12-18
-- `quick/gym-fri` #1 categoryId: got c-run, wanted c-str
-- `quick/gym-fri` #2 dateISO: got 2026-12-16, wanted 2026-12-18
-- `quick/gym-fri` #2 categoryId: got c-run, wanted c-str
-- `quick/spanish-tonight` #1 dateISO: got none, wanted 2026-12-15
-- `quick/spanish-tonight` #1 startTime: got none, wanted 20:00
-- `quick/spanish-tonight` #1 durationMinutes: got none, wanted 30
-- `quick/spanish-tonight` #2 dateISO: got none, wanted 2026-12-15
-- `quick/spanish-tonight` #2 startTime: got none, wanted 20:00
-- `quick/spanish-tonight` #2 durationMinutes: got none, wanted 30
-- `quick/long-run` #1 dateISO: got none, wanted 2026-12-19
-- `quick/long-run` #1 durationMinutes: got none, wanted 90
-- `quick/long-run` #2 dateISO: got none, wanted 2026-12-19
-- `quick/long-run` #2 durationMinutes: got none, wanted 90
-- `quick/rent` #1 dateISO: got none, wanted 2026-12-21
-- `quick/rent` #2 dateISO: got none, wanted 2026-12-21
-- `quick/deep-work` #1 dateISO: got none, wanted 2026-12-16
-- `quick/deep-work` #1 startTime: got none, wanted 14:00
-- `quick/deep-work` #1 durationMinutes: got none, wanted 120
-- `quick/deep-work` #2 dateISO: got none, wanted 2026-12-16
-- `quick/deep-work` #2 startTime: got none, wanted 14:00
-- `quick/deep-work` #2 durationMinutes: got none, wanted 120
-- `quick/design-meeting` #1 dateISO: got 2026-12-16, wanted 2026-12-17
-- `quick/design-meeting` #1 categoryId: got c-work, wanted none
-- `quick/design-meeting` #2 dateISO: got 2026-12-16, wanted 2026-12-17
-- `quick/design-meeting` #2 categoryId: got c-work, wanted none
-- `quick/haircut` #1 dateISO: got none, wanted 2026-12-15
-- `quick/haircut` #1 startTime: got none, wanted 17:00
-- `quick/haircut` #2 dateISO: got none, wanted 2026-12-15
-- `quick/haircut` #2 startTime: got none, wanted 17:00
-- `quick/easy-run` #1 durationMinutes: got none, wanted 45
-- `quick/easy-run` #2 durationMinutes: got none, wanted 45
-- `quick/study` #1 dateISO: got none, wanted 2026-12-18
-- `quick/study` #1 durationMinutes: got none, wanted 120
-- `quick/study` #2 dateISO: got none, wanted 2026-12-18
-- `quick/study` #2 durationMinutes: got none, wanted 120
-- `quick/groceries` #1 startTime: got none, wanted 18:30
-- `quick/groceries` #1 categoryId: got c-work, wanted none
-- `quick/groceries` #2 startTime: got none, wanted 18:30
-- `quick/groceries` #2 categoryId: got c-work, wanted none
-- `quick/yoga` #1 dateISO: got 2026-12-16, wanted 2026-12-20
-- `quick/yoga` #1 startTime: got none, wanted 08:00
-- `quick/yoga` #2 dateISO: got 2026-12-16, wanted 2026-12-20
-- `quick/yoga` #2 startTime: got none, wanted 08:00
-- `quick/standup` #1 startTime: got none, wanted 09:30
-- `quick/standup` #1 durationMinutes: got none, wanted 15
-- `quick/standup` #2 startTime: got none, wanted 09:30
-- `quick/standup` #2 durationMinutes: got none, wanted 15
 - `say/read-pages` #1 offers the task: got newPlan (by rules)
 - `say/read-pages` #2 offers the task: got newPlan (by rules)
 - `say/easy-run` #1 offers the task: got newPlan (by rules)
@@ -130,3 +83,5 @@ hours") start a new goal. `say` checks the category softly, because the rules of
 - `say/study` #2 offers the task: got newPlan (by rules)
 - `steps/legs` #2 sets and reps on every exercise: [{"title":"Warm-up","sets":1,"reps":10},{"title":"Squats","sets":4,"reps":10,"weight":10},{"title":"Bench press","sets":3,"reps":10,"weight":10},{"title":"Pull ups","sets":2,"reps":10},{"title":"Planks"},{"title":"Cool down"}]
 - `today/lunchtime` #2 true to the facts: numbers not in the facts: 1: "Today, you have six things planned, none of which have been done. You have work from 9:00 AM to 1:00 PM, and then you have a family dinner, a conversation practice session, and a Spanish lesson."
+- `quick/gym-fri` #1, #2 categoryId: got none, wanted c-str
+- `quick/deep-work` #1, #2 categoryId: got none, wanted c-work

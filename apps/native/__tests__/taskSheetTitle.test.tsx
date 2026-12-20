@@ -115,3 +115,21 @@ test('removing a typed time never brings back another title’s guessed time', (
   const saved = onSave.mock.calls[0]?.[0]?.taskDraft;
   expect(saved?.startTime).not.toBe('06:00 AM');
 });
+
+test('"Fill in from title" needs no model, and ✕ puts the form back', () => {
+  const root = render(<TaskSheet {...props()} />);
+  const press = (match: (n: ReactTestRenderer.ReactTestInstance) => boolean) =>
+    ReactTestRenderer.act(() => root.root.find((n) => typeof n.props.onPress === 'function' && match(n)).props.onPress());
+  const shown = () => JSON.stringify(root.toJSON());
+
+  ReactTestRenderer.act(() => titleInput(root).props.onChangeText('gym'));
+  expect(shown()).not.toContain('Fill in from title');
+  ReactTestRenderer.act(() => titleInput(root).props.onChangeText('gym tomorrow 7am for an hour'));
+  press((n) => n.props.testID === 'ai-fill');
+  expect(shown()).toContain('Tomorrow · 7:00 AM · 60 min');
+  expect(titleInput(root).props.defaultValue).toBe('Gym');
+
+  press((n) => n.props.accessibilityLabel === 'Undo fill from title');
+  expect(titleInput(root).props.defaultValue).toBe('gym tomorrow 7am for an hour');
+  expect(shown()).toContain('Fill in from title');
+});
