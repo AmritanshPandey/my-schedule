@@ -194,7 +194,10 @@ for (const [name, figure] of Object.entries(FIGURES)) {
 
 test("the figures compared above are not empty ones", () => {
   assert.ok(FIGURES.consistency(before) > 0);
-  assert.equal(FIGURES["this week's days"](before).every((d) => d.scheduled === 2), true);
+  // Two daily tasks; on a Monday or Tuesday the one-off, five days ahead, is in this week too.
+  const onceThisWeek = addDaysToISO(TODAY, 5) <= addDaysToISO(TODAY, 6 - DAYS.indexOf(dayOf(TODAY)));
+  const scheduled = FIGURES["this week's days"](before).map((d) => d.scheduled).sort();
+  assert.deepEqual(scheduled, [2, 2, 2, 2, 2, 2, onceThisWeek ? 3 : 2]);
   assert.equal(FIGURES["assistant's adjustable tasks"](before).length, 2);
   assert.ok(FIGURES["goal's weekly minutes"](before) > 0);
   assert.notEqual(FIGURES["usual time"](before), null);
