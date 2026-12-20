@@ -659,3 +659,36 @@ test("a transport placeholder loses even to an unstamped copy", () => {
   assert.equal(mergeSchedules(side(real, T0), side(placeholder, T0 + 60 * MIN)).notes[0].body, "the whole thing");
   assert.equal(mergeSchedules(side(placeholder, T0 + 60 * MIN), side(real, T0)).notes[0].body, "the whole thing");
 });
+
+// ── Two edits within one second ─────────────────────────────────────────────
+
+test("an edit is always stamped later than the one it replaces", () => {
+  const withTitle = (title) => sched({ activities: { ...emptyDays(), monday: [task("t1", { title })] } });
+  const key = taskKey("monday", "t1");
+  const first = stampSchedule(withTitle("one"), withTitle("two"), T0);
+  const second = stampSchedule(first, { ...withTitle("three"), syncMeta: first.syncMeta }, T0 + 400);
+  assert.ok(second.syncMeta.updated[key] > first.syncMeta.updated[key]);
+  for (const [a, b] of [[first, second], [second, first]]) {
+    assert.equal(mergeSchedules({ schedule: a, lastUpdated: T0 }, { schedule: b, lastUpdated: T0 }).activities.monday[0].title, "three");
+  }
+
+  // Also after a repaired or migrated record's fraction, and always in whole seconds.
+  const repaired = { ...first, syncMeta: { updated: { [key]: first.syncMeta.updated[key] + 0.5 } } };
+  const after = stampSchedule(repaired, { ...withTitle("three"), syncMeta: repaired.syncMeta }, T0 + 400);
+  assert.equal(after.syncMeta.updated[key], first.syncMeta.updated[key] + 1);
+
+  // A later second is just that second.
+  assert.equal(stampSchedule(first, { ...withTitle("three"), syncMeta: first.syncMeta }, T0 + MIN).syncMeta.updated[key], Math.floor((T0 + MIN) / 1000));
+});
+
+test("a delete beats the edit it follows within one second, and a re-creation beats the delete", () => {
+  const key = taskKey("monday", "t1");
+  const start = sched({ activities: { ...emptyDays(), monday: [task("t1")] } });
+  const edited = stampSchedule(start, { ...start, activities: { ...emptyDays(), monday: [task("t1", { title: "two" })] } }, T0);
+  const deleted = stampSchedule(edited, { ...edited, activities: emptyDays() }, T0 + 200);
+  assert.ok(deleted.syncMeta.deleted[key] > edited.syncMeta.updated[key]);
+  const back = stampSchedule(deleted, { ...deleted, activities: edited.activities }, T0 + 400);
+  assert.ok(back.syncMeta.updated[key] > deleted.syncMeta.deleted[key]);
+  const merge = (a, b) => mergeSchedules({ schedule: a, lastUpdated: T0 }, { schedule: b, lastUpdated: T0 }).activities.monday.length;
+  assert.deepEqual([merge(edited, deleted), merge(deleted, edited), merge(back, deleted), merge(deleted, back)], [0, 0, 1, 1]);
+});
