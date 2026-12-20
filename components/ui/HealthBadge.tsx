@@ -6,6 +6,7 @@ import {
   IconCircleCheck,
   IconCircleDashed,
   IconCircleDot,
+  IconPlayerPause,
   IconTrendingUp,
   type IconProps,
 } from "@tabler/icons-react";
@@ -23,7 +24,8 @@ import type { GoalHealth } from "@/lib/goalProgress";
  *
  * `GoalHealth` is a superset of `MilestoneState["health"]` — it adds the
  * `no_plans` setup state, which is deliberately neutral rather than red: a goal
- * with nothing linked yet is an empty form, not a failing goal.
+ * with nothing linked yet is an empty form, not a failing goal. `paused`, a goal
+ * whose plans are all on hold, is neutral for the same reason.
  */
 /**
  * Icons rather than emoji, and a distinct *shape* per state rather than a
@@ -39,6 +41,7 @@ export const HEALTH_BADGE: Record<
   completed:       { Icon: IconCircleCheck,  label: "Completed",       className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
   not_started:     { Icon: IconCircleDashed, label: "Not started",     className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
   no_plans:        { Icon: IconCircleDashed, label: "Not set up",      className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
+  paused:          { Icon: IconPlayerPause,  label: "Paused",          className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
   getting_started: { Icon: IconCircleDot,    label: "Getting started", className: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400" },
   ahead:           { Icon: IconTrendingUp,   label: "Ahead",           className: "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" },
   on_track:        { Icon: IconCircleCheck,  label: "On track",        className: "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" },
@@ -51,6 +54,7 @@ export const HEALTH_FILL: Record<GoalHealth, string> = {
   completed:       "bg-neutral-400 dark:bg-neutral-500",
   not_started:     "bg-neutral-300 dark:bg-neutral-600",
   no_plans:        "bg-neutral-300 dark:bg-neutral-600",
+  paused:          "bg-neutral-300 dark:bg-neutral-600",
   getting_started: "bg-sky-500",
   ahead:           "bg-green-500",
   on_track:        "bg-emerald-500",

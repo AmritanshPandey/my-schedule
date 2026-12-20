@@ -51,7 +51,7 @@ function createdAtFor(plan: Plan): string {
   return plan.startDate ? `${plan.startDate}T12:00:00.000Z` : "1970-01-01T00:00:00.000Z";
 }
 
-/** Rule 1: a plan with a target but no goal gets a goal of its own. */
+/** Rule 1: a plan with a target but no goal gets a goal of its own, completed if the plan is. */
 const createGoalsForPlans: Step = (schedule, touch) => {
   const haveGoal = new Set(schedule.goals.map((g) => g.id));
   const goals: Goal[] = [];
@@ -70,7 +70,7 @@ const createGoalsForPlans: Step = (schedule, touch) => {
       goals.push({
         id: goalId,
         title,
-        status: "active",
+        status: plan.status === "completed" ? "completed" : "active",
         ...(plan.startDate ? { startDate: plan.startDate } : {}),
         ...(plan.endDate ? { targetDate: plan.endDate } : {}),
         createdAt: at,

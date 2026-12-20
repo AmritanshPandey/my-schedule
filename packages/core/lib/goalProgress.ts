@@ -34,11 +34,11 @@ import { routinesOf } from "./routines";
 /**
  * Goal-level health. Shares milestone health's vocabulary on purpose — a goal
  * reading "at risk" while every milestone under it reads "at risk" is the only
- * way the two surfaces can agree. `no_plans` is the one addition: a goal with
- * nothing linked is a setup gap, not a failing goal, and must never be
- * coloured like one.
+ * way the two surfaces can agree. Two additions, neither coloured like a
+ * failing goal: `no_plans`, a goal with nothing linked, which is a setup gap,
+ * and `paused`, one whose plans are all on hold.
  */
-export type GoalHealth = MilestoneHealth | "no_plans";
+export type GoalHealth = MilestoneHealth | "no_plans" | "paused";
 
 export interface GoalNextMilestone {
   milestone: Milestone;
@@ -132,7 +132,7 @@ function buildStatusMessage(
   if (goal.status === "archived") return "Archived.";
   if (goal.status === "paused") return "Paused — nothing is being tracked while this is on hold.";
 
-  if (health === "no_plans") {
+  if (health === "no_plans" || health === "paused") {
     const { routineCount } = state;
     if (routineCount > 0 && state.pausedPlanCount === planCount) {
       const next =
@@ -237,9 +237,11 @@ export function calculateGoalProgress(
   };
 
   if (milestones.length === 0) {
+    // On hold, not waiting to be set up. A routine at work means it isn't on hold.
+    const onHold = runningPlans.length === 0 && base.routineCount === 0 && plans.some((p) => p.status === "paused");
     const empty: Omit<GoalProgressState, "statusMessage"> = {
       ...base,
-      health: "no_plans" as const,
+      health: onHold ? "paused" : "no_plans",
       milestonesCompleted: 0,
       milestonesOffTrack: 0,
       hasData: false,

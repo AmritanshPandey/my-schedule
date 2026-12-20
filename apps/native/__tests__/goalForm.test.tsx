@@ -91,6 +91,11 @@ test('the health badge is named by its text alone', () => {
   expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Delayed')).toHaveLength(0);
 });
 
+test('a goal whose plans are all on hold has a badge that says Paused', () => {
+  render(<HealthBadge health="paused" />);
+  expect(textOf(root.root)).toBe('Paused');
+});
+
 test('the goal direction buttons are 44pt and say which is chosen', () => {
   render(<GoalDirectionPicker value="decrease_good" onChange={() => {}} />);
   const buttons = root.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && !!n.props.className);

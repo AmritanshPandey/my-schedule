@@ -346,3 +346,14 @@ test("no target date means no target clause", () => {
   assert.equal(state.daysToTarget, null);
   assert.ok(!/target/i.test(state.statusMessage));
 });
+
+test("a goal whose plans are all on hold reads paused, not unset", () => {
+  const held = (...plans) => calculateGoalProgress(schedule({ plans: plans.map((over, i) => plan({ id: `p${i}`, goalId: "g1", ...over })) }), goal(), NOW("2026-09-10"));
+  const state = held({ status: "paused" }, { status: "paused" });
+  assert.equal(state.health, "paused");
+  assert.equal(state.hasData, false);
+  assert.match(state.statusMessage, /All 2 linked plans are paused/);
+  assert.equal(held({ status: "paused" }, { status: "completed" }).health, "paused", "what is left of it is on hold");
+  assert.equal(held({ status: "paused" }, {}).health, "no_plans", "one is running, with nothing to measure");
+  assert.equal(held({ status: "completed" }).health, "no_plans");
+});
