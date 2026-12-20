@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(React)
 import React
+#endif
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -16,6 +18,7 @@ import FoundationModels
 /// Errors reject with a short code ("unavailable", "guardrail",
 /// "contextWindow", "cancelled", "failed") that the TypeScript side turns into
 /// a quiet fallback.
+#if canImport(React)
 @objc(PlanRAI)
 final class PlanRAI: NSObject {
   @objc static func requiresMainQueueSetup() -> Bool { false }
@@ -214,6 +217,7 @@ final class PlanRAI: NSObject {
   }
   #endif
 }
+#endif
 
 #if canImport(FoundationModels)
 @available(iOS 26.0, *)
