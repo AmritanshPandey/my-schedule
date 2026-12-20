@@ -1,5 +1,8 @@
-import type { DayKey, Plan, RitualColor, RitualTrackingType, TaskTypeValue } from "./useScheduleDB";
+import type { DayKey, Goal, Milestone, Plan, ProgressTracker, RitualColor, RitualTrackingType, Schedule, TaskTypeValue } from "./useScheduleDB";
 import { todayISO } from "./dateUtils";
+import { planEndDateError } from "./planDates";
+import { trackerDirection, trackerTarget } from "./goalTarget";
+import { withAutoLinks } from "./milestoneAutoLinks";
 import { getAIInstructions } from "./ai/instructions";
 import { CATEGORY_LABELS } from "./taskCategories";
 import {
@@ -9,7 +12,7 @@ import {
   VALID_TASK_TYPES,
   VALID_GOAL_DIRECTIONS,
 } from "./ai/domainFacts";
-import { addMinutes, readDate, readDay, readDays, readNumber, readTime, readTimeRange, readTitle } from "./ai/readFields";
+import { addMinutes, readDate, readDay, readDays, readNumber, readTime, readTimeRange, readTitle, unreadFigures } from "./ai/readFields";
 import { repairTruncatedJSON } from "./ai/jsonRepair";
 
 // The icon list is duplicated three times across this file and
@@ -37,9 +40,9 @@ export interface AIMilestone {
 
 export type AIActionResult =
   | { type: "create_plan"; payload: { title: string; description: string; emoji: string; color: string; startDate?: string; endDate?: string; tasks?: AITask[]; milestones?: AIMilestone[] } }
-  | { type: "create_ritual"; payload: { title: string; time: string; duration: number; repeatDays: DayKey[]; color: RitualColor; trackingType?: RitualTrackingType; target?: number; unit?: string; steps?: string[]; _unspecified?: ("time" | "repeatDays")[] } }
+  | { type: "create_ritual"; payload: { title: string; time: string; duration: number; repeatDays: DayKey[]; color: RitualColor; trackingType?: RitualTrackingType; target?: number; unit?: string; steps?: string[]; _unspecified?: ("time" | "repeatDays")[]; _unread?: Record<string, string> } }
   | { type: "suggest_milestones"; payload: { milestones: AIMilestone[]; planTitle?: string } }
-  | { type: "add_tracker"; payload: { planTitle?: string; title: string; unit?: string; goalDirection: "increase_good" | "decrease_good"; goalValue?: number } }
+  | { type: "add_tracker"; payload: { planTitle?: string; title: string; unit?: string; goalDirection: "increase_good" | "decrease_good"; goalValue?: number; _unread?: Record<string, string> } }
   | { type: "add_task"; payload: { title: string; taskType: TaskTypeValue; day: DayKey; days?: DayKey[]; startTime: string; endTime: string; icon: string; subtasks?: string[]; planTitle?: string; _unspecified?: ("day" | "startTime" | "endTime")[] } }
   | { type: "add_subtasks"; payload: { taskTitle: string; subtasks: string[] } }
   /**
@@ -163,17 +166,14 @@ export function buildPlanContext(plan: Plan | undefined): string {
 export function buildCoachContext(
   plan: Plan,
   opts: {
+    /** A tracker's target is read from the goal it belongs to (lib/goalTarget.ts). */
+    goals: readonly Goal[];
     tasks?: Array<{ task: { title: string; startTime: string; endTime: string }; activeDays: string[] }>;
-    milestones?: Array<{
-      title: string;
-      status: string;
-      plannedEndDate?: string;
-      targetDate?: string;
-      linkedActivities?: string[];
-      linkedTrackers?: string[];
-    }>;
-    trackers?: Array<{ title: string; unit?: string; goalDirection?: string; goalValue?: number }>;
-  } = {},
+    milestones?: Milestone[];
+    /** What a milestone counts is worked out from these, not from its stored links (lib/milestoneAutoLinks.ts). */
+    activities: Schedule["activities"];
+    trackers?: ProgressTracker[];
+  },
 ): string {
   const parts: string[] = [`Today's date: ${todayISO()}`];
 
@@ -191,7 +191,8 @@ export function buildCoachContext(
   }
 
   if (opts.milestones && opts.milestones.length > 0) {
-    const lines = opts.milestones.map((m) => {
+    const lines = opts.milestones.map((stored) => {
+      const m = withAutoLinks(stored, opts.activities, opts.trackers);
       const date = m.plannedEndDate || m.targetDate || "";
       const taskCount = m.linkedActivities?.length ?? 0;
       const trackerCount = m.linkedTrackers?.length ?? 0;
@@ -206,9 +207,10 @@ export function buildCoachContext(
 
   if (opts.trackers && opts.trackers.length > 0) {
     const lines = opts.trackers.map((t) => {
-      const goal = t.goalValue !== undefined
-        ? `goal ${t.goalValue}${t.unit ? ` ${t.unit}` : ""}`
-        : t.goalDirection === "increase_good" ? "trending up" : "trending down";
+      const target = trackerTarget(opts, t);
+      const goal = target
+        ? `goal ${target.value}${t.unit ? ` ${t.unit}` : ""}`
+        : trackerDirection(opts, t) === "increase_good" ? "trending up" : "trending down";
       return `- ${t.title}${t.unit ? ` (${t.unit})` : ""}: ${goal}`;
     });
     parts.push(`Trackers:\n${lines.join("\n")}`);
@@ -378,7 +380,7 @@ export function parseAIAction(text: string): AIActionResult | null {
           color: VALID_COLORS.includes(p.color as typeof VALID_COLORS[number]) ? String(p.color) : "cyan",
           startDate,
           // A plan can't end before it starts: leave the end for the person to set.
-          endDate: endDate && (!startDate || endDate > startDate) ? endDate : undefined,
+          endDate: planEndDateError(startDate, endDate) ? undefined : endDate,
           tasks: tasks.length > 0 ? tasks : undefined,
           milestones: milestones.length > 0 ? milestones : undefined,
         },
@@ -429,6 +431,7 @@ export function parseAIAction(text: string): AIActionResult | null {
           ...(trackingType && trackingType !== "checklist" && target !== undefined ? { target } : {}),
           ...(trackingType && trackingType !== "checklist" && unit ? { unit } : {}),
           ...(unspecified.length > 0 ? { _unspecified: unspecified } : {}),
+          ...(trackingType && trackingType !== "checklist" ? unreadFigures(p, ["target"]) : {}),
         },
       };
     }
@@ -458,6 +461,7 @@ export function parseAIAction(text: string): AIActionResult | null {
             ? (p.goalDirection as "increase_good" | "decrease_good")
             : "increase_good",
           goalValue: readNumber(p.goalValue),
+          ...unreadFigures(p, ["goalValue"]),
         },
       };
     }

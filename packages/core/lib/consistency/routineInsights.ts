@@ -7,6 +7,7 @@
 import type { TrackingScope } from "../vacation";
 import type { Ritual, RitualCompletion } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
+import { currentRituals } from "../routines";
 import { calculateRitualStats, ritualScheduledOnDate } from "./calculateRitualStreak";
 import { isRitualDayComplete } from "./ritualDayStatus";
 
@@ -85,10 +86,12 @@ export function buildRoutineInsights(
   let mostConsistent: RoutineInsights["mostConsistent"] = null;
   let needsAttention: RoutineInsights["needsAttention"] = null;
 
+  // Both picks name a routine to keep up or fix, so one that has ended is out.
+  const current = currentRituals(rituals, todayISO);
   // One stats pass per routine, shared by both picks below.
-  const stats = new Map(rituals.map((ritual) => [ritual.id, calculateRitualStats(ritual, completions, todayISO, trackingStart)]));
+  const stats = new Map(current.map((ritual) => [ritual.id, calculateRitualStats(ritual, completions, todayISO, trackingStart)]));
 
-  for (const ritual of rituals) {
+  for (const ritual of current) {
     const { streak } = stats.get(ritual.id)!;
     if (streak >= MIN_STREAK_TO_HIGHLIGHT && (!mostConsistent || streak > mostConsistent.streak)) {
       mostConsistent = { ritual, streak };
@@ -105,7 +108,7 @@ export function buildRoutineInsights(
     }
     return false;
   };
-  const candidates = rituals
+  const candidates = current
     .filter(hasRecentSchedule)
     .map((ritual) => ({ ritual, ...stats.get(ritual.id)! }))
     .filter((r) => r.adherencePct < LOW_ADHERENCE_THRESHOLD);

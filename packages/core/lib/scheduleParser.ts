@@ -7,6 +7,7 @@
  */
 
 import type { DayKey, Plan, PlanCategory } from "./scheduleTypes";
+import { isCalendarDate } from "./planDates";
 import { uid } from "./taskMutations";
 import { categoryFromIcon, colorFromIcon, type AccentColor } from "./colorSystem";
 
@@ -271,8 +272,9 @@ export function parseSchedule(text: string, plans: Plan[], fallbackDay: DayKey =
         const key = meta[1].toLowerCase();
         if (value) {
           if (key.startsWith("desc")) currentPlan.description = value;
-          else if (key.startsWith("start")) currentPlan.startDate = value;
-          else if (key.startsWith("end")) currentPlan.endDate = value;
+          // A date that isn't one is left out, so the import asks for it.
+          else if (key.startsWith("start") && isCalendarDate(value)) currentPlan.startDate = value;
+          else if (key.startsWith("end") && isCalendarDate(value)) currentPlan.endDate = value;
         }
         continue;
       }

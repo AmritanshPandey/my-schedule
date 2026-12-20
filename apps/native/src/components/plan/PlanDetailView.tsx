@@ -21,7 +21,7 @@ import {
   IconWand,
 } from '@tabler/icons-react-native';
 import type { DayKey, GoalDirection, MetricEntry, Milestone, Plan, ProgressTracker, Schedule, Task, TrackerCadence } from '@planr/core/lib/scheduleTypes';
-import { trackerCadence } from '@planr/core/lib/trackerCadence';
+import type { UpdateTrackerInput } from '@planr/core/lib/trackerMutations';
 import { CadencePicker } from '../tracking/CadencePicker';
 import { DAYS } from '@planr/core/lib/scheduleConstants';
 import { computeRoadmapStats } from '@planr/core/lib/roadmapEngine';
@@ -29,9 +29,11 @@ import { calculateMilestoneProgress, type MilestoneProgress } from '@planr/core/
 import { calculateMilestoneState, linkedRoutineFollowThrough, planProgressFromMilestones, type MilestoneState } from '@planr/core/lib/milestoneHealth';
 import type { MilestoneLinkKind } from '@planr/core/lib/milestoneLinks';
 import { routinesOf } from '@planr/core/lib/routines';
+import { doneGoalNote, goalOfTracker, trackerDirection, trackerTarget } from '@planr/core/lib/goalTarget';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
 import { paceNarrative } from '@planr/core/lib/paceModel';
 import { isPlanRunning, planLifecycleLabel } from '@planr/core/lib/planLifecycle';
+import { isPlanTask } from '@planr/core/lib/planTasks';
 import { valueForDate } from '@planr/core/lib/metricEntries';
 import { planEffectiveEndDate, resolveMilestoneStatus } from '@planr/core/lib/roadmapDates';
 import { computeTrend, type TrendResult } from '@planr/core/lib/trendUtils';
@@ -45,19 +47,23 @@ import BottomSheet from '../ui/BottomSheet';
 import ProgressBar from '../ui/ProgressBar';
 import HealthBadge from '../ui/HealthBadge';
 import SheetHeader from '../ui/SheetHeader';
+import ActionBar from '../ui/ActionBar';
 import Button, { BUTTON_TEXT } from '../ui/Button';
+import { FieldError } from '../ui/FormChips';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
 import Input from '../ui/Input';
 import { DayPill } from '../ui/Badge';
 import { InternalSectionTitle, SectionIconButton } from '../ui/InternalSectionTitle';
 import PlanSessionsSection from '../session/PlanSessionsSection';
 import { TrackerTabs } from '../ui/TrackerTabs';
-import { typography } from '../ui/Typography';
 import { Icon } from '../ui/Icon';
-import { Text, TextInput } from '../ui/Text';
+import { Text } from '../ui/Text';
 import AccuracyCalendar from './AccuracyCalendar';
+import TrackerEditForm, { GoalDirectionPicker } from './TrackerEditForm';
+import TrackerFigureFields, { NO_FIGURES } from './TrackerFigureFields';
+import { readTrackerFigures } from '@planr/core/lib/trackerForm';
 import MilestoneSheet, { type MilestoneSaveData } from './MilestoneSheet';
-import { milestoneTrackerTargets, withAutoLinks } from '@planr/core/lib/milestoneAutoLinks';
+import { milestoneRoutineLinks, milestoneTrackerTargets, withAutoLinks } from '@planr/core/lib/milestoneAutoLinks';
 import { criteriaMet, formatCriterionFigure, milestoneCriteria } from '@planr/core/lib/milestoneCriteria';
 
 // ── Local constants ───────────────────────────────────────────────────────────
@@ -89,7 +95,7 @@ function getUniquePlanTasks(planId: string, activities: Schedule['activities']):
   const seen = new Map<string, { task: Task; activeDays: DayKey[] }>();
   for (const day of DAYS) {
     for (const task of activities[day]) {
-      if (task.planId !== planId) continue;
+      if (!isPlanTask(task, planId)) continue;
 
       if (!seen.has(task.id)) seen.set(task.id, { task, activeDays: [day] });
       else seen.get(task.id)!.activeDays.push(day);
@@ -138,44 +144,6 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
 
 function MilestoneHealthBadge({ health, size = 'sm' }: { health: MilestoneState['health']; size?: 'sm' | 'md' }) {
   return <HealthBadge health={health} size={size} />;
-}
-
-// ── Goal direction picker ─────────────────────────────────────────────────────
-
-function GoalDirectionPicker({ value, onChange }: { value: GoalDirection; onChange: (v: GoalDirection) => void }) {
-  const opts: { value: GoalDirection; Glyph: typeof IconArrowUp; label: string }[] = [
-    { value: 'increase_good', Glyph: IconArrowUp, label: 'Increasing is good' },
-    { value: 'decrease_good', Glyph: IconArrowDown, label: 'Decreasing is good' },
-  ];
-  return (
-    <View>
-      <Text className={`mb-1.5 ${typography.eyebrow}`}>Goal direction</Text>
-      <View className="flex-row gap-1.5">
-        {opts.map((opt) => {
-          const sel = value === opt.value;
-          return (
-            <Pressable
-              key={opt.value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: sel }}
-              onPress={() => onChange(opt.value)}
-              className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 ${
-                sel ? 'border-neutral-950 bg-neutral-950 dark:border-white dark:bg-white' : 'border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-white/[0.04]'
-              }`}
-            >
-              <Icon icon={opt.Glyph} size={16} strokeWidth={1.5} className={`shrink-0 ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`} />
-              <Text className={`shrink text-[13px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{opt.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {/* Ties the abstract choice to what it actually changes below — the
-          trend badge and entry-list arrows silently flip color on this. */}
-      <Text className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        Going {value === 'increase_good' ? 'up' : 'down'} will show <Text className="font-semibold text-green-600 dark:text-green-400">green</Text>
-      </Text>
-    </View>
-  );
 }
 
 /** The web's animated segmented tab switcher (a sliding white pill). */
@@ -244,10 +212,7 @@ interface PlanDetailViewProps {
     dailyTarget?: number,
     cadence?: TrackerCadence,
   ) => void;
-  onUpdateTracker: (
-    trackerId: string,
-    data: { title: string; unit: string; goalDirection: GoalDirection; goalValue?: number; startingValue?: number; dailyTarget?: number; cadence?: TrackerCadence },
-  ) => void;
+  onUpdateTracker: (trackerId: string, data: UpdateTrackerInput) => void;
   onDeleteTracker: (trackerId: string) => void;
   // Entry handlers
   onOpenAddEntry: (tracker: ProgressTracker) => void;
@@ -322,28 +287,15 @@ export default function PlanDetailView({
 
   // ── Tracker edit state ──────────────────────────────────────────────────
   const [editingTrackerId, setEditingTrackerId] = useState<string | null>(null);
-  const [editTrackerDraft, setEditTrackerDraft] = useState<{
-    title: string;
-    unit: string;
-    goalDirection: GoalDirection;
-    goalValue?: number;
-    startingValue?: number;
-    dailyTarget?: number;
-    cadence: TrackerCadence;
-  }>({
-    title: '',
-    unit: '',
-    goalDirection: 'increase_good',
-    cadence: 'weekly',
-  });
+  // The add form shows what can't be read once a save was tried.
+  const [trackerSaveTried, setTrackerSaveTried] = useState(false);
 
   // ── Add tracker state ───────────────────────────────────────────────────
   const [addingTracker, setAddingTracker] = useState(false);
   const [newTrackerTitle, setNewTrackerTitle] = useState('');
   const [newTrackerUnit, setNewTrackerUnit] = useState('');
-  const [newTrackerGoalValue, setNewTrackerGoalValue] = useState('');
-  const [newTrackerStartingValue, setNewTrackerStartingValue] = useState('');
-  const [newTrackerDailyTarget, setNewTrackerDailyTarget] = useState('');
+  const [newTrackerFigures, setNewTrackerFigures] = useState(NO_FIGURES);
+  const newTrackerGoalNote = doneGoalNote(schedule, goalOfTracker(schedule, { planId: plan.id }));
   const [newTrackerGoalDirection, setNewTrackerGoalDirection] = useState<GoalDirection>('increase_good');
   const [newTrackerCadence, setNewTrackerCadence] = useState<TrackerCadence>('weekly');
 
@@ -426,17 +378,18 @@ export default function PlanDetailView({
           milestone: m,
           plan,
           activities: schedule.activities as unknown as Record<string, Task[]>,
+          goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
           milestones: schedule.milestones,
-          rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals,
-          ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions,
+          rituals: routinesOf(schedule).rituals,
+          ritualCompletions: routinesOf(schedule).ritualCompletions,
         }),
       );
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, plan]);
+  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans, plan]);
 
   const roadmapStats = useMemo(
     () => computeRoadmapStats(plan.id, schedule.activities as unknown as Record<string, Task[]>, milestones, plan),
@@ -448,58 +401,43 @@ export default function PlanDetailView({
   const planMilestonePct = useMemo(() => planProgressFromMilestones(planMilestones, milestoneStateById), [planMilestones, milestoneStateById]);
 
   const roadmapEndDate = planEffectiveEndDate(plan, planMilestones);
-  const dateRange = plan.startDate && roadmapEndDate ? `${formatPlanDate(plan.startDate)} – ${formatPlanDate(roadmapEndDate)}` : formatPlanRange(plan);
+  const dateRange = formatPlanRange({ ...plan, endDate: roadmapEndDate });
 
   // ── Tracker handlers ────────────────────────────────────────────────────
+
+  const newTrackerErrors = trackerSaveTried ? readTrackerFigures(newTrackerFigures, newTrackerGoalNote).errors : {};
+  const newTrackerError = newTrackerErrors.goalValue ?? newTrackerErrors.startingValue ?? newTrackerErrors.dailyTarget;
+
+  function closeAddTracker() {
+    setNewTrackerTitle('');
+    setNewTrackerUnit('');
+    setNewTrackerFigures(NO_FIGURES);
+    setNewTrackerGoalDirection('increase_good');
+    setNewTrackerCadence('weekly');
+    setTrackerSaveTried(false);
+    setAddingTracker(false);
+  }
 
   function handleAddTracker() {
     const title = newTrackerTitle.trim();
     if (!title) return;
-    const goalValue = newTrackerGoalValue.trim() ? Number(newTrackerGoalValue) : undefined;
-    const startingValue = newTrackerStartingValue.trim() ? Number(newTrackerStartingValue) : undefined;
-    const dailyTarget = newTrackerDailyTarget.trim() ? Number(newTrackerDailyTarget) : undefined;
+    const { values, errors } = readTrackerFigures(newTrackerFigures, newTrackerGoalNote);
+    if (Object.keys(errors).length > 0) {
+      setTrackerSaveTried(true);
+      return;
+    }
     onAddTracker(
       plan.id,
       title,
       newTrackerUnit.trim(),
       newTrackerGoalDirection,
       undefined,
-      Number.isFinite(goalValue) ? goalValue : undefined,
-      Number.isFinite(startingValue) ? startingValue : undefined,
-      Number.isFinite(dailyTarget) ? dailyTarget : undefined,
+      values.goalValue,
+      values.startingValue,
+      values.dailyTarget,
       newTrackerCadence,
     );
-    setNewTrackerTitle('');
-    setNewTrackerUnit('');
-    setNewTrackerGoalValue('');
-    setNewTrackerStartingValue('');
-    setNewTrackerDailyTarget('');
-    setNewTrackerGoalDirection('increase_good');
-    setNewTrackerCadence('weekly');
-    setAddingTracker(false);
-  }
-
-  function handleSaveEditTracker(trackerId: string) {
-    const title = editTrackerDraft.title.trim();
-    if (!title) return;
-    onUpdateTracker(trackerId, {
-      title,
-      unit: editTrackerDraft.unit.trim(),
-      goalDirection: editTrackerDraft.goalDirection,
-      goalValue: editTrackerDraft.goalValue,
-      startingValue: editTrackerDraft.startingValue,
-      dailyTarget: editTrackerDraft.dailyTarget,
-      cadence: editTrackerDraft.cadence,
-    });
-    setEditingTrackerId(null);
-  }
-
-  function closeAddTracker() {
-    setAddingTracker(false);
-    setNewTrackerTitle('');
-    setNewTrackerUnit('');
-    setNewTrackerGoalValue('');
-    setNewTrackerGoalDirection('increase_good');
+    closeAddTracker();
   }
 
   // ── Milestone handlers ──────────────────────────────────────────────────
@@ -522,7 +460,8 @@ export default function PlanDetailView({
     // set to [newTracker.id] by MilestoneSheet).
     if (data.newTracker) {
       const { id, title: trackerTitle, unit, goalDirection, goalValue, startingValue } = data.newTracker;
-      onAddTracker(plan.id, trackerTitle, unit, goalDirection, id, goalValue, startingValue);
+      // Under a "done" goal the figure is only this milestone's target, which is saved with it.
+      onAddTracker(plan.id, trackerTitle, unit, goalDirection, id, newTrackerGoalNote ? undefined : goalValue, startingValue);
     }
     if (milestoneSheetMode === 'edit' && editingMilestone) {
       onUpdateMilestone(editingMilestone.id, data);
@@ -535,9 +474,6 @@ export default function PlanDetailView({
   // ─────────────────────────────────────────────────────────────────────────
   // Render helpers
   // ─────────────────────────────────────────────────────────────────────────
-
-  const editFieldClass =
-    'h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[14px] text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300';
 
   function activeRangeLabel(from?: string, until?: string) {
     const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -599,7 +535,7 @@ export default function PlanDetailView({
   function renderTrackerCard(tracker: ProgressTracker) {
     const entries: MetricEntry[] = schedule.metricEntries.filter((e) => e.trackerId === tracker.id).sort((a, b) => a.date.localeCompare(b.date));
     const lastTwo = entries.slice(-2);
-    const goalDir = tracker.goalDirection ?? 'increase_good';
+    const goalDir = trackerDirection(schedule, tracker) ?? 'increase_good';
     const trendResult =
       lastTwo.length === 2
         ? computeTrend({
@@ -646,60 +582,15 @@ export default function PlanDetailView({
         {/* Tracker header */}
         <View className="px-5 pb-4 pt-5">
           {isEditingThis ? (
-            <View className="gap-2">
-              <TextInput
-                value={editTrackerDraft.title}
-                onChangeText={(v) => setEditTrackerDraft((d) => ({ ...d, title: v }))}
-                placeholder="Tracker name"
-                autoFocus
-                className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[14px] font-medium text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
-              />
-              <TextInput
-                value={editTrackerDraft.unit}
-                onChangeText={(v) => setEditTrackerDraft((d) => ({ ...d, unit: v }))}
-                placeholder="Unit (optional)"
-                className={editFieldClass}
-              />
-              <TextInput
-                keyboardType="decimal-pad"
-                value={editTrackerDraft.goalValue !== undefined ? String(editTrackerDraft.goalValue) : ''}
-                onChangeText={(v) => setEditTrackerDraft((d) => ({ ...d, goalValue: v ? Number(v) : undefined }))}
-                placeholder={`Goal value${editTrackerDraft.unit ? ` (${editTrackerDraft.unit})` : ''} — optional`}
-                className={editFieldClass}
-              />
-              <TextInput
-                keyboardType="decimal-pad"
-                value={editTrackerDraft.startingValue !== undefined ? String(editTrackerDraft.startingValue) : ''}
-                onChangeText={(v) => setEditTrackerDraft((d) => ({ ...d, startingValue: v ? Number(v) : undefined }))}
-                placeholder={`Starting value${editTrackerDraft.unit ? ` (${editTrackerDraft.unit})` : ''} — optional, defaults to your first log`}
-                className={editFieldClass}
-              />
-              {/* A per-day amount, distinct from the goal value above: this one
-                  resets every night. Setting it is what turns the tracker into a
-                  daily ring on the Tracking page instead of a running value. */}
-              <TextInput
-                keyboardType="decimal-pad"
-                value={editTrackerDraft.dailyTarget !== undefined ? String(editTrackerDraft.dailyTarget) : ''}
-                onChangeText={(v) => setEditTrackerDraft((d) => ({ ...d, dailyTarget: v ? Number(v) : undefined }))}
-                placeholder={`Daily target${editTrackerDraft.unit ? ` (${editTrackerDraft.unit})` : ''} — optional, resets each day`}
-                className={editFieldClass}
-              />
-              <GoalDirectionPicker value={editTrackerDraft.goalDirection} onChange={(gd) => setEditTrackerDraft((d) => ({ ...d, goalDirection: gd }))} />
-              <CadencePicker value={editTrackerDraft.cadence} onChange={(cadence) => setEditTrackerDraft((d) => ({ ...d, cadence }))} />
-              <View className="flex-row gap-2 pt-1">
-                <Button
-                  size="sm"
-                  onPress={() => handleSaveEditTracker(tracker.id)}
-                  icon={<Icon icon={IconCheck} size={15} className={BUTTON_TEXT.primary} />}
-                  className="flex-1"
-                >
-                  Save
-                </Button>
-                <Button variant="secondary" size="sm" onPress={() => setEditingTrackerId(null)}>
-                  Cancel
-                </Button>
-              </View>
-            </View>
+            <TrackerEditForm
+              tracker={tracker}
+              goals={schedule.goals}
+              onSave={(data) => {
+                onUpdateTracker(tracker.id, data);
+                setEditingTrackerId(null);
+              }}
+              onCancel={() => setEditingTrackerId(null)}
+            />
           ) : (
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1">
@@ -714,18 +605,7 @@ export default function PlanDetailView({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Edit tracker"
-                    onPress={() => {
-                      setEditingTrackerId(tracker.id);
-                      setEditTrackerDraft({
-                        title: tracker.title,
-                        unit: tracker.unit ?? '',
-                        goalDirection: tracker.goalDirection ?? 'increase_good',
-                        goalValue: tracker.goalValue,
-                        startingValue: tracker.startingValue,
-                        dailyTarget: tracker.dailyTarget,
-                        cadence: trackerCadence(tracker),
-                      });
-                    }}
+                    onPress={() => setEditingTrackerId(tracker.id)}
                     className="h-8 w-8 items-center justify-center rounded-lg"
                   >
                     <Icon icon={IconEdit} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
@@ -744,7 +624,7 @@ export default function PlanDetailView({
           <View className="px-3 pb-3">
             {entries.length > 0 ? (
               <>
-                <ProgressChart entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={tracker.goalValue} />
+                <ProgressChart entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
                 <Text className="mt-1.5 text-[10px] text-neutral-500 dark:text-neutral-400">
@@ -1148,7 +1028,7 @@ export default function PlanDetailView({
   function accuracySection() {
     return (
       <View>
-        {/* planEndDate is the ROADMAP's end, not the typed one: days past the
+        {/* planEndDate is the later of the plan's own end and its roadmap's: days past the
             stored endDate but inside a milestone are real plan days. */}
         <AccuracyCalendar
           planId={plan.id}
@@ -1318,6 +1198,7 @@ export default function PlanDetailView({
         milestone={editingMilestone}
         milestones={planMilestones}
         trackers={trackers}
+        goals={schedule.goals}
         planStartDate={plan.startDate}
         isOpen={milestoneSheetOpen}
         onClose={() => {
@@ -1329,40 +1210,35 @@ export default function PlanDetailView({
       />
 
       {/* Add tracker sheet */}
-      <BottomSheet open={addingTracker} onClose={closeAddTracker} maxHeight={Dimensions.get('window').height * 0.8}>
+      <BottomSheet
+        open={addingTracker}
+        onClose={closeAddTracker}
+        fullHeight
+        footer={
+          <ActionBar
+            primary={{ label: 'Create tracker', onPress: handleAddTracker, disabled: !newTrackerTitle.trim() }}
+            note={newTrackerError ? <FieldError quiet>{newTrackerError}</FieldError> : null}
+          />
+        }
+      >
         <View className="gap-4 p-5 pb-8">
           <SheetHeader eyebrow="New" title="Create tracker" onClose={closeAddTracker} />
-          <View className="gap-2.5">
+          <View className="gap-3">
             <Input
+              accessibilityLabel="Tracker name"
               value={newTrackerTitle}
               onChangeText={setNewTrackerTitle}
               placeholder="Tracker name"
               autoFocus
               returnKeyType="done"
-              onSubmitEditing={() => {
-                if (newTrackerTitle.trim()) handleAddTracker();
-              }}
             />
-            <Input value={newTrackerUnit} onChangeText={setNewTrackerUnit} placeholder="Unit (optional)" />
-            <Input
-              keyboardType="decimal-pad"
-              value={newTrackerGoalValue}
-              onChangeText={setNewTrackerGoalValue}
-              placeholder={`Goal value${newTrackerUnit.trim() ? ` (${newTrackerUnit.trim()})` : ''} — optional`}
-            />
-            <Input
-              keyboardType="decimal-pad"
-              value={newTrackerStartingValue}
-              onChangeText={setNewTrackerStartingValue}
-              placeholder={`Starting value${newTrackerUnit.trim() ? ` (${newTrackerUnit.trim()})` : ''} — optional, defaults to your first log`}
-            />
-            {/* Distinct from the goal value above: this one resets every night,
-                and gives the tracker a daily ring on the Tracking page. */}
-            <Input
-              keyboardType="decimal-pad"
-              value={newTrackerDailyTarget}
-              onChangeText={setNewTrackerDailyTarget}
-              placeholder={`Daily target${newTrackerUnit.trim() ? ` (${newTrackerUnit.trim()})` : ''} — optional, resets each day`}
+            <Input accessibilityLabel="Unit" value={newTrackerUnit} onChangeText={setNewTrackerUnit} placeholder="Unit (optional)" />
+            <TrackerFigureFields
+              value={newTrackerFigures}
+              onChange={setNewTrackerFigures}
+              errors={newTrackerErrors}
+              unit={newTrackerUnit}
+              goalNote={newTrackerGoalNote}
             />
           </View>
           <GoalDirectionPicker value={newTrackerGoalDirection} onChange={setNewTrackerGoalDirection} />
@@ -1396,9 +1272,6 @@ export default function PlanDetailView({
               ))}
             </View>
           </View>
-          <Button fullWidth onPress={handleAddTracker} disabled={!newTrackerTitle.trim()}>
-            Create tracker
-          </Button>
         </View>
       </BottomSheet>
 
@@ -1423,10 +1296,11 @@ export default function PlanDetailView({
             const autoTracker = Object.keys(milestoneTrackerTargets(m)).length === 0 && (em.linkedTrackers?.length ?? 0) > 0;
             const criteria = milestoneCriteria(m, {
               activities: schedule.activities as unknown as Record<string, Task[]>,
+              goals: schedule.goals,
               trackers: schedule.progressTrackers ?? [],
               metricEntries: schedule.metricEntries ?? [],
-              rituals: routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals,
-              ritualCompletions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions,
+              rituals: routinesOf(schedule).rituals,
+              ritualCompletions: routinesOf(schedule).ritualCompletions,
               trackingStart: schedule.preferences?.startDate,
             });
             const criteriaAllMet = criteriaMet(criteria);
@@ -1434,14 +1308,15 @@ export default function PlanDetailView({
             const linkedTracker = linkedTrackerId ? trackers.find((t) => t.id === linkedTrackerId) ?? null : null;
             // This milestone's own stretch of the tracker's planned path.
             const linkedSpan = linkedTracker
-              ? milestoneSpan(m, linkedTracker, schedule.milestones, schedule.metricEntries, schedule.preferences?.startDate)
+              ? milestoneSpan(m, linkedTracker, schedule.goals, schedule.milestones, schedule.metricEntries, schedule.preferences?.startDate)
               : null;
             // Planned checkpoints are fractional; show them at the precision
             // this tracker is logged in.
-            const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.metricEntries) : String(v));
-            const routines = routinesOf({ activities: schedule.activities, routines: schedule.routines }).rituals;
-            const linkedRoutineIds = m.linkedRituals ?? [];
-            const linkableRoutines = routines.filter((r) => !linkedRoutineIds.includes(r.id));
+            const fig = (v: number) => (linkedTracker ? formatTrackerFigure(v, linkedTracker, schedule.goals, schedule.metricEntries) : String(v));
+            const routines = routinesOf(schedule).rituals;
+            const routineLinks = milestoneRoutineLinks(m, schedule.activities as unknown as Record<string, Task[]>, routines.map((r) => r.id));
+            const linkedRoutineIds = routineLinks.linked;
+            const linkableRoutines = routines.filter((r) => routineLinks.linkable.includes(r.id));
 
             const chip = 'min-h-11 justify-center rounded-full border border-neutral-200 px-3.5 active:bg-neutral-50 dark:border-white/10 dark:active:bg-white/[0.04]';
             const chipText = 'text-[13px] font-semibold text-neutral-600 dark:text-neutral-300';
@@ -1619,7 +1494,7 @@ export default function PlanDetailView({
 
                 {/* Linked routines — due days count toward consistency and
                     pace; follow-through is one of the blended sources. */}
-                {onSetMilestoneLink && (linkedRoutineIds.length > 0 || routines.length > 0) && (
+                {onSetMilestoneLink && (linkedRoutineIds.length > 0 || linkableRoutines.length > 0) && (
                   <View className="mb-5" testID="milestone-routines">
                     <Text className={`mb-2 ${EYEBROW}`}>Linked routines</Text>
                     {linkedRoutineIds.length > 0 && (
@@ -1628,7 +1503,7 @@ export default function PlanDetailView({
                           const r = routines.find((x) => x.id === rid);
                           const follow = linkedRoutineFollowThrough(
                             m,
-                            { rituals: routines, completions: routinesOf({ activities: schedule.activities, routines: schedule.routines }).ritualCompletions, trackingStart: schedule.preferences?.startDate },
+                            { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: schedule.preferences?.startDate },
                             rid,
                             todayISO(),
                           );
@@ -1718,7 +1593,7 @@ export default function PlanDetailView({
                     </View>
                   ) : autoTracker && linkedTracker ? (
                     <Text className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                      {linkedTracker.title}: {linkedSpan ? fig(linkedSpan.from) : linkedTracker.startingValue ?? '–'} → {linkedSpan ? fig(linkedSpan.to) : linkedTracker.goalValue ?? '–'}
+                      {linkedTracker.title}: {linkedSpan ? fig(linkedSpan.from) : linkedTracker.startingValue ?? '–'} → {linkedSpan ? fig(linkedSpan.to) : trackerTarget(schedule, linkedTracker)?.value ?? '–'}
                       {linkedTracker.unit ? ` ${linkedTracker.unit}` : ''}, implied by the plan. Set a target in Edit to have this milestone complete itself.
                     </Text>
                   ) : (

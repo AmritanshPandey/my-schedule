@@ -7,9 +7,9 @@ import { IconBeach, IconChevronLeft, IconChevronRight, IconDotsVertical, IconClo
 import { headline, sessionsForDate } from "@/lib/sessions";
 import type { DayKey, Plan, Ritual, RitualCompletion, Schedule, Task, TaskSlot } from "@/lib/useScheduleDB";
 import { DAYS } from "@/lib/useScheduleDB";
-import { getSlots, sortTasksByTime } from "@/lib/taskMutations";
-import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTrackedTask, resolveSlotState, resolveTaskState } from "@/lib/taskCompletion";
-import { isTaskScheduledOn, resolveOccurrence } from "@/lib/taskOccurrence";
+import { getSlots } from "@/lib/taskMutations";
+import { getTaskCheckableItems, getTaskSubtaskSummary, isTrackedTask, resolveSlotState, resolveTaskState } from "@/lib/taskCompletion";
+import { selectCarryIn, selectDayTasks } from "@/lib/dayTasks";
 import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { addDaysToISO, localISODate, todayISO } from "@/lib/dateUtils";
 import { isOnVacation } from "@/lib/vacation";
@@ -534,21 +534,13 @@ export function WeekGrid({
   const days = weekDates.map(({ day, date }) => {
     const dateISO = localISODate(date);
     const dayIsToday = dateISO === todayISO();
-    const raw = sortTasksByTime(schedule.activities[day] ?? []).filter((t) => isTaskScheduledOn(t, dateISO, true, schedule.preferences?.startDate));
-    const tasks = raw.map((t) => {
-      const r = resolveOccurrence(t, dateISO);
-      return dayIsToday ? r : { ...r, ...completionForDate(t, dateISO) };
-    });
+    const tasks = selectDayTasks(schedule, dateISO, day, todayISO());
     // Yesterday's overnight tails, which finish inside this column. Resolved
     // against the *previous* date so a skipped or retimed occurrence carries in
     // what it actually ran. `activities` is weekday-keyed and dateless, so the
     // week boundary needs no special case: Monday's carry-in is the `sunday`
     // bucket read against the preceding Sunday's date.
-    const prevDay = DAYS[(DAYS.indexOf(day) + 6) % 7];
-    const prevISO = addDaysToISO(dateISO, -1);
-    const carryIn = (schedule.activities[prevDay] ?? [])
-      .filter((t) => isTaskScheduledOn(t, prevISO, true, schedule.preferences?.startDate))
-      .map((t) => resolveOccurrence(t, prevISO));
+    const carryIn = selectCarryIn(schedule, dateISO, day, todayISO());
     return { day, date, dateISO, dayIsToday, tasks, carryIn };
   });
 
@@ -1423,7 +1415,7 @@ export function WeekGrid({
                   //
                   // Otherwise: "mark missed" (today, not yet missed/done) or
                   // "handle missed" (any column showing an already-missed
-                  // occurrence — completionForDate above already resolved the
+                  // occurrence — selectDayTasks above already resolved the
                   // right historical flag for past days). Never on a continuation.
                   // A multi-slot task's mark-missed dispatches per-phase
                   // (onMarkSlotMissed) instead of whole-task (onMarkMissed).

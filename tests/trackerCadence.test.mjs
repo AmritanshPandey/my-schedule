@@ -36,9 +36,12 @@ registerHooks({
   },
 });
 const {
-  trackerCadence, periodStartISO, shiftPeriodISO, buildCheckIn, dueCheckIns,
-  checkInStatusLabel, nextCheckInLabel, checkInRecordLabel,
+  trackerCadence, periodStartISO, shiftPeriodISO, buildCheckIn: buildFor, dueCheckIns: dueFor,
+  checkInStatusLabel, nextCheckInLabel, checkInRecordLabel, checkInTally,
 } = await import("../lib/trackerCadence.ts");
+// Most cases here are about the rhythm alone, with no plans.
+const buildCheckIn = (t, entries, today, start, plans = []) => buildFor(t, entries, today, start, plans);
+const dueCheckIns = (trackers, entries, today, start, plans = []) => dueFor(trackers, entries, today, start, plans);
 
 // 2026-10-14 is a Wednesday.
 const TODAY = "2026-10-14";
@@ -182,4 +185,36 @@ test("dueCheckIns lists only waiting trackers, overdue first", () => {
   const due = dueCheckIns(trackers, entries, TODAY);
   assert.deepEqual(due.map((d) => d.tracker.id), ["b", "a"]);
   assert.equal(due[0].state.overdue, true);
+});
+
+test("a tracker whose plan is paused is not due, on any screen", () => {
+  const plans = [{ id: "p1", status: "paused" }, { id: "p2", status: "active" }, { id: "p3" }];
+  const trackers = [
+    tracker({ id: "a", planId: "p1" }),
+    tracker({ id: "b", planId: "p2" }),
+    tracker({ id: "c", planId: "p3" }),
+    tracker({ id: "d", planId: "", goalId: "g1" }),
+    tracker({ id: "e", planId: "gone" }),
+  ];
+  // Last logged weeks ago: overdue, were the plan running.
+  const entries = [entry("2026-09-20", 80, "a")];
+  assert.deepEqual(dueCheckIns(trackers, entries, TODAY, undefined, plans).map((d) => d.tracker.id), ["b", "c", "d", "e"]);
+
+  const paused = buildCheckIn(trackers[0], entries, TODAY, undefined, plans);
+  assert.deepEqual([paused.due, paused.overdue, paused.paused], [false, false, true]);
+  assert.equal(checkInStatusLabel(paused), "Plan paused");
+  const logged = buildCheckIn(trackers[0], [entry(TODAY, 80, "a")], TODAY, undefined, plans);
+  assert.equal(checkInStatusLabel(logged), "Logged this week");
+});
+
+test("the count of check-ins leaves out a paused plan's trackers, unless they were logged", () => {
+  const plans = [{ id: "p1", status: "paused" }, { id: "p2", status: "active" }];
+  const states = (entries) =>
+    [tracker({ id: "a", planId: "p1" }), tracker({ id: "b", planId: "p2" }), tracker({ id: "c", planId: "p2" })].map((t) =>
+      buildCheckIn(t, entries, TODAY, undefined, plans),
+    );
+  assert.deepEqual(checkInTally(states([entry(TODAY, 80, "b")])), { done: 1, total: 2 });
+  assert.deepEqual(checkInTally(states([entry(TODAY, 80, "a"), entry(TODAY, 80, "b")])), { done: 2, total: 3 });
+  assert.deepEqual(checkInTally(states([]).slice(0, 1)), { done: 0, total: 0 });
+  assert.deepEqual(checkInTally([]), { done: 0, total: 0 });
 });

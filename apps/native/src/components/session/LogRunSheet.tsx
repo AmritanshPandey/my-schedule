@@ -6,6 +6,7 @@ import { formatPace, paceSecPerKm, plannedDistanceM, validateRunLog } from '@pla
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
 import ActionBar from '../ui/ActionBar';
+import { FieldError } from '../ui/FormChips';
 import SegmentedControl from '../ui/SegmentedControl';
 import Input, { FORM_LABEL, Textarea } from '../ui/Input';
 import { Text } from '../ui/Text';
@@ -48,6 +49,9 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
 
   const input = { distanceKm: num(distance), minutes: num(minutes), seconds: num(seconds) };
   const error = validateRunLog(input);
+  // Said by the field it is about, and again by the save button.
+  const distanceError = tried ? validateRunLog({ ...input, minutes: 1, seconds: 0 }) : null;
+  const timeError = tried && !distanceError ? error : null;
   const durationSec = (Number.isFinite(input.minutes) ? input.minutes : 0) * 60 + (Number.isFinite(input.seconds) ? input.seconds : 0);
   const pace = !error ? formatPace(paceSecPerKm({ distanceM: input.distanceKm * 1000, durationSec })) : null;
 
@@ -61,14 +65,17 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
     <BottomSheet
       open={open}
       onClose={onClose}
-      scroll
+      fullHeight
       footer={
-        <ActionBar primary={{ label: 'Save run', variant: 'cta', icon: IconCheck, onPress: save }} />
+        <ActionBar
+          primary={{ label: 'Save run', variant: 'cta', icon: IconCheck, onPress: save }}
+          note={tried && error ? <FieldError quiet>{error}</FieldError> : null}
+        />
       }
     >
       <View className="gap-5 px-5 pb-6 pt-1">
         <SheetHeader eyebrow="Log run" title={session?.title ?? 'Run'} onClose={onClose} />
-        <Input label="Distance (km)" keyboardType="decimal-pad" value={distance} onChangeText={setDistance} />
+        <Input label="Distance (km)" keyboardType="decimal-pad" value={distance} onChangeText={setDistance} error={distanceError} />
         <View>
           <Text className={FORM_LABEL}>Time</Text>
           <View className="flex-row items-center gap-2">
@@ -80,6 +87,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
               <Input accessibilityLabel="Seconds" placeholder="sec" keyboardType="number-pad" value={seconds} onChangeText={setSeconds} />
             </View>
           </View>
+          {timeError ? <FieldError>{timeError}</FieldError> : null}
           <Text accessibilityLiveRegion="polite" className="mt-2 text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
             {pace ? `Pace ${pace}` : ' '}
           </Text>
@@ -89,9 +97,6 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
           <SegmentedControl ariaLabel="How did it feel?" options={EFFORTS} value={effort} onChange={setEffort} />
         </View>
         <Textarea label="Note" value={note} onChangeText={setNote} placeholder="Optional" />
-        {tried && error ? (
-          <Text accessibilityRole="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{error}</Text>
-        ) : null}
       </View>
     </BottomSheet>
   );

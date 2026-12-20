@@ -9,6 +9,7 @@ import type { DayKey } from "./scheduleTypes";
 import { localISODate } from "./dateUtils";
 import { planEffectiveEndDate } from "./roadmapDates";
 import { calculatePlanProgress } from "./planProgress";
+import { isPlanTask } from "./planTasks";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -77,7 +78,7 @@ function buildCompletionMap(
   for (const day of DAYS) {
     const tasks: Task[] = activities[day] ?? [];
     for (const task of tasks) {
-      if (task.planId !== planId) continue;
+      if (!isPlanTask(task, planId)) continue;
 
       if (Array.isArray(task.completionHistory)) {
         for (const event of task.completionHistory) {

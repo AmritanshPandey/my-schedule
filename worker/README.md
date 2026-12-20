@@ -18,10 +18,21 @@ gateways) is free. This replaces the need for Firebase Cloud Functions / Blaze.
 
 - Runs every minute (`crons = ["* * * * *"]` in `wrangler.toml`).
 - Reads Firestore over REST using a Google **service account** (JWT signed with
-  Web Crypto → OAuth token). For each user with `users/{uid}/push/config.settings.enabled`,
-  it reads their synced schedule + settings + timezone, computes which reminders
-  came due in their **local** time (`src/reminders.ts`), and sends a Web Push to
-  every subscription in `users/{uid}/pushSubscriptions` (`@block65/webcrypto-web-push`).
+  Web Crypto → OAuth token). For each user with `users/{uid}/push/config.settings.enabled`
+  and at least one device in `users/{uid}/pushSubscriptions`, it reads their synced
+  schedule, works out which reminders came due in their **local** time, and sends a
+  Web Push to every device (`@block65/webcrypto-web-push`). Nobody else's schedule
+  is read.
+- **The rules are the app's own.** `src/reminders.ts` loads and migrates the stored
+  schedule with `packages/core`, in memory only, and asks core's reminder collector
+  what to ring. Who gets reminded, when, and with what words is decided there; don't
+  add rules here. Only the time zone, the just-elapsed window and the payload shape
+  are the Worker's.
+- Core reads local time from `Date`, and a Worker runs in UTC, so `src/zonedDate.ts`
+  stands in a `Date` that reads the user's zone while core runs.
+- Data written by a newer app than this Worker knows is skipped and logged (uid and
+  reason only). So **deploy the Worker before releasing an app version that changes
+  the data model**, or reminders stop for everyone who updates.
 - A per-user/per-day marker (`users/{uid}/push/sent`) fires each reminder once.
 - Dead subscriptions (404/410) are pruned. Notifications share the app's `tag`,
   so a foreground and a background copy collapse into one.
@@ -51,6 +62,7 @@ npx web-push generate-vapid-keys        # prints a Public Key and Private Key
 #      NEXT_PUBLIC_VAPID_PUBLIC_KEY=<Public Key from step 1>
 
 # 4) Configure + deploy the Worker
+npm install                             # at the repo root: packages/core is bundled in and needs zod
 cd worker
 npm install
 npx wrangler login                      # free Cloudflare account
@@ -100,8 +112,15 @@ account needed.
 
 ## Free-plan note
 
-Cloudflare's free plan allows **50 subrequests per invocation**. Each cron run
-uses a few subrequests per active user (token + reads + sends), so it
-comfortably covers a personal / small user base. If you grow past ~a handful
-of active users per minute, move to the Workers Paid plan ($5/mo, 1000
-subrequests) or shard the run.
+Two free-plan limits matter, and CPU is the one you meet first.
+
+- **10 ms CPU per invocation.** Working out one user's reminders took about 3-4 ms
+  for the demo schedule and about 10 ms for 300 tasks with the 90 days of history the
+  cloud keeps, measured in local `workerd` on an Apple M5. The first run in a new
+  isolate took 20-30 ms or more. So count on one or two users with small schedules,
+  and expect some runs to go over. Watch `npx wrangler tail` for `exceededCpu`.
+- **50 subrequests per invocation.** A run makes three (token, configs, devices),
+  plus one per user with reminders on and a device, plus the sends and one marker
+  write when something is due.
+
+Past that, move to the Workers Paid plan ($5/mo) or shard the run.

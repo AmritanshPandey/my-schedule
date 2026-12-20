@@ -1,10 +1,13 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useId, useRef } from "react";
+import { FieldError } from "@/components/ui/FormChips";
 import { typography } from "@/components/ui/Typography";
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  /** What's wrong with the value. Shown under the field and read out with it. */
+  error?: string | null;
 }
 
 interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -54,7 +57,7 @@ function delayedFocus<T extends HTMLInputElement | HTMLTextAreaElement>(
 }
 
 const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, className = "", autoFocus, ...props },
+  { label, error, className = "", autoFocus, ...props },
   ref
 ) {
   const innerRef = useRef<HTMLInputElement>(null);
@@ -80,8 +83,10 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           else if (ref) (ref as React.MutableRefObject<HTMLInputElement | null>).current = el;
         }}
         {...props}
+        {...(error ? { "aria-invalid": true, "aria-describedby": `${inputId}-error` } : {})}
         className={`${FORM_INPUT_CLASS} ${className}`}
       />
+      {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
     </div>
   );
 });

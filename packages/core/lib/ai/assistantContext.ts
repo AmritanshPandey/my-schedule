@@ -14,18 +14,20 @@
  */
 
 import { DAYS, type DayKey } from "../scheduleConstants";
-import type { Schedule } from "../scheduleTypes";
+import type { Schedule, Task } from "../scheduleTypes";
 import { addDaysToISO, localISODate } from "../dateUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { computeTaskStats } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
+import { isPlanTask, standaloneRoutines } from "../planTasks";
+import { listedPlans } from "../goalTarget";
 import { formatMinutes } from "../categoryAnalysis";
 import type { PartOfDay } from "./assistantBuild";
 
 export interface AssistantSnapshot {
   /** Per part of day, one line: "Mon 2h, Tue 45m, Wed none, …". */
   freeTime: Record<PartOfDay, string>;
-  /** Active goals and plans, one per line. */
+  /** Active goals, plans and routines, one per line. */
   plans: string;
   /** Per category title, one line on how reliably it gets done. */
   records: Record<string, string>;
@@ -54,10 +56,10 @@ export function freeMinutesIn(schedule: SnapshotSchedule, day: DayKey, part: Par
   return gaps.reduce((sum, g) => sum + Math.max(0, Math.min(g.endMinutes, we) - Math.max(g.startMinutes, ws)), 0);
 }
 
-function sessionsPerWeekOf(schedule: SnapshotSchedule, planId: string): number {
+function sessionsPerWeekOf(schedule: SnapshotSchedule, mine: (task: Task) => boolean): string {
   let n = 0;
-  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter((t) => t.planId === planId).length;
-  return n;
+  for (const day of DAYS) n += (schedule.activities[day] ?? []).filter(mine).length;
+  return `${n} session${n === 1 ? "" : "s"} a week`;
 }
 
 export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = new Date()): AssistantSnapshot {
@@ -76,11 +78,14 @@ export function buildAssistantSnapshot(schedule: SnapshotSchedule, now: Date = n
     if (g.status !== "active") continue;
     lines.push(`Goal: ${g.title}${g.targetDate ? `, by ${g.targetDate}` : ""}`);
   }
-  for (const p of schedule.plans) {
-    if (p.endDate && p.endDate < today) continue;
+  const plans = listedPlans(schedule.plans).filter((p) => !p.endDate || p.endDate >= today);
+  for (const p of plans) {
     const weeksLeft = p.endDate ? Math.max(0, Math.ceil((Date.parse(`${p.endDate}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / (7 * 86_400_000))) : null;
-    const n = sessionsPerWeekOf(schedule, p.id);
-    lines.push(`Plan: ${p.title}${weeksLeft !== null ? `, ${weeksLeft} weeks left` : ""}, ${n} session${n === 1 ? "" : "s"} a week`);
+    lines.push(`Plan: ${p.title}${weeksLeft !== null ? `, ${weeksLeft} weeks left` : ""}, ${sessionsPerWeekOf(schedule, (t) => isPlanTask(t, p.id))}`);
+  }
+  // What they already do without a plan named above, an old ongoing plan included, so it isn't suggested again.
+  for (const r of standaloneRoutines(schedule, today, plans)) {
+    lines.push(`Routine: ${r.title}, ${sessionsPerWeekOf(schedule, (t) => t.routineId === r.id && !(t.activeUntil && t.activeUntil < today))}`);
   }
 
   // How reliably each category gets done, over the last four weeks.
@@ -168,7 +173,7 @@ export function scheduleBrief(s: AssistantSnapshot): string {
     `Free in the morning: ${s.freeTime.morning}`,
     `Free in the middle of the day: ${s.freeTime.midday}`,
     `Free in the evening: ${s.freeTime.evening}`,
-    "Goals and plans they already have:",
+    "Goals, plans and routines they already have:",
     s.plans.split("\n").slice(0, BRIEF_PLAN_LINES).join("\n"),
     "How reliably they do planned sessions:",
     records.length ? records.slice(0, 8).map(([title, line]) => `${title}: ${line}`).join("\n") : "No history yet.",

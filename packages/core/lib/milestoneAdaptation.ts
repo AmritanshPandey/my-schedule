@@ -29,6 +29,7 @@
 
 import type { Milestone, Plan, Schedule, Task } from "./scheduleTypes";
 import type { MilestoneState } from "./milestoneHealth";
+import { autoTaskIds } from "./milestoneAutoLinks";
 import { pausePlan } from "./planLifecycle";
 import { suggestBetterBand, TIME_BANDS, type SlotReliability } from "./slotReliability";
 import { rescheduleMissedTaskOnce, missKey } from "./missedRecovery";
@@ -131,7 +132,7 @@ function plural(n: number, one: string, many = `${one}s`): string {
 
 /** Every weekday-bucket copy of the tasks this milestone is measured by. */
 function linkedTasks(milestone: Milestone, activities: Record<string, Task[]>): Task[] {
-  const wanted = new Set(milestone.linkedActivities ?? []);
+  const wanted = new Set(autoTaskIds(milestone, activities));
   if (wanted.size === 0) return [];
   const byId = new Map<string, Task>();
   for (const day of DAYS) {

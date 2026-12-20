@@ -17,6 +17,7 @@
 
 import type { Schedule } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
+import { isListedPlan } from "../goalTarget";
 import { analyzeExecution } from "../intelligence/patterns";
 import type { Insight } from "../intelligence/types";
 import { isAppliable } from "../intelligence/types";
@@ -26,8 +27,10 @@ import { catchUpMoves, todayFacts } from "./assistantIntents";
 export type NoticeAction =
   | { kind: "apply"; label: string }
   | { kind: "catchUp"; label: string }
+  /** `planId` is "" when the tracker's plan has no page: it is logged in Tracking. */
   | { kind: "checkIn"; label: string; planId: string }
-  | { kind: "today"; label: string };
+  | { kind: "today"; label: string }
+  | { kind: "routine"; label: string };
 
 export interface Notice {
   /** Stable for the same subject on the same day, so it isn't shown twice. */
@@ -86,14 +89,14 @@ export function pickNotice(schedule: Schedule, now: Date = new Date(), seen: rea
   });
 
   candidates.push(() => {
-    const due = dueCheckIns(schedule.progressTrackers ?? [], schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate)[0];
+    const due = dueCheckIns(schedule.progressTrackers ?? [], schedule.metricEntries ?? [], todayISO, schedule.preferences?.startDate, schedule.plans)[0];
     if (!due) return null;
     const plan = schedule.plans.find((p) => p.id === due.tracker.planId);
     const where = plan ? ` for ${plan.title}` : "";
     const text = due.state.overdue
       ? `${due.tracker.title}${where} hasn't been logged in a while. A quick check-in keeps the trend honest.`
       : `${due.tracker.title}${where} is due a check-in.`;
-    return { id: `checkin:${due.tracker.id}:${due.state.periodStart}`, text, fact: text, action: { kind: "checkIn", label: "Log it", planId: due.tracker.planId } };
+    return { id: `checkin:${due.tracker.id}:${due.state.periodStart}`, text, fact: text, action: { kind: "checkIn", label: "Log it", planId: plan && isListedPlan(plan) ? plan.id : "" } };
   });
 
   candidates.push(() => {

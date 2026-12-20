@@ -1,46 +1,64 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { Goal, Schedule } from '@planr/core/lib/scheduleTypes';
-import { createGoal, updateGoal } from '@planr/core/lib/goalMutations';
+import { checkFinishDraft, openGoalForm, saveGoal } from '@planr/core/lib/goalForm';
 import { reviewGoalDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
 import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
+import { FieldError } from '../ui/FormChips';
 import { Text } from '../ui/Text';
 import BuilderHints from '../intelligence/BuilderHints';
+import FinishLineFields from './FinishLineFields';
+import GoalWork from './GoalWork';
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
 
 export const GOAL_TITLE_MAX = 60;
 
 /** Native port of components/goal/GoalFormSheet.tsx — create or edit a Goal. */
-export default function GoalFormSheet({ open, onClose, setSchedule, goal }: { open: boolean; onClose: () => void; setSchedule: SetScheduleFn; goal?: Goal | null }) {
+export default function GoalFormSheet({ open, onClose, schedule, setSchedule, goal }: { open: boolean; onClose: () => void; schedule: Schedule; setSchedule: SetScheduleFn; goal?: Goal | null }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
+  // What the sheet opened with: the save writes only what differs from it.
+  const [opened, setOpened] = useState(() => openGoalForm(schedule, goal ?? null));
+  const [finish, setFinish] = useState(opened.finish);
+  const [saveTried, setSaveTried] = useState(false);
+  const errors = saveTried ? checkFinishDraft(finish).errors : {};
+  const firstError = errors.title ?? errors.starting ?? errors.figure;
 
+  const hasFinishLine = finish.kind !== '';
   // Vague or unmeasurable wording, impossible dates — same checks as the PWA.
   const hints = useMemo(
-    () => reviewGoalDraft({ title, description, startDate, targetDate }),
-    [title, description, startDate, targetDate],
+    () => reviewGoalDraft({ title, description, startDate, targetDate, hasFinishLine }),
+    [title, description, startDate, targetDate, hasFinishLine],
   );
 
   useEffect(() => {
     if (!open) return;
-    setTitle(goal?.title ?? '');
-    setDescription(goal?.description ?? '');
-    setStartDate(goal?.startDate ?? '');
-    setTargetDate(goal?.targetDate ?? '');
+    const form = openGoalForm(schedule, goal ?? null);
+    setOpened(form);
+    setTitle(form.title);
+    setDescription(form.description);
+    setStartDate(form.startDate);
+    setTargetDate(form.targetDate);
+    setFinish(form.finish);
+    setSaveTried(false);
+    // Filled in once per opening: a sync while it is open must not undo typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal]);
 
   function handleSubmit() {
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) return;
-    if (goal) setSchedule((prev) => updateGoal(prev, goal.id, { title: trimmedTitle, description, startDate, targetDate }));
-    else setSchedule((prev) => createGoal(prev, { title: trimmedTitle, description, startDate, targetDate }));
+    if (!title.trim()) return;
+    if (Object.keys(checkFinishDraft(finish).errors).length > 0) {
+      setSaveTried(true);
+      return;
+    }
+    setSchedule((prev) => saveGoal(prev, goal?.id ?? null, opened, { title, description, startDate, targetDate, finish }));
     onClose();
   }
 
@@ -48,11 +66,15 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: { op
     <BottomSheet
       open={open}
       onClose={onClose}
+      fullHeight
       footer={
-        <ActionBar primary={{ label: goal ? 'Save changes' : 'Create goal', onPress: handleSubmit, disabled: !title.trim() }} />
+        <ActionBar
+          primary={{ label: goal ? 'Save changes' : 'Create goal', onPress: handleSubmit, disabled: !title.trim() }}
+          note={firstError ? <FieldError quiet>{firstError}</FieldError> : null}
+        />
       }
     >
-      <View className="gap-6 p-5 pb-8">
+      <View className="gap-7 p-5 pb-8">
         <SheetHeader eyebrow={goal ? 'Edit' : 'New'} title={goal ? 'Edit goal' : 'Create goal'} onClose={onClose} />
         <View className="gap-5">
           <View>
@@ -64,9 +86,6 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: { op
               autoFocus
               maxLength={GOAL_TITLE_MAX}
               returnKeyType="done"
-              onSubmitEditing={() => {
-                if (title.trim()) handleSubmit();
-              }}
               accessibilityLabel="Goal title"
             />
             <Text className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -83,6 +102,8 @@ export default function GoalFormSheet({ open, onClose, setSchedule, goal }: { op
             </View>
           </View>
         </View>
+        <FinishLineFields schedule={schedule} goalId={goal?.id ?? null} draft={finish} onChange={setFinish} errors={errors} />
+        {goal && <GoalWork schedule={schedule} goalId={goal.id} />}
         <BuilderHints hints={hints} />
       </View>
     </BottomSheet>

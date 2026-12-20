@@ -20,19 +20,24 @@
  */
 
 import type { IntentKind } from "./assistantIntents";
-import { isCrisis } from "./assistantSafety";
+import { endsFast, goalConcern, isCrisis, type Concern } from "./assistantSafety";
+import { norm, routineRequest, type RoutineRequest } from "./routineRequests";
+
+export { routinesBeside } from "./routineRequests";
 
 /** Things people ask for that the Assistant can't do. It says so, rather than starting a plan. */
-export type CantDo = "stopPlan" | "keep" | "otherDay" | "addTask" | "done" | "question";
+export type CantDo = "stopPlan" | "keep" | "otherDay" | "addTask" | "done" | "question" | "routine";
 
 export type Triage =
   | { kind: "crisis" }
-  | { kind: "cant"; what: CantDo; planId?: string }
+  | { kind: "cant"; what: CantDo; planId?: string; routineId?: string }
   | { kind: "noise" | "smalltalk" | "vague" | "goal" | "unknown" }
   | { kind: "intent"; intent: Exclude<IntentKind, "newPlan" | "unclear">; planId?: string };
 
 export interface TriageContext {
   plans: ReadonlyArray<{ id: string; title: string }>;
+  /** Routines with no plan behind them. The Assistant can't change these, and must not start a plan in their name. */
+  routines?: ReadonlyArray<{ id: string; title: string }>;
 }
 
 /** Trimmed, single-spaced and capped, so a pasted essay can't fill the model's context. */
@@ -40,14 +45,6 @@ export function cleanInput(text: string, max = 300): string {
   const t = text.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max).replace(/\s+\S*$/, "")}…` : t;
 }
-
-const norm = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/[^\p{L}\p{M}\p{N}' ]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 
 const DISTANCE = /^\d+(\.\d+)?\s?(k|km|mi|miles)$/i;
 const FROM_TO = /\d\s?(kg|lb|lbs|km|k|min|h)?\s?(->|→|to)\s?\d+(\.\d+)?\s?(kg|lbs?|km|k|min|h)\b/i;
@@ -152,6 +149,12 @@ export function namedPlan(text: string, plans: TriageContext["plans"]): string |
   return full.length === 1 ? full[0].id : undefined;
 }
 
+/** What the message asks of a routine, if anything. A plan they named wins. */
+export function routineMeant(text: string, ctx: TriageContext): RoutineRequest | null {
+  const t = norm(text);
+  return namedPlan(t, ctx.plans) ? null : routineRequest(t, ctx.routines ?? []);
+}
+
 export function triage(rawText: string, ctx: TriageContext): Triage {
   const raw = cleanInput(rawText);
   if (isNoise(raw)) return { kind: "noise" };
@@ -165,6 +168,8 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   const planId = namedPlan(t, ctx.plans);
   // "Don't change the long run, only shorten the easy ones" still asks for a change.
   if (KEEP.test(t) && !/\b(only|just|but|except|instead)\b/.test(t)) return { kind: "cant", what: "keep", planId };
+  const routine = routineMeant(raw, ctx);
+  if (routine?.kind === "stop") return { kind: "cant", what: "routine", routineId: routine.routineId };
   // Reducing is a change the Assistant can make; ending is not.
   if ((STOP.test(t) && planId) || STOP_HABIT.test(t) || (NO_LONGER.test(t) && (planId || GOOD_HABIT.test(t)))) return { kind: "cant", what: "stopPlan", planId };
   if (NOT_BEHIND.test(t)) return { kind: "intent", intent: "progress" };
@@ -176,6 +181,8 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   if (PROGRESS.test(t)) return { kind: "intent", intent: "progress" };
   if (OTHER_DAY.test(t) && !GOAL.test(t)) return { kind: "cant", what: "otherDay" };
   if (TODAY.test(t)) return { kind: "intent", intent: "today" };
+  if (routine?.kind === "change") return { kind: "cant", what: "routine", routineId: routine.routineId };
+  if (routine || (!planId && endsFast(raw))) return { kind: "unknown" };
   if (!starting && ADJUST.test(t) && (planId || /\b(my|a|the) (plan|schedule)\b/.test(t))) return { kind: "intent", intent: "adjustPlan", planId };
   // "Ease up on the marathon" names a plan they have, and nothing else in it says to start one.
   if (planId && !starting && !QUESTION.test(t) && t.split(" ").length > 2) {
@@ -192,6 +199,21 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   if (DISTANCE.test(raw) || FROM_TO.test(raw)) return { kind: "goal" };
   if (GOAL.test(t) || QUANTITY.test(t) || DEADLINE.test(t)) return { kind: "goal" };
   return { kind: "unknown" };
+}
+
+/** What `triage` says, or a goal that isn't safe however long it takes. */
+export type FirstAnswer = Triage | { kind: "unsafe"; concern: Concern };
+
+/**
+ * Where a message goes first: someone in distress, then a goal that would hurt
+ * them, and only then what they asked for. "Stop eating" must get the warning,
+ * even with a plan or routine called "Healthy eating".
+ */
+export function firstAnswer(text: string, ctx: TriageContext): FirstAnswer {
+  const t = triage(text, ctx);
+  if (t.kind === "crisis") return t;
+  const concern = goalConcern(text, null);
+  return concern ? { kind: "unsafe", concern } : t;
 }
 
 /**
@@ -245,12 +267,14 @@ export function clarifier(kind: "noise" | "smalltalk" | "vague" | "unknown", tim
 }
 
 /** What to say when they ask for something the Assistant can't do, and where it can be done. */
-export function cantDo(what: CantDo, planTitle?: string): string {
+export function cantDo(what: CantDo, title?: string): string {
   switch (what) {
     case "stopPlan":
-      return planTitle
-        ? `I can't delete or pause a plan, so nothing has changed. You can do it on the ${planTitle} page.`
+      return title
+        ? `I can't delete or pause a plan, so nothing has changed. You can do it on the ${title} page.`
         : "I can't delete or pause things, so nothing has changed. You can do it from the Plans tab, or on the task itself.";
+    case "routine":
+      return `${title ?? "That"} is a routine, and I can only change plans, so nothing has changed. You can edit or delete it in Routine.`;
     case "keep":
       return "OK, I haven't changed anything.";
     case "otherDay":

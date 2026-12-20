@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type { Milestone, ProgressTracker, GoalDirection } from '@planr/core/lib/scheduleTypes';
+import type { Goal, Milestone, ProgressTracker, GoalDirection } from '@planr/core/lib/scheduleTypes';
 import {
   calculateMilestoneEndDate,
   calculateNextMilestoneStart,
@@ -9,7 +9,9 @@ import {
   type DurationType,
 } from '@planr/core/lib/roadmapDates';
 import { formatDate, todayISO } from '@planr/core/lib/dateUtils';
+import { readFigures } from '@planr/core/lib/figure';
 import { uid } from '@planr/core/lib/id';
+import { trackerDirection } from '@planr/core/lib/goalTarget';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
 import { reviewMilestoneDraft } from '@planr/core/lib/intelligence/builderChecks';
 import BottomSheet from '../ui/BottomSheet';
@@ -18,6 +20,7 @@ import Button, { BUTTON_TEXT } from '../ui/Button';
 import ActionBar from '../ui/ActionBar';
 import Input from '../ui/Input';
 import DateInput from '../ui/DateInput';
+import { FieldError } from '../ui/FormChips';
 import SegmentedControl from '../ui/SegmentedControl';
 import { typography } from '../ui/Typography';
 import { Text, TextInput } from '../ui/Text';
@@ -74,6 +77,8 @@ interface MilestoneSheetProps {
   /** The plan's existing trackers — offered as a pick for this milestone's
    *  success metric, alongside defining a brand-new one. */
   trackers: ProgressTracker[];
+  /** Where those trackers' targets are read from. */
+  goals: readonly Goal[];
   planStartDate?: string;
   isOpen: boolean;
   onClose: () => void;
@@ -189,6 +194,7 @@ export default function MilestoneSheet({
   milestone,
   milestones,
   trackers,
+  goals,
   planStartDate,
   isOpen,
   onClose,
@@ -196,11 +202,14 @@ export default function MilestoneSheet({
 }: MilestoneSheetProps) {
   const [draft, setDraft] = useState<DraftState>(() => emptyDraft(defaultStartDate(mode, milestone, milestones, planStartDate)));
 
+  const [saveTried, setSaveTried] = useState(false);
+
   const orderedMilestones = useMemo(() => [...milestones].sort((a, b) => a.sortOrder - b.sortOrder), [milestones]);
   const canEditStartDate = mode === 'edit' || orderedMilestones.length === 0;
 
   useEffect(() => {
     if (!isOpen) return;
+    setSaveTried(false);
     const startDate = defaultStartDate(mode, milestone, milestones, planStartDate);
     setDraft(mode === 'edit' && milestone ? milestoneToDraft(milestone) : emptyDraft(startDate));
   }, [isOpen, mode, milestone, milestones, planStartDate]);
@@ -258,35 +267,46 @@ export default function MilestoneSheet({
       sortOrder: milestone?.sortOrder ?? milestones.length,
     } as Milestone;
     const siblings = [...milestones.filter((m) => m.id !== self.id), self];
-    return milestoneSpan(self, only, siblings, [])?.to ?? null;
-  }, [trackers, draft.startDate, plannedEndDate, milestone, milestones]);
+    return milestoneSpan(self, only, goals, siblings, [])?.to ?? null;
+  }, [trackers, goals, draft.startDate, plannedEndDate, milestone, milestones]);
 
   const newTrackerTitle = draft.newTrackerTitle.trim();
   const willCreateNewTracker = draft.addingTracker && newTrackerTitle.length > 0;
+
+  // Targets typed for the plan's own trackers, and the new tracker's figures.
+  const targets = readFigures(Object.fromEntries(trackers.map((t) => [t.id, draft.targets[t.id] ?? ''])));
+  const newFigures = readFigures(
+    willCreateNewTracker
+      ? { goalValue: draft.newTrackerGoalValue, startingValue: draft.newTrackerStartingValue }
+      : { goalValue: '', startingValue: '' },
+  );
+  const errors = saveTried ? targets.errors : {};
+  const newErrors = saveTried ? newFigures.errors : {};
+  const anyError = [...Object.values(errors), ...Object.values(newErrors)][0];
 
   function handleSave() {
     const title = draft.title.trim();
     if (!title || !draft.startDate || !plannedEndDate) return;
     const status = milestone?.status === 'completed' ? 'completed' : 'upcoming';
 
+    if (Object.keys(targets.errors).length > 0 || Object.keys(newFigures.errors).length > 0) {
+      setSaveTried(true);
+      return;
+    }
     const trackerTargets: Record<string, number> = {};
-    for (const t of trackers) {
-      const raw = draft.targets[t.id]?.trim();
-      const value = raw ? Number(raw) : NaN;
-      if (Number.isFinite(value)) trackerTargets[t.id] = value;
+    for (const [id, value] of Object.entries(targets.values)) {
+      if (value !== undefined) trackerTargets[id] = value;
     }
     let newTracker: MilestoneSaveData['newTracker'];
     if (willCreateNewTracker) {
-      const goalValue = draft.newTrackerGoalValue.trim() ? Number(draft.newTrackerGoalValue) : undefined;
-      const startingValue = draft.newTrackerStartingValue.trim() ? Number(draft.newTrackerStartingValue) : undefined;
       const newTrackerId = uid();
       newTracker = {
         id: newTrackerId,
         title: newTrackerTitle,
         unit: draft.newTrackerUnit.trim(),
         goalDirection: draft.newTrackerGoalDirection,
-        goalValue: Number.isFinite(goalValue) ? goalValue : undefined,
-        startingValue: Number.isFinite(startingValue) ? startingValue : undefined,
+        goalValue: newFigures.values.goalValue,
+        startingValue: newFigures.values.startingValue,
       };
       // Its goal is what this milestone is aiming for on it.
       if (newTracker.goalValue !== undefined) trackerTargets[newTrackerId] = newTracker.goalValue;
@@ -330,7 +350,10 @@ export default function MilestoneSheet({
       onClose={onClose}
       fullHeight
       footer={
-        <ActionBar primary={{ label: mode === 'edit' ? 'Save changes' : 'Add milestone', onPress: handleSave, disabled: !canSave }} />
+        <ActionBar
+          primary={{ label: mode === 'edit' ? 'Save changes' : 'Add milestone', onPress: handleSave, disabled: !canSave }}
+          note={anyError ? <FieldError quiet>{anyError}</FieldError> : null}
+        />
       }
     >
       <View className="gap-6 p-5 pb-8">
@@ -403,24 +426,28 @@ export default function MilestoneSheet({
             {trackers.length > 0 && (
               <View className="mb-3 gap-2">
                 {trackers.map((t) => (
-                  <View key={t.id} className="flex-row items-center gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
-                    <View className="min-w-0 flex-1">
-                      <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
-                        {t.title}
-                      </Text>
-                      <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-                        {t.goalDirection === 'decrease_good' ? 'Reach or go below' : 'Reach or pass'}
-                        {t.unit ? ` · ${t.unit}` : ''}
-                      </Text>
+                  <View key={t.id} className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    <View className="flex-row items-center gap-3">
+                      <View className="min-w-0 flex-1">
+                        <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
+                          {t.title}
+                        </Text>
+                        <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
+                          {trackerDirection({ goals }, t) === 'decrease_good' ? 'Reach or go below' : 'Reach or pass'}
+                          {t.unit ? ` · ${t.unit}` : ''}
+                        </Text>
+                      </View>
+                      <TextInput
+                        accessibilityLabel={`${t.title} target`}
+                        accessibilityHint={errors[t.id]}
+                        keyboardType="decimal-pad"
+                        value={draft.targets[t.id] ?? ''}
+                        onChangeText={(v) => setDraft((d) => ({ ...d, targets: { ...d.targets, [t.id]: v } }))}
+                        placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t, goals) : 'No target'}
+                        className="h-11 w-28 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                      />
                     </View>
-                    <TextInput
-                      accessibilityLabel={`${t.title} target`}
-                      keyboardType="decimal-pad"
-                      value={draft.targets[t.id] ?? ''}
-                      onChangeText={(v) => setDraft((d) => ({ ...d, targets: { ...d.targets, [t.id]: v } }))}
-                      placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t) : 'No target'}
-                      className="h-11 w-28 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
-                    />
+                    {errors[t.id] ? <FieldError>{errors[t.id]!}</FieldError> : null}
                   </View>
                 ))}
               </View>
@@ -443,6 +470,7 @@ export default function MilestoneSheet({
                   <View className="flex-1">
                     <Input
                       label="Target"
+                      error={newErrors.goalValue}
                       keyboardType="decimal-pad"
                       value={draft.newTrackerGoalValue}
                       onChangeText={(v) => setDraft((d) => ({ ...d, newTrackerGoalValue: v }))}
@@ -452,6 +480,7 @@ export default function MilestoneSheet({
                   <View className="flex-1">
                     <Input
                       label="Start (optional)"
+                      error={newErrors.startingValue}
                       keyboardType="decimal-pad"
                       value={draft.newTrackerStartingValue}
                       onChangeText={(v) => setDraft((d) => ({ ...d, newTrackerStartingValue: v }))}

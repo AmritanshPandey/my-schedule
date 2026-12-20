@@ -7,7 +7,7 @@ import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import type { DayKey, Schedule } from "@/lib/useScheduleDB";
-import { isTaskScheduledOn, resolveOccurrence } from "@/lib/taskOccurrence";
+import { selectDayTasks } from "@/lib/dayTasks";
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
 import { parseTimeToMinutes, formatDisplayTime } from "@/lib/timeUtils";
 import { localISODate } from "@/lib/dateUtils";
@@ -57,18 +57,16 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
     const rows: Array<WallpaperItem & { id: string; iconName: string; minutes: number }> = [];
     const categoryMap = categoriesById(schedule.categories);
 
-    for (const task of schedule.activities[todayKey] ?? []) {
-      if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
-      const occ = resolveOccurrence(task, todayISO);
+    for (const occ of selectDayTasks(schedule, todayISO, todayKey, todayISO)) {
       const minutes = parseTimeToMinutes(occ.startTime);
       if (minutes == null) continue;
       rows.push({
-        id: `task:${task.id}`,
+        id: `task:${occ.id}`,
         time: formatDisplayTime(occ.startTime),
         title: occ.title,
-        iconName: taskIdentity(task, categoryMap).icon,
+        iconName: taskIdentity(occ, categoryMap).icon,
         iconSvg: null,
-        done: !!task.completed,
+        done: !!occ.completed,
         minutes,
       });
     }
@@ -76,7 +74,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
     // Routines are tasks now (model v2), so the task rows above already hold them.
 
     return rows.sort((a, b) => a.minutes - b.minutes);
-  }, [schedule.activities, todayKey, todayISO]);
+  }, [schedule, todayKey, todayISO]);
 
   // Default to "everything included" each time the sheet opens.
   useEffect(() => {

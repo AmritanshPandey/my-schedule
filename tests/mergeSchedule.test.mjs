@@ -427,6 +427,39 @@ test("identical document clocks still converge", () => {
   checkPair(side(a, T0), side(b, T0));
 });
 
+test("copies with the same stamp but different content settle the same way round", () => {
+  const key = { updated: { [taskKey("monday", "t1")]: sec(T0) } };
+  for (const syncMeta of [key, undefined]) {
+    const a = withDay("monday", [task("t1", { title: "A" })], { syncMeta });
+    const b = withDay("monday", [task("t1", { title: "B" })], { syncMeta });
+    const ab = mergeSchedules(side(a, T0), side(b, T0)).activities.monday[0];
+    const ba = mergeSchedules(side(b, T0), side(a, T0)).activities.monday[0];
+    assert.deepEqual(ab, ba);
+  }
+});
+
+test("copies that differ only in key order or undefined fields are equal: the local one stays", () => {
+  const base = task("t1");
+  const other = { note: undefined, ...Object.fromEntries(Object.entries(base).reverse()) };
+  const syncMeta = { updated: { [taskKey("monday", "t1")]: sec(T0) } };
+  for (const [x, y] of [[base, other], [other, base]]) {
+    const merged = mergeSchedules(
+      side(withDay("monday", [x], { syncMeta }), T0),
+      side(withDay("monday", [y], { syncMeta }), T0 + MIN),
+    );
+    assert.equal(merged.activities.monday[0], x);
+  }
+});
+
+test("on a tie, the copy that has a field the other lacks is kept", () => {
+  const syncMeta = { updated: { "n|n1": sec(T0) } };
+  const plain = sched({ notes: [note("n1")], syncMeta });
+  const tagged = sched({ notes: [{ ...note("n1"), tags: ["x"] }], syncMeta });
+  for (const [x, y] of [[plain, tagged], [tagged, plain]]) {
+    assert.deepEqual(mergeSchedules(side(x, T0), side(y, T0)).notes[0].tags, ["x"]);
+  }
+});
+
 // ── Stamping ────────────────────────────────────────────────────────────────
 
 test("stamping records only the entity that actually changed", () => {
@@ -530,7 +563,7 @@ test("a merged schedule survives serialization and validation intact", () => {
 
 // ── The unguarded seam ──────────────────────────────────────────────────────
 // `syncMeta` is a top-level Schedule field. Zod's .passthrough() carries it,
-// but `migrate()` rebuilds the schedule from explicit object literals, so a
+// but `migrate()` (its `normalizeStored`) rebuilds the schedule from literals, so a
 // field missing from ANY of them is silently dropped on every single load —
 // which for this field means every tombstone disappears and deleted entities
 // come back. Nothing else in the codebase catches that, hence this source
@@ -540,8 +573,8 @@ test("every migrate() return literal carries syncMeta forward", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../packages/core/lib/scheduleMigrate.ts", import.meta.url), "utf8");
 
-  const start = source.indexOf("function migrate(raw: unknown): Schedule {");
-  assert.ok(start > -1, "migrate() was renamed — update this guard");
+  const start = source.indexOf("function normalizeStored(raw: unknown): Schedule {");
+  assert.ok(start > -1, "normalizeStored() was renamed — update this guard");
   const rest = source.slice(start + 10);
   const nextTopLevel = rest.search(/\n(?:function|const|export) /);
   const body = rest.slice(0, nextTopLevel === -1 ? undefined : nextTopLevel);
@@ -551,7 +584,7 @@ test("every migrate() return literal carries syncMeta forward", async () => {
   assert.equal(
     carried,
     returns,
-    `migrate() has ${returns} return literal(s) but only ${carried} carry syncMeta — ` +
+    `normalizeStored() has ${returns} return literal(s) but only ${carried} carry syncMeta — ` +
       "the ones that don't will silently drop every tombstone on load",
   );
 });
@@ -625,4 +658,37 @@ test("a transport placeholder loses even to an unstamped copy", () => {
   });
   assert.equal(mergeSchedules(side(real, T0), side(placeholder, T0 + 60 * MIN)).notes[0].body, "the whole thing");
   assert.equal(mergeSchedules(side(placeholder, T0 + 60 * MIN), side(real, T0)).notes[0].body, "the whole thing");
+});
+
+// ── Two edits within one second ─────────────────────────────────────────────
+
+test("an edit is always stamped later than the one it replaces", () => {
+  const withTitle = (title) => sched({ activities: { ...emptyDays(), monday: [task("t1", { title })] } });
+  const key = taskKey("monday", "t1");
+  const first = stampSchedule(withTitle("one"), withTitle("two"), T0);
+  const second = stampSchedule(first, { ...withTitle("three"), syncMeta: first.syncMeta }, T0 + 400);
+  assert.ok(second.syncMeta.updated[key] > first.syncMeta.updated[key]);
+  for (const [a, b] of [[first, second], [second, first]]) {
+    assert.equal(mergeSchedules({ schedule: a, lastUpdated: T0 }, { schedule: b, lastUpdated: T0 }).activities.monday[0].title, "three");
+  }
+
+  // Also after a repaired or migrated record's fraction, and always in whole seconds.
+  const repaired = { ...first, syncMeta: { updated: { [key]: first.syncMeta.updated[key] + 0.5 } } };
+  const after = stampSchedule(repaired, { ...withTitle("three"), syncMeta: repaired.syncMeta }, T0 + 400);
+  assert.equal(after.syncMeta.updated[key], first.syncMeta.updated[key] + 1);
+
+  // A later second is just that second.
+  assert.equal(stampSchedule(first, { ...withTitle("three"), syncMeta: first.syncMeta }, T0 + MIN).syncMeta.updated[key], Math.floor((T0 + MIN) / 1000));
+});
+
+test("a delete beats the edit it follows within one second, and a re-creation beats the delete", () => {
+  const key = taskKey("monday", "t1");
+  const start = sched({ activities: { ...emptyDays(), monday: [task("t1")] } });
+  const edited = stampSchedule(start, { ...start, activities: { ...emptyDays(), monday: [task("t1", { title: "two" })] } }, T0);
+  const deleted = stampSchedule(edited, { ...edited, activities: emptyDays() }, T0 + 200);
+  assert.ok(deleted.syncMeta.deleted[key] > edited.syncMeta.updated[key]);
+  const back = stampSchedule(deleted, { ...deleted, activities: edited.activities }, T0 + 400);
+  assert.ok(back.syncMeta.updated[key] > deleted.syncMeta.deleted[key]);
+  const merge = (a, b) => mergeSchedules({ schedule: a, lastUpdated: T0 }, { schedule: b, lastUpdated: T0 }).activities.monday.length;
+  assert.deepEqual([merge(edited, deleted), merge(deleted, edited), merge(back, deleted), merge(deleted, back)], [0, 0, 1, 1]);
 });

@@ -169,10 +169,13 @@ export function stampSchedule(prev: Schedule, next: Schedule, nowMs: number = Da
   const updated = laterOf(prev.syncMeta?.updated, next.syncMeta?.updated);
   const deleted = laterOf(prev.syncMeta?.deleted, next.syncMeta?.deleted);
   let touched = false;
+  // Two changes to one entity can fall in the same second, and the first may
+  // already be on another device: the later one must still win there.
+  const stampFor = (key: string) => Math.max(at, Math.floor(Math.max(updated[key] ?? -1, deleted[key] ?? -1)) + 1);
 
   for (const [key, value] of after) {
     if (changed(before.get(key), value)) {
-      updated[key] = at;
+      updated[key] = stampFor(key);
       // A re-creation outlives its own tombstone.
       if (key in deleted) delete deleted[key];
       touched = true;
@@ -181,7 +184,7 @@ export function stampSchedule(prev: Schedule, next: Schedule, nowMs: number = Da
 
   for (const key of before.keys()) {
     if (after.has(key)) continue;
-    deleted[key] = at;
+    deleted[key] = stampFor(key);
     delete updated[key];
     touched = true;
   }

@@ -17,7 +17,9 @@ import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { headline, sessionsForDate } from "./sessions";
 import { getConfiguredDayStartMinutes } from "./timeline/displayWindow";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
-import { routinesOf } from "./routines";
+import { planIdOfRoutine } from "./goalTargetMigration";
+import { isRoutineTaskDoneOn, routinesOf } from "./routines";
+import { isTaskRunning } from "./planTasks";
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -106,12 +108,20 @@ export function collectRemindersFor(
   const nowMs = now.getTime();
   const earliestMs = nowMs - graceMs;
   const out: PendingReminder[] = [];
+  // A paused plan's work isn't expected, so nothing about it rings.
+  const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+  // A plan with no end date became a routine without anyone asking, so its tasks
+  // remind as the plan's tasks they were: in the task block, never the routine one.
+  const fromPlan = (task: Task) => plansById.has(planIdOfRoutine(task.routineId) ?? "");
+  const isDone = (task: Task) => taskIsDone(task) || (fromPlan(task) && isRoutineTaskDoneOn(schedule, task, todayISO));
+  const archived = new Set((schedule.routines ?? []).filter((r) => r.archived).map((r) => r.id));
 
   if (settings.tasks) {
     for (const task of schedule.activities[dayKey] ?? []) {
-      // Routine tasks remind through the routine block below, under its own setting.
-      if (task.routineId) continue;
-      if (taskIsDone(task)) continue;
+      // A routine's own tasks remind through the routine block below, under its own setting.
+      if (task.routineId && (!fromPlan(task) || archived.has(task.routineId))) continue;
+      if (isDone(task)) continue;
+      if (!isTaskRunning(task, plansById)) continue;
       if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
       const occ = resolveOccurrence(task, todayISO);
       if (occ.allDay) {
@@ -177,22 +187,26 @@ export function collectRemindersFor(
     const view = routinesOf(schedule);
     const completionsToday = view.ritualCompletions.filter((c) => c.date === todayISO);
     for (const ritual of view.rituals) {
+      const copy = ritual.copies?.[dayKey];
       // "Any time" routines have no meaningful reminder moment — `time` is
       // just a leftover placeholder for readers that still need one.
-      if (ritual.anyTime) continue;
+      if (!copy || copy.allDay || fromPlan(copy)) continue;
       if (!ritualScheduledOnDate(ritual, todayISO, schedule.preferences?.startDate)) continue;
       // trackingType-aware: a quantity/checklist routine only cancels its
       // reminder once the day is actually complete, not on the first partial log.
       if (isRitualDayComplete(ritual, completionsToday.filter((c) => c.ritualId === ritual.id))) continue;
-      const min = parseTimeToMinutes(ritual.time);
+      const occ = resolveOccurrence(copy, todayISO);
+      const min = parseTimeToMinutes(occ.startTime);
       if (min == null) continue;
-      const atMs = msAt(todayISO, min);
+      // Only a lead set on the task itself: the Settings lead is for tasks.
+      const lead = Math.max(0, occ.reminderLeadMinutes ?? 0);
+      const atMs = msAt(todayISO, Math.max(0, min - lead));
       if (atMs <= earliestMs) continue;
       out.push({
         atMs,
         tag: `planr-ritual-${ritual.id}-${todayISO}`,
-        title: ritual.title,
-        body: `Routine · ${formatDisplayTime(ritual.time)}`,
+        title: occ.title,
+        body: lead > 0 ? startBody(lead, occ.startTime) : `Routine · ${formatDisplayTime(occ.startTime)}`,
       });
     }
   }
@@ -205,7 +219,7 @@ export function collectRemindersFor(
       // you can't close is exactly the kind of noise this nudge must avoid.
       // Their start-time reminders above still fire — that part is useful.
       const openCount = (schedule.activities[dayKey] ?? []).filter(
-        (t) => !taskIsDone(t) && isTaskScheduledOn(t, todayISO, true, schedule.preferences?.startDate) && isTrackedTask(t),
+        (t) => !isDone(t) && isTaskRunning(t, plansById) && isTaskScheduledOn(t, todayISO, true, schedule.preferences?.startDate) && isTrackedTask(t),
       ).length;
       if (atMs > earliestMs && openCount > 0) {
         out.push({

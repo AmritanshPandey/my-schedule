@@ -11,6 +11,7 @@
  * whatever the category. Pure and React-free; both apps render the result.
  */
 
+import { planOfTask } from "./planTasks";
 import { DAYS } from "./scheduleConstants";
 import type { DayKey, Schedule, SetLog, Task, TaskCategory } from "./scheduleTypes";
 import type { ScheduleEntry, WeightUnit } from "./scheduleEntry";
@@ -293,7 +294,8 @@ export function buildCategoryAnalysis(input: CategoryAnalysisInput): CategoryAna
   if (kind === "cardio") {
     // Runs from the plans this category's tasks belong to; a category not tied
     // to any plan takes every fitness plan's runs.
-    const linked = new Set([...tasks.values()].map((t) => t.planId).filter((id): id is string => !!id));
+    const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
+    const linked = new Set([...tasks.values()].map((t) => t.planId || planOfTask(t, plansById)?.id).filter((id): id is string => !!id));
     const planIds = linked.size
       ? linked
       : new Set(schedule.plans.filter((p) => p.category === "fitness").map((p) => p.id));

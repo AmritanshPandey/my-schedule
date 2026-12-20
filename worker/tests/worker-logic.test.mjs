@@ -1,24 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-
-// worker/src uses TS+ESM's ".js"-specifier-resolves-to-sibling-".ts"-file
-// convention (e.g. `import { x } from "./firestore.js"` really means
-// firestore.ts) — Node's own resolver doesn't know that convention, so
-// redirect any relative ".js" specifier to its ".ts" sibling before falling
-// back to normal resolution.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith(".js") && (specifier.startsWith("./") || specifier.startsWith("../"))) {
-      try {
-        return nextResolve(specifier.slice(0, -3) + ".ts", context);
-      } catch {
-        // fall through
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+import { rawSchedule, task } from "./helpers.mjs";
 
 const { base64url, base64urlDecode } = await import("../src/base64url.ts");
 const { isVapidFailure, vapidConfigProblem } = await import("../src/vapid.ts");
@@ -86,13 +68,13 @@ test("an undefined secret counts as missing, not as configured", () => {
   assert.ok(problem, "an entirely unconfigured Worker must report a problem");
 });
 
-// ── Reminder lead time and "ending soon" (mirrors packages/core/lib/reminders.ts) ──
+// ── Reminder lead time and "ending soon" ────────────────────────────────────
 
 const { computeDueReminders } = await import("../src/reminders.ts");
 
 const SETTINGS = { enabled: true, tasks: true, rituals: false, streakNudge: false, nudgeTime: "19:00" };
 // Monday 21 Sep 2026; "UTC" keeps local time equal to the clock below.
-const leadSchedule = (over = {}) => ({ activities: { monday: [{ id: "t1", title: "Run", startTime: "7:00 AM", endTime: "8:00 AM", ...over }] } });
+const leadSchedule = (over = {}) => rawSchedule({ activities: { monday: [task("t1", "7:00 AM", { title: "Run", endTime: "8:00 AM", ...over })] } });
 const due = (settings, clock, over) => computeDueReminders(leadSchedule(over), { ...SETTINGS, ...settings }, "UTC", new Date(`2026-09-21T${clock}:00Z`));
 
 test("worker: no lead time still fires at the start", () => {
@@ -111,7 +93,7 @@ test("worker: 'ending soon' fires 5 minutes before the end, only when on", () =>
   assert.equal(due({}, "07:55").length, 0);
 });
 
-// ── Vacation mode (mirrors packages/core/lib/vacation.ts) ──────────────────
+// ── Vacation mode ───────────────────────────────────────────────────────────
 
 test("worker: nothing fires on a vacation day, in the user's local date", () => {
   const sched = { ...leadSchedule(), preferences: { vacations: [{ id: "v", startISO: "2026-09-20", endISO: "2026-09-22" }] } };

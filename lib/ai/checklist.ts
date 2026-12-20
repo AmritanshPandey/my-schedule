@@ -16,6 +16,8 @@
 
 import type { AIActionResult } from "@/lib/ai";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
+import { FIGURE_ERROR, parseFigure } from "@/lib/figure";
+import { planEndDateError } from "@/lib/planDates";
 import { VALID_TASK_TYPES, VALID_GOAL_DIRECTIONS } from "./domainFacts";
 import {
   resolvePlanTarget,
@@ -33,7 +35,7 @@ import { checkLimits, type LimitCheck } from "./limits";
  * `tasks`/`milestones`/`subtasks` — hand-authoring those via checkboxes
  * isn't reasonable, so those stay read-only there regardless of `required`).
  */
-export type FieldKind = "text" | "date" | "time" | "day" | "days" | "enum";
+export type FieldKind = "text" | "date" | "time" | "day" | "days" | "enum" | "number";
 
 export interface ReviewField {
   key: string;
@@ -45,6 +47,10 @@ export interface ReviewField {
   kind?: FieldKind;
   /** Only meaningful for `kind: "enum"`. */
   enumOptions?: string[];
+  /** A figure given as text that couldn't be read. Blocks the confirm until it is put right or cleared. */
+  unread?: string;
+  /** What to say about it. */
+  error?: string;
 }
 
 export type ReviewTarget =
@@ -88,6 +94,26 @@ function field(
   return { key, label, value: str, required, kind, enumOptions };
 }
 
+/** An optional figure, with what was given when that can't be read. */
+function figureField(key: string, label: string, value: number | undefined, unread: Record<string, string> | undefined): ReviewField {
+  return { ...field(key, label, value, false, "number"), ...(unread?.[key] ? { unread: unread[key], error: figureError(key, unread[key]) } : {}) };
+}
+
+function figureError(key: string, text: string): string {
+  if (key === "target" && typeof parseFigure(text) === "number") return "The target must be more than 0. Or leave it blank.";
+  return `Couldn't read "${text}". ${FIGURE_ERROR} Or leave it blank.`;
+}
+
+/** The action with a figure the person typed. Blank leaves the figure out; one that can't be read is asked for again. */
+export function withFigure(action: AIActionResult, key: "goalValue" | "target", typed: string): AIActionResult {
+  if (action.type !== "add_tracker" && action.type !== "create_ritual") return action;
+  const read = parseFigure(typed);
+  // A routine's target has to be more than nothing, as the AI's own must be.
+  const value = key === "target" && typeof read === "number" && read <= 0 ? null : read;
+  const payload = { ...action.payload, [key]: value ?? undefined, _unread: value === null ? { [key]: typed.trim() } : undefined };
+  return { ...action, payload } as AIActionResult;
+}
+
 /**
  * Describe an action for review.
  *
@@ -100,16 +126,18 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
   let target: ReviewTarget = { kind: "none" };
   let fields: ReviewField[] = [];
   let summary = "";
+  let endDateError: string | null = null;
 
   switch (action.type) {
     case "create_plan": {
       const p = action.payload;
+      endDateError = planEndDateError(p.startDate, p.endDate);
       summary = `Create the plan "${p.title}"`;
       fields = [
         field("title", "Plan name", p.title, true, "text"),
         field("description", "Description", p.description, false, "text"),
         field("startDate", "Start date", p.startDate, false, "date"),
-        field("endDate", "End date", p.endDate, false, "date"),
+        field("endDate", "End date", endDateError ? null : p.endDate, true, "date"),
         field("tasks", "Tasks", p.tasks, false),
         field("milestones", "Milestones", p.milestones, false),
       ];
@@ -171,7 +199,7 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
         field("title", "Tracker name", p.title, true, "text"),
         field("goalDirection", "Direction", p.goalDirection, true, "enum", VALID_GOAL_DIRECTIONS),
         field("unit", "Unit", p.unit, false, "text"),
-        field("goalValue", "Goal", p.goalValue, false),
+        figureField("goalValue", "Goal", p.goalValue, p._unread),
       ];
       break;
     }
@@ -193,6 +221,7 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
         field("time", "Time", ritualUnspecified.has("time") ? null : p.time, true, "time"),
         field("repeatDays", "Days", ritualUnspecified.has("repeatDays") ? null : p.repeatDays, true, "days"),
         field("trackingType", "Tracking", tracking, false),
+        ...(p.trackingType && p.trackingType !== "checklist" ? [figureField("target", "Target", p.target, p._unread)] : []),
         field("steps", "Steps", p.steps?.length ? p.steps : null, false),
         field("duration", "Duration", p.duration ? `${p.duration} min` : null, false),
       ];
@@ -211,7 +240,8 @@ export function describeAction(action: AIActionResult, schedule: Schedule): Acti
   }
   if (target.kind !== "none" && target.problem) blockers.push(target.problem);
   for (const f of fields) {
-    if (f.required && f.value === null) blockers.push(`${f.label} is missing.`);
+    if (f.error) blockers.push(f.error);
+    if (f.required && f.value === null) blockers.push((f.key === "endDate" && endDateError) || `${f.label} is missing.`);
   }
 
   return { action, summary, target, fields, limits, blockers };

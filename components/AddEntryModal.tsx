@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import Input, { FORM_LABEL } from "@/components/ui/Input";
 import DateInput from "@/components/ui/DateInput";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import { FIGURE_ERROR, parseFigure } from "@/lib/figure";
 import { todayISO } from "@/lib/dateUtils";
 
 interface AddEntryModalProps {
@@ -28,18 +30,27 @@ interface AddEntryModalProps {
 export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAmounts, todayTotal }: AddEntryModalProps) {
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayISO);
+  const [saveTried, setSaveTried] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
 
   // Each opening starts on today. This sheet stays mounted for the life of the
   // app, so the initial state alone is the day the app launched: left open for
   // days, entries silently landed in an earlier week or month and the check-in
   // they were meant to clear stayed due.
   useEffect(() => {
-    if (isOpen) setDate(todayISO());
+    if (!isOpen) return;
+    setDate(todayISO());
+    setSaveTried(false);
   }, [isOpen]);
 
   function handleSave() {
-    const num = parseFloat(value);
-    if (isNaN(num) || !date) return;
+    const num = parseFigure(value);
+    if (num === undefined || !date) return;
+    if (num === null) {
+      setSaveTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
     onSave(num, date);
     setValue("");
     setDate(todayISO());
@@ -55,7 +66,7 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
   function addQuickAmount(amount: number) {
     // Functional updater — two chip taps in quick succession must each build
     // on the other's result, not both read the same stale `value` closure.
-    setValue((current) => String((parseFloat(current) || 0) + amount));
+    setValue((current) => String((parseFigure(current) ?? 0) + amount));
   }
 
   const metricLabel = metric
@@ -64,7 +75,7 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
 
   return (
     <BottomSheet open={isOpen} onClose={handleClose} maxHeight="80vh">
-      <div className="space-y-4 px-5 pb-8 pt-4">
+      <div ref={formRef} className="space-y-4 px-5 pb-8 pt-4">
         <SheetHeader eyebrow="Log" title="New entry" onClose={handleClose} />
 
         {!!todayTotal && todayTotal > 0 && (
@@ -75,7 +86,8 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
 
         <Input
           label={metricLabel}
-          type="number"
+          error={saveTried && parseFigure(value) === null ? FIGURE_ERROR : null}
+          autoComplete="off"
           inputMode="decimal"
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -108,7 +120,7 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
           <Button
             fullWidth
             onClick={handleSave}
-            disabled={!value || isNaN(parseFloat(value))}
+            disabled={!value.trim()}
           >
             <IconCheck size={16} strokeWidth={2.5} />
             Save entry

@@ -385,3 +385,151 @@ test("'ending soon' still fires after the start reminder has passed, but not for
   const rs = collectReminders(schedule({ activities }), at("2026-09-21", "07:30:00"));
   assert.deepEqual(rs.map((r) => r.tag), ["planr-task-end-run-2026-09-21-0"]);
 });
+
+// ── Routine tasks keep their own dates and lead time ─────────────────────────
+
+const { collectRemindersFor } = await import("@/packages/core/lib/reminders.ts");
+const { migrateTargetsToGoals } = await import("@/packages/core/lib/goalTargetMigration.ts");
+const { emptySchedule } = await import("@/packages/core/lib/scheduleMigrate.ts");
+
+const MONDAY_9 = new Date("2026-09-14T09:00:00");
+const ALL_ON = { enabled: true, tasks: true, rituals: true, streakNudge: false, nudgeTime: "19:00", leadMinutes: 10 };
+const at20 = (id, over = {}) => ({ id, title: id, planId: "", startTime: "08:00 PM", endTime: "09:00 PM", ...over });
+const routineWith = (...monday) => {
+  const s = emptySchedule();
+  return { ...s, routines: [{ id: "rt", title: "R" }], activities: { ...s.activities, monday: monday.map((t) => ({ ...t, routineId: "rt" })) } };
+};
+const heard = (s) => collectRemindersFor(s, ALL_ON, MONDAY_9).map((r) => [r.title, new Date(r.atMs).getHours() * 60 + new Date(r.atMs).getMinutes(), r.body]);
+
+test("a converted plan's ended task and past one-off send no reminders", () => {
+  const empty = emptySchedule();
+  const s = migrateTargetsToGoals({
+    ...empty,
+    plans: [{ id: "p", title: "P", category: "health", emoji: "star", color: "cyan", items: [] }],
+    activities: { ...empty.activities, monday: [
+      at20("ended", { planId: "p", activeUntil: "2026-01-31" }),
+      at20("oneoff", { planId: "p", recurrence: { type: "once", dateISO: "2026-01-05" } }),
+      at20("live", { planId: "p", reminderLeadMinutes: 30 }),
+    ] },
+  });
+  assert.equal(s.activities.monday[2].routineId, "rt_p");
+  assert.deepEqual(heard(s), [["live", 19 * 60 + 30, "In 30 min · 8:00 PM"]]);
+});
+
+test("a routine reminder uses the task's own lead time, else fires at the start", () => {
+  assert.deepEqual(heard(routineWith(at20("own", { reminderLeadMinutes: 15 }), at20("none"), at20("zero", { reminderLeadMinutes: 0 }))), [
+    ["own", 19 * 60 + 45, "In 15 min · 8:00 PM"],
+    ["none", 20 * 60, "Routine · 8:00 PM"],
+    ["zero", 20 * 60, "Routine · 8:00 PM"],
+  ]);
+});
+
+test("a routine reminder follows that day's skip and moved time", () => {
+  assert.deepEqual(heard(routineWith(
+    at20("skipped", { exceptions: { "2026-09-14": { skipped: true } } }),
+    at20("moved", { exceptions: { "2026-09-14": { startTime: "06:00 PM", endTime: "07:00 PM" } } }),
+  )), [["moved", 18 * 60, "Routine · 6:00 PM"]]);
+});
+
+// ── Plans converted to routines ──────────────────────────────────────────────
+// Converting a plan with no end date moves its tasks into a routine
+// (goalTargetMigration.ts). They keep ringing as the plan's tasks they were.
+
+const { logRoutineAmount, toggleRoutineStep, markRoutineDone } = await import("@/packages/core/lib/routines.ts");
+const { mergeSchedules } = await import("@/packages/core/lib/mergeSchedule.ts");
+
+// The routine actions settle "today" by the clock they are given.
+const DAY = "2026-09-21";
+const MORNING = at(DAY, "04:00:00");
+const block = (startTime, endTime) => ({ startTime, endTime });
+
+function ongoing(tasks) {
+  return schedule({
+    preferences: { dayStartTime: "06:00" },
+    routines: [],
+    activities: Object.fromEntries(ALL_DAYS.map((d) => [d, structuredClone(tasks)])),
+  });
+}
+
+const PLAN_TASKS = [
+  task({ id: "run", title: "Run", description: "Easy" }),
+  task({ id: "split", title: "Study", startTime: "9:00 AM", endTime: "10:00 AM", slots: [block("9:00 AM", "10:00 AM"), block("6:00 PM", "7:00 PM")] }),
+  task({ id: "day", title: "Walk more", startTime: "6:00 AM", endTime: "10:00 PM", allDay: true }),
+  task({ id: "led", title: "Swim", startTime: "1:00 PM", endTime: "2:00 PM", reminderLeadMinutes: 30 }),
+];
+
+test("a converted plan's tasks remind exactly as they did before, whatever the settings", () => {
+  const before = ongoing(PLAN_TASKS);
+  const after = migrateTargetsToGoals(before);
+  assert.ok(after.activities.monday.every((t) => t.routineId === "rt_p1" && t.planId === ""), "the fixture is converted");
+
+  for (const [patch, count] of [
+    [{}, 5],
+    [{ leadMinutes: 10, endingSoon: true }, 9],
+    [{ rituals: false }, 5],
+    [{ tasks: false }, 0],
+    [{ leadMinutes: 15, rituals: false, streakNudge: true }, 6],
+  ]) {
+    enableReminders(patch);
+    const was = collectReminders(before, MORNING);
+    assert.equal(was.length, count, JSON.stringify(patch));
+    assert.deepEqual(collectReminders(after, MORNING), was, JSON.stringify(patch));
+  }
+});
+
+test("a converted plan's task never rings twice", () => {
+  enableReminders({ leadMinutes: 10, endingSoon: true });
+  const due = collectReminders(migrateTargetsToGoals(ongoing(PLAN_TASKS)), MORNING);
+  assert.equal(new Set(due.map((r) => r.tag)).size, due.length);
+  assert.equal(new Set(due.map((r) => `${r.title} ${r.atMs}`)).size, due.length);
+  assert.ok(due.every((r) => !r.tag.startsWith("planr-ritual-")));
+});
+
+test("a converted plan's task done for the day is silent, however it was recorded", () => {
+  enableReminders({ endingSoon: true });
+  const s = migrateTargetsToGoals(ongoing([
+    task({ id: "water", title: "Water", amount: { target: 2, unit: "l" } }),
+    task({ id: "list", title: "Pack", subtasks: [{ id: "a", task: "Shoes" }, { id: "b", task: "Towel" }], subtaskMode: "checklist" }),
+    task({ id: "plain", title: "Run" }),
+  ]));
+  const titles = (x) => [...new Set(collectReminders(x, MORNING).map((r) => r.title))];
+  const apply = (x, ...steps) => steps.reduce((acc, step) => step(acc), x);
+  assert.deepEqual(titles(s), ["Water", "Pack", "Run"]);
+
+  const part = apply(s, logRoutineAmount("water", DAY, 1, MORNING), toggleRoutineStep("list", "a", DAY, MORNING));
+  assert.deepEqual(titles(part), ["Water", "Pack", "Run"], "part of a day isn't a done one");
+
+  const done = apply(part, logRoutineAmount("water", DAY, 1, MORNING), toggleRoutineStep("list", "b", DAY, MORNING), markRoutineDone("plain", DAY, 80, MORNING));
+  assert.deepEqual(titles(done), []);
+
+  // The record is what counts: the live flags may not have reached this copy,
+  // and two devices that each logged half only add up once merged.
+  const bare = (x) => ({ ...x, activities: Object.fromEntries(Object.entries(x.activities).map(([d, tasks]) => [d, tasks.map(({ completed: _c, completedAt: _a, ...t }) => t)])) });
+  assert.deepEqual(titles(bare(done)), []);
+  const half = (step, log) => apply(s, logRoutineAmount("water", DAY, log, MORNING), toggleRoutineStep("list", step, DAY, MORNING));
+  const merged = mergeSchedules({ schedule: half("a", 1), lastUpdated: 1 }, { schedule: half("b", 1.5), lastUpdated: 2 });
+  assert.deepEqual(titles(merged), ["Run"]);
+});
+
+test("a split in a converted plan rings its later time while only the items are ticked", () => {
+  enableReminders();
+  const split = ongoing([task({ id: "s", title: "Study", subtasks: [{ id: "a", task: "Read" }], subtaskMode: "checklist", slots: [block("7:00 AM", "8:00 AM"), block("6:00 PM", "7:00 PM")] })]);
+  const ticked = { completedSubtaskIds: ["a"], completionHistory: [{ id: "e", taskId: "s", completedAt: at(DAY, "03:00:00").toISOString(), completionType: "subtask", subtaskId: "a" }] };
+  split.activities.monday = split.activities.monday.map((t) => ({ ...t, ...ticked }));
+  assert.equal(collectReminders(split, MORNING).length, 2);
+  assert.deepEqual(collectReminders(migrateTargetsToGoals(split), MORNING), collectReminders(split, MORNING));
+});
+
+test("a real routine still rings once, under Routine times, and an archived one not at all", () => {
+  const s = schedule({
+    routines: [{ id: "rt_water", title: "Morning" }, { id: "rt_p1", title: "Plan", archived: true }],
+    activities: { ...emptyActivities(), monday: [
+      task({ id: "water", title: "Water", planId: "", routineId: "rt_water", slots: [block("7:00 AM", "8:00 AM"), block("6:00 PM", "7:00 PM")] }),
+      task({ id: "old", title: "Old", planId: "", routineId: "rt_p1" }),
+    ] },
+  });
+  enableReminders({ leadMinutes: 10, endingSoon: true, tasks: false });
+  assert.deepEqual(collectReminders(s, MORNING).map((r) => [r.tag, r.body]), [[`planr-ritual-water-${DAY}`, "Routine · 7:00 AM"]]);
+  enableReminders({ rituals: false });
+  assert.deepEqual(collectReminders(s, MORNING), []);
+});

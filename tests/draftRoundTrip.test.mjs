@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { emptyDraft, draftFromTask, draftToSave, scheduleSummary, validateDraft, switchMode, cloneSchedule, everyFromValue } = await import("@/packages/core/lib/taskDraft/index.ts");
+const { emptyDraft, draftFromTask, draftToSave, scheduleChips, scheduleSummary, validateDraft, switchMode, cloneSchedule, everyFromValue } = await import("@/packages/core/lib/taskDraft/index.ts");
 
 const REAL_TODAY = "2026-12-07"; // a Monday
 const DAYS_ALL = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -272,4 +272,44 @@ test("a plan is optional: a task, a session and a block all save without one", (
   assert.equal(validateDraft(d).ok, true);
   assert.equal(validateDraft({ ...d, taskType: "session" }).ok, true);
   assert.equal(validateDraft({ ...d, taskType: "commitment" }).ok, true);
+});
+
+// ── A task that ended before any day a screen can show ──────────────────────
+// Deleting a paused plan ends its routine's never-done tasks on NEVER_EXPECTED
+// (planTaskWindow.ts). That is not a date to show.
+
+const { NEVER_EXPECTED } = await import("@/packages/core/lib/planTaskWindow.ts");
+
+test("an ended task shows that it has ended, never 1970, and saving it untouched keeps the stored end", () => {
+  const rules = {
+    weekly: {}, "every 2 weeks": { recurrence: { type: "weekly", interval: 2, anchorISO: "2026-11-03" } },
+    daily: { recurrence: { type: "daily", interval: 3, anchorISO: "2026-11-03" } },
+    monthly: { recurrence: { type: "monthly", dayOfMonth: 3, anchorISO: "2026-11-03" } },
+    range: { activeFrom: "2026-11-03" },
+    "range starting later": { activeFrom: "2027-02-01" },
+  };
+  for (const [name, over] of Object.entries(rules)) {
+    for (const perDay of [false, true]) {
+      const base = { id: "t", title: "Lift", planId: "", routineId: "rt_p1", startTime: "07:00 AM", endTime: "08:00 AM", activeUntil: NEVER_EXPECTED, ...over };
+      const copies = { monday: base, tuesday: perDay ? { ...base, startTime: "09:00 AM", endTime: "10:00 AM" } : base };
+      const label = `${name}${perDay ? ", per day" : ""}`;
+      const draft = draftFromTask(base, copies, REAL_TODAY, []);
+      const { title, line } = scheduleSummary(draft);
+      const shown = [title, line, ...scheduleChips(draft).map((c) => c.label)].join(" | ");
+      assert.doesNotMatch(shown, /1970|\/70|NaN|undefined|1 Jan/, label);
+      assert.match(`${title} ${line}`, /Ended/, label);
+      assert.ok(scheduleChips(draft).some((c) => c.label === "Ended"), label);
+      assert.ok(!JSON.stringify(draft.schedule).includes("1970"), label);
+      assert.equal(validateDraft(draft).ok, true, label);
+      assert.equal(draftToSave(draft, { plans: [], todayISO: REAL_TODAY, taskId: "t" }).taskDraft.activeUntil, NEVER_EXPECTED, label);
+    }
+  }
+});
+
+test("an ended task can be given a new end, or none", () => {
+  const base = { id: "t", title: "Lift", planId: "", startTime: "07:00 AM", endTime: "08:00 AM", activeUntil: NEVER_EXPECTED };
+  const draft = draftFromTask(base, { monday: base }, REAL_TODAY, []);
+  const until = (end) => draftToSave({ ...draft, schedule: { ...draft.schedule, end } }, { plans: [], todayISO: REAL_TODAY, taskId: "t" }).taskDraft.activeUntil;
+  assert.equal(until({ kind: "never" }), undefined);
+  assert.equal(until({ kind: "on", dateISO: "2027-03-01" }), "2027-03-01");
 });

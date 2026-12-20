@@ -438,6 +438,7 @@ export default function OverviewDashboard({
                 <div className={`${CARD} overflow-hidden`}>
                   <DayBreakdownCard
                     activities={schedule.activities}
+                    plans={schedule.plans}
                     categories={schedule.categories}
                     todayKey={todayKey}
                     todayISO={todayISO}

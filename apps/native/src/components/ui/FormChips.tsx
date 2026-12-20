@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import { Text } from './Text';
 import { typography } from './Typography';
 
@@ -43,6 +43,17 @@ export function ChoiceChip({
       </Text>
     </Pressable>
   );
+}
+
+/**
+ * What's wrong with a field, under it, announced when it appears. `quiet` for a
+ * second copy beside the save button, for when the field is scrolled away.
+ */
+export function FieldError({ children, quiet = false }: { children: string; quiet?: boolean }) {
+  useEffect(() => {
+    if (!quiet) AccessibilityInfo.announceForAccessibility(children);
+  }, [children, quiet]);
+  return <Text className={`text-[13px] font-medium leading-snug text-rose-600 dark:text-rose-400 ${quiet ? 'text-center' : 'mt-1.5'}`}>{children}</Text>;
 }
 
 /** A field's label, above it: the one label style every form uses. */

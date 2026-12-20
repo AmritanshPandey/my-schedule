@@ -1,18 +1,21 @@
 "use client";
 
-import { ChipRow, ChoiceChip } from "@/components/ui/FormChips";
+import { useId } from "react";
+import DateInput from "@/components/ui/DateInput";
+import { ChipRow, ChoiceChip, FieldError } from "@/components/ui/FormChips";
+import { FORM_LABEL } from "@/components/ui/Input";
 import type { AccentColor } from "@/lib/colorSystem";
-import { todayISO } from "@/lib/dateUtils";
+import { daysBetween, todayISO } from "@/lib/dateUtils";
+import { PLAN_END_HINT } from "@/lib/planDates";
 import { typography } from "@/components/ui/Typography";
 
 export const PLAN_TITLE_MAX = 40;
 
-export const PLAN_DURATION_PRESETS: { label: string; days: number | null }[] = [
+export const PLAN_DURATION_PRESETS: { label: string; days: number }[] = [
   { label: "15 days", days: 15 },
   { label: "30 days", days: 30 },
   { label: "60 days", days: 60 },
   { label: "90 days", days: 90 },
-  { label: "Ongoing", days: null },
 ];
 
 export const PLAN_COLOR_SWATCHES: { color: AccentColor; bg: string }[] = [
@@ -90,25 +93,63 @@ export function PlanColorPicker({
   );
 }
 
-export function DurationPresets({
+/**
+ * A plan's dates: start, the required end, and quick durations. `error` is why
+ * the end date stops a save (`planEndDateError`), shown once one was tried.
+ */
+export function PlanDateFields({
   startDate,
   endDate,
-  onSelect,
+  onChange,
+  error,
+  presets = PLAN_DURATION_PRESETS,
 }: {
   startDate: string;
   endDate: string;
-  onSelect: (start: string, end: string) => void;
+  onChange: (startDate: string, endDate: string) => void;
+  error: string | null;
+  presets?: { label: string; days: number }[];
 }) {
+  const id = useId();
   const today = todayISO();
+  const duration = daysBetween(startDate, endDate);
   return (
-    <div>
+    <div className="space-y-5">
+      <div>
+        <div className="grid grid-cols-2 items-start gap-3">
+          <div>
+            <label htmlFor={`${id}-start`} className={FORM_LABEL}>Start date</label>
+            <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => onChange(v, endDate)} />
+          </div>
+          <div>
+            <label htmlFor={`${id}-end`} className={FORM_LABEL}>
+              End date{duration && duration > 0 ? <span className="ml-1 font-normal normal-case">({duration} days)</span> : null}
+            </label>
+            <DateInput
+              id={`${id}-end`}
+              ariaLabel="End date"
+              value={endDate}
+              onChange={(v) => onChange(startDate, v)}
+              aria-invalid={!!error}
+              aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
+            />
+            {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+          </div>
+        </div>
+        <p id={`${id}-hint`} className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+          {PLAN_END_HINT}
+        </p>
+      </div>
+
       <ChipRow label="Quick duration">
-        {PLAN_DURATION_PRESETS.map(({ label, days }) => {
-          const isActive = days !== null
-            ? startDate === today && endDate === addDaysISO(days)
-            : startDate === today && !endDate;
-          return <ChoiceChip key={label} active={isActive} label={label} onClick={() => onSelect(today, days !== null ? addDaysISO(days) : "")} />;
-        })}
+        {presets.map(({ label, days }) => (
+          <ChoiceChip
+            key={label}
+            active={startDate === today && endDate === addDaysISO(days)}
+            label={label}
+            onClick={() => onChange(today, addDaysISO(days))}
+          />
+        ))}
       </ChipRow>
     </div>
   );

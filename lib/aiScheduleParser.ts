@@ -23,6 +23,7 @@ import { streamAIAction } from "./aiClient";
 import { extractJSONCandidate, tryParseJSONLoose } from "./ai";
 import { colorFromIcon } from "./colorSystem";
 import { DAYS, type DayKey } from "./scheduleConstants";
+import { isCalendarDate } from "./planDates";
 import { DAY_LABEL, iconForTitle, matchPlan, type ParsedDay, type ParsedPlan, type ParsedSubtask, type ParsedTask, type ParseResult } from "./scheduleParser";
 import { uid } from "./taskMutations";
 import { categoryFromIcon, type Plan } from "./useScheduleDB";
@@ -148,8 +149,8 @@ export function parseAIScheduleResult(raw: string, existingPlans: Plan[]): Parse
       ref: uid(),
       title,
       description: typeof p.description === "string" && p.description ? p.description : undefined,
-      startDate: typeof p.startDate === "string" && p.startDate ? p.startDate : undefined,
-      endDate: typeof p.endDate === "string" && p.endDate ? p.endDate : undefined,
+      startDate: isCalendarDate(p.startDate) ? p.startDate : undefined,
+      endDate: isCalendarDate(p.endDate) ? p.endDate : undefined,
       emoji: icon,
       color: colorFromIcon(icon),
       category: categoryFromIcon(icon),

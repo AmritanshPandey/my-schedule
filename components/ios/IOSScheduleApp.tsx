@@ -83,7 +83,6 @@ import {
   createTask,
   addTimesToTask,
   createTaskDeleteSnapshot,
-  sortTasksByTime,
   getSlots,
   removeTaskSlot,
   deleteTimeOptions,
@@ -101,7 +100,7 @@ import {
 } from "@/lib/taskMutations";
 import { mergeTasks, unmergeTask, findMergePairs } from "@/lib/taskMerge";
 import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTrackedTask, snoozeTaskLater } from "@/lib/taskCompletion";
-import { diffException, isTaskScheduledOn, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
+import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
 import { applyTemplate } from "@/lib/templates";
@@ -124,7 +123,12 @@ import {
   updateRoutine,
 } from "@/lib/routines";
 import { deleteGoal } from "@/lib/goalMutations";
+import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { togglePlanPaused } from "@/lib/planLifecycle";
+import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
+import { isPlanTask, planForNoteTask } from "@/lib/planTasks";
+import { selectDayTasks } from "@/lib/dayTasks";
+import { listedPlans } from "@/lib/goalTarget";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
 import { calculateMilestoneState, type MilestoneState } from "@/lib/milestoneHealth";
@@ -161,7 +165,6 @@ import LogRunSheet from "@/components/session/LogRunSheet";
 import RunPlanSetupSheet from "@/components/session/RunPlanSetupSheet";
 import {
   actualFor,
-  deletePlanSessions,
   logSessionRun,
   markSessionDone,
   moveSession,
@@ -520,8 +523,8 @@ export default function IOSScheduleApp() {
   // Routines are bundles of tasks (model v2); the routine screens read them
   // through this view, shaped the way they were written against.
   const routineData = useMemo(
-    () => routinesOf({ activities: schedule.activities, routines: schedule.routines }),
-    [schedule.activities, schedule.routines],
+    () => routinesOf({ activities: schedule.activities, routines: schedule.routines, plans: schedule.plans }),
+    [schedule.activities, schedule.routines, schedule.plans],
   );
   const routineTitleById = useMemo(() => routineTitles(schedule.routines), [schedule.routines]);
   const detailRitual = detailRitualId ? routineData.rituals.find((r) => r.id === detailRitualId) ?? null : null;
@@ -546,7 +549,7 @@ export default function IOSScheduleApp() {
     activeTab === 0
       ? DAYS.some((day) => (schedule.activities[day] ?? []).length > 0)
       : activeTab === 1
-        ? schedule.plans.length > 0
+        ? listedPlans(schedule.plans).length > 0
         : activeTab === 2
           ? (schedule.routines ?? []).length > 0
           : activeTab === 8
@@ -662,6 +665,7 @@ export default function IOSScheduleApp() {
           milestone: m,
           plan,
           activities: schedule.activities,
+          goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
           trackingStart: schedule.preferences?.startDate,
@@ -672,7 +676,7 @@ export default function IOSScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, plansById, schedule.activities, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, plansById, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
 
   function performDayClear() {
     if (!dayClearRequest) return;
@@ -730,21 +734,15 @@ export default function IOSScheduleApp() {
     const found = weekDates.find((item) => item.day === activeDay);
     return found ? localISODate(found.date) : todayISO();
   }, [activeDay, weekDates]);
-  const isViewingToday = activeDateISO === todayISO();
   const activeVacation = vacationOn(schedule.preferences?.vacations, activeDateISO);
 
-  const dayTasks = useMemo(() => sortTasksByTime(schedule.activities[activeDay] ?? []), [schedule.activities, activeDay]);
   const dayTasksView = useMemo(
-    () =>
-      dayTasks
-        .filter((task) => isTaskScheduledOn(task, activeDateISO, true, schedule.preferences?.startDate))
-        .map((task) => {
-          const resolved = resolveOccurrence(task, activeDateISO);
-          return isViewingToday ? resolved : { ...resolved, ...completionForDate(task, activeDateISO) };
-        }),
-    [activeDateISO, dayTasks, isViewingToday, schedule.preferences?.startDate]
+    () => selectDayTasks(schedule, activeDateISO, activeDay, todayISO()),
+    [schedule, activeDateISO, activeDay, todayKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const selectedPlan = selectedPlanId ? plansById.get(selectedPlanId) ?? null : null;
+  const visiblePlans = listedPlans(schedule.plans);
+  // A plan converted to a routine has no page, so it can't be the open one.
+  const selectedPlan = visiblePlans.find((p) => p.id === selectedPlanId) ?? null;
   const taskSheetActiveDays = useMemo(() => {
     if (taskSheetMode !== "edit" || !taskSheetTask) return [activeDay];
     const days = DAYS.filter((day) => schedule.activities[day].some((task) => task.id === taskSheetTask.id));
@@ -774,7 +772,7 @@ export default function IOSScheduleApp() {
       const date = addDaysToISO(today, i - 6);
       const jsDay = new Date(`${date}T00:00:00`).getDay();
       const dueCount = rituals.filter((ritual) => ritualScheduledOnDate(ritual, date, schedule.preferences?.startDate)).length;
-      const completedCount = completions.filter((item) => item.date === date).length;
+      const completedCount = completedRitualIdsOn(rituals, completions, date).size;
       return { date, label: labels[jsDay], isToday: date === today, completedCount, dueCount };
     });
   }, [routineData, todayKey, schedule.preferences?.startDate]);
@@ -1086,21 +1084,11 @@ export default function IOSScheduleApp() {
     const plan = schedule.plans.find((item) => item.id === planId);
     openConfirm({
       title: "Delete plan?",
-      description: plan?.title ? `"${plan.title}" and its linked tasks, trackers, and entries will be deleted.` : "This plan and linked data will be deleted.",
+      description: keptRoutineDeletionCopy(schedule, planId) ?? (plan?.title ? `"${plan.title}" and its linked tasks, trackers, and entries will be deleted.` : "This plan and linked data will be deleted."),
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: () => {
-        setSchedule((current) => {
-          const prev = deletePlanSessions(current, planId);
-          return {
-          ...prev,
-          plans: prev.plans.filter((item) => item.id !== planId),
-          activities: Object.fromEntries(DAYS.map((day) => [day, prev.activities[day].filter((task) => task.planId !== planId)])) as Schedule["activities"],
-          metricEntries: prev.metricEntries.filter((item) => item.planId !== planId),
-          progressTrackers: prev.progressTrackers.filter((item) => item.planId !== planId),
-          milestones: prev.milestones.filter((item) => item.planId !== planId),
-          };
-        });
+        setSchedule((current) => deletePlan(current, planId, todayISO()));
         setSelectedPlanId((current) => (current === planId ? null : current));
       },
     });
@@ -1173,11 +1161,23 @@ export default function IOSScheduleApp() {
     openConfirm({
       title: "Delete goal?",
       description: goal?.title
-        ? `"${goal.title}" will be deleted. Linked plans are kept — they'll just no longer be tied to this goal.`
-        : "This goal will be deleted. Linked plans are kept.",
+        ? `"${goal.title}" will be deleted. Linked plans, trackers and routines are kept, but no longer tied to this goal.`
+        : "This goal will be deleted. Linked plans, trackers and routines are kept, but no longer tied to this goal.",
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: () => setSchedule((prev) => deleteGoal(prev, goalId)),
+    });
+  }
+
+  function handleDeleteTracker(trackerId: string) {
+    const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
+    if (!tracker) return;
+    openConfirm({
+      title: "Delete tracker?",
+      description: `"${tracker.title}" will be deleted. ${deleteTrackerNote(schedule, trackerId)}`,
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: () => setSchedule((prev) => deleteTrackers(prev, [trackerId])),
     });
   }
 
@@ -1288,11 +1288,9 @@ export default function IOSScheduleApp() {
   function handleCreateTaskFromNote(input: CreateTaskFromNoteInput): string | undefined {
     const current = scheduleRef.current;
     const note = current.notes.find((item) => item.id === input.noteId);
-    const linkedPlanId = note?.linkedTaskIds
-      ?.map((taskId) => notesLinkableTasks.find((task) => task.id === taskId)?.planId)
-      .find(Boolean);
-    const plan = current.plans.find((item) => item.id === (input.planId ?? linkedPlanId)) ?? current.plans[0];
-    if (!plan) {
+    const plan = planForNoteTask(current, note?.linkedTaskIds ?? [], input.planId);
+    // With nothing but converted plans there is none to join, and it stays loose.
+    if (!plan && current.plans.length === 0) {
       setToast("Create a plan first");
       return undefined;
     }
@@ -1306,9 +1304,9 @@ export default function IOSScheduleApp() {
         title: input.title,
         description: "Created from note",
         ...quickTaskTimeRange(),
-        categoryId: ensureCategoryIn(categoryDraft, plan.emoji),
-        planId: plan.id,
-        ...constrainTaskToPlanWindow({}, plan),
+        categoryId: plan ? ensureCategoryIn(categoryDraft, plan.emoji) : "",
+        planId: plan?.id ?? "",
+        ...(plan ? constrainTaskToPlanWindow({}, plan) : {}),
         taskType: "task",
       };
       return {
@@ -1747,24 +1745,12 @@ export default function IOSScheduleApp() {
                 onDeleteLinkedTask={handleDeleteLinkedTask}
                 onDeleteTaskSlot={handleDeleteTaskSlot}
                 onAddTracker={(planId, title, unit, goalDirection, id, goalValue, startingValue, dailyTarget, cadence) => {
-                  setSchedule((prev) => ({
-                    ...prev,
-                    progressTrackers: [...prev.progressTrackers, { id: id ?? uid(), planId, title, type: "number", unit: unit || undefined, goalDirection, goalValue, startingValue, dailyTarget, cadence }],
-                  }));
+                  setSchedule((prev) => addTracker(prev, { id: id ?? uid(), planId, title, type: "number", unit: unit || undefined, goalDirection, goalValue, startingValue, dailyTarget, cadence }));
                 }}
                 onUpdateTracker={(trackerId, data) => {
-                  setSchedule((prev) => ({
-                    ...prev,
-                    progressTrackers: prev.progressTrackers.map((tracker) => (tracker.id === trackerId ? { ...tracker, ...data, unit: data.unit || undefined } : tracker)),
-                  }));
+                  setSchedule((prev) => updateTracker(prev, trackerId, data));
                 }}
-                onDeleteTracker={(trackerId) => {
-                  setSchedule((prev) => ({
-                    ...prev,
-                    progressTrackers: prev.progressTrackers.filter((tracker) => tracker.id !== trackerId),
-                    metricEntries: prev.metricEntries.filter((entry) => entry.trackerId !== trackerId),
-                  }));
-                }}
+                onDeleteTracker={handleDeleteTracker}
                 onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
                 onDeleteEntry={handleDeleteEntry}
                 onAddMilestone={(data) => handleAddMilestone(selectedPlan.id, data)}
@@ -1791,14 +1777,14 @@ export default function IOSScheduleApp() {
           <div className="space-y-3 px-4 pt-5" data-tour="plans-list">
             <PageHeading
               title="Plans"
-              subtitle={schedule.plans.length ? `${schedule.plans.length} ${schedule.plans.length === 1 ? "plan" : "plans"}` : undefined}
+              subtitle={visiblePlans.length ? `${visiblePlans.length} ${visiblePlans.length === 1 ? "plan" : "plans"}` : undefined}
               actions={[
                 { icon: IconTemplate, label: "Browse templates", onClick: () => { haptic("light"); setTemplatesOpen(true); } },
                 { icon: IconTargetArrow, label: "Goals", onClick: () => { haptic("light"); setGoalsSheetOpen(true); } },
                 { icon: IconPlus, label: "New plan", tour: "new-item-button", onClick: () => { haptic("light"); setAddingPlan(true); } },
               ]}
             />
-            {schedule.plans.length === 0 ? (
+            {visiblePlans.length === 0 ? (
               <EmptyState
                 icon={IconClipboardData}
                 title="No plans yet"
@@ -1807,8 +1793,8 @@ export default function IOSScheduleApp() {
                 secondaryAction={{ label: "Browse templates", onClick: () => setTemplatesOpen(true), icon: IconTemplate }}
               />
             ) : (
-              schedule.plans.map((plan) => {
-                const taskCount = DAYS.reduce((sum, day) => sum + schedule.activities[day].filter((task) => task.planId === plan.id).length, 0);
+              visiblePlans.map((plan) => {
+                const taskCount = DAYS.reduce((sum, day) => sum + schedule.activities[day].filter((task) => isPlanTask(task, plan.id)).length, 0);
                 const range = plan.startDate || plan.endDate
                   ? `${plan.startDate ? formatDate(plan.startDate) : "Anytime"}${plan.endDate ? ` - ${formatDate(plan.endDate)}` : ""}`
                   : "No date range";
@@ -1938,6 +1924,7 @@ export default function IOSScheduleApp() {
                 phoneShell
                 milestones={schedule.milestones}
                 trackers={schedule.progressTrackers}
+                goals={schedule.goals}
                 metricEntries={schedule.metricEntries}
                 plans={schedule.plans}
                 trackingStart={schedule.preferences?.startDate}
@@ -1946,6 +1933,8 @@ export default function IOSScheduleApp() {
                 onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
                 onDeleteEntry={handleDeleteEntry}
                 onSetCadence={handleSetTrackerCadence}
+                onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
+                onDeleteTracker={handleDeleteTracker}
                 onNavigateToPlans={() => setActiveTab(1)}
               />
             </div>
@@ -2191,7 +2180,7 @@ export default function IOSScheduleApp() {
               plan={plansById.get(editingPlanId) ?? null}
               setSchedule={setSchedule}
               onClose={() => setEditingPlanId(null)}
-              goals={schedule.goals ?? []}
+              schedule={schedule}
             />
           )}
           {/* ── Adapt a milestone that is off pace ──────────────────────────── */}
@@ -2205,6 +2194,7 @@ export default function IOSScheduleApp() {
                 milestone: adaptingMilestone,
                 plan: adaptingMilestonePlan,
                 activities: schedule.activities,
+                goals: schedule.goals,
                 trackers: schedule.progressTrackers,
                 metricEntries: schedule.metricEntries,
                 trackingStart: schedule.preferences?.startDate,
@@ -2246,10 +2236,7 @@ export default function IOSScheduleApp() {
               if (!entryTracker) return;
               const entry: MetricEntry = { id: uid(), planId: entryTracker.planId, trackerId: entryTracker.id, value, date };
               setSchedule((prev) => ({
-                ...prev,
-                progressTrackers: prev.progressTrackers.some((tracker) => tracker.id === entryTracker.id)
-                  ? prev.progressTrackers
-                  : [...prev.progressTrackers, entryTracker],
+                ...addTracker(prev, entryTracker),
                 metricEntries: [...prev.metricEntries, entry],
               }));
             }}

@@ -21,7 +21,7 @@ export function validateDraft(d: TaskDraft): Validation {
     return { ok: false, missing: "range" };
   }
 
-  if (s.mode === "repeat" && s.end.kind === "on" && s.end.dateISO < s.dateISO) return { ok: false, missing: "end" };
+  if (s.mode === "repeat" && s.end.kind === "on" && s.end.dateISO && s.end.dateISO < s.dateISO) return { ok: false, missing: "end" };
 
   const needsSlots = s.mode === "custom" ? s.groups.some((g) => !g.allDay && g.slots.length === 0) : !s.allDay && s.slots.length === 0;
   if (needsSlots) return { ok: false, missing: "slots" };

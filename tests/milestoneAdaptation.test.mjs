@@ -135,7 +135,7 @@ function stateFor(sched, ms = milestone(), pl = plan()) {
     milestone: ms,
     plan: pl,
     activities: sched.activities,
-    trackers: sched.progressTrackers,
+    goals: [], trackers: sched.progressTrackers,
     metricEntries: sched.metricEntries,
     now: NOW,
   });
@@ -167,6 +167,15 @@ test("offers arrive recover → extend → pause", () => {
     "extend_target",
     "pause_plan",
   ]);
+});
+
+test("misses are read from the tasks the milestone counts, with or without a stored link", () => {
+  const ms = milestone({ linkedActivities: [], plannedDurationDays: 60, plannedEndDate: "2026-09-29" });
+  for (const over of [{}, { planId: "", routineId: "rt_p1" }]) {
+    const t = task({ ...over, completionHistory: [missedEvent("t1", "2026-09-10")] });
+    const offers = propose(schedule({ milestones: [ms], activities: activitiesWith([t]) }), ms);
+    assert.equal(offers[0].adaptation.kind, "reschedule_missed");
+  }
 });
 
 test("with no recoverable misses the ladder starts at extend", () => {

@@ -29,6 +29,7 @@ import ProgressBar from "@/components/ui/ProgressBar";
 import { RitualSheet } from "./RitualSheet";
 import RoutineRow from "./RoutineRow";
 import { groupRitualsIntoBuckets, type RitualTimeBucketKey } from "@/lib/ritualGrouping";
+import { currentRituals } from "@/lib/routines";
 import { summarizeRoutineDay } from "@/lib/consistency/ritualDayStatus";
 import { buildAllRoutinesMonthDays } from "@/lib/consistency/ritualCalendar";
 import { buildRoutineInsights } from "@/lib/consistency/routineInsights";
@@ -334,9 +335,13 @@ export default function RitualView({
     return ao !== bo ? ao - bo : a.time.localeCompare(b.time);
   }), [rituals]);
 
+  // Routines that ended before the selected day leave the lists; the calendar,
+  // insights and week strip keep them, so past days still count.
+  const current = useMemo(() => currentRituals(sorted, selectedDateISO), [sorted, selectedDateISO]);
+
   const filteredRituals = useMemo(() => {
-    return sorted.filter((r) => appliesToDay(r, selectedDateISO, trackingStart));
-  }, [sorted, selectedDateISO, trackingStart]);
+    return current.filter((r) => appliesToDay(r, selectedDateISO, trackingStart));
+  }, [current, selectedDateISO, trackingStart]);
 
   // The day said back to you: what's done, what's open, and how much of the
   // routine you followed overall — the number that matters more than a tally.
@@ -651,7 +656,7 @@ export default function RitualView({
                 <div className="mt-3 space-y-2">
                   <div className="flex items-center justify-between border-b border-neutral-100 pb-2 dark:border-white/[0.06]">
                     <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Active routines</span>
-                    <span className="text-[12px] font-black tabular-nums text-neutral-950 dark:text-white">{rituals.length}</span>
+                    <span className="text-[12px] font-black tabular-nums text-neutral-950 dark:text-white">{current.length}</span>
                   </div>
                   <div className="flex items-center justify-between border-b border-neutral-100 pb-2 dark:border-white/[0.06]">
                     <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Scheduled {DAY_SHORT[selectedDay]}</span>

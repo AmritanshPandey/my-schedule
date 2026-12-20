@@ -1,19 +1,20 @@
 import { Pressable, View } from 'react-native';
 import type { AccentColor } from '@planr/core/lib/colorSystem';
-import { todayISO } from '@planr/core/lib/dateUtils';
+import { daysBetween, todayISO } from '@planr/core/lib/dateUtils';
+import { PLAN_END_HINT } from '@planr/core/lib/planDates';
 import { typography } from '../ui/Typography';
 import { Text } from '../ui/Text';
-import { ChipRow, ChoiceChip } from '../ui/FormChips';
+import DateInput from '../ui/DateInput';
+import { ChipRow, ChoiceChip, FieldError } from '../ui/FormChips';
 
 /** Native port of components/plan/planFormShared.tsx. */
 export const PLAN_TITLE_MAX = 40;
 
-export const PLAN_DURATION_PRESETS: { label: string; days: number | null }[] = [
+export const PLAN_DURATION_PRESETS: { label: string; days: number }[] = [
   { label: '15 days', days: 15 },
   { label: '30 days', days: 30 },
   { label: '60 days', days: 60 },
   { label: '90 days', days: 90 },
-  { label: 'Ongoing', days: null },
 ];
 
 export const PLAN_COLOR_SWATCHES: { color: AccentColor; bg: string }[] = [
@@ -93,23 +94,54 @@ export function PlanColorPicker({ value, onChange }: { value: AccentColor; onCha
   );
 }
 
-export function DurationPresets({
+/**
+ * A plan's dates: start, the required end, and quick durations. `error` is why
+ * the end date stops a save (`planEndDateError`), shown once one was tried.
+ */
+export function PlanDateFields({
   startDate,
   endDate,
-  onSelect,
+  onChange,
+  error,
+  startPlaceholder,
 }: {
   startDate: string;
   endDate: string;
-  onSelect: (start: string, end: string) => void;
+  onChange: (startDate: string, endDate: string) => void;
+  error: string | null;
+  startPlaceholder?: string;
 }) {
   const today = todayISO();
+  const duration = daysBetween(startDate, endDate);
   return (
-    <View>
+    <View className="gap-5">
+      <View>
+        <View className="flex-row gap-3">
+          <View className="flex-1">
+            <DateInput compact label="Start date" value={startDate} onChange={(v) => onChange(v, endDate)} placeholder={startPlaceholder} />
+          </View>
+          <View className="flex-1">
+            <DateInput
+              compact
+              label={duration ? `End date (${duration} days)` : 'End date'}
+              value={endDate}
+              onChange={(v) => onChange(startDate, v)}
+              error={error}
+            />
+            {error ? <FieldError>{error}</FieldError> : null}
+          </View>
+        </View>
+        <Text className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</Text>
+      </View>
       <ChipRow label="Quick duration">
-        {PLAN_DURATION_PRESETS.map(({ label, days }) => {
-          const isActive = days !== null ? startDate === today && endDate === addDaysISO(days) : startDate === today && !endDate;
-          return <ChoiceChip key={label} active={isActive} label={label} onPress={() => onSelect(today, days !== null ? addDaysISO(days) : '')} />;
-        })}
+        {PLAN_DURATION_PRESETS.map(({ label, days }) => (
+          <ChoiceChip
+            key={label}
+            active={startDate === today && endDate === addDaysISO(days)}
+            label={label}
+            onPress={() => onChange(today, addDaysISO(days))}
+          />
+        ))}
       </ChipRow>
     </View>
   );

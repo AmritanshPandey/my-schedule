@@ -168,7 +168,7 @@ test("taskCandidates dedupes a task across the weekdays it recurs on", () => {
 const bigPlan = (taskCount, subtasksEach = 0) => ({
   type: "create_plan",
   payload: {
-    title: "Big", description: "", emoji: "book", color: "cyan",
+    title: "Big", description: "", emoji: "book", color: "cyan", endDate: "2099-12-31",
     tasks: Array.from({ length: taskCount }, (_, i) => ({
       title: `T${i}`, day: "monday", startTime: "09:00", endTime: "10:00", icon: "star",
       subtasks: Array.from({ length: subtasksEach }, (_, j) => `S${j}`),

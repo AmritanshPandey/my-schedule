@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { IconAlertTriangle, IconArrowRight, IconBrain, IconEraser, IconSend, IconSparkles, IconX } from "@tabler/icons-react";
 import ReactMarkdown from "react-markdown";
@@ -21,6 +21,9 @@ import { ProposalPreviewCard } from "@/components/ai/ProposalPreviewCard";
 import { AIThinkingStatus, AIStreamingCursor } from "@/components/ai/AIThinkingStatus";
 import { AIErrorBanner } from "@/components/ai/AIErrorBanner";
 import DateInput from "@/components/ui/DateInput";
+import { FieldError } from "@/components/ui/FormChips";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import { PLAN_END_HINT, planEndDateError } from "@/lib/planDates";
 
 interface Message {
   role: "user" | "assistant";
@@ -85,11 +88,17 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
   const [endDate, setEnd]     = useState(action.payload.endDate ?? "");
   const [tasks, setTasks]     = useState<AITask[]>(action.payload.tasks ?? []);
 
+  const [saveTried, setSaveTried] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const dateError = planEndDateError(startDate, endDate);
+
   const selectedEntry = SECTION_ICONS.find((s) => s.name === iconName) ?? SECTION_ICONS[0];
   const selectedStyle = getIconPickerStyle(iconName);
 
   return (
     <m.div
+      ref={cardRef}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
@@ -208,25 +217,45 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
           so it goes near-invisible (or the wrong color) against a dark
           card. Missing here was the one thing actually broken; the rest is
           this card's own compact sizing, kept as-is. */}
-      <div className="mb-3 flex gap-2">
+      <div className="mb-3">
+      <div className="flex gap-2">
         <div className="flex-1">
-          <p className="mb-0.5 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">Start date</p>
-          <DateInput value={startDate} onChange={(v) => setStart(v)} size="sm" className="w-[144px]" />
+          <label htmlFor={`${id}-start`} className="mb-0.5 block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">Start date</label>
+          <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => setStart(v)} size="sm" className="w-[144px]" />
         </div>
         <div className="flex-1">
-          <p className="mb-0.5 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">End date</p>
-          <DateInput value={endDate} onChange={(v) => setEnd(v)} size="sm" className="w-[144px]" />
+          <label htmlFor={`${id}-end`} className="mb-0.5 block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">End date</label>
+          <DateInput
+            id={`${id}-end`}
+            ariaLabel="End date"
+            value={endDate}
+            onChange={(v) => setEnd(v)}
+            size="sm"
+            className="w-[144px]"
+            aria-invalid={saveTried && !!dateError}
+            aria-describedby={saveTried && dateError ? `${id}-error ${id}-hint` : `${id}-hint`}
+          />
+          {saveTried && dateError && <FieldError id={`${id}-error`}>{dateError}</FieldError>}
         </div>
+      </div>
+      <p id={`${id}-hint`} className="mt-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</p>
       </div>
 
       <m.button
         type="button"
         whileTap={{ scale: 0.97 }}
         disabled={!title.trim()}
-        onClick={() => onApply({
-          type: "create_plan",
-          payload: { title: title.trim(), description: desc.trim(), emoji: iconName, color, startDate: startDate || undefined, endDate: endDate || undefined, tasks },
-        })}
+        onClick={() => {
+          if (dateError) {
+            setSaveTried(true);
+            focusFirstInvalid(cardRef.current);
+            return;
+          }
+          onApply({
+            type: "create_plan",
+            payload: { title: title.trim(), description: desc.trim(), emoji: iconName, color, startDate: startDate || undefined, endDate, tasks },
+          });
+        }}
         className="w-full rounded-xl bg-emerald-600 py-2 text-[13px] font-bold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40 dark:bg-emerald-500 dark:hover:bg-emerald-400"
       >
         Create Plan{tasks.length > 0 ? ` + ${tasks.length} task${tasks.length !== 1 ? "s" : ""}` : ""}

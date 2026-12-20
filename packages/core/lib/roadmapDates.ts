@@ -135,7 +135,7 @@ export function moveMilestone(
   return recalculateRoadmapTimeline(withSwap, roadmapStartDate);
 }
 
-function isValidISODate(value: unknown): value is string {
+export function isValidISODate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
@@ -253,26 +253,28 @@ export function cascadeMilestoneDates(
  * this — so a plan could show one end date and score its consistency against
  * another.
  *
- * Returns the LATEST milestone end, not the last one by `sortOrder`.
+ * Returns the later of the plan's own end and its LATEST milestone end, not the
+ * last one by `sortOrder`. The plan's tasks run to its own end, so milestones
+ * that finish earlier don't end it.
+ *
  * `normalizeMilestoneTimeline` preserves user-set start dates and the gaps
  * between them, so the final milestone in order is not reliably the
  * latest-ending one — which is exactly what both inline versions assumed.
  *
- * `plan.endDate` is never written from this. Task windows deliberately keep
- * using the stored value (see constrainTaskToPlanWindow): it only ever takes
- * the *earlier* of the two, so it cannot re-widen a task that an earlier,
- * shorter end already clamped, and `activeUntil` records only the result —
- * there is no way to tell "the plan clamped this" from "the user chose this".
+ * `plan.endDate` is never written from this, so moving milestones doesn't move
+ * any task. Task windows use the stored end (planTaskWindow.ts). When that moves
+ * later, the tasks that stopped on the old one follow it; `activeUntil` can't say
+ * whether the plan or the user chose a date, so any other end is the user's.
  */
 export function planEffectiveEndDate(
   plan: { endDate?: string },
   milestones: Milestone[],
 ): string | undefined {
-  let latest: string | undefined;
+  let latest = plan.endDate || undefined;
   for (const milestone of milestones) {
     const end = milestone.plannedEndDate;
     if (typeof end !== "string" || !end) continue;
     if (latest === undefined || end > latest) latest = end;
   }
-  return latest ?? plan.endDate;
+  return latest;
 }

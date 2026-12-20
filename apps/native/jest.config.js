@@ -14,9 +14,10 @@ module.exports = {
   // firebase/@firebase ship ESM (`export * from ...`) as their resolved
   // entry point too — same reason as nativewind above, same fix. So does
   // react-native-notify-kit, whose real enums and validators the reminders
-  // test runs against.
+  // test runs against. react-native-image-picker's entry point is its raw
+  // TypeScript source (`main: src/index.ts`).
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|nativewind|react-native-css-interop|react-native-gifted-charts|gifted-charts-core|react-native-linear-gradient|react-native-notify-kit|firebase|@firebase)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|nativewind|react-native-css-interop|react-native-gifted-charts|gifted-charts-core|react-native-linear-gradient|react-native-notify-kit|react-native-image-picker|firebase|@firebase)/)',
   ],
   // The preset's own `transform` only matches .js/.ts/.tsx (again not
   // merged with the preset, same reason as transformIgnorePatterns above) —

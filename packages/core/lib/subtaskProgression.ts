@@ -19,7 +19,7 @@ import type { DayKey, ProgressionStep, Schedule, Task, TaskCompletionEvent } fro
 import { addDaysToISO, localISODate } from "./dateUtils";
 import { completionForDate } from "./taskCompletion";
 import { isTaskScheduledOn } from "./taskOccurrence";
-import { isPlanRunning } from "./planLifecycle";
+import { isTaskRunning } from "./planTasks";
 import { periodStartISO, shiftPeriodISO } from "./trackerCadence";
 import { currentTargets } from "./subtaskTargets";
 
@@ -70,8 +70,7 @@ export function subtaskConsistency(
   }
   if (copies.size === 0) return null;
   const any = copies.values().next().value as Task;
-  const plan = any.planId ? schedule.plans.find((p) => p.id === any.planId) : undefined;
-  if (plan && !isPlanRunning(plan)) return null;
+  if (!isTaskRunning(any, new Map(schedule.plans.map((p) => [p.id, p])))) return null;
 
   const history = [...events.values()];
   const trackingStart = schedule.preferences?.startDate;

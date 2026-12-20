@@ -42,6 +42,7 @@ const { resetStaleCompletions } = await import("@/lib/scheduleNormalize.ts");
 const { localISODate } = await import("@/lib/dateUtils.ts");
 const { DAYS } = await import("@/lib/scheduleConstants.ts");
 const { isTaskScheduledOn } = await import("@/lib/taskOccurrence.ts");
+const { isPlanTask } = await import("@/lib/planTasks.ts");
 const { isTrackedTask } = await import("@/lib/taskCompletion.ts");
 const { resolveMilestoneStatus } = await import("@/lib/roadmapDates.ts");
 const { selectNeedsAttention } = await import("@/lib/needsAttention.ts");
@@ -229,10 +230,10 @@ test("every id reference resolves", () => {
       assert.ok(taskIds.has(id), `note ${n.id} → unknown task ${id}`);
     }
   }
-  // Every plan should own at least one task, or its detail page is empty.
+  // Every plan should have at least one task, in it or in its routine, or its detail page is empty.
   for (const plan of s.plans) {
     assert.ok(
-      allTasks(s).some((t) => t.planId === plan.id),
+      allTasks(s).some((t) => isPlanTask(t, plan.id)),
       `plan ${plan.id} has no tasks`,
     );
   }

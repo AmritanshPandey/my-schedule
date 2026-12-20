@@ -5,7 +5,7 @@
 
 import { DAYS, dayKeyOfISO, type DayKey } from "../scheduleConstants";
 import type { Plan, Task, TaskRecurrence, TaskSlot } from "../scheduleTypes";
-import { constrainTaskToPlanWindow } from "../planTaskWindow";
+import { constrainTaskToPlanWindow, NEVER_EXPECTED } from "../planTaskWindow";
 import { detailsToFormValues, formValuesToDetails, taskFieldTemplate } from "../taskFields";
 import { entryToSubtaskDraft, subtaskDraftToEntry } from "../subtaskDraft";
 import { defaultSubtaskMode, subtaskModeOf } from "../subtaskMode";
@@ -68,7 +68,7 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
   const plan = plans.find((p) => p.id === task.planId);
   const planOnlyWindow = !!plan && !!task.activeFrom && task.activeFrom === plan.startDate && (!task.activeUntil || task.activeUntil === plan.endDate);
   const activeFrom = planOnlyWindow ? undefined : task.activeFrom;
-  const activeUntil = planOnlyWindow ? undefined : task.activeUntil;
+  const activeUntil = planOnlyWindow ? undefined : task.activeUntil === NEVER_EXPECTED ? "" : task.activeUntil;
 
   const schedule: DraftSchedule = {
     mode: "repeat",
@@ -97,7 +97,7 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     );
     schedule.startISO = activeFrom;
     schedule.untilISO = activeUntil;
-  } else if (activeFrom && !activeUntil && activeFrom > todayISO) {
+  } else if (activeFrom && activeUntil === undefined && activeFrom > todayISO) {
     // A repeat that starts later (saved from Repeat's "Starts"). A start already
     // passed stays a range, so saving never drops the window it set.
     schedule.dateISO = activeFrom;
@@ -108,7 +108,7 @@ export function draftFromTask(task: Task, weekdayCopies: Partial<Record<DayKey, 
     schedule.rangeWeekdaysOn = copyDays.length < DAYS.length;
   } else {
     if (r?.type === "weekly") schedule.dateISO = r.anchorISO;
-    if (activeUntil) schedule.end = { kind: "on", dateISO: activeUntil };
+    if (activeUntil !== undefined) schedule.end = { kind: "on", dateISO: activeUntil };
   }
 
   if (r?.type === "weekly" && r.interval > 1) {
@@ -238,6 +238,8 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
       break;
     }
   }
+
+  if (activeUntil === "") activeUntil = NEVER_EXPECTED;
 
   const primary = baseSlots[0] ?? { startTime: "", endTime: "" };
   const taskWindow = selectedPlan

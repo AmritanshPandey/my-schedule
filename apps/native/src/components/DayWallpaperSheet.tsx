@@ -4,7 +4,7 @@ import Svg, { Defs, G, Image as SvgImage, Line, LinearGradient, RadialGradient, 
 import { IconCheck, IconPhoto, IconRepeat, IconStar } from '@tabler/icons-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import type { DayKey, Schedule } from '@planr/core/lib/scheduleTypes';
-import { isTaskScheduledOn, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
+import { selectDayTasks } from '@planr/core/lib/dayTasks';
 import { categoriesById, taskIdentity } from '@planr/core/lib/taskIdentity';
 import { formatDisplayTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { localISODate } from '@planr/core/lib/dateUtils';
@@ -219,17 +219,15 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
     const rows: WallpaperItem[] = [];
     const categoryMap = categoriesById(schedule.categories);
 
-    for (const task of schedule.activities[todayKey] ?? []) {
-      if (!isTaskScheduledOn(task, todayISO, true, schedule.preferences?.startDate)) continue;
-      const occ = resolveOccurrence(task, todayISO);
+    for (const occ of selectDayTasks(schedule, todayISO, todayKey, todayISO)) {
       const minutes = parseTimeToMinutes(occ.startTime);
       if (minutes == null) continue;
       rows.push({
-        id: `task:${task.id}`,
+        id: `task:${occ.id}`,
         time: formatDisplayTime(occ.startTime),
         title: occ.title,
-        iconName: taskIdentity(task, categoryMap).icon,
-        done: !!task.completed,
+        iconName: taskIdentity(occ, categoryMap).icon,
+        done: !!occ.completed,
         minutes,
       });
     }
@@ -237,7 +235,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
     // Routines are tasks now (model v2), so the loop above already holds them.
 
     return rows.sort((a, b) => a.minutes - b.minutes);
-  }, [schedule.activities, schedule.categories, schedule.preferences?.startDate, todayKey, todayISO]);
+  }, [schedule, todayKey, todayISO]);
 
   // Default to "everything included" each time the sheet opens.
   useEffect(() => {

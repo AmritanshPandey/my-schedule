@@ -11,6 +11,7 @@ import type { Plan, TaskCategory } from "@/lib/useScheduleDB";
 import type { Routine } from "@planr/core/lib/scheduleTypes";
 import type { TaskDraft } from "@/lib/taskDraft";
 import { PageLabel, SheetPage } from "./SheetPager";
+import { offeredPlans } from "@/lib/goalTarget";
 
 const TILE = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
 const TILE_OFF = "border-neutral-200/70 bg-neutral-50 text-neutral-800 hover:border-neutral-300 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-neutral-100 dark:hover:border-white/20";
@@ -85,7 +86,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
             className={`${FORM_CONTROL_CHROME} h-12 w-full appearance-none pl-4 pr-10 text-[16px] font-medium`}
           >
             <option value="">No plan</option>
-            {plans.map((p) => (
+            {offeredPlans(plans, draft.planId).map((p) => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
           </select>

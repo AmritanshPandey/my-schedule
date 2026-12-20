@@ -13,6 +13,7 @@ import type { DayKey, Schedule, Task, TaskSlot } from "./scheduleTypes";
 import type { ScheduleEntry } from "./scheduleEntry";
 import { DAYS } from "./scheduleConstants";
 import { getSlots } from "./taskMutations";
+import { isListedPlan } from "./goalTarget";
 
 export interface MatchedBlock {
   task: Task;
@@ -75,12 +76,18 @@ export function findMatchingBlock(activities: Schedule["activities"], title: str
   return best(blocks(activities, todayISO).filter((b) => normalizeTitle(b.task.title) === want));
 }
 
+/** A plan worth guessing: not one that was converted to a routine. */
+function offeredPlanId(schedule: Schedule, planId: string): string | undefined {
+  const plan = schedule.plans?.find((p) => p.id === planId);
+  return plan && !isListedPlan(plan) ? undefined : planId || undefined;
+}
+
 export function guessTaskDefaults(schedule: Schedule, title: string, todayISO: string): TaskGuess {
   const match = findMatchingBlock(schedule.activities, title, todayISO);
   if (match) {
     const { task } = match;
     return {
-      planId: task.planId || undefined,
+      planId: offeredPlanId(schedule, task.planId),
       categoryId: task.categoryId,
       days: match.days,
       slots: match.perDaySlots[match.days[0]],
@@ -94,7 +101,7 @@ export function guessTaskDefaults(schedule: Schedule, title: string, todayISO: s
   const first = normalizeTitle(title).split(" ")[0];
   if (first) {
     const similar = best(blocks(schedule.activities, todayISO).filter((b) => normalizeTitle(b.task.title).split(" ")[0] === first));
-    if (similar) return { planId: similar.task.planId || undefined, categoryId: similar.task.categoryId, source: "similar" };
+    if (similar) return { planId: offeredPlanId(schedule, similar.task.planId), categoryId: similar.task.categoryId, source: "similar" };
   }
 
   // No block to borrow from: no plan. Filing it into whichever plan came first

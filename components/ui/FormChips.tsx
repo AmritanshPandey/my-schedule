@@ -60,6 +60,15 @@ export function ChoiceChip({
 export const STICKY_SHEET_FOOTER =
   "sticky bottom-0 z-20 -mx-5 mt-2 flex items-center gap-2.5 border-t border-neutral-200 bg-white px-5 py-3 dark:border-white/[0.08] dark:bg-neutral-900";
 
+/** What's wrong with a field, under it. Announced when it appears; name it in the field's `aria-describedby`. */
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-[13px] font-medium leading-snug text-rose-600 dark:text-rose-400">
+      {children}
+    </p>
+  );
+}
+
 /** A field's label, above it: the one label style every form uses. */
 export function FieldLabel({ children, right, htmlFor }: { children: ReactNode; right?: ReactNode; htmlFor?: string }) {
   return (

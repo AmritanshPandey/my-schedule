@@ -29,6 +29,7 @@ import { trackingScope, trackingStartOf } from "../vacation";
 import type { DayKey, Plan, Schedule, Task, TaskCompletionEvent } from "../scheduleTypes";
 import { DAYS } from "../scheduleConstants";
 import { isPlanRunning } from "../planLifecycle";
+import { planOfTask } from "../planTasks";
 import { isTrackedTask, completionForDate } from "../taskCompletion";
 import { getSlots } from "../taskMutations";
 import { isTaskScheduledOn, resolveOccurrence } from "../taskOccurrence";
@@ -162,8 +163,8 @@ export function computeTaskStats(
   for (const [taskId, group] of groupTasks(schedule)) {
     const first = group.copies.values().next().value as Task;
     if (!isTrackedTask(first)) continue;
-    const plan = first.planId ? plansById.get(first.planId) ?? null : null;
-    if (first.planId && !isPlanRunning(plan ?? undefined)) continue;
+    const plan = planOfTask(first, plansById) ?? null;
+    if (!isPlanRunning(plan ?? undefined)) continue;
 
     const since = options.sinceByTask?.get(taskId);
     const outcomes: OccurrenceOutcome[] = [];

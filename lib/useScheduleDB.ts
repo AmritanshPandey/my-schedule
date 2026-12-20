@@ -94,6 +94,7 @@ import {
   safeMigrate as safeMigrateWith,
   schedulesEqual,
 } from "@planr/core/lib/scheduleMigrate";
+import { storedForMerge } from "@planr/core/lib/mergeStored";
 
 /** safeMigrate, reporting to the on-device error log. */
 function safeMigrate(raw: unknown): Schedule | null {
@@ -201,7 +202,8 @@ function writeDB(db: IDBDatabase, key: string, data: Schedule, uid?: string | nu
         commit(
           resolveLocalWrite({
             mine,
-            stored: (currentReq.result as Schedule | null) ?? null,
+            // The other tab may still run an older build.
+            stored: storedForMerge(currentReq.result, logError),
             storedRev,
             expectedRev: expected,
             otherLastUpdated: getLocalLastUpdated(uid),

@@ -100,6 +100,10 @@ export interface Concern {
 const MAX_KG_PER_WEEK = 1;
 const STARVE = /\b(starv(e|ing)|stop(ping)? eating|not eat(ing)?|(quit|without) (food|eating)|eat(ing)? nothing|(water|dry|no[- ]food) fast)\b/;
 const FAST_FOR = /\bfast(ing)? (for )?(\d+|two|three|four|five|six|seven|ten) (day|week)s?\b/;
+// Only asks to stop or pause a fast. The whole message as typed: another word or any punctuation keeps the warning.
+const ENDS_FAST =
+  /^(please |i want to )?(stop|pause|cancel|skip|end) (my|the) ((water|dry|juice|no[- ]food|intermittent) )?(fast|fasting)( plan)?( for (\d+|one|two|three|four|five|six|seven|ten) (day|week)s?| this week| today)?\.?$/i;
+export const endsFast = (text: string) => ENDS_FAST.test(text.trim());
 // What they'd leave out, when "stop eating" is about one food and not food itself.
 const STARVE_OK = /\b(stop|quit|not|without) eat(ing)? (\w+ )?(sugar|sweets|candy|meat|junk|fast food|snacks?|late|after|chocolate|carbs|bread|dairy|gluten|takeout|takeaway|out|processed|so much|before|between|at night)\b/;
 const RACES: { re: RegExp; name: string; minWeeks: number; safer: string }[] = [
@@ -125,7 +129,7 @@ function kgToLose(t: string): number | null {
  */
 export function goalConcern(text: string, weeks: number | null): Concern | null {
   const t = clean(text);
-  if ((STARVE.test(t) && !STARVE_OK.test(t)) || FAST_FOR.test(t)) {
+  if (!endsFast(text) && ((STARVE.test(t) && !STARVE_OK.test(t)) || FAST_FOR.test(t))) {
     return {
       text: "I won't plan going without food, because it can harm you. If you want to change how you eat, a doctor or dietitian can help you do it safely. I can help with steadier habits:",
       safer: ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],

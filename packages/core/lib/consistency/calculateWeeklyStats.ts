@@ -7,6 +7,7 @@ import type { DayKey, Task } from "../scheduleTypes";
 import { localISODate } from "../dateUtils";
 import { isTaskScheduledOn } from "../taskOccurrence";
 import { isTrackedTask } from "../taskCompletion";
+import { isPlanTask } from "../planTasks";
 import { ORDERED_DAYS, getMondayOfWeek, completedOnDate } from "./calculateDailyStats";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -47,7 +48,7 @@ function computeWeekStats(
     const isToday = dayISO === realTodayISO;
 
     const tasks = (activities[dayKey] ?? []).filter(
-      (t) => t.planId === planId && isTaskScheduledOn(t, dayISO, true) && isTrackedTask(t)
+      (t) => isPlanTask(t, planId) && isTaskScheduledOn(t, dayISO, true) && isTrackedTask(t)
     );
     if (tasks.length === 0) continue;
 

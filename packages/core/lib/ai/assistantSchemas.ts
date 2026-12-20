@@ -45,12 +45,12 @@ export const ASSISTANT_INSTRUCTIONS =
 
 // ── Routing ──────────────────────────────────────────────────────────────────
 
-export function intentSchema(planIds: readonly string[]): SchemaNode {
+export function intentSchema(planIds: readonly string[], hasRoutines = false): SchemaNode {
   return {
     type: "object",
     name: "Intent",
     properties: [
-      prop("kind", choice("IntentKind", INTENTS)),
+      prop("kind", choice("IntentKind", hasRoutines ? [...INTENTS, "routine"] : INTENTS)),
       ...(planIds.length ? [prop("planId", choice("PlanId", planIds), "For adjustPlan: the plan to change", true)] : []),
     ],
   };

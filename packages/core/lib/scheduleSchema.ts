@@ -159,6 +159,7 @@ export const PlanSchema = z.object({
   // Optional link to a first-class Goal (Schedule.goals). Absent on every
   // existing Plan — never required.
   goalId: z.string().optional(),
+  convertedToRoutineId: z.string().optional(),
   // Explicit lifecycle state, not derived health. Absent = "active", so no
   // stored Plan needs migrating.
   status: z.enum(["active", "paused", "completed"]).optional(),
@@ -168,11 +169,22 @@ export const PlanSchema = z.object({
 
 export const GoalStatusSchema = z.enum(["active", "completed", "paused", "archived"]);
 
+export const GoalTargetSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("metric"),
+    trackerId: nonEmptyId,
+    value: z.number().finite(),
+    direction: z.enum(["increase_good", "decrease_good"]),
+  }),
+  z.object({ kind: z.literal("done") }),
+]);
+
 export const GoalSchema = z.object({
   id: nonEmptyId,
   title: z.string(),
   description: z.string().optional(),
   status: GoalStatusSchema,
+  target: GoalTargetSchema.optional(),
   startDate: isoDate.optional(),
   targetDate: isoDate.optional(),
   createdAt: isoDateTime,
@@ -202,7 +214,9 @@ export const ScheduleEventSchema = z.object({
 
 export const ProgressTrackerSchema = z.object({
   id: nonEmptyId,
-  planId: nonEmptyId,
+  // "" = no plan: the tracker belongs to a goal, or did until that was deleted.
+  planId: z.string(),
+  goalId: z.string().optional(),
   title: z.string(),
   type: z.literal("number"),
   unit: z.string().optional(),
@@ -215,7 +229,8 @@ export const ProgressTrackerSchema = z.object({
 
 export const MetricEntrySchema = z.object({
   id: nonEmptyId,
-  planId: nonEmptyId,
+  // "" = logged on a tracker that has no plan.
+  planId: z.string(),
   trackerId: nonEmptyId,
   value: z.number().finite(),
   date: isoDate,

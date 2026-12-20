@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { IconChevronLeft, IconChevronRight, IconLayoutGrid, IconPlus } from '@tabler/icons-react-native';
 import type { DayKey, Task } from '@planr/core/lib/scheduleTypes';
 import { todayISO, localISODate } from '@planr/core/lib/dateUtils';
+import { isPlanTask } from '@planr/core/lib/planTasks';
 import { completedOnDate } from '@planr/core/lib/consistency/calculateDailyStats';
 import { completionForDate, isTrackedTask } from '@planr/core/lib/taskCompletion';
 import { isTaskScheduledOn } from '@planr/core/lib/taskOccurrence';
@@ -58,7 +59,7 @@ function buildCalendarDays(
     }
 
     const tasks = (activities[dayKey] ?? []).filter(
-      (t) => t.planId === planId && isTrackedTask(t) && isTaskScheduledOn(t, iso, true, trackingStart),
+      (t) => isPlanTask(t, planId) && isTrackedTask(t) && isTaskScheduledOn(t, iso, true, trackingStart),
     );
 
     if (!tasks.length) {
@@ -147,7 +148,7 @@ export default function AccuracyCalendar({
 
   const firstDow = new Date(year, month, 1).getDay();
 
-  const hasTasks = useMemo(() => Object.values(activities).some((tasks) => tasks.some((t) => t.planId === planId)), [activities, planId]);
+  const hasTasks = useMemo(() => Object.values(activities).some((tasks) => tasks.some((t) => isPlanTask(t, planId))), [activities, planId]);
 
   function prevMonth() {
     if (month === 0) {
