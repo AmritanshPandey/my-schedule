@@ -61,13 +61,14 @@ export default function TrackerEditForm({
   onSave: (data: UpdateTrackerInput) => void;
   onCancel: () => void;
 }) {
-  const [form, setForm] = useState(() => openTrackerForm({ goals }, tracker));
+  const [opened] = useState(() => openTrackerForm({ goals }, tracker));
+  const [form, setForm] = useState(opened);
   const [saveTried, setSaveTried] = useState(false);
   const goalNote = doneGoalNote({ goals }, tracker.goalId);
 
   function handleSave() {
     if (!form.title.trim()) return;
-    const data = saveTrackerForm(form, goalNote);
+    const data = saveTrackerForm(opened, form, goalNote);
     if (data) onSave(data);
     else setSaveTried(true);
   }

@@ -314,11 +314,55 @@ test("the tracker form opens with the figure in effect and saves what it holds",
   const s = schedule({ progressTrackers: [{ ...weight, startingValue: 82 }] });
   const form = openTrackerForm(s, trackerOf(s, "w"));
   assert.deepEqual([form.title, form.unit, form.figures, form.goalDirection], ["Weight", "kg", { goalValue: "70", startingValue: "82", dailyTarget: "" }, "decrease_good"]);
-  const out = updateTracker(s, "w", saveTrackerForm({ ...form, figures: { ...form.figures, goalValue: "68,5" } }, null));
+  const out = updateTracker(s, "w", saveTrackerForm(form, { ...form, figures: { ...form.figures, goalValue: "68,5" } }, null));
   assert.equal(goalOf(out, "g1").target.value, 68.5);
-  assert.equal(saveTrackerForm({ ...form, title: " " }, null), null);
-  assert.equal(saveTrackerForm({ ...form, figures: { ...form.figures, startingValue: "x" } }, null), null);
-  assert.equal("goalValue" in saveTrackerForm(form, "note"), false);
+  assert.equal(saveTrackerForm(form, { ...form, title: " " }, null), null);
+  assert.equal(saveTrackerForm(form, { ...form, figures: { ...form.figures, startingValue: "x" } }, null), null);
+  const noted = { ...form, figures: { ...form.figures, goalValue: "60" } };
+  assert.equal("goalValue" in saveTrackerForm(form, noted, "note"), false);
+});
+
+test("a tracker form saves only what was changed in it", () => {
+  const s = schedule({ progressTrackers: [{ ...weight, startingValue: 82 }] });
+  const opened = openTrackerForm(s, trackerOf(s, "w"));
+  const type = (over, figures = {}) => saveTrackerForm(opened, { ...opened, ...over, figures: { ...opened.figures, ...figures } }, null);
+  assert.deepEqual(type({}), {});
+  assert.deepEqual(type({ title: " Weight " }, { goalValue: "70 " }), {}, "spaces aren't a change");
+  assert.deepEqual(type({ title: "Body weight" }), { title: "Body weight" });
+  assert.deepEqual(type({ unit: "" }), { unit: "" });
+  assert.deepEqual(type({ goalDirection: "increase_good" }), { goalDirection: "increase_good" });
+
+  // Clearing a figure is a change; leaving it blank isn't.
+  const cleared = type({}, { startingValue: "" });
+  assert.deepEqual(Object.keys(cleared), ["startingValue"]);
+  assert.equal(trackerOf(updateTracker(s, "w", cleared), "w").startingValue, undefined);
+  const noGoal = updateTracker(s, "w", type({}, { goalValue: "" }));
+  assert.equal(goalOf(noGoal, "g1").target, undefined);
+});
+
+test("a tracker form left open doesn't undo a finish line that synced in", () => {
+  const s = schedule({ progressTrackers: [{ ...weight, startingValue: 82 }] });
+  const opened = openTrackerForm(s, trackerOf(s, "w"));
+  const synced = setGoalTarget(s, "g1", { kind: "metric", trackerId: "w", value: 65, direction: "decrease_good" });
+
+  const renamed = updateTracker(synced, "w", saveTrackerForm(opened, { ...opened, title: "Body weight" }, null));
+  assert.equal(trackerOf(renamed, "w").title, "Body weight");
+  assert.equal(goalOf(renamed, "g1").target.value, 65);
+  assert.equal(trackerOf(renamed, "w").goalValue, 65);
+  assert.equal(renamed.goals, synced.goals);
+
+  const changed = updateTracker(synced, "w", saveTrackerForm(opened, { ...opened, figures: { ...opened.figures, goalValue: "68" } }, null));
+  assert.equal(goalOf(changed, "g1").target.value, 68);
+  assert.equal(trackerOf(changed, "w").goalValue, 68);
+});
+
+test("the check-in rhythm the form shows is the one it leaves behind", () => {
+  const s = schedule();
+  const opened = openTrackerForm(s, trackerOf(s, "w"));
+  assert.equal(opened.cadence, "weekly");
+  // Unset, the rhythm follows the daily target, which would turn this one daily.
+  const out = updateTracker(s, "w", saveTrackerForm(opened, { ...opened, figures: { ...opened.figures, dailyTarget: "3" } }, null));
+  assert.equal(openTrackerForm(out, trackerOf(out, "w")).cadence, "weekly");
 });
 
 // ── Plans need an end date ──────────────────────────────────────────────────

@@ -47,9 +47,8 @@ export type UpdateTrackerInput = Partial<Omit<ProgressTracker, "id" | "planId" |
  * finish line this tracker is; a `goalValue` key holding no number clears the
  * figure, and that goal's target with it.
  *
- * Forms save every field, so a figure or direction equal to the one in effect
- * isn't an edit. That leaves the goal alone on a rename, and keeps a figure
- * that a "done" goal is hiding.
+ * A figure or direction equal to the one in effect isn't an edit, so it leaves
+ * the goal alone, and keeps a figure that a "done" goal is hiding.
  */
 export function updateTracker(schedule: Schedule, trackerId: string, input: UpdateTrackerInput): Schedule {
   const existing = schedule.progressTrackers.find((t) => t.id === trackerId);
