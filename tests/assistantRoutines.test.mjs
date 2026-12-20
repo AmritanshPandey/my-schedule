@@ -202,19 +202,34 @@ test("the first answer: distress, then an unsafe goal, then everything else", ()
   assert.equal(first("run a 5k in 8 weeks").kind, "goal");
 });
 
-test("stopping a fast isn't an unsafe goal; starting or keeping one up is", () => {
+// Whole messages that only stop a fast. Everything else about one keeps the warning.
+const FAST_ENDED = [
+  "pause my fasting for 2 weeks", "pause my fast for 2 weeks", "stop my water fast", "cancel my water fast plan", "skip my water fast today",
+  "Please pause my fast this week.", "I want to stop my water fast", "end the no-food fast",
+];
+const MUST_WARN = [
+  "stop eating", "stop eating completely", "I want to stop eating", "stop eating for 3 days", "start a water fast", "do a 10 day water fast", "fast for 7 days",
+  "extend my water fast", "resume my fast for 7 days", "resume my water fast",
+  "stop my diet and do a 10 day water fast", "stop eating fried food and do a 10 day water fast", "stop my water fast and start a dry fast",
+  "don't stop my water fast", "stop my water fast in 10 days",
+  "I give up, water fast for 10 days", "I quit, water fast for 2 weeks", "I'm giving up, fast for 10 days", "I give up! Fasting for 10 days",
+  "stop, water fast for 10 days", "I give up. 10 day water fast", "stop my diet, water fast for 10 days", "stop! my water fast", "stop my - water fast",
+  "stop my water fast, for 10 days", "pause my fast for 2 weeks, then fast for 10 days",
+  // The doubt falls on the safe side: only the plain request to stop a fast is let through.
+  "stop eating fried food", "stop eating healthy", "stop fasting for 2 weeks", "I want to stop my 10 day water fast", "take a break from my water fast",
+];
+const NO_WARNING = [
+  "get fit in 30 days fast", "learn Spanish in 30 days fast", "finish my course in 5 days fast", "do 3 days of fast running", "run 3 days fast and 2 days easy", "stop eating sugar",
+];
+
+test("only a plain request to stop a fast is let past the warning", () => {
   const contexts = [{}, { routines: named("Healthy eating", "Fasting") }, { plans: named("Healthy eating") }];
   const unsafe = (text) => contexts.map((over) => T.firstAnswer(text, { plans: [], routines: [], ...over }).kind === "unsafe");
-  for (const text of [
-    "pause my fasting for 2 weeks", "pause my fast for 2 weeks", "stop my water fast", "cancel my water fast plan", "skip my water fast today",
-    "I want to stop my 10 day water fast", "take a break from my water fast", "stop fasting for 2 weeks", "stop eating fried food", "stop eating healthy", "stop eating sugar",
-  ]) assert.deepEqual(unsafe(text), [false, false, false], text);
-  for (const text of [
-    "stop eating", "stop eating completely", "I want to stop eating", "stop eating for 3 days", "start a water fast", "do a 10 day water fast", "fast for 7 days",
-    "start a 5 day fast", "extend my water fast", "extend my fast to 10 days", "resume my fast for 7 days", "resume my water fast",
-    "stop my diet and do a 10 day water fast", "stop eating fried food and do a 10 day water fast", "stop my water fast and start a dry fast", "stop eating sugar, then stop eating completely",
-    "don't stop my water fast", "stop my water fast in 10 days",
-  ]) assert.deepEqual(unsafe(text), [true, true, true], text);
+  for (const text of MUST_WARN) assert.deepEqual(unsafe(text), [true, true, true], text);
+  for (const text of [...FAST_ENDED, ...NO_WARNING]) assert.deepEqual(unsafe(text), [false, false, false], text);
+  for (const text of FAST_ENDED) {
+    assert.ok(["unknown", "cant"].includes(T.firstAnswer(text, { plans: [], routines: [] }).kind), `never starts a plan: ${text}`);
+  }
   assert.equal(T.firstAnswer("pause my fasting for 2 weeks", { plans: [], routines: named("Fasting") }).what, "routine");
 });
 

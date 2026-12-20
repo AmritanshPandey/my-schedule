@@ -35,9 +35,9 @@ const set = (words: string) => new Set(words.split(" "));
 
 // ── The verb ─────────────────────────────────────────────────────────────────
 
-export const LEAD =
+const LEAD =
   /^(?:(?:please|pls|can|could|would|will|you|we|i|i'm|i've|i'd|i'll|just|really|now|maybe|ok|okay|hey|so|want|wanna|need|have|had|like|love|going|gonna|decided|thinking|of|to|let's|let|me|help|should|better|try|trying) )+/;
-export const STOP =
+const STOP =
   /^(?:delet(?:e|ing)|remov(?:e|ing)|cancel(?:l?ing)?|stop(?:ping)?|quit(?:ting)?|end(?:ing)?|paus(?:e|ing)|abandon(?:ing)?|ditch(?:ing)?|giv(?:e|ing) up(?: on)?|get(?:ting)? rid of|drop(?:ping)?(?: out of)?|scrap(?:ping)?|archiv(?:e|ing)|tak(?:e|ing) (?:a |an |one |two |\d+ )?(?:\w+ )?(?:break|weeks?|months?|days?) (?:off )?from)(?: (?:doing|having|going to))? /;
 const CHANGE =
   /^(?:mov(?:e|ing)|shift(?:ing)?|reschedul(?:e|ing)|adjust(?:ing)?|edit(?:ing)?|tweak(?:ing)?|short(?:en|ening)|lighten(?:ing)?|reduc(?:e|ing)|cut(?:ting)?|skip(?:ping)?|postpon(?:e|ing)|halve|eas(?:e|ing) (?:up|off)(?: on)?|go(?:ing)? (?:easy|easier) on|tak(?:e|ing) it easy on|(?:scal|dial)(?:e|ing)? back|slow(?:ing)? down|hold(?:ing)? off(?: on)?|add (?:another )?\d+ (?:more )?(?:mins?|minutes?|hours?|days?|sessions?) (?:more )?(?:to|onto)|(?:do|have) (?:less|fewer|shorter|lighter|easier)|less|fewer|shorter|lighter|easier)(?: (?:doing|going to))? /;

@@ -20,7 +20,7 @@
  */
 
 import type { IntentKind } from "./assistantIntents";
-import { goalConcern, isCrisis, type Concern } from "./assistantSafety";
+import { endsFast, goalConcern, isCrisis, type Concern } from "./assistantSafety";
 import { norm, routineRequest, type RoutineRequest } from "./routineRequests";
 
 export { routinesBeside } from "./routineRequests";
@@ -182,7 +182,7 @@ export function triage(rawText: string, ctx: TriageContext): Triage {
   if (OTHER_DAY.test(t) && !GOAL.test(t)) return { kind: "cant", what: "otherDay" };
   if (TODAY.test(t)) return { kind: "intent", intent: "today" };
   if (routine?.kind === "change") return { kind: "cant", what: "routine", routineId: routine.routineId };
-  if (routine) return { kind: "unknown" };
+  if (routine || (!planId && endsFast(raw))) return { kind: "unknown" };
   if (!starting && ADJUST.test(t) && (planId || /\b(my|a|the) (plan|schedule)\b/.test(t))) return { kind: "intent", intent: "adjustPlan", planId };
   // "Ease up on the marathon" names a plan they have, and nothing else in it says to start one.
   if (planId && !starting && !QUESTION.test(t) && t.split(" ").length > 2) {
