@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
 import type { Plan, Schedule } from '@planr/core/lib/scheduleTypes';
 import type { AccentColor } from '@planr/core/lib/colorSystem';
+import { followSaved } from '@planr/core/lib/formDraft';
 import { planEndDateError } from '@planr/core/lib/planDates';
 import { planGoalChangeNote, updatePlan } from '@planr/core/lib/planMutations';
 import { SECTION_ICONS } from '../SectionIcons';
@@ -17,6 +18,18 @@ import { PLAN_TITLE_MAX, PlanDateFields, iconPickerClass } from './planFormShare
 import { GoalChips } from './AddPlanSheet';
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
+
+function planToDraft(plan: Plan) {
+  return {
+    title: plan.title,
+    description: plan.description ?? '',
+    startDate: plan.startDate ?? '',
+    endDate: plan.endDate ?? '',
+    icon: plan.emoji,
+    color: plan.color,
+    goalId: plan.goalId ?? '',
+  };
+}
 
 /**
  * Native port of components/plan/EditPlanSheet.tsx — edit a plan's details.
@@ -56,18 +69,20 @@ export default function EditPlanSheet({
     if (goalNote) AccessibilityInfo.announceForAccessibility(goalNote);
   }, [goalNote]);
 
+  // Fill the form when it opens on a plan. If that plan is replaced while the
+  // form is open, only the fields the user left alone follow it.
+  const filled = useRef<{ planId: string; draft: ReturnType<typeof planToDraft> } | null>(null);
   useEffect(() => {
-    setSaveTried(false);
-    if (plan) {
-      setDraft({
-        title: plan.title,
-        description: plan.description ?? '',
-        startDate: plan.startDate ?? '',
-        endDate: plan.endDate ?? '',
-        icon: plan.emoji,
-        color: plan.color,
-        goalId: plan.goalId ?? '',
-      });
+    if (!planId) filled.current = null;
+    if (!planId || !plan) return;
+    const before = filled.current;
+    const saved = planToDraft(plan);
+    filled.current = { planId, draft: saved };
+    if (before?.planId === planId) {
+      setDraft((typed) => followSaved(typed, before.draft, saved));
+    } else {
+      setSaveTried(false);
+      setDraft(saved);
     }
   }, [planId, plan]);
 

@@ -56,30 +56,59 @@ const stored = (page: Page) =>
     };
   }));
 
+/** What another tab's save looks like from here: storage changes and the app is told. */
+const saveElsewhere = (page: Page, change: { plan?: object; milestone?: object }) =>
+  page.evaluate(({ plan, milestone }) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("daily-planner", 10);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("schedule", "readwrite");
+      const store = tx.objectStore("schedule");
+      const get = store.get("guest:data");
+      get.onsuccess = () => {
+        const schedule = get.result;
+        Object.assign(schedule.plans[0], plan);
+        Object.assign(schedule.milestones.find((m: { id: string }) => m.id === "base"), milestone);
+        // Stamped as a save is (lib/stampSchedule.ts), so the app takes it as newer.
+        const now = Math.floor(Date.now() / 1000) + 60;
+        const updated = { ...schedule.syncMeta?.updated, ...(plan && { "p|race": now }), ...(milestone && { "m|base": now }) };
+        schedule.syncMeta = { ...schedule.syncMeta, updated };
+        store.put(schedule, "guest:data");
+      };
+      const rev = store.get("guest:data:localRev");
+      rev.onsuccess = () => store.put((rev.result ?? 0) + 1, "guest:data:localRev");
+      tx.onerror = () => reject(tx.error);
+      tx.oncomplete = () => {
+        db.close();
+        const channel = new BroadcastChannel("planr-schedule");
+        channel.postMessage({ recordKey: "guest:data", rev: (rev.result ?? 0) + 1 });
+        setTimeout(() => { channel.close(); resolve(); }, 100);
+      };
+    };
+  }), change);
+
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 700;
 
 /** Each milestone's dates, by id. */
 const milestoneDates = async (page: Page) =>
   Object.fromEntries((await stored(page)).milestones.map((m) => [m.id, `${m.startDate} to ${m.plannedEndDate}`]));
 
+/** A form opens blank and fills in a moment later; nobody types before then. */
+const formShows = (page: Page, title: string) => expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+
 async function editPlan(page: Page) {
   await page.getByRole("button", { name: "Plans", exact: true }).first().click();
   await page.getByText("Sample race").first().click();
   await page.getByRole("button", { name: "Edit plan" }).first().click();
+  await formShows(page, "Sample race");
 }
 
 test("saving a plan keeps its milestones' dates, and moving its start keeps their gaps", async ({ page }) => {
   await open(page);
   await editPlan(page);
   // A new name is how the test knows the save reached storage.
-  // Just after a load the app's own housekeeping can replace the plan, which
-  // refills the form, so type until it sticks.
-  const title = page.getByLabel("Title", { exact: true });
-  await expect(async () => {
-    await title.fill("Sample race, renamed");
-    await page.waitForTimeout(300);
-    await expect(title).toHaveValue("Sample race, renamed", { timeout: 100 });
-  }).toPass();
+  await page.getByLabel("Title", { exact: true }).fill("Sample race, renamed");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(async () => (await stored(page)).plans[0].title).toBe("Sample race, renamed");
   expect(await milestoneDates(page)).toEqual({ base: "2026-12-05 to 2026-12-11", day: "2027-01-04 to 2027-01-10" });
@@ -90,6 +119,34 @@ test("saving a plan keeps its milestones' dates, and moving its start keeps thei
   await page.getByLabel("Start date", { exact: true }).fill("2026-12-04");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => milestoneDates(page)).toEqual({ base: "2026-12-08 to 2026-12-14", day: "2027-01-07 to 2027-01-13" });
+});
+
+test("a plan changed elsewhere never replaces what is typed in its form", async ({ page }) => {
+  await open(page);
+  await editPlan(page);
+  await page.getByLabel("Title", { exact: true }).fill("My title");
+  await saveElsewhere(page, { plan: { title: "Renamed elsewhere", description: "Added elsewhere" } });
+  // A field left alone shows the new value, so saving doesn't undo it.
+  await expect(page.getByLabel("Description (optional)")).toHaveValue("Added elsewhere");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("My title");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(async () => (await stored(page)).plans[0]).toMatchObject({ title: "My title", description: "Added elsewhere" });
+});
+
+test("a milestone changed elsewhere never replaces what is typed in its form", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByText("Sample race").first().click();
+  if (isPhone(page)) await page.getByRole("button", { name: "Milestones", exact: true }).click();
+  await page.getByRole("button", { name: /^Base week/ }).click();
+  await page.getByRole("button", { name: "Edit milestone" }).click();
+  await formShows(page, "Base week");
+  await page.getByLabel("Title", { exact: true }).fill("My milestone");
+  await saveElsewhere(page, { milestone: { title: "Renamed elsewhere", notes: "Added elsewhere" } });
+  await expect(page.getByLabel("Notes (optional)")).toHaveValue("Added elsewhere");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("My milestone");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(async () => (await stored(page)).milestones.find((m) => m.id === "base")).toMatchObject({ title: "My milestone", notes: "Added elsewhere" });
 });
 
 test("a routine's goal and its logged amounts take a comma for decimals", async ({ page }) => {

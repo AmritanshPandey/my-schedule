@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Goal, Milestone, ProgressTracker, GoalDirection } from '@planr/core/lib/scheduleTypes';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@planr/core/lib/roadmapDates';
 import { formatDate, todayISO } from '@planr/core/lib/dateUtils';
 import { readFigures } from '@planr/core/lib/figure';
+import { followSaved } from '@planr/core/lib/formDraft';
 import { uid } from '@planr/core/lib/id';
 import { trackerDirection } from '@planr/core/lib/goalTarget';
 import { formatTrackerFigure, milestoneSpan } from '@planr/core/lib/milestoneTargets';
@@ -112,6 +113,12 @@ const DURATION_TYPES: Array<{ value: DurationType; label: string }> = [
   { value: 'months', label: 'Months' },
 ];
 
+/** Fields that are one answer: changing either keeps both. */
+const ANSWERED_TOGETHER = [
+  ['durationValue', 'durationType'],
+  ['consistencyOn', 'consistencyValue'],
+] as const;
+
 function daysBetween(startDate: string, endDate: string): number {
   const start = new Date(`${startDate}T00:00:00`).getTime();
   const end = new Date(`${endDate}T00:00:00`).getTime();
@@ -191,7 +198,7 @@ const DIRECTION_OPTIONS = [
  */
 export default function MilestoneSheet({
   mode,
-  milestone,
+  milestone: openedMilestone,
   milestones,
   trackers,
   goals,
@@ -200,6 +207,8 @@ export default function MilestoneSheet({
   onClose,
   onSave,
 }: MilestoneSheetProps) {
+  // The page holds on to the milestone it opened; the list has it as it is now.
+  const milestone = milestones.find((m) => m.id === openedMilestone?.id) ?? openedMilestone;
   const [draft, setDraft] = useState<DraftState>(() => emptyDraft(defaultStartDate(mode, milestone, milestones, planStartDate)));
 
   const [saveTried, setSaveTried] = useState(false);
@@ -207,11 +216,25 @@ export default function MilestoneSheet({
   const orderedMilestones = useMemo(() => [...milestones].sort((a, b) => a.sortOrder - b.sortOrder), [milestones]);
   const canEditStartDate = mode === 'edit' || orderedMilestones.length === 0;
 
+  // Fill the form when it opens. If the saved milestones are replaced while it
+  // is open, only the fields the user left alone follow them.
+  const filled = useRef<{ form: string; draft: DraftState } | null>(null);
   useEffect(() => {
-    if (!isOpen) return;
-    setSaveTried(false);
-    const startDate = defaultStartDate(mode, milestone, milestones, planStartDate);
-    setDraft(mode === 'edit' && milestone ? milestoneToDraft(milestone) : emptyDraft(startDate));
+    if (!isOpen) {
+      filled.current = null;
+      return;
+    }
+    const before = filled.current;
+    const editing = mode === 'edit' ? milestone : null;
+    const form = editing?.id ?? 'new';
+    const saved = editing ? milestoneToDraft(editing) : emptyDraft(defaultStartDate(mode, milestone, milestones, planStartDate));
+    filled.current = { form, draft: saved };
+    if (before?.form === form) {
+      setDraft((typed) => followSaved(typed, before.draft, saved, ANSWERED_TOGETHER));
+    } else {
+      setSaveTried(false);
+      setDraft(saved);
+    }
   }, [isOpen, mode, milestone, milestones, planStartDate]);
 
   const durationValue = Number(draft.durationValue);
