@@ -78,6 +78,7 @@ import { SECTION_ICONS } from "@/components/SectionIcons";
 import { useReminders } from "@/lib/useReminders";
 import { bootLog, isIOSSafeMode, isStandalonePWA } from "@/lib/iosSafeMode";
 import { todayISO, localISODate, addDaysToISO, formatDate, formatDayNoteLabel } from "@/lib/dateUtils";
+import { recentEntries, type TrackingPage } from "@/lib/trackerDisplay";
 import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { valueForDate } from "@/lib/metricEntries";
 import {
@@ -333,10 +334,10 @@ function IOSHeader({
               <span data-glass className="liquid-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-active:scale-[0.94]">
                 <IconChevronLeft size={22} strokeWidth={2} className="text-neutral-900 dark:text-white" />
               </span>
-              <h1 className="truncate text-[16px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</h1>
+              <h1 className="truncate text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white">{title}</h1>
             </button>
           ) : (
-            <h1 className="truncate text-[16px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</h1>
+            <h1 className="truncate text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white">{title}</h1>
           )}
         </div>
         {actions?.length ? (
@@ -454,6 +455,15 @@ export default function IOSScheduleApp() {
   // is small enough to re-render).
   const nowMinutes = useNowMinutes();
   const [activeTab, setActiveTab] = useState(4);
+  // The tracker or category open inside Tracking; leaving the tab closes it.
+  const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
+  useEffect(() => {
+    if (activeTab !== 8) setTrackingPage(null);
+  }, [activeTab]);
+  const trackingPageKey = trackingPage ? `${trackingPage.kind}:${trackingPage.id}` : "";
+  useEffect(() => {
+    if (trackingPageKey) window.scrollTo(0, 0);
+  }, [trackingPageKey]);
   const aiEnabled = useAIEnabled();
   // The three main tabs sit on the tab bar; everything else opens from the
   // header menu and its back button returns to the main tab it came from.
@@ -541,6 +551,10 @@ export default function IOSScheduleApp() {
   // Focus mode: device-local, restored on load if a session from today is open.
   const focus = useFocusSession();
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
+  const openTracker =
+    activeTab === 8 && trackingPage?.kind === "tracker" ? schedule.progressTrackers.find((t) => t.id === trackingPage.id) : undefined;
+  /** Edit goes back to the tracker, the tracker to the list. */
+  const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === "tracker" && p.editing ? { kind: "tracker", id: p.id } : null));
   // Quick log for a counted task tapped in the Any time strip.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   // A tab's tour explains what's on it, so it waits until there is something
@@ -1168,6 +1182,17 @@ export default function IOSScheduleApp() {
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: () => setSchedule((prev) => deleteGoal(prev, goalId)),
+    });
+  }
+
+  // Tracking lists a tracker's whole history, so a stray tap there asks first.
+  function confirmDeleteEntry(entryId: string) {
+    openConfirm({
+      title: "Delete entry?",
+      description: "The logged value will be permanently removed.",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: () => handleDeleteEntry(entryId),
     });
   }
 
@@ -1933,11 +1958,13 @@ export default function IOSScheduleApp() {
                 milestoneByTrackerId={milestoneByTrackerId}
                 onLog={handleLogTrackerAmount}
                 onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
-                onDeleteEntry={handleDeleteEntry}
+                onDeleteEntry={confirmDeleteEntry}
                 onSetCadence={handleSetTrackerCadence}
                 onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
                 onDeleteTracker={handleDeleteTracker}
                 onNavigateToPlans={() => setActiveTab(1)}
+                page={openTracker ? trackingPage : null}
+                onPage={setTrackingPage}
               />
             </div>
           </ErrorBoundary>
@@ -1957,10 +1984,10 @@ export default function IOSScheduleApp() {
     <main className="min-h-dvh shrink-0 bg-[#F3F4F1] text-neutral-900 dark:bg-[#0E0E0E] dark:text-white">
       {!subtasksRef && activeTab !== 6 && (
         <IOSHeader
-          title={selectedPlan ? selectedPlan.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Plans" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
+          title={selectedPlan ? selectedPlan.title : openTracker ? openTracker.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Plans" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
           brand={isMainTab && !selectedPlan}
           onMenu={() => { haptic("light"); setMenuOpen(true); }}
-          onBack={selectedPlan ? () => setSelectedPlanId(null) : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
+          onBack={selectedPlan ? () => setSelectedPlanId(null) : openTracker ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
           actions={
             selectedPlan
               ? [
@@ -1987,6 +2014,26 @@ export default function IOSScheduleApp() {
                     onClick: () => {
                       haptic("light");
                       setEditingPlanId(selectedPlan.id);
+                    },
+                  },
+                ]
+              : openTracker && trackingPage?.kind === "tracker" && !trackingPage.editing
+              ? [
+                  {
+                    icon: IconTrash,
+                    label: "Delete tracker",
+                    destructive: true,
+                    onClick: () => {
+                      haptic("light");
+                      handleDeleteTracker(openTracker.id);
+                    },
+                  },
+                  {
+                    icon: IconEdit,
+                    label: "Edit tracker",
+                    onClick: () => {
+                      haptic("light");
+                      setTrackingPage({ kind: "tracker", id: openTracker.id, editing: true });
                     },
                   },
                 ]
@@ -2089,7 +2136,7 @@ export default function IOSScheduleApp() {
       {activeTab !== 6 && !subtasksRef && !taskSheetOpen && (
         <IOSBottomNav
           activeTab={activeTab}
-          onTabChange={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+          onTabChange={(tab) => { setActiveTab(tab); setSelectedPlanId(null); setTrackingPage(null); }}
         />
       )}
       {/* Not over a task page or the form: the task page's own button says "Resume". */}
@@ -2241,7 +2288,8 @@ export default function IOSScheduleApp() {
             onClose={() => setEntryTracker(null)}
             metric={entryTracker ? { name: entryTracker.title, unit: entryTracker.unit ?? "" } : undefined}
             quickAmounts={entryTracker ? quickAmountsForUnit(entryTracker.unit) : undefined}
-            todayTotal={entryTracker ? valueForDate(schedule.metricEntries, entryTracker, todayISO()) : undefined}
+            todayTotal={entryTracker?.dailyTarget ? valueForDate(schedule.metricEntries, entryTracker, todayISO()) : undefined}
+            last={entryTracker && !entryTracker.dailyTarget ? recentEntries(schedule.metricEntries, entryTracker.id, schedule.preferences?.startDate)[0] : undefined}
             onSave={(value, date) => {
               if (!entryTracker) return;
               const entry: MetricEntry = { id: uid(), planId: entryTracker.planId, trackerId: entryTracker.id, value, date };

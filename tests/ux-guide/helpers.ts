@@ -55,7 +55,7 @@ export class Capture {
 }
 
 /** Seed IndexedDB with a schedule, quieten the UI, and land on Overview. */
-export interface OpenOpts { theme?: "light" | "dark"; waitFor?: string; gettingStarted?: boolean; signInPrompt?: boolean; extra?: Record<string, string> }
+export interface OpenOpts { theme?: "light" | "dark"; waitFor?: string; gettingStarted?: boolean; signInPrompt?: boolean; desktop?: boolean; extra?: Record<string, string> }
 export async function open(page: Page, schedule: Schedule, opts: OpenOpts = {}) {
   await page.clock.setFixedTime(NOW);
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -82,7 +82,9 @@ export async function open(page: Page, schedule: Schedule, opts: OpenOpts = {}) 
   }, { schedule, theme: opts.theme ?? "light", gettingStarted: !!opts.gettingStarted, signInPrompt: !!opts.signInPrompt, extra: opts.extra ?? {} });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await quiet(page);
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible({ timeout: 30_000 });
+  // The desktop shell has a sidebar in place of the phone's tab bar.
+  const ready = opts.desktop ? page.getByRole("button", { name: "Tracking" }).first() : page.getByRole("navigation", { name: "Main navigation" });
+  await expect(ready).toBeVisible({ timeout: 30_000 });
   if (opts.waitFor) await expect(page.locator("body")).toContainText(opts.waitFor, { timeout: 15_000 });
   await page.waitForTimeout(800);
 }

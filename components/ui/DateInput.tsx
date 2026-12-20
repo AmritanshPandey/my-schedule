@@ -35,6 +35,8 @@ interface DateInputProps {
   clearable?: boolean;
   /** "sm" is the 40px settings/row height; "md" the 44px form field. */
   size?: "sm" | "md";
+  /** A small pill reading "Today" until another day is picked. */
+  pill?: boolean;
   /** Classes for the field box — width and flex sizing. */
   className?: string;
   "aria-invalid"?: boolean;
@@ -79,6 +81,7 @@ export default function DateInput({
   disabled = false,
   clearable = false,
   size = "md",
+  pill = false,
   className = "",
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
@@ -92,7 +95,30 @@ export default function DateInput({
   const box = `${FORM_CONTROL_CHROME} relative flex w-full items-center ${size === "sm" ? "h-10" : "h-11"} ${
     disabled ? "opacity-60" : ""
   } ${errorBorder} ${className}`;
+  const pillBox = `relative inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.05] px-4 text-[14px] font-semibold text-neutral-900 transition-colors hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-neutral-100 dark:hover:bg-white/[0.14] ${className}`;
+  const pillText = value === todayISO() ? "Today" : value ? formatField(value) : placeholder;
   const text = size === "sm" ? "text-[15px] font-semibold" : "text-[16px] font-medium";
+
+  if (!fine && pill) {
+    return (
+      <div className={`${pillBox} focus-within:ring-2 focus-within:ring-emerald-600 dark:focus-within:ring-emerald-400`}>
+        <IconCalendar size={16} strokeWidth={2} aria-hidden="true" className="text-neutral-600 dark:text-neutral-300" />
+        <span aria-hidden="true">{pillText}</span>
+        {/* The system's own field, unseen, over the whole pill: a tap opens its picker. */}
+        <input
+          id={id}
+          type="date"
+          value={value}
+          min={min}
+          max={max}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 h-full w-full opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
+        />
+      </div>
+    );
+  }
 
   if (!fine) {
     return (
@@ -142,13 +168,13 @@ export default function DateInput({
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         onClick={() => setOpen((v) => !v)}
-        className={`${box} gap-2 px-3 text-left hover:border-neutral-300 disabled:cursor-not-allowed dark:hover:border-white/20 ${
+        className={pill ? pillBox : `${box} gap-2 px-3 text-left hover:border-neutral-300 disabled:cursor-not-allowed dark:hover:border-white/20 ${
           open ? "border-emerald-600/60 bg-neutral-100 dark:border-emerald-400/50 dark:bg-white/[0.07]" : ""
         }`}
       >
         <IconCalendar size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-        <span className={`min-w-0 truncate tabular-nums ${text} ${value ? "" : "text-neutral-500 dark:text-neutral-400"}`}>
-          {value ? formatField(value) : placeholder}
+        <span className={pill ? "tabular-nums" : `min-w-0 truncate tabular-nums ${text} ${value ? "" : "text-neutral-500 dark:text-neutral-400"}`}>
+          {pill ? pillText : value ? formatField(value) : placeholder}
         </span>
       </button>
       {open && (
