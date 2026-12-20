@@ -31,6 +31,7 @@ import { noticePrompt, pickNotice, type Notice, type NoticeAction } from '@planr
 import { asksForWeekPlan, draftWeek, weekIsFine } from '@planr/core/lib/weekDraft';
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
+import { footerBottomPadding, footerLift, useKeyboardHeight } from '../../lib/keyboard';
 import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -302,10 +303,16 @@ export default function AssistantView({
 }) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
+  // One line until measured; it grows as the message wraps.
+  const [composerHeight, setComposerHeight] = useState(60);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const onScrollToEnd = useCallback(() => scrollRef.current?.scrollToEnd({ animated: true }), []);
   // A remembered chat opens at its end, and stays there while the sheet settles.
   const touched = useRef(false);
+  useEffect(() => {
+    if (open) touched.current = false;
+  }, [open]);
   const onOpenScroll = () => {
     if (!touched.current) scrollRef.current?.scrollToEnd({ animated: false });
   };
@@ -1263,14 +1270,20 @@ export default function AssistantView({
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
   const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
-  const composer = typing ? <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} /> : null;
+  const composer = typing ? (
+    <View onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
+      <ChatInput value={input} onChange={setInput} onSend={(text) => send(text)} placeholder={placeholder} disabled={!!busy && busy !== 'notice'} />
+    </View>
+  ) : null;
   // The composer floats over the end of the conversation; the last message clears it.
-  const endPad = (composer ? 56 + 16 : 0) + Math.max(12, insets.bottom) + 24;
+  const endPad = (composer ? 12 + composerHeight : 0) + footerBottomPadding(insets.bottom) + 24;
 
   return (
     <BottomSheet open={open} onClose={onClose} fullHeight scroll={false} footer={composer}>
-      {/* The native sheet doesn't stretch a body that isn't its scroll view: size it to the sheet. */}
-      <View style={{ height: screenHeight - insets.top - 10 }}>
+      {/* The native sheet doesn't stretch a body that isn't its scroll view: size it to the sheet.
+          Nor does it shrink one for the keyboard, which lifts only the composer: end the body
+          with it, so the conversation and the toast stay clear of both. */}
+      <View testID="assistant-body" style={{ height: screenHeight - insets.top - 10 - footerLift(keyboardHeight, insets.bottom) }}>
         <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
           <IconButton label="Close Assistant" size="lg" onPress={onClose}>
             <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />
