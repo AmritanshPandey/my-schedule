@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { IconCheck, IconPlus, IconX, IconClock } from "@tabler/icons-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
 import { typography } from "@/components/ui/Typography";
 import Button from "@/components/ui/Button";
-import { ChipRow, ChoiceChip, choiceChipClass, STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
+import { ChipRow, ChoiceChip, choiceChipClass, FieldError, STICKY_SHEET_FOOTER } from "@/components/ui/FormChips";
 import WeekdayPicker from "@/components/ui/WeekdayPicker";
 import type { Ritual, RitualColor, RitualRecurrenceKind, RitualStep, RitualTrackingType, DayKey } from "@/lib/useScheduleDB";
 import { RITUAL_COLORS } from "@/lib/useScheduleDB";
 import { haptic } from "@/lib/haptics";
 import { uid } from "@/lib/id";
+import { amountError, parseFigure } from "@/lib/figure";
+import { focusFirstInvalid } from "@/components/ui/focusInvalid";
 import TimeInput from "@/components/ui/TimeInput";
 import { formatDisplayTime } from "@/lib/timeUtils";
 import { RITUAL_COLOR_DOT, RITUAL_COLOR_SELECT_RING } from "@/lib/ritualColors";
@@ -78,6 +80,9 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
   const [newItemTime, setNewItemTime] = useState("13:00");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saveTried, setSaveTried] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const targetErrorId = useId();
 
   // Reset/pre-fill when sheet opens.
   useEffect(() => {
@@ -102,6 +107,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
     setNewStepLabel("");
     setNewItemTimed(false);
     setShowAdvanced(false);
+    setSaveTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function applyTemplate(key: RoutineTemplateKey) {
@@ -129,6 +135,10 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
     (trackingType !== "checklist" || steps.length > 0) &&
     (recurrenceKind !== "custom" || customDays.length > 0);
 
+  // Only these kinds show the goal field, so only they can be held up by it.
+  const measured = trackingType === "quantity" || trackingType === "duration" || trackingType === "count";
+  const targetError = measured ? amountError(target) : null;
+
   function addStep() {
     const label = newStepLabel.trim();
     if (!label) return;
@@ -140,19 +150,22 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
 
   function handleSave() {
     if (!canSave) return;
+    if (targetError) {
+      setSaveTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
     haptic("medium");
     const recurrence =
       recurrenceKind === "custom" ? { kind: "custom" as const, days: customDays }
       : recurrenceKind === "interval" ? { kind: "interval" as const, intervalDays, anchorDate: initial?.recurrence?.anchorDate }
       : { kind: recurrenceKind };
     const repeatDays = recurrenceToRepeatDays(recurrence);
-    const parsedTarget = parseFloat(target);
     // "times" derives its schedule-wide `time` from the earliest occurrence
     // (steps are kept sorted ascending) — every reader that only knows about
     // a single `ritual.time` (reminders, sort order, the non-"times" secondary
     // line) still sees a sensible value, the same "first slot mirrors the
     // whole-thing field" convention Task.slots/startTime already uses.
-    const measured = trackingType === "quantity" || trackingType === "duration" || trackingType === "count";
     onSave({
       title: title.trim(),
       description: description.trim() || undefined,
@@ -166,9 +179,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
       notes: notes.trim() || undefined,
       sortOrder: initial?.sortOrder,
       trackingType: trackingType === "checkbox" ? undefined : trackingType,
-      target: measured && Number.isFinite(parsedTarget) && parsedTarget > 0
-        ? parsedTarget
-        : undefined,
+      target: measured ? parseFigure(target) ?? undefined : undefined,
       unit: unit.trim() || undefined,
       // checklist/times: steps drive per-item ticks. Every other type: steps
       // are an optional, purely descriptive list — the meals of a diet, what
@@ -185,12 +196,11 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
   }
 
   const showTemplatePicker = !isEdit && template === null;
-  const needsTargetUnit = trackingType === "quantity" || trackingType === "duration" || trackingType === "count";
 
   return (
     // A field scrolled into view above the keyboard clears the pinned footer.
     <BottomSheet open={open} onClose={handleClose} className="scroll-pb-24">
-      <div className="px-5 pb-6 pt-2">
+      <div ref={formRef} className="px-5 pb-6 pt-2">
         {showTemplatePicker ? (
           <div className="space-y-4">
             <SheetHeader eyebrow="Add routine" title="What do you want to track?" onClose={handleClose} />
@@ -364,22 +374,27 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                   ))}
                 </div>
 
-                {needsTargetUnit && (
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      value={target}
-                      onChange={(e) => setTarget(e.target.value)}
-                      placeholder="Goal"
-                      className="h-11 w-24 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] font-semibold text-neutral-900 outline-none placeholder:text-neutral-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600"
-                    />
-                    <input
-                      value={unit}
-                      onChange={(e) => setUnit(e.target.value)}
-                      placeholder="Unit (ml, min, reps…)"
-                      className="h-11 flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] font-medium text-neutral-900 outline-none placeholder:text-neutral-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600"
-                    />
+                {measured && (
+                  <div>
+                    <div className="flex gap-2">
+                      <input
+                        inputMode="decimal"
+                        autoComplete="off"
+                        aria-label="Goal"
+                        {...(saveTried && targetError ? { "aria-invalid": true, "aria-describedby": targetErrorId } : {})}
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
+                        placeholder="Goal"
+                        className="h-11 w-24 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] font-semibold text-neutral-900 outline-none placeholder:text-neutral-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600"
+                      />
+                      <input
+                        value={unit}
+                        onChange={(e) => setUnit(e.target.value)}
+                        placeholder="Unit (ml, min, reps…)"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] font-medium text-neutral-900 outline-none placeholder:text-neutral-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600"
+                      />
+                    </div>
+                    {saveTried && targetError && <FieldError id={targetErrorId}>{targetError}</FieldError>}
                   </div>
                 )}
 

@@ -1089,6 +1089,52 @@ test("moveMilestone reorders the sequence and re-lays dates back-to-back", () =>
   assert.deepEqual(missing.map((m) => m.id), ["m0", "m1", "m2"]);
 });
 
+/** Three milestones the user spaced out: a week's gap, then two weeks'. */
+function spacedMilestones() {
+  const mk = (id, startDate, plannedEndDate, sortOrder) => ({
+    id, planId: "p", title: id, startDate, plannedDurationDays: 7, plannedEndDate, status: "upcoming",
+    linkedActivities: [], linkedTrackers: [], createdAt: "", updatedAt: "2020-01-01T00:00:00Z", sortOrder,
+  });
+  return [mk("m0", "2030-06-01", "2030-06-07", 0), mk("m1", "2030-06-15", "2030-06-21", 1), mk("m2", "2030-07-06", "2030-07-12", 2)];
+}
+const spansOf = (ms) => ms.map((m) => [m.id, m.startDate, m.plannedEndDate]);
+
+test("editing a milestone without moving its end leaves the later ones alone", () => {
+  const ms = spacedMilestones();
+  const out = cascadeMilestoneDates(ms, "m0", { title: "Renamed", startDate: "2030-06-01", plannedDurationDays: 7 });
+  assert.equal(out[0].title, "Renamed");
+  assert.deepEqual(spansOf(out), spansOf(ms));
+});
+
+test("a longer, shorter or moved milestone shifts the later ones by as much, keeping the gaps", () => {
+  const ms = spacedMilestones();
+  const longer = cascadeMilestoneDates(ms, "m0", { plannedDurationDays: 10 });
+  assert.deepEqual(spansOf(longer), [["m0", "2030-06-01", "2030-06-10"], ["m1", "2030-06-18", "2030-06-24"], ["m2", "2030-07-09", "2030-07-15"]]);
+  const shorter = cascadeMilestoneDates(ms, "m1", { plannedDurationDays: 5 });
+  assert.deepEqual(spansOf(shorter), [["m0", "2030-06-01", "2030-06-07"], ["m1", "2030-06-15", "2030-06-19"], ["m2", "2030-07-04", "2030-07-10"]]);
+  const moved = cascadeMilestoneDates(ms, "m1", { startDate: "2030-06-17" });
+  assert.deepEqual(spansOf(moved), [["m0", "2030-06-01", "2030-06-07"], ["m1", "2030-06-17", "2030-06-23"], ["m2", "2030-07-08", "2030-07-14"]]);
+});
+
+test("reordering two milestones swaps them in place and keeps every gap", () => {
+  const ms = spacedMilestones();
+  ms[1] = { ...ms[1], plannedDurationDays: 10, plannedEndDate: "2030-06-24" };
+  assert.deepEqual(spansOf(moveMilestone(ms, "m1", "up", "2030-05-20")), [
+    ["m1", "2030-06-01", "2030-06-10"],
+    ["m0", "2030-06-18", "2030-06-24"],
+    ["m2", "2030-07-06", "2030-07-12"],
+  ]);
+  // A move that goes nowhere changes no date.
+  assert.deepEqual(spansOf(moveMilestone(ms, "m0", "up", "2030-05-20")), spansOf(ms));
+  assert.deepEqual(spansOf(moveMilestone(ms, "nope", "up", "2030-05-20")), spansOf(ms));
+});
+
+test("reordering milestones back into date order keeps their dates", () => {
+  const [m0, m1, m2] = spacedMilestones();
+  const swapped = [{ ...m1, sortOrder: 0 }, { ...m0, sortOrder: 1 }, m2];
+  assert.deepEqual(spansOf(moveMilestone(swapped, "m0", "up", "2030-06-01")), spansOf([m0, m1, m2]));
+});
+
 test("trendNarrative picks an honest momentum line (or null)", () => {
   const mkWeek = (pct) => ({ monStr: "", sunStr: "", label: "", completed: 0, scheduled: 5, pct, isCurrentWeek: false });
   const mkTrend = (pcts, extra = {}) => {

@@ -4,6 +4,7 @@ import { IconCheck, IconClock, IconPlus, IconTrash, IconX } from '@tabler/icons-
 import type { DayKey, Ritual, RitualColor, RitualRecurrenceKind, RitualStep, RitualTrackingType } from '@planr/core/lib/scheduleTypes';
 import { RITUAL_COLORS } from '@planr/core/lib/scheduleTypes';
 import { uid } from '@planr/core/lib/id';
+import { amountError, parseFigure } from '@planr/core/lib/figure';
 import { RITUAL_COLOR_DOT } from '@planr/core/lib/ritualColors';
 import { ROUTINE_TEMPLATES, type RoutineTemplateKey } from '@planr/core/lib/routineTemplates';
 import { recurrenceToRepeatDays, repeatDaysToRecurrence } from '@planr/core/lib/ritualRecurrence';
@@ -12,7 +13,7 @@ import { haptic } from '../../lib/haptics';
 import BottomSheet from '../ui/BottomSheet';
 import SheetHeader from '../ui/SheetHeader';
 import { typography } from '../ui/Typography';
-import { ChipRow, ChoiceChip } from '../ui/FormChips';
+import { ChipRow, ChoiceChip, FieldError } from '../ui/FormChips';
 import WeekdayPicker from '../ui/WeekdayPicker';
 import ActionBar from '../ui/ActionBar';
 import TimeInput from '../ui/TimeInput';
@@ -111,6 +112,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
   const [newItemTime, setNewItemTime] = useState('13:00');
 
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saveTried, setSaveTried] = useState(false);
 
   // Reset/pre-fill when sheet opens.
   useEffect(() => {
@@ -135,6 +137,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
     setNewStepLabel('');
     setNewItemTimed(false);
     setShowAdvanced(false);
+    setSaveTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function applyTemplate(key: RoutineTemplateKey) {
@@ -162,6 +165,10 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
     (trackingType !== 'checklist' || steps.length > 0) &&
     (recurrenceKind !== 'custom' || customDays.length > 0);
 
+  // Only these kinds show the goal field, so only they can be held up by it.
+  const measured = trackingType === 'quantity' || trackingType === 'duration' || trackingType === 'count';
+  const targetError = measured ? amountError(target) : null;
+
   function addStep() {
     const label = newStepLabel.trim();
     if (!label) return;
@@ -173,6 +180,10 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
 
   function handleSave() {
     if (!canSave) return;
+    if (targetError) {
+      setSaveTried(true);
+      return;
+    }
     haptic('medium');
     const recurrence =
       recurrenceKind === 'custom'
@@ -181,7 +192,6 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
           ? { kind: 'interval' as const, intervalDays, anchorDate: initial?.recurrence?.anchorDate }
           : { kind: recurrenceKind };
     const repeatDays = recurrenceToRepeatDays(recurrence);
-    const parsedTarget = parseFloat(target);
     onSave({
       title: title.trim(),
       description: description.trim() || undefined,
@@ -195,10 +205,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
       notes: notes.trim() || undefined,
       sortOrder: initial?.sortOrder,
       trackingType: trackingType === 'checkbox' ? undefined : trackingType,
-      target:
-        (trackingType === 'quantity' || trackingType === 'duration' || trackingType === 'count') && Number.isFinite(parsedTarget) && parsedTarget > 0
-          ? parsedTarget
-          : undefined,
+      target: measured ? parseFigure(target) ?? undefined : undefined,
       unit: unit.trim() || undefined,
       // checklist: steps drive per-item completion. Every other kind: steps
       // are an optional, purely descriptive list — the meals of a diet, what a
@@ -213,7 +220,6 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
   }
 
   const showTemplatePicker = !isEdit && template === null;
-  const needsTargetUnit = trackingType === 'quantity' || trackingType === 'duration' || trackingType === 'count';
   const fieldBase =
     'rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white';
 
@@ -406,21 +412,26 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                   ))}
                 </View>
 
-                {needsTargetUnit && (
-                  <View className="flex-row gap-2">
-                    <TextInput
-                      keyboardType="decimal-pad"
-                      value={target}
-                      onChangeText={setTarget}
-                      placeholder="Goal"
-                      className={`h-11 w-24 px-3 text-[16px] font-semibold ${fieldBase}`}
-                    />
-                    <TextInput
-                      value={unit}
-                      onChangeText={setUnit}
-                      placeholder="Unit (ml, min, reps…)"
-                      className={`h-11 flex-1 px-3 text-[16px] font-medium ${fieldBase}`}
-                    />
+                {measured && (
+                  <View>
+                    <View className="flex-row gap-2">
+                      <TextInput
+                        keyboardType="decimal-pad"
+                        accessibilityLabel="Goal"
+                        {...(saveTried && targetError ? { accessibilityHint: targetError } : {})}
+                        value={target}
+                        onChangeText={setTarget}
+                        placeholder="Goal"
+                        className={`h-11 w-24 px-3 text-[16px] font-semibold ${fieldBase}`}
+                      />
+                      <TextInput
+                        value={unit}
+                        onChangeText={setUnit}
+                        placeholder="Unit (ml, min, reps…)"
+                        className={`h-11 flex-1 px-3 text-[16px] font-medium ${fieldBase}`}
+                      />
+                    </View>
+                    {saveTried && targetError ? <FieldError>{targetError}</FieldError> : null}
                   </View>
                 )}
 

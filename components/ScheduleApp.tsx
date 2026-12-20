@@ -2745,8 +2745,8 @@ export default function ScheduleApp() {
         if (!existing) return prev.milestones ?? [];
         const otherMilestones = (prev.milestones ?? []).filter((m) => m.planId !== existing.planId);
         const planMilestones = (prev.milestones ?? []).filter((m) => m.planId === existing.planId);
-        // Apply the edit to this milestone and push the remaining ones so they
-        // follow its (possibly new) date. Earlier milestones keep their dates.
+        // Apply the edit to this milestone; the later ones move by as many days
+        // as its end did. Earlier milestones keep their dates.
         return [
           ...otherMilestones,
           ...cascadeMilestoneDates(planMilestones, id, { ...data, updatedAt: new Date().toISOString() }),
