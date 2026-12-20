@@ -56,14 +56,6 @@ const stored = (page: Page) =>
     };
   }));
 
-/**
- * Opening a plan's page saves its Coach thread a moment later. An edit made here
- * in the instant another tab's change arrives can still overwrite that change
- * (lib/useScheduleDB.ts), which isn't what these tests are about: let it pass.
- */
-const pageSettled = (page: Page) =>
-  expect.poll(async () => "coachMessages" in (await stored(page)).plans[0]).toBe(true);
-
 /** What another tab's save looks like from here: storage changes and the app is told. */
 const saveElsewhere = (page: Page, change: { plan?: object; milestone?: object }) =>
   page.evaluate(({ plan, milestone }) => new Promise<void>((resolve, reject) => {
@@ -102,10 +94,14 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 700;
 const milestoneDates = async (page: Page) =>
   Object.fromEntries((await stored(page)).milestones.map((m) => [m.id, `${m.startDate} to ${m.plannedEndDate}`]));
 
+/** A form opens blank and fills in a moment later; nobody types before then. */
+const formShows = (page: Page, title: string) => expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+
 async function editPlan(page: Page) {
   await page.getByRole("button", { name: "Plans", exact: true }).first().click();
   await page.getByText("Sample race").first().click();
   await page.getByRole("button", { name: "Edit plan" }).first().click();
+  await formShows(page, "Sample race");
 }
 
 test("saving a plan keeps its milestones' dates, and moving its start keeps their gaps", async ({ page }) => {
@@ -129,7 +125,6 @@ test("a plan changed elsewhere never replaces what is typed in its form", async 
   await open(page);
   await editPlan(page);
   await page.getByLabel("Title", { exact: true }).fill("My title");
-  await pageSettled(page);
   await saveElsewhere(page, { plan: { title: "Renamed elsewhere", description: "Added elsewhere" } });
   // A field left alone shows the new value, so saving doesn't undo it.
   await expect(page.getByLabel("Description (optional)")).toHaveValue("Added elsewhere");
@@ -145,8 +140,8 @@ test("a milestone changed elsewhere never replaces what is typed in its form", a
   if (isPhone(page)) await page.getByRole("button", { name: "Milestones", exact: true }).click();
   await page.getByRole("button", { name: /^Base week/ }).click();
   await page.getByRole("button", { name: "Edit milestone" }).click();
+  await formShows(page, "Base week");
   await page.getByLabel("Title", { exact: true }).fill("My milestone");
-  await pageSettled(page);
   await saveElsewhere(page, { milestone: { title: "Renamed elsewhere", notes: "Added elsewhere" } });
   await expect(page.getByLabel("Notes (optional)")).toHaveValue("Added elsewhere");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("My milestone");

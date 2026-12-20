@@ -299,10 +299,10 @@ export function useScheduleDB() {
    */
   const [synced, setSynced] = useState(false);
   const dbRef = useRef<IDBDatabase | null>(null);
-  // Undo (Cmd+Z) support. scheduleRef always mirrors the latest `schedule` —
-  // including updates that bypass `setSchedule` (cloud-merge, auto-miss,
-  // restore, clear) — via the sync effect below, so `setSchedule` always
-  // computes/pushes against the true current value even across renders.
+  // The latest schedule, ahead of the render that will show it. Every change —
+  // edits, merges, housekeeping — starts from this and is applied through
+  // `replaceSchedule`, so two that land before the same render build on each
+  // other instead of the second starting from a copy without the first.
   const scheduleRef = useRef(schedule);
   const historyRef = useRef<Schedule[]>([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -311,10 +311,18 @@ export function useScheduleDB() {
   // identity can never be written under another's key (or while auth is still
   // resolving). This replaces the order-dependent isFirstRender guard.
   const loadedKeyRef = useRef<string | null>(null);
-  // Suppresses the immediate echo-write right after hydrating from disk/cloud,
-  // so freshly-loaded data isn't re-persisted with a new timestamp.
-  const skipNextWriteRef = useRef(false);
+  // The schedule just hydrated from disk/cloud, so the write effect doesn't
+  // re-persist it with a new timestamp. It names that exact schedule: an edit
+  // landing before the same render makes a different one, which must be saved.
+  const alreadySavedRef = useRef<Schedule | null>(null);
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** The only way `schedule` changes: the ref at once, the render when React gets to it. */
+  const replaceSchedule = useCallback((next: Schedule, options?: { alreadySaved?: boolean }) => {
+    scheduleRef.current = next;
+    if (options?.alreadySaved) alreadySavedRef.current = next;
+    setScheduleState(next);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -359,10 +367,8 @@ export function useScheduleDB() {
         if (cancelled) return;
 
         const hasLocalData = !!stored || !!legacyGuestStored;
-        // Mark which identity the in-memory schedule now belongs to, and skip
-        // the echo-write of this freshly-hydrated data.
+        // Mark which identity the in-memory schedule now belongs to.
         loadedKeyRef.current = activeStorageKey;
-        skipNextWriteRef.current = true;
 
         // A record a newer build wrote (another tab, or a rollback): show it, never write it.
         noteModelVersion(stored);
@@ -374,21 +380,21 @@ export function useScheduleDB() {
           // If the local record is corrupt, fall back to empty but keep going —
           // the cloud-merge block below can still restore a healthy snapshot.
           localSchedule = safeMigrate(stored);
-          setScheduleState(localSchedule ?? emptyEmpty());
+          replaceSchedule(localSchedule ?? emptyEmpty(), { alreadySaved: true });
         } else if (legacyGuestStored) {
           const migrated = safeMigrate(legacyGuestStored);
           if (migrated) {
             const now = Date.now();
-            setScheduleState(migrated);
+            replaceSchedule(migrated, { alreadySaved: true });
             writeDB(db, activeStorageKey, migrated, activeUid).catch(logWriteError);
             writeLocalLastUpdated(now, activeUid); // keep sync clock in step with the migrated record
             deleteDBKey(db, LEGACY_RECORD_KEY).catch(() => {}); // adopted → drop the legacy copy
           } else {
-            setScheduleState(emptyEmpty());
+            replaceSchedule(emptyEmpty(), { alreadySaved: true });
             if (!activeUid) setIsFirstLaunch(true);
           }
         } else {
-          setScheduleState(emptyEmpty());
+          replaceSchedule(emptyEmpty(), { alreadySaved: true });
           if (!activeUid) setIsFirstLaunch(true);
         }
         setReady(true);
@@ -422,8 +428,7 @@ export function useScheduleDB() {
                 return;
               }
               loadedKeyRef.current = activeStorageKey;
-              skipNextWriteRef.current = true; // persisted + synced manually below
-              setScheduleState(migrated);
+              replaceSchedule(migrated, { alreadySaved: true }); // persisted + synced manually below
               setIsFirstLaunch(false);
               await writeDB(db, activeStorageKey, migrated, activeUid).catch(() => {});
               writeLocalLastUpdated(now, activeUid);
@@ -441,14 +446,14 @@ export function useScheduleDB() {
         logError("indexeddb:load", err);
         // Don't crash — fall back to an empty in-memory schedule so the app
         // still renders even if IndexedDB is unavailable (private mode, quota).
-        setScheduleState(emptyEmpty());
+        replaceSchedule(emptyEmpty());
         setReady(true);
         bootLog("LOCAL_DB_READY");
       });
     return () => {
       cancelled = true;
     };
-  }, [storageKey, storageUid]);
+  }, [storageKey, storageUid, replaceSchedule]);
 
   // ── Cloud-merge listener ─────────────────────────────────────────────────
   // cloudSync dispatches this whenever it has read a remote snapshot. The
@@ -472,30 +477,24 @@ export function useScheduleDB() {
 
       loadedKeyRef.current = activeStorageKey;
       const localLastUpdated = getLocalLastUpdated(storageUid);
-      let merged: Schedule = migrated;
-      let changed = false;
-      setScheduleState((prev) => {
-        merged = mergeSchedules(
-          { schedule: prev, lastUpdated: localLastUpdated },
-          { schedule: migrated, lastUpdated },
-        );
-        // Content-identical to what we already render (common right after login
-        // when this device wrote the snapshot last) → keep the existing tree.
-        // Swapping in a structurally new-but-equal one forces every memo and
-        // component to re-render for nothing: a visible flash while syncing.
-        if (schedulesEqual(prev, merged)) return prev;
-        changed = true;
-        return merged;
-      });
+      const prev = scheduleRef.current;
+      const merged = mergeSchedules(
+        { schedule: prev, lastUpdated: localLastUpdated },
+        { schedule: migrated, lastUpdated },
+      );
       setIsFirstLaunch(false);
       writeLocalLastUpdated(lastUpdated, storageUid);
-      if (changed) {
-        if (pushed) {
-          // The engine merged and wrote this to the cloud already. Persist it
-          // locally, but suppress the write effect's echo push — otherwise
-          // every merge costs a second, entirely redundant revision.
-          skipNextWriteRef.current = true;
-          if (dbRef.current) writeDB(dbRef.current, activeStorageKey, merged, storageUid).catch(logWriteError);
+      // Content-identical to what we already render (common right after login
+      // when this device wrote the snapshot last) → keep the existing tree.
+      // Swapping in a structurally new-but-equal one forces every memo and
+      // component to re-render for nothing: a visible flash while syncing.
+      if (!schedulesEqual(prev, merged)) {
+        // `pushed`: the engine merged and wrote this to the cloud already.
+        // Persist it locally, but suppress the write effect's echo push —
+        // otherwise every merge costs a second, entirely redundant revision.
+        replaceSchedule(merged, { alreadySaved: pushed });
+        if (pushed && dbRef.current) {
+          writeDB(dbRef.current, activeStorageKey, merged, storageUid).catch(logWriteError);
         }
         // Otherwise the debounced write effect persists this and queues the
         // push: the merge may contain local entities the cloud has never seen,
@@ -509,7 +508,7 @@ export function useScheduleDB() {
     }
     window.addEventListener("cloud-sync-merge", handleCloudMerge);
     return () => window.removeEventListener("cloud-sync-merge", handleCloudMerge);
-  }, [storageKey, storageUid]);
+  }, [storageKey, storageUid, replaceSchedule]);
 
   // ── Other-tab listener ────────────────────────────────────────────────────
   // Two tabs of one browser share the IndexedDB record but not a line of state.
@@ -535,20 +534,18 @@ export function useScheduleDB() {
       if (!migrated) return; // corrupt record — keep what we have
 
       const otherLastUpdated = getLocalLastUpdated(storageUid);
-      setScheduleState((prev) => {
-        const merged = mergeSchedules(
-          { schedule: prev, lastUpdated: otherLastUpdated },
-          { schedule: migrated, lastUpdated: otherLastUpdated },
-        );
-        if (schedulesEqual(prev, merged)) return prev;
-        // Suppress the echo write ONLY when the record on disk already contains
-        // everything in the merge. If this tab had an edit still inside its own
-        // 500ms debounce, the merge is a superset of the record and skipping
-        // here would strand that edit in memory for good — so let the write
-        // effect run, and let writeDB's compare-and-merge fold it in.
-        if (schedulesEqual(migrated, merged)) skipNextWriteRef.current = true;
-        return merged;
-      });
+      const prev = scheduleRef.current;
+      const merged = mergeSchedules(
+        { schedule: prev, lastUpdated: otherLastUpdated },
+        { schedule: migrated, lastUpdated: otherLastUpdated },
+      );
+      if (schedulesEqual(prev, merged)) return;
+      // Suppress the echo write ONLY when the record on disk already contains
+      // everything in the merge. If this tab had an edit still inside its own
+      // 500ms debounce, the merge is a superset of the record and skipping
+      // here would strand that edit in memory for good — so let the write
+      // effect run, and let writeDB's compare-and-merge fold it in.
+      replaceSchedule(merged, { alreadySaved: schedulesEqual(migrated, merged) });
     }
 
     const unsubscribe = onLocalWrite((msg) => {
@@ -564,7 +561,7 @@ export function useScheduleDB() {
       unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [storageKey, storageUid, ready]);
+  }, [storageKey, storageUid, ready, replaceSchedule]);
 
   useEffect(() => onAppOutdatedChange(setOutdated), []);
 
@@ -578,18 +575,20 @@ export function useScheduleDB() {
     // window). loadedKeyRef is only advanced once hydration for a key completes.
     if (loadedKeyRef.current !== storageKey) return;
     // Skip the one echo-write that immediately follows hydration.
-    if (skipNextWriteRef.current) {
-      skipNextWriteRef.current = false;
-      return;
-    }
+    const alreadySaved = alreadySavedRef.current === schedule;
+    alreadySavedRef.current = null;
+    if (alreadySaved) return;
     if (writeTimer.current) clearTimeout(writeTimer.current);
     const db = dbRef.current;
-    const snap = schedule; // capture for closure
     // Keep the sync singleton's latest-snapshot fresh on every edit so a
     // logout/app-close flush never loses the last debounce window of changes.
-    if (storageUid) noteLatestSchedule(snap);
+    if (storageUid) noteLatestSchedule(schedule);
     writeTimer.current = setTimeout(() => {
       const now = Date.now();
+      // Not the schedule this timer was set for: a merge may have landed since,
+      // and the record's revision is already marked as seen, so writeDB would
+      // put the older copy back without noticing.
+      const snap = scheduleRef.current;
       writeDB(db, storageKey, snap, storageUid)
         .then(() => {
           writeLocalLastUpdated(now, storageUid); // update local timestamp for cloud comparison
@@ -602,16 +601,7 @@ export function useScheduleDB() {
     };
   }, [schedule, ready, storageKey, storageUid, outdated]);
 
-  // Keep scheduleRef current regardless of *how* `schedule` changed, so
-  // setSchedule's synchronous read below is never stale — e.g. right after a
-  // cloud-merge or auto-miss tick, both of which call setScheduleState
-  // directly and don't go through setSchedule/history at all (by design: a
-  // stray Cmd+Z should never undo a background sync or a day-rollover).
-  useEffect(() => {
-    scheduleRef.current = schedule;
-  }, [schedule]);
-
-  // Stable identity (setScheduleState is stable) so downstream effects and
+  // Stable identity (replaceSchedule is stable) so downstream effects and
   // useCallback hooks that depend on it don't re-run/recreate every render.
   //
   // Resolves the updater synchronously against scheduleRef (rather than
@@ -637,11 +627,10 @@ export function useScheduleDB() {
     const next = options?.stamp === false ? raw : stampSchedule(prev, raw);
     if (next !== prev) {
       historyRef.current = pushHistory(historyRef.current, prev, HISTORY_LIMIT);
-      scheduleRef.current = next;
       setCanUndo(true);
     }
-    setScheduleState(next);
-  }, []);
+    replaceSchedule(next);
+  }, [replaceSchedule]);
 
   /** Cmd/Ctrl+Z: pop the last snapshot off the undo stack and restore it.
    *  No-op when the stack is empty. */
@@ -654,10 +643,9 @@ export function useScheduleDB() {
     // already has a tombstone, and without a fresh stamp the next cloud merge
     // would dutifully delete it again.
     const next = stampSchedule(scheduleRef.current, restored);
-    scheduleRef.current = next;
     setCanUndo(rest.length > 0);
-    setScheduleState(next);
-  }, []);
+    replaceSchedule(next);
+  }, [replaceSchedule]);
 
   // Global Cmd+Z (Mac) / Ctrl+Z (Windows/Linux) — one listener covers
   // whichever shell (iOS or desktop) is mounted, since useScheduleDB is
@@ -686,10 +674,10 @@ export function useScheduleDB() {
   useEffect(() => {
     if (!ready) return;
     const id = setInterval(() => {
-      setScheduleState((prev) => applyAutoMissed(prev, new Date()));
+      replaceSchedule(applyAutoMissed(scheduleRef.current, new Date()));
     }, 60_000);
     return () => clearInterval(id);
-  }, [ready]);
+  }, [ready, replaceSchedule]);
 
   /**
    * Restore data from a backup file or cloud snapshot. The raw object goes
@@ -711,19 +699,17 @@ export function useScheduleDB() {
     // and the stamp marks what it brought back as re-created everywhere.
     const target = mode === "merge" ? restoreMissing(current, migrated) : migrated;
     const next = stampSchedule(current, target);
-    scheduleRef.current = next;
-    setScheduleState(next);
+    replaceSchedule(next);
     setIsFirstLaunch(false);
     return { ok: true, added: mode === "merge" ? restoredCount(current, target) : 0 };
-  }, []);
+  }, [replaceSchedule]);
 
   async function clearData(): Promise<void> {
     if (isAppOutdated()) return;
     // Same reasoning as restoreData: the wipe has to be expressed as deletions,
     // or the other device simply refills everything on the next merge.
     const empty = stampSchedule(scheduleRef.current, emptyEmpty());
-    scheduleRef.current = empty;
-    setScheduleState(empty);
+    replaceSchedule(empty);
     if (dbRef.current && storageKey) {
       // Surface a failed wipe (don't pretend it succeeded). Cloud deletion is
       // paired by the caller (SettingsView → deleteCloudData).

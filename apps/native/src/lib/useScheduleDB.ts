@@ -386,7 +386,11 @@ export function useScheduleDB() {
   useEffect(() => {
     if (!ready) return;
     const id = setInterval(() => {
-      setScheduleState((prev) => applyAutoMissed(prev, new Date()));
+      // The ref moves at once, as in the cloud merge above: an edit landing
+      // before the render must build on the rollover, not replace it.
+      const next = applyAutoMissed(scheduleRef.current, new Date());
+      scheduleRef.current = next;
+      setScheduleState(next);
     }, 60_000);
     return () => clearInterval(id);
   }, [ready]);
