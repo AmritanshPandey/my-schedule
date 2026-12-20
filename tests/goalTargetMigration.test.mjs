@@ -51,11 +51,14 @@ const { getTaskCheckableItems, isTaskCompleted } = await import("@/packages/core
 const { subtaskModeOf } = await import("@/packages/core/lib/subtaskMode.ts");
 const { isListedPlan } = await import("@/packages/core/lib/goalTarget.ts");
 const { pausePlan } = await import("@/packages/core/lib/planLifecycle.ts");
+const { updatePlan } = await import("@/packages/core/lib/planMutations.ts");
+const { deletePlan } = await import("@/packages/core/lib/planDeletion.ts");
 const { MAX_SCHEDULE_EVENTS, DAYS } = await import("@/packages/core/lib/scheduleConstants.ts");
 
 // Edits are stamped relative to now: normalizeSyncMeta ages tombstones out.
 const T0 = Date.now() - 10 * 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
+const MIN = 60 * 1000;
 const sec = (ms) => Math.floor(ms / 1000);
 const iso = (ms) => new Date(ms).toISOString();
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -918,4 +921,113 @@ test("migrated, unedited data gives the same figures, colours, pace and mileston
   assert.equal(moved.goals[0].target.direction, "increase_good");
   assert.deepEqual(read(moved), read(undirected));
   assert.equal(read(moved).trackers[0].stat.trend.state, "neutral");
+});
+
+// ── Ends that follow a plan, across devices ─────────────────────────────────
+
+const WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const tickEvent = (id, ms) => ({ id, taskId: "lift", completedAt: iso(ms), completionType: "task" });
+const everyCopy = (s) => WEEK.flatMap((d) => s.activities[d]).filter((t) => t.id === "lift");
+const patchDay = (s, day, patch) => ({
+  ...s, activities: { ...s.activities, [day]: s.activities[day].map((t) => (t.id === "lift" ? { ...t, ...patch } : t)) },
+});
+const daily = (over = {}) => Object.fromEntries(WEEK.map((d) => [d, [
+  { id: "lift", title: "Lift", startTime: "7:00 AM", endTime: "8:00 AM", planId: "p1", completionHistory: [], ...over },
+]]));
+const extendPlan = (s, endDate) => {
+  const { title, startDate, emoji, color } = s.plans[0];
+  return updatePlan(s, "p1", { title, description: "", startDate, endDate, icon: emoji, color, goalId: "" });
+};
+/** One record both devices hold, stamped at T0. */
+const sharedStart = (over) => stampSchedule(emptySchedule(), { ...emptySchedule(), ...over }, T0);
+const syncedEnds = (a, b, check) => {
+  for (const [x, y] of [[0, HOUR], [HOUR, 0]]) bothWays(side(a, T0 + x), side(b, T0 + y), check);
+};
+
+test("a plan extended on one device moves every weekday, also one ticked on the other", () => {
+  const start = sharedStart({ plans: [plan({ endDate: "2026-12-25" })], activities: daily({ activeUntil: "2026-12-25" }) });
+  const extend = (s, ms) => stampSchedule(s, extendPlan(s, "2027-01-29"), ms);
+  const tick = (s, ms) => stampSchedule(s, patchDay(s, "monday", { completed: true, completionHistory: [tickEvent("m", ms)] }), ms);
+  for (const [extended, ticked] of [[T0 + HOUR, T0 + 2 * HOUR], [T0 + 2 * HOUR, T0 + HOUR]]) {
+    const a = extend(start, extended);
+    assert.ok(everyCopy(a).every((t) => t.activeUntil === "2027-01-29"));
+    const b = tick(start, ticked);
+    syncedEnds(a, b, (m) => {
+      assert.deepEqual(everyCopy(m).map((t) => t.activeUntil), WEEK.map(() => "2027-01-29"));
+      assert.equal(m.activities.monday[0].completionHistory.length, 1, "the tick is kept");
+      // Neither device's older copy can undo it.
+      for (const old of [a, b]) bothWays(side(m, T0), side(old, T0 + 9 * HOUR), (again) => {
+        assert.ok(everyCopy(again).every((t) => t.activeUntil === "2027-01-29"));
+      });
+    });
+  }
+});
+
+test("a task given its own earlier end keeps it when the plan is extended elsewhere", () => {
+  const start = sharedStart({ plans: [plan({ endDate: "2026-12-25" })], activities: daily({ activeUntil: "2026-12-25" }) });
+  const own = (s, iso, ms) => stampSchedule(s, WEEK.reduce((acc, d) => patchDay(acc, d, { activeUntil: iso }), s), ms);
+  const a = stampSchedule(start, extendPlan(start, "2027-01-29"), T0 + HOUR);
+  // Set on the device that didn't extend it.
+  syncedEnds(a, own(start, "2026-12-10", T0 + 2 * HOUR), (m) => {
+    assert.ok(everyCopy(m).every((t) => t.activeUntil === "2026-12-10"));
+  });
+  // Set back to the old end on the device that did, where it is a choice.
+  syncedEnds(own(a, "2026-12-25", T0 + 2 * HOUR), start, (m) => {
+    assert.ok(everyCopy(m).every((t) => t.activeUntil === "2026-12-25"));
+  });
+});
+
+test("a tick made offline doesn't revive a task that ended with its paused plan", () => {
+  const start = sharedStart({
+    plans: [plan({ endDate: "2026-12-25" })],
+    routines: [{ id: "rt_p1", title: "Cut", sortOrder: 0 }],
+    activities: daily({ planId: "", routineId: "rt_p1" }),
+  });
+  for (const gap of [MIN, 0]) {
+    const paused = stampSchedule(start, pausePlan(start, "p1"), T0 + HOUR);
+    const a = stampSchedule(paused, deletePlan(paused, "p1", "2026-09-29"), T0 + HOUR + gap);
+    const end = a.activities.monday[0].activeUntil;
+    assert.ok(end, "deleting ended it");
+    const tickedAt = T0 + 5 * HOUR;
+    const b = stampSchedule(start, patchDay(start, "monday", { completed: true, completionHistory: [tickEvent("m", tickedAt)] }), tickedAt);
+    syncedEnds(a, b, (m) => {
+      assert.deepEqual(m.plans, []);
+      assert.deepEqual(everyCopy(m).map((t) => t.activeUntil), WEEK.map(() => end));
+      assert.deepEqual(m.activities.monday[0].completionHistory.map((e) => e.id), ["m"], "the tick is kept");
+      bothWays(side(m, T0), side(b, T0 + 9 * HOUR), (again) => assert.equal(again.activities.monday[0].activeUntil, end));
+    });
+  }
+});
+
+test("a task brought back after its plan was deleted stays back", () => {
+  const start = sharedStart({
+    plans: [plan({ status: "paused" })], routines: [{ id: "rt_p1", title: "Cut", sortOrder: 0 }],
+    activities: daily({ planId: "", routineId: "rt_p1" }),
+  });
+  const a = stampSchedule(start, deletePlan(start, "p1", "2026-09-29"), T0 + HOUR);
+  const b = stampSchedule(a, WEEK.reduce((acc, d) => patchDay(acc, d, { activeUntil: undefined }), a), T0 + 2 * HOUR);
+  syncedEnds(a, b, (m) => assert.ok(everyCopy(m).every((t) => t.activeUntil === undefined)));
+});
+
+test("an end set by hand on a running plan's routine task isn't put back by deleting the plan", () => {
+  const start = sharedStart({
+    plans: [plan()], routines: [{ id: "rt_p1", title: "Cut", sortOrder: 0 }],
+    activities: daily({ planId: "", routineId: "rt_p1", activeUntil: "2026-10-31" }),
+  });
+  const a = stampSchedule(start, deletePlan(start, "p1", "2026-09-29"), T0 + HOUR);
+  const b = stampSchedule(start, WEEK.reduce((acc, d) => patchDay(acc, d, { activeUntil: "2026-11-30" }), start), T0 + 2 * HOUR);
+  syncedEnds(a, b, (m) => assert.ok(everyCopy(m).every((t) => t.activeUntil === "2026-11-30")));
+});
+
+// ── A plan that isn't running ───────────────────────────────────────────────
+
+test("rule 1: a completed plan's goal is completed, a paused one's is active, and a second run changes nothing", () => {
+  for (const [status, expected] of [["completed", "completed"], ["paused", "active"], ["active", "active"], [undefined, "active"]]) {
+    const input = clone(v2({ plans: [plan({ status })], progressTrackers: [tracker()] }));
+    const out = migrateTargetsToGoals(input);
+    assert.equal(out.goals[0].status, expected, String(status));
+    assert.deepEqual(migrateTargetsToGoals(clone(input)), out);
+    assert.equal(migrateTargetsToGoals(out), out);
+    bothWays(side(safeMigrate(input), T0), side(safeMigrate(clone(input)), T0 + HOUR), (m) => assert.equal(m.goals[0].status, expected));
+  }
 });

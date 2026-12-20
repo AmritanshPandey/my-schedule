@@ -14,7 +14,7 @@
  */
 import { isPlanRunning } from "./planLifecycle";
 import { isValidISODate, planEffectiveEndDate } from "./roadmapDates";
-import { DAYS, MAX_SCHEDULE_EVENTS } from "./scheduleConstants";
+import { DAYS, MAX_SCHEDULE_EVENTS, type DayKey } from "./scheduleConstants";
 import { NS, entityKey, taskKey } from "./stampSchedule";
 import { allStepsDone, isOneOffTask } from "./subtaskMode";
 import { CATEGORY_LABELS } from "./taskCategories";
@@ -259,6 +259,12 @@ function repairedStamp(own: number): number {
 }
 
 /**
+ * How far apart the stamps of one edit's records can be. Each is its own, and one
+ * changed twice in a second is stamped ahead of the clock (stampSchedule.ts).
+ */
+const ONE_EDIT_SECONDS = 60;
+
+/**
  * Settle what a record-by-record merge can't see. A plan, its routine and each
  * weekday copy of its tasks merge separately, so one device's conversion and the
  * other's offline edits can leave them contradicting each other. In order:
@@ -279,6 +285,9 @@ function repairedStamp(own: number): number {
  *    or an unfinished task that no device hiding it knew about. One they did
  *    know was finished when they hid it, even if its record has since been
  *    trimmed.
+ * 5. A weekday copy that won with an edit made before its device saw the other's
+ *    change to the plan takes the end that change gave the rest of the week: the
+ *    plan's later end, or the one set when the paused plan was deleted.
  *
  * Every repaired record is stamped (`repairedStamp`). `sides` are the two
  * schedules that were merged; their order doesn't matter.
@@ -387,6 +396,38 @@ export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[
     return planId ? { planId } : undefined;
   });
 
+  /** The end a task should have taken from a change to its plan, or undefined when its own stands. */
+  const endFromPlan = (task: Task, day: DayKey, plans: Plan[]): string | undefined => {
+    const until = task.activeUntil;
+    const key = taskKey(day, task.id);
+    const copies = () => sides.flatMap((side) => {
+      const copy = side.activities?.[day]?.find((t) => t.id === task.id);
+      return copy ? [{ side, until: copy.activeUntil, at: stampIn(side, key) }] : [];
+    });
+    const planIn = (s: Schedule, id: string) => s.plans?.find((p) => p.id === id);
+
+    if (task.planId) {
+      // Extended. Only a copy that still ended with the plan, by its own device's
+      // account, follows: any other end is the person's (planTaskWindow.ts).
+      const planEnd = plans.find((p) => p.id === task.planId)?.endDate;
+      if (!until || !planEnd || planEnd <= until) return undefined;
+      const won = copies().filter((c) => c.at === stampIn(merged, key) && c.until === until);
+      return won.length > 0 && won.every((c) => planIn(c.side, task.planId)?.endDate === until) ? planEnd : undefined;
+    }
+
+    // Deleted while paused (planDeletion.ts). A device that has seen the deletion
+    // and gave the task another end since did so on purpose.
+    const planId = planIdOfRoutine(task.routineId);
+    if (!planId || plansById.has(planId) || !sides.some((s) => planIn(s, planId))) return undefined;
+    const all = copies();
+    if (!all.some((c) => c.at === stampIn(merged, key) && planIn(c.side, planId))) return undefined;
+    const ended = all.find((c) => {
+      const deletedAt = c.side.syncMeta?.deleted?.[entityKey(NS.plan, planId)];
+      return !!c.until && deletedAt !== undefined && !planIn(c.side, planId) && c.at >= deletedAt - ONE_EDIT_SECONDS;
+    });
+    return ended?.until && (!until || ended.until < until) ? ended.until : undefined;
+  };
+
   // 4. A hidden plan with something left on it is shown.
   const known = new Map<string, Set<string>>();
   for (const side of sides) {
@@ -411,6 +452,20 @@ export function settleConvertedPlans(merged: Schedule, sides: readonly Schedule[
       return endDate ? { ...rest, endDate } : rest;
     });
   }
+
+  // 5. An end the winning copy hadn't heard of.
+  const followed = { ...activities } as DayActivities;
+  let endsChanged = false;
+  for (const day of DAYS) {
+    followed[day] = activities[day].map((task) => {
+      const end = endFromPlan(task, day, plans);
+      if (!end) return task;
+      endsChanged = true;
+      touch(taskKey(day, task.id));
+      return { ...task, activeUntil: end };
+    });
+  }
+  if (endsChanged) activities = followed;
 
   // One that won only a tie against a copy that hides it must not lose the next.
   for (const plan of plans) {
