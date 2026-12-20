@@ -575,9 +575,7 @@ export default function PlanDetailView({
   }, [coachMessages, plan.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const roadmapEndDate = planEffectiveEndDate(plan, planMilestones);
-  const dateRange = plan.startDate && roadmapEndDate
-    ? `${formatPlanDate(plan.startDate)} – ${formatPlanDate(roadmapEndDate)}`
-    : formatPlanRange(plan);
+  const dateRange = formatPlanRange({ ...plan, endDate: roadmapEndDate });
 
   // ── Tracker handlers ────────────────────────────────────────────────────
 
@@ -1849,7 +1847,7 @@ export default function PlanDetailView({
   function accuracySection() {
     return (
             <section>
-              {/* planEndDate is the ROADMAP's end, not the typed one: days past
+              {/* planEndDate is the later of the plan's own end and its roadmap's: days past
                   the stored endDate but inside a milestone are real plan days
                   and must be scored, not greyed out. */}
               <AccuracyCalendar

@@ -401,7 +401,7 @@ export default function PlanDetailView({
   const planMilestonePct = useMemo(() => planProgressFromMilestones(planMilestones, milestoneStateById), [planMilestones, milestoneStateById]);
 
   const roadmapEndDate = planEffectiveEndDate(plan, planMilestones);
-  const dateRange = plan.startDate && roadmapEndDate ? `${formatPlanDate(plan.startDate)} – ${formatPlanDate(roadmapEndDate)}` : formatPlanRange(plan);
+  const dateRange = formatPlanRange({ ...plan, endDate: roadmapEndDate });
 
   // ── Tracker handlers ────────────────────────────────────────────────────
 
@@ -1028,7 +1028,7 @@ export default function PlanDetailView({
   function accuracySection() {
     return (
       <View>
-        {/* planEndDate is the ROADMAP's end, not the typed one: days past the
+        {/* planEndDate is the later of the plan's own end and its roadmap's: days past the
             stored endDate but inside a milestone are real plan days. */}
         <AccuracyCalendar
           planId={plan.id}

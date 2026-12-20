@@ -253,7 +253,10 @@ export function cascadeMilestoneDates(
  * this — so a plan could show one end date and score its consistency against
  * another.
  *
- * Returns the LATEST milestone end, not the last one by `sortOrder`.
+ * Returns the later of the plan's own end and its LATEST milestone end, not the
+ * last one by `sortOrder`. The plan's tasks run to its own end, so milestones
+ * that finish earlier don't end it.
+ *
  * `normalizeMilestoneTimeline` preserves user-set start dates and the gaps
  * between them, so the final milestone in order is not reliably the
  * latest-ending one — which is exactly what both inline versions assumed.
@@ -267,11 +270,11 @@ export function planEffectiveEndDate(
   plan: { endDate?: string },
   milestones: Milestone[],
 ): string | undefined {
-  let latest: string | undefined;
+  let latest = plan.endDate || undefined;
   for (const milestone of milestones) {
     const end = milestone.plannedEndDate;
     if (typeof end !== "string" || !end) continue;
     if (latest === undefined || end > latest) latest = end;
   }
-  return latest ?? plan.endDate;
+  return latest;
 }
