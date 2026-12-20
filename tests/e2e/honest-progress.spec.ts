@@ -131,7 +131,9 @@ test("a finished step stays done tomorrow, and a partly done day isn't a miss", 
   await openDetail(page, "Portfolio");
   await expect(page.locator("body"), "the step is still finished").toContainText("1 of 3 steps");
   await expect(page.getByTestId("finished-steps")).toContainText("Done (1)");
-  await expect(page.getByRole("button", { name: /^Not completed, Mark task done/ }).first(), "today's block is open again").toBeVisible();
+  // The phone's task page says it on its main button ("Undo done" once ticked); the desktop sheet on its checkbox.
+  const notDone = isPhone(page) ? page.getByRole("button", { name: "Done", exact: true }) : page.getByRole("button", { name: /^Not completed, Mark task done/ });
+  await expect(notDone.first(), "today's block is open again").toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("detail.png") });
   await closeDetail(page);
 
@@ -163,6 +165,8 @@ test("the form says what a tick means, once there is something to tick", async (
   await open(page);
   await openDetail(page, "Gym");
   await page.getByRole("button", { name: "Edit task" }).click();
+  // Checklist or Steps lives on the form's Subtasks page.
+  await page.getByRole("button", { name: /^Subtasks/ }).click();
   const mode = page.getByTestId("subtask-mode");
   await expect(mode).toContainText("Starts fresh each time.");
   await mode.getByRole("radio", { name: "Steps" }).click();

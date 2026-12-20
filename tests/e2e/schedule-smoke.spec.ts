@@ -270,6 +270,8 @@ async function expectNoBannedVisualEffects(page: Page) {
         // data-glass. The guard still catches decorative glass/shadow slop
         // everywhere else.
         if (element.closest("[data-glass]")) return false;
+        // The phone's streak badge is the one designed gradient (rose to amber).
+        if (element.matches("[data-testid='overview-streak']")) return false;
         const className = element.getAttribute("class") ?? "";
         const style = element.getAttribute("style") ?? "";
         return bannedClass.test(className) || bannedStyle.test(style);
@@ -365,34 +367,46 @@ async function pickDate(page: Page, label: string, day: number) {
   await expect(page.getByRole("button", { name: new RegExp(`^${label}, `) }).first()).toBeVisible();
 }
 
-async function expectOverviewDashboard(page: Page, isMobile: boolean) {
+/** The phone's Overview: what's next first, then what slipped, the day and the week. */
+async function expectMobileOverview(page: Page) {
+  const dashboard = page.getByTestId("overview-dashboard");
+  await expect(dashboard).toBeVisible();
+  const next = dashboard.getByRole("heading", { name: "Morning Run" });
+  const week = page.getByTestId("overview-week");
+  await expect(next).toBeVisible();
+  await expect(page.getByTestId("overview-check-ins")).toContainText("Run Distance");
+  await expect(page.getByTestId("overview-your-day")).toBeVisible();
+  await expect(week).toContainText("This week");
+  // The strategy cards stay on desktop.
+  for (const id of ["overview-day-breakdown", "overview-routine-card", "overview-progress-card"]) {
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
+  const nextBox = await next.boundingBox();
+  const weekBox = await week.boundingBox();
+  expect(nextBox).not.toBeNull();
+  expect(weekBox).not.toBeNull();
+  expect(nextBox!.y).toBeLessThan(weekBox!.y);
+
+  await expectNoDocumentOverflow(page);
+  await expectVisibleControlsInsideViewport(page);
+  await expectNoBannedVisualEffects(page);
+}
+
+async function expectOverviewDashboard(page: Page) {
   const dashboard = page.getByTestId("overview-dashboard");
   await expect(dashboard).toBeVisible();
 
-  // Execution first on both surfaces (lib/overview.ts): today's tasks,
+  // Execution first (lib/overview.ts): today's tasks,
   // routines and trackers, then the goals and the week.
   await expect(page.getByTestId("overview-today-plan")).toContainText("Morning Run");
   await expect(page.getByTestId("overview-today-routine")).toBeVisible();
   await expect(page.getByTestId("overview-tracking-card")).toContainText("Run Distance");
   await expect(page.getByTestId("overview-week-status")).toContainText("Weekly progress");
 
-  if (isMobile) {
-    await expect(page.getByText("Current Task")).toHaveCount(0);
-    // The strategy cards stay on desktop.
-    await expect(page.getByTestId("overview-day-breakdown")).toHaveCount(0);
-    await expect(page.getByTestId("overview-routine-card")).toHaveCount(0);
-    await expect(page.getByTestId("overview-progress-card")).toHaveCount(0);
-    const planBox = await page.getByTestId("overview-today-plan").boundingBox();
-    const weekBox = await page.getByTestId("overview-week-status").boundingBox();
-    expect(planBox).not.toBeNull();
-    expect(weekBox).not.toBeNull();
-    expect(planBox!.y).toBeLessThan(weekBox!.y);
-  } else {
-    await expect(page.getByTestId("overview-day-breakdown")).toBeVisible();
-    await expect(page.getByTestId("overview-progress-card")).toContainText("Task completion trend");
-    await expect(page.getByTestId("overview-goal-pace")).toContainText("Cardio");
-    await expect(page.getByTestId("overview-routine-card")).toContainText("Hydrate");
-  }
+  await expect(page.getByTestId("overview-day-breakdown")).toBeVisible();
+  await expect(page.getByTestId("overview-progress-card")).toContainText("Task completion trend");
+  await expect(page.getByTestId("overview-goal-pace")).toContainText("Cardio");
+  await expect(page.getByTestId("overview-routine-card")).toContainText("Hydrate");
 
   await expectNoDocumentOverflow(page);
   await expectVisibleControlsInsideViewport(page);
@@ -447,32 +461,29 @@ async function exerciseMobileHighImpactRoutes(page: Page) {
   await expectVisibleControlsInsideViewport(page);
   await expectNoBannedVisualEffects(page);
 
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Overview" }).click();
-  await expectOverviewDashboard(page, true);
-
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Routine" }).click();
-  await expect(page.getByText("Routine").first()).toBeVisible();
-  await expectNoDocumentOverflow(page);
-  await expectVisibleControlsInsideViewport(page);
-  await expectNoBannedVisualEffects(page);
-
-  // Notes and Settings live in the Overview header; other tabs put their own action there.
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("button", { name: "Overview" }).click();
-  await page.getByRole("button", { name: "Notes" }).click();
-  await expect(page.getByText("Skin and Dental Care").first()).toBeVisible();
-  await expectNoDocumentOverflow(page);
-  await expectVisibleControlsInsideViewport(page);
-  await expectNoBannedVisualEffects(page);
-  await page.getByRole("button", { name: "Back" }).click();
+  await expectMobileOverview(page);
 
-  await nav.getByRole("button", { name: "Overview" }).click();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByText("Settings").first()).toBeVisible();
-  await expect(page.getByText("Appearance").first()).toBeVisible();
-  await expectNoDocumentOverflow(page);
-  await expectVisibleControlsInsideViewport(page);
-  await expectNoBannedVisualEffects(page);
+  // Everything but the three daily tabs is in the header's menu.
+  const openFromMenu = async (name: string) => {
+    await nav.getByRole("button", { name: "Overview" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "More" });
+    await expect(menu).toBeVisible();
+    await expectVisibleControlsInsideViewport(page, menu);
+    await menu.getByRole("menuitem", { name, exact: true }).click();
+    await expect(page.getByRole("menu", { name: "More" })).toHaveCount(0);
+  };
+  for (const [name, text] of [["Routine", "Hydrate"], ["Notes", "Skin and Dental Care"], ["Settings", "Appearance"]]) {
+    await openFromMenu(name);
+    await expect(page.getByText(text).first()).toBeVisible();
+    await expectNoDocumentOverflow(page);
+    await expectVisibleControlsInsideViewport(page);
+    await expectNoBannedVisualEffects(page);
+    // Notes takes the whole screen, tab bar included.
+    if (name === "Notes") await page.getByRole("button", { name: "Back" }).click();
+  }
 }
 
 async function expectDesktopSchedule(page: Page) {
@@ -487,15 +498,15 @@ async function expectDesktopSchedule(page: Page) {
   await page.getByText("Overview", { exact: true }).first().click();
   await expect(page.getByText("Overview").first()).toBeVisible();
   await expect(page.locator("body")).toContainText("Goals & milestones");
-  await expectOverviewDashboard(page, false);
+  await expectOverviewDashboard(page);
 
   await expectNoDocumentOverflow(page);
   await expectNoBannedVisualEffects(page);
 }
 
 async function expectMobileSchedule(page: Page) {
-  await openSeededApp(page, "/?mobileShell=1", "Weekly progress");
-  await expectOverviewDashboard(page, true);
+  await openSeededApp(page, "/?mobileShell=1");
+  await expectMobileOverview(page);
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Today" }).click();
   await expect(page.getByText("Today").first()).toBeVisible();
@@ -523,6 +534,20 @@ test("Today's plan marks a task done from Overview", async ({ page }, testInfo) 
   const assertNoRuntimeErrors = collectRuntimeErrors(page, testInfo);
 
   await openSeededApp(page);
+
+  if (testInfo.project.name === "mobile-chromium") {
+    // The phone shows one task at a time: ticking it moves on to the next.
+    const overview = page.getByTestId("overview-dashboard");
+    const progress = overview.getByRole("progressbar", { name: "Today's progress" });
+    await expect(overview.getByRole("heading", { name: "Morning Run" })).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-valuenow", "0");
+    await overview.getByRole("button", { name: "Mark done", exact: true }).click();
+    await expect(progress).not.toHaveAttribute("aria-valuenow", "0");
+    await expect(overview.getByRole("heading", { name: "Morning Run" })).toHaveCount(0);
+    await expectNoBannedVisualEffects(page);
+    await assertNoRuntimeErrors();
+    return;
+  }
   await page.getByText("Overview", { exact: true }).first().click();
 
   const plan = page.getByTestId("overview-today-plan");

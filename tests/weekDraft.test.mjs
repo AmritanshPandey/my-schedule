@@ -258,5 +258,7 @@ test("a year of history drafts quickly", () => {
     return performance.now() - t0;
   });
   console.log(`# a year: ${runs.map((x) => x.toFixed(0)).join(", ")} ms`);
-  assert.ok(Math.min(...runs) < 250);
+  // Looser on GitHub, whose machines are about 6x slower than a Mac.
+  const best = Math.min(...runs);
+  assert.ok(best < (process.env.CI ? 900 : 150), `${best.toFixed(0)} ms`);
 });

@@ -137,7 +137,8 @@ function toggleFor(page: Page, title: string, isMobile: boolean) {
   if (isMobile) {
     return page
       .locator("div")
-      .filter({ has: page.getByText(title, { exact: true }) })
+      // A finished row's title also says ", Completed" to screen readers.
+      .filter({ has: page.getByText(new RegExp(`^${title}(\\s*, Completed)?$`)) })
       .filter({ has: page.getByRole("button", { name: IOS_TOGGLE }) })
       .last()
       .getByRole("button", { name: IOS_TOGGLE });
