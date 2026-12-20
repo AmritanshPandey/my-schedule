@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Dimensions, Pressable, View } from 'react-native';
-import { IconCheck } from '@tabler/icons-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Dimensions, View } from 'react-native';
 import { FIGURE_ERROR, parseFigure } from '@planr/core/lib/figure';
 import { todayISO } from '@planr/core/lib/dateUtils';
+import { formatFigure, lastValueLabel } from '@planr/core/lib/trackerDisplay';
 import BottomSheet from './ui/BottomSheet';
 import SheetHeader from './ui/SheetHeader';
-import Button, { BUTTON_TEXT } from './ui/Button';
-import Input from './ui/Input';
+import Button from './ui/Button';
+import { useDelayedFocus } from './ui/Input';
+import { FieldError } from './ui/FormChips';
 import DateInput from './ui/DateInput';
-import { Icon } from './ui/Icon';
-import { Text } from './ui/Text';
+import { Text, TextInput, type TextInputRef } from './ui/Text';
 
 interface AddEntryModalProps {
   isOpen: boolean;
@@ -20,15 +20,39 @@ interface AddEntryModalProps {
    *  chip increments the value field rather than saving immediately, so a
    *  misfire doesn't write a bad row. Omit/empty = no chip row. */
   quickAmounts?: number[];
-  /** What this tracker reads today (valueForDate), shown under the label when > 0. */
+  /** What today already adds up to, for something counted through the day. */
   todayTotal?: number;
+  /** The entry before this one, for reference. */
+  last?: { value: number; date: string };
+}
+
+/** The number itself. Mounted with the sheet's content, so focus waits for the sheet to be up. */
+function FigureField({ label, value, onChange, onSubmit, error }: { label: string; value: string; onChange: (v: string) => void; onSubmit: () => void; error: string | null }) {
+  const ref = useRef<TextInputRef>(null);
+  useDelayedFocus(ref, true);
+  return (
+    <TextInput
+      ref={ref}
+      accessibilityLabel={label}
+      accessibilityHint={error ?? undefined}
+      keyboardType="decimal-pad"
+      value={value}
+      onChangeText={onChange}
+      onSubmitEditing={onSubmit}
+      returnKeyType="done"
+      placeholder="0"
+      maxFontSizeMultiplier={1.3}
+      className="w-full py-0 text-center text-[56px] font-bold tabular-nums text-neutral-950 dark:text-white"
+      style={{ height: 72 }}
+    />
+  );
 }
 
 /**
- * Native port of components/AddEntryModal.tsx — log one metric value for any
- * date: a number field, increment chips, a date field, and "Save entry".
+ * Native port of components/AddEntryModal.tsx: one large number, what it was
+ * last time, the day it belongs to, and "Save entry".
  */
-export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAmounts, todayTotal }: AddEntryModalProps) {
+export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAmounts, todayTotal, last }: AddEntryModalProps) {
   const [value, setValue] = useState('');
   const [date, setDate] = useState(todayISO);
   const [saveTried, setSaveTried] = useState(false);
@@ -68,59 +92,44 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
     setValue((current) => String((parseFigure(current) ?? 0) + amount));
   }
 
-  const metricLabel = metric ? `${metric.name}${metric.unit ? ` (${metric.unit})` : ''}` : 'Value';
-  const canSave = !!value.trim();
+  const unit = metric?.unit.trim() ?? '';
+  const error = saveTried && parseFigure(value) === null ? FIGURE_ERROR : null;
+  const reference = lastValueLabel(last, todayTotal, unit, todayISO());
 
   return (
-    <BottomSheet open={isOpen} onClose={handleClose} maxHeight={Dimensions.get('window').height * 0.8}>
+    <BottomSheet fit open={isOpen} onClose={handleClose} maxHeight={Dimensions.get('window').height * 0.8}>
       <View className="gap-5 px-5 pb-8 pt-1">
-        <SheetHeader eyebrow="Log" title="New entry" onClose={handleClose} />
+        <SheetHeader eyebrow="Log" title={metric?.name ?? 'New entry'} onClose={handleClose} />
 
-        {!!todayTotal && todayTotal > 0 && (
-          <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-            Today: {todayTotal}
-            {metric?.unit ? ` ${metric.unit}` : ''}
-          </Text>
-        )}
-
-        <Input
-          label={metricLabel}
-          error={saveTried && parseFigure(value) === null ? FIGURE_ERROR : null}
-          keyboardType="decimal-pad"
-          value={value}
-          onChangeText={setValue}
-          onSubmitEditing={handleSave}
-          returnKeyType="done"
-          placeholder="0"
-          autoFocus
-        />
+        <View className="items-center">
+          <FigureField label={`${metric?.name ?? 'Value'}${unit ? `, ${unit}` : ''}`} value={value} onChange={setValue} onSubmit={handleSave} error={error} />
+          {unit ? <Text className="text-[16px] font-medium text-neutral-500 dark:text-neutral-400">{unit}</Text> : null}
+          {error ? <FieldError>{error}</FieldError> : null}
+          {reference && <Text className="mt-2 text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{reference}</Text>}
+        </View>
 
         {!!quickAmounts?.length && (
-          <View className="-mt-1 flex-row flex-wrap gap-2">
+          <View className="flex-row flex-wrap justify-center gap-2">
             {quickAmounts.map((amount) => (
-              <Pressable
+              <Button
                 key={amount}
-                accessibilityRole="button"
+                variant="secondary"
+                size="md"
+                accessibilityLabel={`Add ${formatFigure(amount)}${unit ? ` ${unit}` : ''}`}
                 onPress={() => addQuickAmount(amount)}
-                className="min-h-11 justify-center rounded-full border border-neutral-200 bg-white px-4 active:bg-neutral-50 dark:border-white/[0.08] dark:bg-neutral-900 dark:active:bg-white/[0.05]"
+                textClassName="tabular-nums"
               >
-                <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
-                  +{amount}
-                  {metric?.unit ? ` ${metric.unit}` : ''}
-                </Text>
-              </Pressable>
+                {`+${formatFigure(amount)}`}
+              </Button>
             ))}
           </View>
         )}
 
-        <DateInput label="Date" value={date} onChange={setDate} />
+        <DateInput pill ariaLabel="Date" value={date} onChange={setDate} />
 
-        <View className="flex-row gap-2 pt-1">
-          <Button fullWidth onPress={handleSave} disabled={!canSave}>
-            <Icon icon={IconCheck} size={16} strokeWidth={2.5} className={BUTTON_TEXT.primary} />
-            <Text className={`text-[16px] font-semibold ${BUTTON_TEXT.primary}`}>Save entry</Text>
-          </Button>
-        </View>
+        <Button fullWidth onPress={handleSave} disabled={!value.trim()}>
+          Save entry
+        </Button>
       </View>
     </BottomSheet>
   );

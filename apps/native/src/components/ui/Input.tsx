@@ -31,7 +31,7 @@ interface InputProps extends TextInputProps {
  * panel jump as the keyboard pushes it). Inside an iOS sheet it waits for the
  * sheet to report it's up instead, however long that takes.
  */
-function useDelayedFocus(ref: React.RefObject<RNTextInput | null>, autoFocus?: boolean) {
+export function useDelayedFocus(ref: React.RefObject<RNTextInput | null>, autoFocus?: boolean) {
   const presented = useContext(SheetPresentedContext);
   useEffect(() => {
     if (!autoFocus || !presented) return undefined;
