@@ -5,7 +5,8 @@
  * A paused or completed plan asks for nothing from today on, so its unfinished
  * tasks, and those of the routine it was converted into, are held back: off the
  * list and out of the count. What was done that day stays and counts. Days that
- * have passed are a record, so nothing is held back from them.
+ * have passed are a record, so a stopped plan holds nothing back from them. A task
+ * that has ended is off every day after its end, past or not.
  *
  * All-day tasks and commitments are tasks here and follow the same rule; a
  * commitment is never "done", so a held plan's are simply off. Sessions have
@@ -32,11 +33,10 @@ function isDoneOn(task: Task, dateISO: string, todayISO: string, plansById: Read
 }
 
 /**
- * A weekday's stored tasks for a date, without the ones held back or, from
- * today on, the ones that have ended: deleting a paused plan ends its routine's
- * tasks, and the week status, which checks no dates itself, must not count them
- * again. Still templates: the caller checks the recurrence and resolves the
- * occurrence.
+ * A weekday's stored tasks for a date, without the ones held back or the ones
+ * that ended before it: the week status checks no dates itself, and must not
+ * count an ended task as missed work. Still templates: the caller checks the
+ * recurrence and resolves the occurrence.
  *
  * `landsOnISO` is the day they are shown on, when that isn't their own: an
  * overnight tail is drawn the day after, so that day decides.
@@ -49,11 +49,11 @@ export function expectedTasks(
   landsOnISO: string = dateISO,
 ): Task[] {
   const tasks = schedule.activities[day] ?? [];
-  if (landsOnISO < todayISO) return tasks;
+  const past = landsOnISO < todayISO;
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
   const ended = (task: Task) => !!task.activeUntil && task.activeUntil < dateISO;
   return tasks.filter((task) =>
-    (isTaskRunning(task, plansById) && !ended(task)) || isDoneOn(task, dateISO, todayISO, plansById));
+    ((past || isTaskRunning(task, plansById)) && !ended(task)) || isDoneOn(task, dateISO, todayISO, plansById));
 }
 
 /** A day's tasks, sorted, resolved to that date, with that date's completion. */

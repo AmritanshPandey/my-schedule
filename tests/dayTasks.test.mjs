@@ -178,3 +178,22 @@ test("a day's list applies skips, per-date edits and that date's completion", ()
   assert.deepEqual([own.title, own.completed], ["Long run", false], "the live flag is today's");
   assert.equal(expectedTasks(s, on(1), dayOf(on(1)), TODAY).length, TASKS.length, "stored tasks, skips not applied");
 });
+
+test("a task that has ended isn't expected on any day after its end, past ones included", () => {
+  const ended = build({ tasks: [task("gone", "8:00 AM", "9:00 AM", { activeUntil: on(-20) }), task("water", "3:00 PM", "4:00 PM")] });
+  const without = build({ tasks: [task("water", "3:00 PM", "4:00 PM")] });
+  const ids = (s, n) => expectedTasks(s, on(n), dayOf(on(n)), TODAY).map((t) => t.id);
+  for (const n of [-19, -2, -1, 0, 1]) assert.deepEqual(ids(ended, n), ["water"], `${n}`);
+  assert.deepEqual(ids(ended, -20), ["gone", "water"], "its last day counts");
+  const week = (s) => { const { title: _t, ...rest } = selectWeekStatus(s, TODAY); return rest; };
+  assert.deepEqual(week(ended), week(without));
+});
+
+test("work done after a task's end stays on its day, and a stopped plan still keeps its past days", () => {
+  const yesterday = dayOf(on(-1));
+  const s = build({
+    tasks: [task("gone", "8:00 AM", "9:00 AM", { activeUntil: on(-20) }), task("own", "8:00 AM", "9:00 AM", { planId: "p1" })],
+    patch: { [`${yesterday}:gone`]: { completionHistory: [event("gone", on(-1))] } },
+  });
+  assert.deepEqual(expectedTasks(pausePlan(s, "p1"), on(-1), yesterday, TODAY).map((t) => t.id), ["gone", "own"]);
+});
