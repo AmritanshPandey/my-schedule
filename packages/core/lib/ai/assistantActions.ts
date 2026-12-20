@@ -251,9 +251,9 @@ export function sayDate(iso: string, todayISO: string): string {
   return `${DAY_NAME(dayOfISO(iso)).slice(0, 3)} ${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 }
 
-const clock = (m: number) => displayTime(((m % 1440) + 1440) % 1440).replace(/^0/, "");
+export const clock = (m: number) => displayTime(((m % 1440) + 1440) % 1440).replace(/^0/, "");
 
-function sayTime(start: number | undefined, minutes: number): string {
+export function sayTime(start: number | undefined, minutes: number): string {
   if (start === undefined) return "any time";
   const [a, b] = [clock(start), clock(start + minutes)];
   return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
