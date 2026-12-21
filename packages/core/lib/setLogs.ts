@@ -113,3 +113,37 @@ export function trimSetLogsForSync(logs: readonly SetLog[] | undefined, cutoffIS
   }
   return logs.filter((l) => l.dateISO >= cutoffISO || latest.get(`${l.taskId}~${l.subtaskId}`) === l.dateISO);
 }
+
+// ── The current set (focus mode's adjusters and "Complete set") ─────────────
+
+/** The set being done now: the first one not ticked. -1 when every set is done. */
+export function currentSetIndex(sets: readonly LoggedSet[]): number {
+  return sets.findIndex((s) => !s.done);
+}
+
+/**
+ * Tick the current set. An untouched figure takes last time's, as ticking a
+ * row in the set table does: "same as last time, done".
+ */
+export function completeCurrentSet(sets: LoggedSet[], previous: SetLog | null): LoggedSet[] {
+  const i = currentSetIndex(sets);
+  if (i === -1) return sets;
+  const prev = previous?.sets.filter((s) => !s.warmup)[i];
+  const row: LoggedSet = { ...sets[i], done: true };
+  if (row.weight == null && prev?.weight != null) row.weight = prev.weight;
+  if (row.reps == null && prev?.reps != null) row.reps = prev.reps;
+  return sets.map((s, idx) => (idx === i ? row : s));
+}
+
+/** Nudge the current set's reps or weight; never below zero, never a float artefact. */
+export function adjustCurrentSet(sets: LoggedSet[], field: "reps" | "weight", delta: number): LoggedSet[] {
+  const i = currentSetIndex(sets);
+  if (i === -1) return sets;
+  const next = Math.max(0, Math.round(((sets[i][field] ?? 0) + delta) * 100) / 100);
+  return sets.map((s, idx) => (idx === i ? { ...s, [field]: next } : s));
+}
+
+/** One tap of the weight adjuster: the smallest plate pair in the gym. */
+export function weightStep(unit: "kg" | "lb"): number {
+  return unit === "lb" ? 5 : 2.5;
+}
