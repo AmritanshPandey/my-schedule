@@ -8,7 +8,7 @@ import { addDaysToISO, formatDateShort } from '@planr/core/lib/dateUtils';
 import { parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { describeTime, displayTime, firstFreeStart, type GoalDraft, type MilestoneDraft, type PartOfDay, type SchedulePrefs, type TaskPlanDraft } from '@planr/core/lib/ai/assistantBuild';
-import { phaseDates, weeklyMinutes, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
+import { fitMilestonesToWeeks, phaseDates, weeklyMinutes, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { describeMove, describeSlot, type CatchUpMove, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import type { ActionCardText } from '@planr/core/lib/ai/assistantActions';
 import { haptic } from '../../lib/haptics';
@@ -201,28 +201,6 @@ export function GoalCard({ goal, measure, startISO, categoryTitle, editable, onC
   );
 }
 
-export function PrefsCard({ prefs, editable, suggested, onChange }: { prefs: SchedulePrefs; editable: boolean; suggested?: PartOfDay | null; onChange: (p: SchedulePrefs) => void }) {
-  return (
-    <View className={`${CARD} gap-3 p-4`}>
-      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Days a week</Text>
-      <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
-        {[2, 3, 4, 5, 6].map((n) => (
-          <Toggle key={n} label={String(n)} a11y={`${n} days a week`} selected={prefs.daysPerWeek === n} onPress={() => editable && onChange({ ...prefs, daysPerWeek: n })} />
-        ))}
-      </View>
-      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">When</Text>
-      <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
-        {(['morning', 'midday', 'evening'] as PartOfDay[]).map((p) => (
-          <Toggle key={p} label={PART_LABEL[p]} selected={prefs.partOfDay === p} onPress={() => editable && onChange({ ...prefs, partOfDay: p })} />
-        ))}
-      </View>
-      {suggested ? (
-        <Text className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{`${PART_LABEL[suggested]} are when you follow through most.`}</Text>
-      ) : null}
-    </View>
-  );
-}
-
 export function MilestonesCard({ milestones, measure, weeks, startISO, editable, onChange }: {
   milestones: MilestoneDraft[];
   measure?: MeasureDraft;
@@ -398,23 +376,51 @@ export function StepsCard({ stepsByTitle, picked, editable, onToggle }: {
   );
 }
 
-export function ReviewCard({ goal, measure, milestones, phases, startISO, steps }: {
+/** Section label inside the plan draft. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-1.5">
+      <Text className="px-1 text-[12px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The whole plan draft on one card: the goal and its length, the milestones,
+ * and how the weeks build up. Every row can be tapped and edited by hand;
+ * a new length moves the milestones with it.
+ */
+export function PlanDraftCard({ goal, measure, milestones, phases, prefs, startISO, schedule, categoryTitle, editable, onChange }: {
   goal: GoalDraft;
   measure?: MeasureDraft;
   milestones: MilestoneDraft[];
   phases: PhaseDraft[];
+  prefs: SchedulePrefs;
   startISO: string;
-  steps: number;
+  schedule: Pick<Schedule, 'activities' | 'preferences'>;
+  categoryTitle?: string;
+  editable: boolean;
+  onChange: (patch: { goal?: GoalDraft; measure?: MeasureDraft; milestones?: MilestoneDraft[]; phases?: PhaseDraft[] }) => void;
 }) {
-  const titles = [...new Set(phases.flatMap((p) => p.sessions.map((s) => s.title)))];
   return (
-    <View className={`${CARD} px-4 py-1`}>
-      <Row title={goal.goalTitle} detail="Goal" />
-      <Row title={goal.planTitle} detail={`Plan · ${goal.weeks} weeks from ${formatDateShort(startISO)}`} />
-      <Row title={`${milestones.length} milestones`} detail={milestones.map((m) => m.title).join(' · ')} />
-      <Row title={`${titles.length} kinds of session, in ${phases.length} phases`} detail={titles.join(' · ')} last={!measure && steps === 0} />
-      {measure ? <Row title={`Tracker: ${measure.label}`} detail={`${fmt(measure.start)} → ${fmt(measure.goal)} ${measure.unit}`} last={steps === 0} /> : null}
-      {steps > 0 ? <Row title={`${steps} steps`} detail="Added to their sessions" last /> : null}
+    <View className="gap-4">
+      <Section title="Goal">
+        <GoalCard
+          goal={goal}
+          measure={measure}
+          startISO={startISO}
+          categoryTitle={categoryTitle}
+          editable={editable}
+          onChange={(g, m) => onChange(g.weeks === goal.weeks ? { goal: g, measure: m } : { goal: g, measure: m, milestones: fitMilestonesToWeeks(milestones, goal.weeks, g.weeks) })}
+        />
+      </Section>
+      <Section title={`${milestones.length} milestones`}>
+        <MilestonesCard milestones={milestones} measure={measure} weeks={goal.weeks} startISO={startISO} editable={editable} onChange={(m) => onChange({ milestones: m })} />
+      </Section>
+      <Section title={`Each week · ${prefs.daysPerWeek} days, ${PART_LABEL[prefs.partOfDay].toLowerCase()}`}>
+        <PhasesCard phases={phases} milestones={milestones} startISO={startISO} schedule={schedule} editable={editable} onChange={(p) => onChange({ phases: p })} />
+      </Section>
     </View>
   );
 }

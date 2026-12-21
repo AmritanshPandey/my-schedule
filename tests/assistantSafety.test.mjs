@@ -59,7 +59,7 @@ test("deadlines: spans, dates and months, rolling into next year", () => {
   assert.equal(S.deadlineISO("finish by March 2020", TODAY), "2020-03-31");
   assert.equal(S.deadlineISO("I may start running", TODAY), null);
   assert.equal(S.deadlineISO("learn piano", TODAY), null);
-  assert.equal(S.deadlineWeeks("novel by 1 March 2027", TODAY), 11);
+  assert.equal(S.deadlineWeeks("novel by 1 March 2027", TODAY), 10); // 10.6 weeks: whole weeks that end before it
 });
 
 test("a redraft keeps its length unless the change is about length", () => {

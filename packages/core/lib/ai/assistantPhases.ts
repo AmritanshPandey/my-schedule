@@ -54,6 +54,60 @@ export function checkMeasure(raw: unknown): MeasureDraft | null {
   return { label: label.charAt(0).toUpperCase() + label.slice(1), unit, start: round(start), goal: round(goal) };
 }
 
+/** Counted over the plan, from nothing: books read, pages, money saved. Not a level like weight or distance. */
+const TALLY_UNIT = /^(books?|pages?|chapters?|words?|songs?|lessons?|courses?|essays?|posts?|videos?|sessions?|workouts?|classes|₹|rs|rupees?|inr|lakhs?|\$|dollars?)$/;
+
+/**
+ * A tally starts at 0 unless they said where they are: "Read 20 books in 2027"
+ * is 0 → 20, even if the model guessed they'd read some already.
+ */
+export function tallyStart(measure: MeasureDraft, levelSaid: boolean): MeasureDraft {
+  if (levelSaid || measure.start === 0 || measure.goal < measure.start || !TALLY_UNIT.test(measure.unit)) return measure;
+  return { ...measure, start: 0 };
+}
+
+const UNIT_FAMILY: Record<string, string> = { kg: "weight", kgs: "weight", lb: "weight", lbs: "weight", km: "distance", kms: "distance", k: "distance", mi: "distance", miles: "distance", mile: "distance" };
+
+/** A measure in the wrong kind of unit for what they said ("lose 5 kg" counted in km) isn't worth tracking. */
+export function measureFits(measure: MeasureDraft, target: string | null): boolean {
+  const said = target?.toLowerCase().match(/[a-z]+$/)?.[0];
+  const a = said ? UNIT_FAMILY[said] : undefined;
+  const b = UNIT_FAMILY[measure.unit.toLowerCase()];
+  return !a || !b || a === b;
+}
+
+const GENERIC = new Set(["session", "sessions", "practice", "workout", "training", "day", "week", "easy", "light", "short", "long", "the", "a", "and", "of", "for", "with"]);
+const words = (title: string) =>
+  new Set(
+    title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .map((w) => w.replace(/(?<=..)s$/, ""))
+      .filter((w) => w && !GENERIC.has(w)),
+  );
+
+/**
+ * One name per activity across phases: a later session that shares its key word
+ * with exactly one earlier session takes that session's name ("Easy runs" →
+ * "Easy run"), so the plan keeps one task per activity.
+ */
+export function keepSessionNames(phases: PhaseDraft[]): PhaseDraft[] {
+  const names: string[] = [];
+  return phases.map((p) => {
+    const taken = new Set(p.sessions.map((x) => x.title));
+    const sessions = p.sessions.map((s) => {
+      if (names.includes(s.title)) return s;
+      const mine = words(s.title);
+      const same = names.filter((n) => [...words(n)].some((w) => mine.has(w)));
+      const title = same.length === 1 && !taken.has(same[0]) ? same[0] : s.title;
+      taken.add(title);
+      if (!names.includes(title)) names.push(title);
+      return title === s.title ? s : { ...s, title };
+    });
+    return { sessions };
+  });
+}
+
 /**
  * A target per milestone between the start and the goal, never moving away
  * from the goal; the last one is the goal. A missing or backwards target is
@@ -74,6 +128,18 @@ export function checkMilestoneTargets(milestones: MilestoneDraft[], rawTargets: 
     out.push(round(t));
     prev = t;
   });
+  return out;
+}
+
+/** After the plan's length changes by hand: milestones keep their place in it, in order, the last on the final week. */
+export function fitMilestonesToWeeks(milestones: readonly MilestoneDraft[], oldWeeks: number, weeks: number): MilestoneDraft[] {
+  const kept = milestones.slice(-weeks);
+  const out = kept.map((m) => ({ ...m, week: Math.max(1, Math.min(weeks, Math.round((m.week * weeks) / oldWeeks))) }));
+  for (let i = out.length - 1; i >= 0; i--) {
+    const cap = i === out.length - 1 ? weeks : out[i + 1].week - 1;
+    out[i].week = i === out.length - 1 ? weeks : Math.min(out[i].week, cap);
+  }
+  for (let i = 0; i < out.length; i++) if (out[i].week < i + 1) out[i].week = i + 1;
   return out;
 }
 
@@ -127,7 +193,7 @@ export function checkPhaseSessions(raw: unknown, milestoneCount: number, prefs: 
     }
     phases[i] = { sessions };
   }
-  return phases;
+  return keepSessionNames(phases);
 }
 
 /** Each phase's first and last day: from the plan start (or the day after the previous milestone) to its milestone. */

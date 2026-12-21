@@ -103,11 +103,9 @@ export default function ThinkingLine({ topic, preview, streamingText }: { topic:
 // ── Building a plan ──────────────────────────────────────────────────────────
 
 export const PLAN_FLOW: { topic: ThinkingTopic; label: string }[] = [
-  { topic: 'intake', label: 'Ask a few questions about you' },
   { topic: 'goal', label: 'Frame the goal and how long it takes' },
   { topic: 'milestones', label: 'Set checkpoints along the way' },
   { topic: 'phases', label: 'Build up your weeks in your free time' },
-  { topic: 'steps', label: 'Break each session into steps' },
 ];
 
 export const isPlanTopic = (t: ThinkingTopic) => PLAN_FLOW.some((s) => s.topic === t);

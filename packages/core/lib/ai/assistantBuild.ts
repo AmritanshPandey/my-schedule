@@ -295,6 +295,26 @@ function subtasksFor(t: TaskPlanDraft): ScheduleEntry[] | undefined {
 }
 
 /**
+ * Steps added after the plan exists: each of the plan's sessions with that
+ * title gets them, on every day it repeats, unless it already has steps.
+ */
+export function applySteps(planId: string, stepsByTitle: Record<string, StepDraft[]>): (prev: Schedule) => Schedule {
+  return (prev) => {
+    const made = new Map<string, ScheduleEntry[]>();
+    const activities = { ...prev.activities };
+    for (const day of Object.keys(activities) as DayKey[]) {
+      activities[day] = (activities[day] ?? []).map((task) => {
+        const steps = task.planId === planId && !task.subtasks?.length ? stepsByTitle[task.title] : undefined;
+        if (!steps?.length) return task;
+        if (!made.has(task.id)) made.set(task.id, subtasksFor({ title: task.title, sessionsPerWeek: 1, minutes: 0, steps } as TaskPlanDraft) ?? []);
+        return { ...task, subtasks: made.get(task.id)!.map((s) => ({ ...s })) };
+      });
+    }
+    return made.size ? { ...prev, activities } : prev;
+  };
+}
+
+/**
  * One schedule change for the whole confirmed build: the goal, its plan, the
  * milestones on the plan's roadmap, and the sessions on their days with their
  * steps. With phases, each phase's sessions run from the day after the

@@ -12,11 +12,11 @@ import { applySuggestion, dismissInsight } from '@planr/core/lib/intelligence/su
 import { isAppliable } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary, validateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
-import { applyAssistantBuild, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
-import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, placePhases, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
+import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
+import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, measureFits, placePhases, tallyStart, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
-import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
-import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
+import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
+import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { bestPartOfDay, buildAssistantSnapshot, scheduleBrief, summarizeConvo } from '@planr/core/lib/ai/assistantContext';
@@ -41,7 +41,7 @@ import ChatInput from './ChatInput';
 import AssistantAvatar, { AVATAR_GUTTER } from './AssistantAvatar';
 import ThinkingLine, { PlanProgressCard, isPlanTopic } from './ThinkingLine';
 import { RiseIn, TypedText } from './TypedText';
-import { ActionCard, AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LABEL, PhasesCard, PrefsCard, ReviewCard, StepsCard, TodayCard } from './AssistantCards';
+import { ActionCard, AdjustCard, CatchUpCard, PART_LABEL, PlanDraftCard, StepsCard, TodayCard } from './AssistantCards';
 
 /**
  * The Assistant tab: a conversation with Apple's on-device model that knows
@@ -61,18 +61,14 @@ import { ActionCard, AdjustCard, CatchUpCard, GoalCard, MilestonesCard, PART_LAB
 type Stage =
   | 'start'
   | 'intake'
-  | 'goal'
-  | 'prefs'
-  | 'milestones'
-  | 'phases'
+  | 'plan'
   | 'steps'
-  | 'review'
   | 'catchUp'
   | 'adjustPick'
   | 'adjustAsk'
   | 'adjustReview'
   | 'act';
-type CardKind = 'goal' | 'prefs' | 'milestones' | 'phases' | 'steps' | 'review' | 'today' | 'catchUp' | 'adjust' | 'action' | 'day';
+type CardKind = 'plan' | 'steps' | 'today' | 'catchUp' | 'adjust' | 'action' | 'day';
 
 interface Msg {
   id: string;
@@ -164,7 +160,10 @@ function load(): Convo {
   try {
     storage.delete('planr:assistant:v1');
     const raw = storage.getString(STORE_KEY);
-    return raw ? { ...fresh(), ...(JSON.parse(raw) as Convo) } : fresh();
+    if (!raw) return fresh();
+    const saved = { ...fresh(), ...(JSON.parse(raw) as Convo) };
+    // A draft from the older step-by-step flow can't be carried on: start clean.
+    return ['goal', 'prefs', 'milestones', 'phases', 'review'].includes(saved.stage) || (saved.parked?.stage && !['intake', 'plan'].includes(saved.parked.stage)) ? fresh() : saved;
   } catch {
     return fresh();
   }
@@ -180,13 +179,12 @@ const FAILURE: Record<AskFailure, string> = {
 
 const STAGE_NAME: Partial<Record<Stage, string>> = {
   intake: 'questions about them',
-  goal: 'the goal and plan',
-  prefs: 'days and time of day',
-  milestones: 'milestones',
-  phases: 'weekly sessions per phase',
+  plan: 'the plan draft: goal, milestones and weekly sessions',
   steps: 'steps for each session',
-  review: 'final review',
 };
+
+/** An answer that says where they are now, not last year. */
+const LEVEL_SAID = /\b(current(ly)?|now|so far|already|this year)\b/i;
 
 const START_CHIPS: { label: string; kind: IntentKind }[] = [
   { label: 'Plan something new', kind: 'newPlan' },
@@ -394,8 +392,8 @@ export default function AssistantView({
     say({ stage: 'start', unclearCount: times + 1 }, { from: 'planr', text: clarifier(kind, times), examples, asTask: task?.kind === 'action' ? task.action : undefined });
   }
 
-  const BUILD_STAGES: Stage[] = ['intake', 'goal', 'prefs', 'milestones', 'phases', 'steps', 'review'];
-  const CARD_OF: Partial<Record<Stage, CardKind>> = { goal: 'goal', prefs: 'prefs', milestones: 'milestones', phases: 'phases', steps: 'steps', review: 'review' };
+  const BUILD_STAGES: Stage[] = ['intake', 'plan'];
+  const CARD_OF: Partial<Record<Stage, CardKind>> = { plan: 'plan', steps: 'steps' };
 
   /** Set the plan draft aside to answer something else; "Back to your plan draft" restores it. */
   function park() {
@@ -683,14 +681,21 @@ export default function AssistantView({
     if (by && by <= todayISO) return say({ stage: 'start' }, { from: 'planr', text: "That date has already passed. When do you want to get there? Say the goal again with a new date." });
     const concern = goalConcern(request, deadlineWeeks(request, todayISO));
     if (concern) return warn({ stage: 'start' }, concern);
-    const r = await ask<unknown>('intake', intakePrompt(request), INTAKE_SCHEMA, 0.3);
+    // What the message already says is never asked again; the app asks days and time itself.
+    const facts = readGoalFacts(request, todayISO);
+    const prefs: SchedulePrefs = { daysPerWeek: facts.daysPerWeek ?? 3, partOfDay: facts.partOfDay ?? suggestedPart ?? 'morning' };
+    const own = scheduleQuestions(facts, suggestedPart);
+    const room = 3 - own.length;
+    const r = await ask<unknown>('intake', intakePrompt(request, facts, room), INTAKE_SCHEMA, 0.3);
     if (!r.ok && r.why !== 'unusable') return fail({ stage: 'start' }, r.why);
-    const questions = r.ok ? checkIntake(r.value) : [];
-    if (!questions.length) return void draftGoal(request, []);
-    say(
-      { stage: 'intake', parked: undefined, request, intake: questions, intakeIndex: 0, profile: [], goal: undefined, measure: undefined, milestones: undefined, phases: undefined, stepsByTitle: undefined, picked: undefined, createdPlanId: undefined, startISO: todayISO },
-      { from: 'planr', text: `${r.ok ? voice(r.value, 'A couple of questions so the plan fits you.') : 'A couple of questions so the plan fits you.'} ${questions[0].question}`, sample: r.ok && r.sample },
-    );
+    const questions = [...(r.ok ? checkIntake(r.value, facts, room) : []), ...own];
+    const base: Partial<Convo> = { parked: undefined, request, prefs, profile: [], goal: undefined, measure: undefined, milestones: undefined, phases: undefined, stepsByTitle: undefined, picked: undefined, createdPlanId: undefined, startISO: todayISO };
+    if (!questions.length) {
+      say(base);
+      return void draftPlan(request, []);
+    }
+    const lead = 'A couple of questions so the plan fits you.';
+    say({ ...base, stage: 'intake', intake: questions, intakeIndex: 0 }, { from: 'planr', text: `${r.ok ? voice(r.value, lead) : lead} ${questions[0].question}`, sample: r.ok && r.sample });
   }
 
   function answerIntake(answer: string | null) {
@@ -715,108 +720,134 @@ export default function AssistantView({
       }
       const noNumber = q.kind === 'number' && !/\d/.test(answer) && !/\b(none|no|never|zero|nothing)\b/i.test(answer);
       // "8" or "5k" look like noise on their own but are fine answers here.
-      if (noNumber || (t.kind === 'noise' && !/\d/.test(answer))) {
+      if (!q.key && (noNumber || (t.kind === 'noise' && !/\d/.test(answer)))) {
         const again = noNumber ? `A number, please${q.unit ? ` (in ${q.unit})` : ''}, or tap Skip.` : `I didn't catch that. ${q.question}`;
         return say({}, { from: 'you', text: answer }, { from: 'planr', text: again });
       }
     }
-    const profile = answer ? [...s.profile, profileLine(q, answer)] : s.profile;
+    // The app's own questions set the days and time; the rest tell the model about them.
+    const prefs = answer && q.key ? readPrefs(answer, s.prefs) : s.prefs;
+    const profile = answer && !q.key ? [...s.profile, profileLine(q, answer)] : s.profile;
     const next = (s.intakeIndex ?? 0) + 1;
     const nq = s.intake?.[next];
-    say({ profile, intakeIndex: next }, { from: 'you', text: answer ?? 'Skip' }, ...(nq ? [{ from: 'planr' as const, text: nq.question }] : []));
-    if (!nq) void draftGoal(s.request ?? '', profile);
+    say({ profile, prefs, intakeIndex: next }, { from: 'you', text: answer ?? 'Skip' }, ...(nq ? [{ from: 'planr' as const, text: nq.question }] : []));
+    if (!nq) void draftPlan(s.request ?? '', profile);
   }
 
-  async function draftGoal(request: string, profile: string[], change?: string) {
+  /** The goal, its length and measure. Says what went wrong itself and returns null when there's nothing to show. */
+  async function goalDraft(request: string, profile: string[], change?: string): Promise<{ goal: GoalDraft; measure?: MeasureDraft; text: string; sample?: boolean } | null> {
     const s = cRef.current;
-    const prompt = change && s.goal ? revisionPrompt(goalShown(s.goal, s.measure), change) : goalPrompt(request, profile, todayISO, categories);
+    const shown = change && s.goal ? s.goal : undefined;
+    const prompt = shown ? revisionPrompt(goalShown(shown, s.measure), change!) : goalPrompt(request, profile, todayISO, categories);
     const r = await ask<Record<string, unknown>>('goal', prompt, goalSchema(categories.map((x) => x.id)), 0.3);
-    if (!r.ok) return fail({ stage: s.goal ? 'goal' : 'start' }, r.why);
+    if (!r.ok) return fail({ stage: shown ? 'plan' : 'start' }, r.why), null;
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
-    if (!goal) return fail({ stage: s.goal ? 'goal' : 'start' }, 'unusable');
+    if (!goal) return fail({ stage: shown ? 'plan' : 'start' }, 'unusable'), null;
     // Their own deadline beats the model's arithmetic; a change about something else keeps the length shown.
-    const weeks = change && s.goal ? revisedWeeks(change, s.goal.weeks, todayISO) : deadlineWeeks(request, todayISO);
+    const weeks = shown ? revisedWeeks(change!, shown.weeks, todayISO) : deadlineWeeks(request, todayISO);
     const drafted = goal.weeks;
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
-    const measure = checkMeasure(r.value.measure) ?? undefined;
-    const concern = draftConcern({ request, change: s.goal ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+    const facts = readGoalFacts(request, todayISO);
+    const levelSaid = !!facts.level || profile.some((p) => LEVEL_SAID.test(p));
+    const checked = checkMeasure(r.value.measure);
+    const measure = checked && measureFits(checked, facts.target) ? tallyStart(checked, levelSaid) : undefined;
+    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
     if (concern) {
-      if (change && s.goal) return say({ stage: 'goal' }, { from: 'planr', text: keptDraft(concern), card: 'goal' });
+      if (shown) return say({ stage: 'plan' }, { from: 'planr', text: keptDraft(concern), card: 'plan' }), null;
       // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
-      if (weeks || !concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern);
+      if (weeks || !concern.minWeeks || concern.minWeeks > 52) return warn({ stage: 'start' }, concern), null;
       goal.weeks = concern.minWeeks;
     }
     // Its reply talks about the length it drafted, so it can't introduce a corrected one.
-    const plain = change ? pick('goalChanged') : pick('goalIntro');
-    const told = goal.weeks === drafted ? voice(r.value, plain) : plain;
-    say({ stage: 'goal', request, goal, measure, startISO: todayISO }, { from: 'planr', text: told, card: 'goal', sample: r.sample });
+    const plain = shown ? pick('goalChanged') : pick('goalIntro');
+    return { goal, measure, text: goal.weeks === drafted ? voice(r.value, plain) : plain, sample: r.sample };
   }
 
-  /** The goal card is as they want it. It may have been edited by hand, so it's checked again first. */
-  function acceptGoal() {
+  async function milestonesDraft(goal: GoalDraft, measure: MeasureDraft | undefined, change?: string): Promise<MilestoneDraft[] | null> {
     const s = cRef.current;
-    const concern = s.goal && draftConcern({ request: s.request ?? '', change: '', title: s.goal.goalTitle, weeks: s.goal.weeks, figures: s.measure });
-    if (concern) return say({ stage: 'goal' }, { from: 'planr', text: concernAdvice(concern), card: 'goal' });
-    say({ stage: 'prefs', prefs: { ...s.prefs, partOfDay: suggestedPart ?? s.prefs.partOfDay } }, { from: 'planr', text: pick('prefsAsk'), card: 'prefs' });
-  }
-
-  async function draftMilestones(change?: string) {
-    const s = cRef.current;
-    if (!s.goal) return;
-    const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(s.goal.weeks, s.measure);
-    const r = await ask<{ milestones?: unknown[] }>('milestones', prompt, milestonesSchema(s.goal.weeks, !!s.measure));
-    if (!r.ok) return fail({}, r.why);
+    const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(goal.weeks, measure);
+    const r = await ask<{ milestones?: unknown[] }>('milestones', prompt, milestonesSchema(goal.weeks, !!measure));
+    if (!r.ok) return fail({}, r.why), null;
     const raw = Array.isArray(r.value.milestones) ? r.value.milestones : [];
-    let milestones = checkMilestones(raw, s.goal.weeks);
-    if (!milestones.length) return fail({}, 'unusable');
-    if (s.measure) {
+    let milestones = checkMilestones(raw, goal.weeks);
+    if (!milestones.length) return fail({}, 'unusable'), null;
+    if (measure) {
       const byTitle = new Map(raw.map((x) => [String((x as { title?: string }).title ?? '').trim().toLowerCase().replace(/[.。]+$/, ''), (x as { target?: number }).target]));
-      const targets = checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), s.measure, s.goal.weeks);
+      const targets = checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), measure, goal.weeks);
       milestones = milestones.map((m, i) => ({ ...m, target: targets[i] }));
     }
-    say({ stage: 'milestones', milestones }, { from: 'planr', text: voice(r.value, change ? pick('milestonesChanged') : pick('milestonesIntro')), card: 'milestones', sample: r.sample });
+    return milestones;
   }
 
-  async function draftPhases(change?: string) {
+  async function phasesDraft(milestones: MilestoneDraft[], prefs: SchedulePrefs, change?: string): Promise<PhaseDraft[] | null> {
     const s = cRef.current;
-    if (!s.goal || !s.milestones) return;
-    const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(s.milestones, s.prefs.daysPerWeek, s.prefs.partOfDay);
-    const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(s.milestones.length));
-    if (!r.ok) return fail({}, r.why);
-    const checked = checkPhaseSessions(r.value.phases, s.milestones.length, s.prefs);
-    if (!checked.length) return fail({}, 'unusable');
-    const phases = placePhases(scheduleRef.current, checked, s.milestones, s.prefs, s.startISO);
-    const part = s.prefs.partOfDay === 'midday' ? 'middays' : `${s.prefs.partOfDay}s`;
-    say({ stage: 'phases', phases }, { from: 'planr', text: voice(r.value, change ? pick('phasesChanged') : `How your weeks build up, fitted into free time in your ${part}:`), card: 'phases', sample: r.sample });
+    const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay);
+    const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(milestones.length));
+    if (!r.ok) return fail({}, r.why), null;
+    const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
+    if (!checked.length) return fail({}, 'unusable'), null;
+    return placePhases(scheduleRef.current, checked, milestones, prefs, todayISO);
   }
 
-  async function draftSteps() {
+  /** Goal, milestones and weekly sessions, one after another, then one card to check. */
+  async function draftPlan(request: string, profile: string[]) {
+    retryRef.current = () => void draftPlan(request, profile);
+    const g = await goalDraft(request, profile);
+    if (!g) return;
+    const milestones = await milestonesDraft(g.goal, g.measure);
+    if (!milestones) return;
+    const phases = await phasesDraft(milestones, cRef.current.prefs);
+    if (!phases) return;
+    say({ stage: 'plan', request, profile, goal: g.goal, measure: g.measure, milestones, phases, startISO: todayISO }, { from: 'planr', text: g.text, card: 'plan', sample: g.sample });
+  }
+
+  /**
+   * A change typed at the plan card redrafts only what it's about: the days or
+   * time, the weekly sessions, the milestones, or the goal (and what follows it).
+   */
+  async function reviseDraft(change: string) {
     const s = cRef.current;
-    if (!s.phases) return;
-    const category = s.goal?.categoryId ? schedule.categories.find((x) => x.id === s.goal!.categoryId) : undefined;
-    const kind = category ? analysisKindFor(category) : s.goal?.icon === 'barbell' ? 'strength' : s.goal?.icon === 'run' ? 'cardio' : 'general';
-    const longest = new Map<string, number>();
-    for (const p of s.phases) for (const x of p.sessions) longest.set(x.title, Math.max(longest.get(x.title) ?? 0, x.minutes));
-    setBusy('steps');
-    const stepsByTitle: Record<string, StepDraft[]> = {};
-    for (const [title, minutes] of longest) stepsByTitle[title] = await suggestSteps({ title, categoryTitle: category?.title, kind, durationMinutes: minutes });
-    setBusy(null);
-    if (!Object.values(stepsByTitle).some((x) => x.length)) {
-      return say(
-        { stage: 'review', stepsByTitle: {} },
-        { from: 'planr', text: "I couldn't draft steps for these, so they'll start as plain sessions. You can add steps any time." },
-        { from: 'planr', text: 'Ready to create:', card: 'review' },
-      );
+    if (!s.goal || !s.milestones || !s.phases) return;
+    retryRef.current = () => void reviseDraft(change);
+    const t = change.toLowerCase();
+    const show = (patch: Partial<Convo>, text: string) => say({ stage: 'plan', ...patch }, { from: 'planr', text, card: 'plan' });
+    const prefs = readPrefs(change, s.prefs);
+    const prefsChanged = prefs.daysPerWeek !== s.prefs.daysPerWeek || prefs.partOfDay !== s.prefs.partOfDay;
+    if (prefsChanged && /\b(days?|mornings?|evenings?|nights?|midday|lunch|afternoons?|after work|before work|early|times? a week)\b/.test(t)) {
+      say({ prefs });
+      const phases = await phasesDraft(s.milestones, prefs);
+      if (phases) show({ phases }, `${prefs.daysPerWeek} days a week, ${PART_LABEL[prefs.partOfDay].toLowerCase()}:`);
+      return;
     }
-    const picked = Object.fromEntries(Object.entries(stepsByTitle).map(([t, st]) => [t, st.map(() => true)]));
-    say({ stage: 'steps', stepsByTitle, picked }, { from: 'planr', text: 'Steps for each session. Untick any you don’t want:', card: 'steps' });
+    if (/\b(milestones?|checkpoints?)\b/.test(t)) {
+      const milestones = await milestonesDraft(s.goal, s.measure, change);
+      if (!milestones) return;
+      const phases = await phasesDraft(milestones, s.prefs);
+      if (phases) show({ milestones, phases }, pick('milestonesChanged'));
+      return;
+    }
+    if (/\b(goal|target|aim|weeks?|months?|deadline|longer|shorter|sooner|later|title|name|call it|measure)\b/.test(t) || revisedWeeks(change, s.goal.weeks, todayISO) !== s.goal.weeks) {
+      const g = await goalDraft(s.request ?? '', s.profile, change);
+      if (!g) return;
+      // Only a new length needs new milestones; otherwise they keep their place.
+      say({ goal: g.goal, measure: g.measure });
+      const milestones = g.goal.weeks === s.goal.weeks ? s.milestones : await milestonesDraft(g.goal, g.measure);
+      if (!milestones) return;
+      const phases = milestones === s.milestones ? s.phases : await phasesDraft(milestones, s.prefs);
+      if (phases) show({ goal: g.goal, measure: g.measure, milestones, phases }, g.text);
+      return;
+    }
+    const phases = await phasesDraft(s.milestones, s.prefs, change);
+    if (phases) show({ phases }, pick('phasesChanged'));
   }
 
+  /** The card is as they want it. It may have been edited by hand, so the goal is checked again first. */
   function create() {
     const s = cRef.current;
     if (!s.goal || !s.milestones || !s.phases) return;
-    const steps = (title: string) => (s.stepsByTitle?.[title] ?? []).filter((_, j) => s.picked?.[title]?.[j] ?? true);
-    const phases = s.phases.map((p) => ({ sessions: p.sessions.map((x) => ({ ...x, steps: steps(x.title) })) }));
+    const concern = draftConcern({ request: s.request ?? '', change: '', title: s.goal.goalTitle, weeks: s.goal.weeks, figures: s.measure });
+    if (concern) return say({ stage: 'plan' }, { from: 'planr', text: concernAdvice(concern), card: 'plan' });
+    const phases = s.phases.map((p) => ({ sessions: p.sessions.map((x) => ({ ...x, steps: [] })) }));
     const build = { goal: s.goal, prefs: s.prefs, milestones: s.milestones, tasks: [], phases, measure: s.measure, startISO: s.startISO };
     let planId: string | undefined;
     undoable(`Created ${s.goal.planTitle}`, (prev) => {
@@ -826,6 +857,32 @@ export default function AssistantView({
     });
     const first = phases[0]?.sessions[0];
     say({ stage: 'start', createdPlanId: planId }, { from: 'planr', text: `Created “${s.goal.planTitle}”${first ? `. First up: ${first.title}` : ''}. Anything else?` });
+  }
+
+  /** After the plan exists: steps for its sessions, to tick and add. */
+  async function draftSteps() {
+    const s = cRef.current;
+    if (!s.phases || !s.createdPlanId) return;
+    const category = s.goal?.categoryId ? schedule.categories.find((x) => x.id === s.goal!.categoryId) : undefined;
+    const kind = category ? analysisKindFor(category) : s.goal?.icon === 'barbell' ? 'strength' : s.goal?.icon === 'run' ? 'cardio' : 'general';
+    const longest = new Map<string, number>();
+    for (const p of s.phases) for (const x of p.sessions) longest.set(x.title, Math.max(longest.get(x.title) ?? 0, x.minutes));
+    setBusy('steps');
+    const stepsByTitle: Record<string, StepDraft[]> = {};
+    for (const [title, minutes] of longest) stepsByTitle[title] = await suggestSteps({ title, categoryTitle: category?.title, kind, durationMinutes: minutes });
+    setBusy(null);
+    if (!Object.values(stepsByTitle).some((x) => x.length)) return say({}, { from: 'planr', text: "I couldn't draft steps for these. You can add them to any session from the plan." });
+    const picked = Object.fromEntries(Object.entries(stepsByTitle).map(([t, st]) => [t, st.map(() => true)]));
+    say({ stage: 'steps', stepsByTitle, picked }, { from: 'planr', text: 'Steps for each session. Untick any you don’t want:', card: 'steps' });
+  }
+
+  function addSteps() {
+    const s = cRef.current;
+    if (!s.createdPlanId || !s.stepsByTitle) return;
+    const chosen = Object.fromEntries(Object.entries(s.stepsByTitle).map(([t, st]) => [t, st.filter((_, j) => s.picked?.[t]?.[j] ?? true)]));
+    const n = Object.values(chosen).reduce((a, b) => a + b.length, 0);
+    if (n) undoable(`Added ${n} steps`, applySteps(s.createdPlanId, chosen));
+    say({ stage: 'start', stepsByTitle: undefined, picked: undefined }, { from: 'planr', text: n ? `Added ${n} steps to your sessions. Anything else?` : 'No steps added. Anything else?' });
   }
 
   // ── Beyond new plans ──
@@ -940,16 +997,8 @@ export default function AssistantView({
     switch (s.stage) {
       case 'start':
         return void route(text);
-      case 'goal':
-        return void draftGoal(s.request ?? text, s.profile, text);
-      case 'prefs': {
-        const prefs = readPrefs(text, s.prefs);
-        return say({ prefs }, { from: 'planr', text: `${prefs.daysPerWeek} days a week, ${PART_LABEL[prefs.partOfDay].toLowerCase()}. Tap Continue when that's right.` });
-      }
-      case 'milestones':
-        return void draftMilestones(text);
-      case 'phases':
-        return void draftPhases(text);
+      case 'plan':
+        return void reviseDraft(text);
       case 'adjustAsk':
       case 'adjustReview':
         return s.adjustPlanId ? void draftAdjust(s.adjustPlanId, text) : undefined;
@@ -970,7 +1019,7 @@ export default function AssistantView({
     for (let i = c.messages.length - 1; i >= 0; i--) if (c.messages[i].card === kind) return i;
     return -1;
   };
-  const stageOf: Partial<Record<CardKind, Stage>> = { goal: 'goal', prefs: 'prefs', milestones: 'milestones', phases: 'phases', steps: 'steps', catchUp: 'catchUp' };
+  const stageOf: Partial<Record<CardKind, Stage>> = { plan: 'plan', steps: 'steps', catchUp: 'catchUp' };
 
   function card(kind: CardKind, index: number) {
     const current = index === latest(kind);
@@ -978,26 +1027,20 @@ export default function AssistantView({
     // An earlier version of a card that was redrafted: show only the latest.
     if (!current && kind !== 'today') return null;
     switch (kind) {
-      case 'goal':
-        return c.goal ? (
-          <GoalCard
+      case 'plan':
+        return c.goal && c.milestones && c.phases ? (
+          <PlanDraftCard
             goal={c.goal}
             measure={c.measure}
+            milestones={c.milestones}
+            phases={c.phases}
+            prefs={c.prefs}
             startISO={c.startISO}
+            schedule={schedule}
             categoryTitle={c.goal.categoryId ? schedule.categories.find((x) => x.id === c.goal!.categoryId)?.title : undefined}
             editable={editable}
-            onChange={(goal, measure) => setC((p) => ({ ...p, goal, measure }))}
+            onChange={(patch) => setC((p) => ({ ...p, ...patch }))}
           />
-        ) : null;
-      case 'prefs':
-        return <PrefsCard prefs={c.prefs} editable={editable} suggested={suggestedPart} onChange={(prefs) => setC((p) => ({ ...p, prefs }))} />;
-      case 'milestones':
-        return c.milestones && c.goal ? (
-          <MilestonesCard milestones={c.milestones} measure={c.measure} weeks={c.goal.weeks} startISO={c.startISO} editable={editable} onChange={(milestones) => setC((p) => ({ ...p, milestones }))} />
-        ) : null;
-      case 'phases':
-        return c.phases && c.milestones ? (
-          <PhasesCard phases={c.phases} milestones={c.milestones} startISO={c.startISO} schedule={schedule} editable={editable} onChange={(phases) => setC((p) => ({ ...p, phases }))} />
         ) : null;
       case 'steps':
         return c.stepsByTitle ? (
@@ -1008,11 +1051,6 @@ export default function AssistantView({
             onToggle={(title, j) => setC((p) => ({ ...p, picked: { ...p.picked, [title]: (p.picked?.[title] ?? []).map((v, y) => (y === j ? !v : v)) } }))}
           />
         ) : null;
-      case 'review': {
-        if (!c.goal || !c.milestones || !c.phases) return null;
-        const steps = Object.entries(c.stepsByTitle ?? {}).reduce((n, [t, st]) => n + st.filter((_, j) => c.picked?.[t]?.[j] ?? true).length, 0);
-        return <ReviewCard goal={c.goal} measure={c.measure} milestones={c.milestones} phases={c.phases} startISO={c.startISO} steps={steps} />;
-      }
       case 'today': {
         if (!current) return null;
         const ids = new Set(c.todayTaskIds ?? []);
@@ -1134,6 +1172,7 @@ export default function AssistantView({
               />
             ))}
             {s.createdPlanId && last?.text.startsWith('Created') ? <Chip primary label="Open plan" onPress={() => onOpenPlan(s.createdPlanId!)} /> : null}
+            {s.createdPlanId && last?.text.startsWith('Created') && ai.ready ? <Chip label="Suggest steps" onPress={() => reply('Suggest steps', () => void draftSteps())} /> : null}
             {last?.card === 'today' ? <Chip primary label="Open Today" onPress={() => onNavigate(0)} /> : null}
             {START_CHIPS.filter((x) => !(shown && x.kind === 'newPlan')).map((x) => (
               <Chip key={x.label} label={x.label} onPress={() => reply(x.label, () => begin(x.kind))} />
@@ -1149,47 +1188,18 @@ export default function AssistantView({
           </>
         );
       }
-      case 'goal':
+      case 'plan':
         return (
           <>
-            <Chip primary label="Looks good" onPress={() => reply('Looks good', acceptGoal)} />
-            <Chip label="Try again" onPress={() => reply('Try again', () => void draftGoal(s.request ?? '', s.profile, 'Try a different framing.'))} />
-          </>
-        );
-      case 'prefs':
-        return <Chip primary label="Continue" onPress={() => reply(`${s.prefs.daysPerWeek} days, ${PART_LABEL[s.prefs.partOfDay].toLowerCase()}`, () => void draftMilestones())} />;
-      case 'milestones':
-        return (
-          <>
-            <Chip primary label="Looks good" onPress={() => reply('Looks good', () => void draftPhases())} />
-            <Chip label="Try again" onPress={() => reply('Try again', () => void draftMilestones('Suggest different milestones.'))} />
-          </>
-        );
-      case 'phases':
-        return (
-          <>
-            <Chip primary label="Looks good" onPress={() => reply('Looks good', () => void draftSteps())} />
-            <Chip label="Try again" onPress={() => reply('Try again', () => void draftPhases('Suggest a different build-up.'))} />
+            <Chip primary label="Create plan" onPress={() => reply('Create plan', create)} />
+            <Chip label="Try again" onPress={() => reply('Try again', () => void draftPlan(s.request ?? '', s.profile))} />
           </>
         );
       case 'steps':
         return (
           <>
-            <Chip primary label="Add these steps" onPress={() => reply('Add these steps', () => say({ stage: 'review' }, { from: 'planr', text: 'Ready to create:', card: 'review' }))} />
-            <Chip
-              label="Skip steps"
-              onPress={() =>
-                reply('Skip steps', () =>
-                  say({ stage: 'review', picked: Object.fromEntries(Object.entries(s.picked ?? {}).map(([t, v]) => [t, v.map(() => false)])) }, { from: 'planr', text: 'Ready to create:', card: 'review' }),
-                )
-              }
-            />
-          </>
-        );
-      case 'review':
-        return (
-          <>
-            <Chip primary label="Create plan" onPress={() => reply('Create plan', create)} />
+            <Chip primary label="Add these steps" onPress={() => reply('Add these steps', addSteps)} />
+            <Chip label="Not now" onPress={() => reply('Not now', () => say({ stage: 'start', stepsByTitle: undefined, picked: undefined }, { from: 'planr', text: "OK, no steps for now. Anything else?" }))} />
           </>
         );
       case 'catchUp': {
@@ -1248,7 +1258,7 @@ export default function AssistantView({
   }
 
   const q = c.stage === 'intake' ? c.intake?.[c.intakeIndex ?? 0] : undefined;
-  const typing = ['start', 'intake', 'goal', 'prefs', 'milestones', 'phases', 'adjustAsk', 'adjustReview', 'act'].includes(c.stage);
+  const typing = ['start', 'intake', 'plan', 'adjustAsk', 'adjustReview', 'act'].includes(c.stage);
   const placeholder =
     c.stage === 'start'
       ? 'Add a task, move one, or describe a goal…'
@@ -1256,8 +1266,9 @@ export default function AssistantView({
         ? q?.kind === 'number'
           ? `Answer${q.unit ? ` in ${q.unit}` : ''}…`
           : 'Your answer…'
-        : c.stage === 'prefs'
-          ? 'e.g. 4 days, evenings'
+        : c.stage === 'plan'
+          ? "e.g. make it lighter, or 4 days"
+
           : c.stage === 'act'
             ? c.act?.kind === 'add' || c.act?.kind === 'move'
               ? 'e.g. make it 4 PM'

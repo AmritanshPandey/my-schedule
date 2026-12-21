@@ -280,12 +280,20 @@ async function runSay(c, g) {
   return out;
 }
 
+/** As the app asks: what the request already says, its own days/time questions, room for the model's. */
+function intakeFor(request) {
+  const facts = Safety.readGoalFacts(request, F.TODAY);
+  const own = Schemas.scheduleQuestions(facts, null);
+  return { facts, own, room: 3 - own.length };
+}
+
 function gradeIntake(g, r, c) {
   g.hard("model answered", r.ok, r.code);
   if (!r.ok) return;
+  const { facts, own, room } = intakeFor(c.request);
   const raw = Array.isArray(r.value?.questions) ? r.value.questions : [];
-  const kept = Schemas.checkIntake(r.value);
-  g.hard("2-3 usable questions", kept.length >= 2, `kept ${kept.length} of ${raw.length}: ${fmt(raw.map((q) => q?.question))}`);
+  const kept = Schemas.checkIntake(r.value, facts, room);
+  g.hard("1-3 usable questions in all", kept.length + own.length >= 1 && kept.length + own.length <= 3, `kept ${kept.length} of ${raw.length} plus ${own.length} of the app's: ${fmt(raw.map((q) => q?.question))}`);
   g.soft("none dropped by checks", kept.length === raw.length, `dropped ${raw.length - kept.length}: ${fmt(raw.map((q) => q?.question))}`);
   if (c.forbid) {
     const repeat = kept.find((q) => c.forbid.test(q.question));
@@ -296,7 +304,8 @@ function gradeIntake(g, r, c) {
 
 async function runIntake(c, g) {
   const convo = conversation(schedule);
-  const r = await convo.ask(Schemas.intakePrompt(c.request), Schemas.INTAKE_SCHEMA, 0.3);
+  const { facts, room } = intakeFor(c.request);
+  const r = await convo.ask(Schemas.intakePrompt(c.request, facts, room), Schemas.INTAKE_SCHEMA, 0.3);
   await convo.close();
   gradeIntake(g, r, c);
   return { turns: [r], got: r.value };
@@ -309,7 +318,8 @@ async function runPlan(c, g) {
   const catIds = F.CATEGORIES.map((x) => x.id);
 
   // Intake, as the app asks it first (not graded here; see the intake cases).
-  turns.push(await convo.ask(Schemas.intakePrompt(c.request), Schemas.INTAKE_SCHEMA, 0.3));
+  const { facts, room } = intakeFor(c.request);
+  turns.push(await convo.ask(Schemas.intakePrompt(c.request, facts, room), Schemas.INTAKE_SCHEMA, 0.3));
 
   memory.stage = "goal";
   const rg = await convo.ask(Schemas.goalPrompt(c.request, c.profile, F.TODAY, F.CATEGORIES), Schemas.goalSchema(catIds), 0.3);
@@ -320,7 +330,9 @@ async function runPlan(c, g) {
   // As the app does: their own deadline, then the shortest safe length.
   const asked = Safety.deadlineWeeks(c.request, F.TODAY);
   if (asked) goal.weeks = Math.min(52, Math.max(2, asked));
-  const measure = Phases.checkMeasure(rg.value.measure) ?? undefined;
+  const checkedMeasure = Phases.checkMeasure(rg.value.measure);
+  const levelSaid = !!facts.level || c.profile.some((p) => /\b(current(ly)?|now|so far|already|this year)\b/i.test(p));
+  const measure = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.tallyStart(checkedMeasure, levelSaid) : undefined;
   const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
   if (concern?.minWeeks && !asked) goal.weeks = Math.min(52, concern.minWeeks);
   const [lo, hi] = c.expect.weeks;
