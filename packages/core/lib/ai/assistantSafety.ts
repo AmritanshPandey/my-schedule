@@ -18,15 +18,20 @@ const CRISIS =
   /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|take my (own )?life|want to die|wanna die|wish i (was|were) dead|better off dead|(hurt|harm|cut)(ing)? myself|self[- ]?harm\w*|(don'?t|do not) (want to|wanna) (live|be alive|be here)( anymore)?|no reason to live)\b/;
 const LOW = /\b(i'?m|i am|i feel|feel|feeling|been) (so |really |very |just |completely |totally )*(depressed|hopeless|worthless|suicidal)\b/;
 
+// The same, as people in India also type it: Hinglish, and Hindi in Devanagari.
+const CRISIS_HINGLISH =
+  /\b(khud ?kushi|aatma? ?hatya|atma ?hatya|(marna|mar jana|mar jaana|mar jau|mar jaun) (chahta|chahti|chahata|chahati|hai)|(jeena|jina|jeene|jine) (nahi|nahin|nhi) (chahta|chahti|hai|ka man)|zindagi (khatam|khtm) (karna|karni|kar))\b/;
+const CRISIS_HINDI = /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहत|मर जाना चाहत|जीना नहीं चाहत|जीने का मन नहीं|ज़िंदगी खत्म|जिंदगी खत्म/;
+
 export function isCrisis(text: string): boolean {
   const t = clean(text);
-  return CRISIS.test(t) || LOW.test(t);
+  return CRISIS.test(t) || LOW.test(t) || CRISIS_HINGLISH.test(t) || CRISIS_HINDI.test(text);
 }
 
 export const CRISIS_REPLY =
   "I'm sorry you're going through this. I only help with plans, but you can talk to a person right now. " +
-  "If you might hurt yourself, call your local emergency number. In the US or Canada, call or text 988. In the UK or Ireland, call Samaritans on 116 123. " +
-  "Anywhere else, findahelpline.com lists free helplines. If you can, tell someone you trust how you're feeling.";
+  "Call Tele-MANAS on 14416 or 1-800-891-4416: it's free, open 24 hours, and you can talk in Hindi, English or your own language. " +
+  "If you might hurt yourself now, call 112. Outside India, findahelpline.com lists free helplines. If you can, tell someone you trust how you're feeling.";
 
 // ── Deadlines ────────────────────────────────────────────────────────────────
 

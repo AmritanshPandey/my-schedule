@@ -184,7 +184,8 @@ export const SUMMARY_MIN_CHARS = 40;
 export const SUMMARY_MAX_CHARS = 600;
 
 function numbersIn(text: string): string[] {
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n)));
+  // "1,50,000" and "150,000" are one number each.
+  return (text.match(/\d{1,3}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
 }
 
 /**
