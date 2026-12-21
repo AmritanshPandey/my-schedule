@@ -466,6 +466,23 @@ export interface CategorySummary {
   empty: boolean;
 }
 
+/** Volume when weights were logged, else workouts, else how often it got done: never "0 kg". */
+function strengthHeadline(a: CategoryAnalysis): AnalysisStat {
+  if (a.weekly.some((w) => w.value > 0) || a.empty) return a.stats[1];
+  if (a.stats[0].value !== "0") return a.stats[0];
+  const done = a.weekly.reduce((n, w) => n + w.done, 0);
+  const resolved = a.weekly.reduce((n, w) => n + w.done + w.missed, 0);
+  return { label: "Done rate", value: `${resolved ? Math.round((done / resolved) * 100) : 0}%`, delta: null };
+}
+
+/** A summary in a few words: "93% done", "15h", "1,200 kg", "5 workouts". */
+export function summaryText(row: Pick<CategorySummary, "headline" | "label">): string {
+  const measure = row.label.split(" · ")[0];
+  if (measure === "Done rate") return `${row.headline} done`;
+  if (measure === "Workouts" || measure === "Sessions") return `${row.headline} ${row.headline === "1" ? measure.slice(0, -1).toLowerCase() : measure.toLowerCase()}`;
+  return row.headline;
+}
+
 /** One row per category that has tasks, busiest first; empty ones last. */
 export function categorySummaries(schedule: AnalysisSchedule, now: Date = new Date(), weeks = 4): CategorySummary[] {
   const period = periodFor(now, weeks);
@@ -476,7 +493,7 @@ export function categorySummaries(schedule: AnalysisSchedule, now: Date = new Da
     if (tasksIn(schedule, category.id).size === 0) continue;
     const a = buildCategoryAnalysis({ schedule, categoryId: category.id, now, weeks, taskStats });
     if (!a) continue;
-    const pick = a.kind === "strength" ? a.stats[1] : a.kind === "cardio" ? (a.stats[1].value !== "–" ? a.stats[1] : a.stats[2].value !== "–" ? a.stats[2] : a.stats[0]) : a.stats[0];
+    const pick = a.kind === "strength" ? strengthHeadline(a) : a.kind === "cardio" ? (a.stats[1].value !== "–" ? a.stats[1] : a.stats[2].value !== "–" ? a.stats[2] : a.stats[0]) : a.stats[0];
     out.push({ category, kind: a.kind, headline: pick.value, label: `${pick.label} · ${weeks} weeks`, delta: pick.delta, empty: a.empty });
   }
   return out.sort((a, b) => Number(a.empty) - Number(b.empty));

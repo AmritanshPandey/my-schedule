@@ -157,6 +157,7 @@ import { RitualSheet } from '../activity/RitualSheet';
 import RoutineDetailView from '../activity/RoutineDetailView';
 import TaskDetailView from '../activity/TaskDetailView';
 import TrackingView from '../tracking/TrackingView';
+import { recentEntries, type TrackingPage } from '@planr/core/lib/trackerDisplay';
 import { SettingsView } from '../SettingsView';
 import DayWallpaperSheet from '../DayWallpaperSheet';
 import { TemplatesSheet } from '../TemplatesSheet';
@@ -530,6 +531,11 @@ export default function IOSScheduleApp() {
   // Drives the timeline "in progress" ring on today's list.
   const nowMinutes = useNowMinutes();
   const [activeTab, setActiveTab] = useState(4);
+  // The tracker or category open inside Tracking; leaving the tab closes it.
+  const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
+  useEffect(() => {
+    if (activeTab !== 8) setTrackingPage(null);
+  }, [activeTab]);
   // The three main tabs sit on the tab bar; everything else opens from the
   // header menu, and its back button returns to the main tab it came from.
   const isMainTab = activeTab === 4 || activeTab === 0 || activeTab === 1;
@@ -640,6 +646,14 @@ export default function IOSScheduleApp() {
   const lastEntryTracker = useRef<ProgressTracker | null>(null);
   if (entryTracker) lastEntryTracker.current = entryTracker;
   const entrySheetTracker = entryTracker ?? lastEntryTracker.current;
+  const openTracking =
+    activeTab !== 8 || !trackingPage
+      ? undefined
+      : trackingPage.kind === 'tracker'
+        ? schedule.progressTrackers.find((t) => t.id === trackingPage.id)
+        : schedule.categories.find((c) => c.id === trackingPage.id);
+  /** Edit goes back to the tracker, the tracker to the list. */
+  const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === 'tracker' && p.editing ? { kind: 'tracker', id: p.id } : null));
   // Quick log for a counted task tapped in the Any time strip. Same
   // keep-the-last-labels trick as the tracker sheet above.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
@@ -1278,6 +1292,17 @@ export default function IOSScheduleApp() {
     });
   }
 
+  // Tracking lists a tracker's whole history, so a stray tap there asks first.
+  function confirmDeleteEntry(entryId: string) {
+    openConfirm({
+      title: 'Delete entry?',
+      description: 'The logged value will be permanently removed.',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => handleDeleteEntry(entryId),
+    });
+  }
+
   function handleDeleteTracker(trackerId: string) {
     const tracker = schedule.progressTrackers.find((t) => t.id === trackerId);
     if (!tracker) return;
@@ -1467,6 +1492,10 @@ export default function IOSScheduleApp() {
         setSelectedPlanId(null);
         return true;
       }
+      if (openTracking) {
+        closeTrackingPage();
+        return true;
+      }
       if (activeTab === 5 || activeTab === 6) {
         setActiveTab(4);
         return true;
@@ -1474,7 +1503,7 @@ export default function IOSScheduleApp() {
       return false;
     });
     return () => sub.remove();
-  }, [detailRitualId, subtasksRef, selectedPlanId, activeTab, focusShowing, focus]);
+  }, [detailRitualId, subtasksRef, selectedPlanId, activeTab, openTracking, focusShowing, focus]);
 
   const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
     // All-day tasks hold the day: they leave the rows for a strip above them.
@@ -2106,10 +2135,11 @@ export default function IOSScheduleApp() {
               milestoneByTrackerId={milestoneByTrackerId}
               onLog={handleLogTrackerAmount}
               onOpenAddEntry={(tracker) => setEntryTracker(tracker)}
-              onDeleteEntry={handleDeleteEntry}
+              onDeleteEntry={confirmDeleteEntry}
               onSetCadence={handleSetTrackerCadence}
               onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
-              onDeleteTracker={handleDeleteTracker}
+              page={openTracking ? trackingPage : null}
+              onPage={setTrackingPage}
               onNavigateToPlans={() => setActiveTab(1)}
             />
           </TourTarget>
@@ -2160,7 +2190,7 @@ export default function IOSScheduleApp() {
         <ScrollView
           ref={pageScrollRef}
           // A fresh scroll position per page, like navigating on the web.
-          key={`${activeTab}:${selectedPlanId ?? ''}`}
+          key={`${activeTab}:${selectedPlanId ?? ''}:${openTracking ? `${openTracking.id}${trackingPage?.kind === 'tracker' && trackingPage.editing ? ':edit' : ''}` : ''}`}
           className="flex-1"
           contentContainerStyle={{ paddingTop: insets.top + 76, paddingBottom: 144 }}
           keyboardShouldPersistTaps="handled"
@@ -2176,6 +2206,8 @@ export default function IOSScheduleApp() {
           title={
             selectedPlan
               ? selectedPlan.title
+              : openTracking
+                ? openTracking.title
               : activeTab === 0
                 ? 'Today'
                 : activeTab === 1
@@ -2193,7 +2225,7 @@ export default function IOSScheduleApp() {
             haptic('light');
             setMenuOpen(true);
           }}
-          onBack={selectedPlan ? () => setSelectedPlanId(null) : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
+          onBack={selectedPlan ? () => setSelectedPlanId(null) : openTracking ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
           actions={
             selectedPlan
               ? [
@@ -2223,6 +2255,26 @@ export default function IOSScheduleApp() {
                     },
                   },
                 ]
+              : openTracking && trackingPage?.kind === 'tracker' && !trackingPage.editing
+                ? [
+                    {
+                      icon: IconTrash,
+                      label: 'Delete tracker',
+                      destructive: true,
+                      onClick: () => {
+                        haptic('light');
+                        handleDeleteTracker(openTracking.id);
+                      },
+                    },
+                    {
+                      icon: IconEdit,
+                      label: 'Edit tracker',
+                      onClick: () => {
+                        haptic('light');
+                        setTrackingPage({ kind: 'tracker', id: openTracking.id, editing: true });
+                      },
+                    },
+                  ]
               : activeTab === 2
                 ? [
                     {
@@ -2340,6 +2392,7 @@ export default function IOSScheduleApp() {
           onTabChange={(tab) => {
             setActiveTab(tab);
             setSelectedPlanId(null);
+            setTrackingPage(null);
           }}
           trailing={<AssistantFab onPress={() => setAssistantOpen(true)} />}
         />
@@ -2476,7 +2529,8 @@ export default function IOSScheduleApp() {
         onClose={() => setEntryTracker(null)}
         metric={entrySheetTracker ? { name: entrySheetTracker.title, unit: entrySheetTracker.unit ?? '' } : undefined}
         quickAmounts={entrySheetTracker ? quickAmountsForUnit(entrySheetTracker.unit) : undefined}
-        todayTotal={entrySheetTracker ? valueForDate(schedule.metricEntries, entrySheetTracker, todayISO()) : undefined}
+        todayTotal={entrySheetTracker?.dailyTarget ? valueForDate(schedule.metricEntries, entrySheetTracker, todayISO()) : undefined}
+        last={entrySheetTracker && !entrySheetTracker.dailyTarget ? recentEntries(schedule.metricEntries, entrySheetTracker.id, schedule.preferences?.startDate)[0] : undefined}
         onSave={(value, date) => {
           if (!entryTracker) return;
           const entry: MetricEntry = { id: uid(), planId: entryTracker.planId, trackerId: entryTracker.id, value, date };

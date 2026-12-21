@@ -392,6 +392,16 @@ amber 40–69%, rose <40%) so a glance answers "on track / at risk / behind":
 
 These are the instruments of Mission Control: never decorative, always reporting real state.
 
+### Tracking
+A list, then a page. Each tracker is one row in one card: name, one short status, latest figure, its
+target, and a round `+`. Due trackers come first. Charts never appear in the list. The tracker's page
+carries one big figure, one verdict against the plan, and a quiet chart: an ink line with an end dot,
+the plan dashed in gray, and only the first and last dates. No grid, area fill or value axis. The
+milestone's health sits on its own labelled row, never beside the figure. On desktop the page opens to
+the right of the list. Gaps are rounded to the precision the person logs in
+(`packages/core/lib/trackerDisplay.ts`). Category pages use the same ink: bars are slim, with only the
+current week solid.
+
 ### The Overview
 One set of selectors (`lib/overview.ts`) feeds every surface, so the numbers match everywhere.
 Execution comes first; strategy follows.

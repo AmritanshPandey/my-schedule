@@ -50,6 +50,11 @@ interface BottomSheetProps {
   /** Full-height panel — the web's "page" presentation of a sheet. */
   fullHeight?: boolean;
   /**
+   * Only ever as tall as its content. For a short form with a focused field: iOS
+   * otherwise takes the sheet to its full height for the keyboard, leaving it half empty.
+   */
+  fit?: boolean;
+  /**
    * Pinned under the body and kept above the keyboard (the primary action).
    * A sheet whose footer comes and goes passes `null` while it's away, never
    * `undefined`, so the iOS footer is there from the moment the sheet presents.
@@ -171,7 +176,7 @@ function InSheetPanel({ open, onClose, onDismissed, children, footer, store }: B
 /** How long UIKit's sheet dismissal runs, during which the next modal waits. */
 const IOS_DISMISS_MS = 350;
 
-function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className = '', scroll = true, fullHeight = false, footer, onPresented }: BottomSheetProps) {
+function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className = '', scroll = true, fullHeight = false, fit = false, footer, onPresented }: BottomSheetProps) {
   const sheet = useRef<TrueSheet>(null);
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
@@ -255,7 +260,7 @@ function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className =
       ref={sheet}
       // Short sheets fit their content; a long one can still be pulled to
       // full height, as the system's own sheets allow.
-      detents={fullHeight ? [1] : ['auto', 1]}
+      detents={fullHeight ? [1] : fit ? ['auto'] : ['auto', 1]}
       // Solid, not the see-through glass sheet: the content sits on an opaque
       // gray, and the glass is kept for the controls on top of it.
       backgroundColor={colorScheme === 'dark' ? SHEET_BG.dark : SHEET_BG.light}

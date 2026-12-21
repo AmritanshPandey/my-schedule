@@ -25,8 +25,11 @@ test("tracking / busy", async ({ page }) => {
   await c.shot("Check-ins due", "Overview lists trackers waiting on a number this week.");
   await openMenu(page, "Tracking");
   await page.waitForTimeout(600);
-  await c.shot("Tracking", "Each tracker with its trend and latest value.");
-  await page.getByRole("button", { name: "Log Long run distance" }).first().click();
+  await c.shot("Tracking", "Every tracker on one line, what's due first.");
+  await page.getByTestId("tracker-list").getByRole("button", { name: /^Long run distance/ }).click();
+  await page.waitForTimeout(400);
+  await c.shot("A tracker", "Its latest figure, its line against the plan, and everything logged.");
+  await page.getByRole("button", { name: "Log a value for Long run distance" }).click();
   await page.waitForTimeout(500);
   await page.getByPlaceholder("0").first().fill("24");
   await c.shot("Log an entry", "Enter the value and date; it lands on the chart and milestone straight away.");

@@ -229,6 +229,7 @@ import { findMergePairs, mergeTasks, unmergeTask, mergeCandidates } from "@/lib/
 import { toggleTaskOn, toggleSubtaskOn, toggleSlotOn, markMissedOn, finishTaskAfter } from "@/lib/taskActions";
 import { doneSubtaskIds, stepsLeft } from "@/lib/subtaskMode";
 import { todayISO, daysBetween as daysBetweenUtil, formatDate, formatDayNoteLabel, addDaysToISO, localISODate } from "@/lib/dateUtils";
+import { recentEntries, type TrackingPage } from "@/lib/trackerDisplay";
 import { derivePlanStatus, getPlanCardStats, needsAttention } from "@/lib/planInsights";
 import { MainTitleSection, IconActionButton, CtaActionButton } from "@/components/ui/MainTitleSection";
 import ProgressBar from "@/components/ui/ProgressBar";
@@ -899,6 +900,11 @@ export default function ScheduleApp() {
   // iOS safe mode always opens on Overview; so does a true first launch (no
   // stored data), once the DB has actually reported back.
   const activeTab = tabSelection ?? (iosSafeMode || (ready && isFirstLaunch) ? 4 : 0);
+  // The tracker or category open inside Tracking; leaving the tab closes it.
+  const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
+  useEffect(() => {
+    if (activeTab !== 8) setTrackingPage(null);
+  }, [activeTab]);
   const setActiveTab = useCallback((tab: number) => setTabSelection(tab), []);
 
   // Turning AI off while the AI tab is open would leave the content area empty,
@@ -4666,6 +4672,8 @@ export default function ScheduleApp() {
               onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
               onDeleteTracker={handleDeleteTracker}
               onNavigateToPlans={() => setActiveTab(1)}
+              page={trackingPage}
+              onPage={setTrackingPage}
             />
             </ErrorBoundary>
           </m.div>
@@ -5002,7 +5010,8 @@ export default function ScheduleApp() {
           }}
           metric={{ name: entryTracker.title, unit: entryTracker.unit ?? "" }}
           quickAmounts={quickAmountsForUnit(entryTracker.unit)}
-          todayTotal={valueForDate(schedule.metricEntries, entryTracker, todayISO())}
+          todayTotal={entryTracker.dailyTarget ? valueForDate(schedule.metricEntries, entryTracker, todayISO()) : undefined}
+          last={entryTracker.dailyTarget ? undefined : recentEntries(schedule.metricEntries, entryTracker.id, schedule.preferences?.startDate)[0]}
         />
       )}
 

@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { buildCategoryAnalysis, categorySummaries, analysisKindFor, weekStartOf, formatMinutes } = await import("../lib/categoryAnalysis.ts");
+const { buildCategoryAnalysis, categorySummaries, summaryText, analysisKindFor, weekStartOf, formatMinutes } = await import("../lib/categoryAnalysis.ts");
 
 const ALL_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 // Wednesday. Weeks run Monday–Sunday, so a 4-week period starts Mon 2026-11-16.
@@ -179,4 +179,17 @@ test("summaries lead with each kind's headline", () => {
   assert.equal(rows["c-str"].headline, "800 kg");
   assert.equal(rows["c-str"].label, "Volume · 4 weeks");
   assert.equal(rows["c-read"].headline, "100%");
+});
+
+test("strength without logged weights says how often it got done, not 0 kg", () => {
+  const s = schedule({ categories: [strength], tasks: [{ id: "push", title: "Push day", categoryId: "c-str", completionHistory: [event("push", iso(1), "task")] }] });
+  const [row] = categorySummaries(s, NOW);
+  assert.equal(row.empty, false);
+  assert.equal(summaryText(row), "100% done");
+});
+
+test("a summary reads as a few words", () => {
+  assert.equal(summaryText({ headline: "15h", label: "Time · 4 weeks" }), "15h");
+  assert.equal(summaryText({ headline: "1", label: "Workouts · 4 weeks" }), "1 workout");
+  assert.equal(summaryText({ headline: "5", label: "Sessions · 4 weeks" }), "5 sessions");
 });
