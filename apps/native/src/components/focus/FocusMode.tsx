@@ -195,12 +195,14 @@ export default function FocusMode({
             {v.subtitle}
           </Text>
         </View>
-        <Glass className="h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3" accessible accessibilityLabel={`Session time ${v.totalClock}`}>
+        <View accessible accessibilityLabel={`Session time ${v.totalClock}`}>
+        <Glass className="h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3">
           <Icon icon={IconClock} size={14} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
           <Text className="text-[14px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
             {v.totalClock}
           </Text>
         </Glass>
+        </View>
       </View>
 
       {/* Where you are in the steps: a bar each, this one and the next named under it. */}
@@ -347,8 +349,10 @@ export default function FocusMode({
 
       {/* Every set of this exercise, to fix an earlier one or add a warm-up. */}
       {allSets && item ? (
-        <Pressable className="absolute inset-0 justify-end bg-black/30" onPress={() => setAllSets(false)} accessibilityLabel="Close sets">
-          <Pressable className="max-h-[80%] rounded-t-[28px] bg-white pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(24, insets.bottom + 8) }} onPress={() => {}}>
+        // The backdrop sits behind the sheet, not around it, so VoiceOver can reach the sheet's controls.
+        <View className="absolute inset-0 justify-end" accessibilityViewIsModal>
+          <Pressable className="absolute inset-0 bg-black/30" onPress={() => setAllSets(false)} accessibilityRole="button" accessibilityLabel="Close sets" />
+          <View className="max-h-[80%] rounded-t-[28px] bg-white pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(24, insets.bottom + 8) }}>
             <View className="flex-row items-center px-5 pb-3">
               <Text numberOfLines={1} className="min-w-0 flex-1 text-[18px] font-bold text-neutral-900 dark:text-white">
                 {item.task}
@@ -370,15 +374,16 @@ export default function FocusMode({
                 }}
               />
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       ) : null}
 
       {/* Confirm drawn inside the overlay: presenting a system sheet over it
           would fight the modal queue, and this is three buttons. */}
       {confirmLeave && (
-        <Pressable className="absolute inset-0 justify-end bg-black/30" onPress={() => setConfirmLeave(false)} accessibilityLabel="Stay in focus">
-          <Pressable className="rounded-t-[28px] bg-white px-5 pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(32, insets.bottom + 12) }} onPress={() => {}}>
+        <View className="absolute inset-0 justify-end" accessibilityViewIsModal>
+          <Pressable className="absolute inset-0 bg-black/30" onPress={() => setConfirmLeave(false)} accessibilityRole="button" accessibilityLabel="Stay in focus" />
+          <View className="rounded-t-[28px] bg-white px-5 pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(32, insets.bottom + 12) }}>
             <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">Leave focus?</Text>
             <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
             <View className="mt-5 gap-2">
@@ -393,8 +398,8 @@ export default function FocusMode({
               </Button>
               <Text className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</Text>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       )}
     </View>
   );

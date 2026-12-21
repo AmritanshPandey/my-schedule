@@ -257,7 +257,9 @@ test("steps' figures: steps done, total time and the estimated finish", () => {
 test("a paused timed step says so, and time's up at zero", () => {
   let f = startFocus({ taskId: "t1", day: "Monday", dateISO: DATE, stepIds: ["a", "b"], now: T0 });
   f = focusReducer(f, { type: "pause", now: T0 + MIN });
-  assert.equal(view({ items: [read, notes], focus: f, now: T0 + 9 * MIN }).dial.label, "Paused");
+  const paused = view({ items: [read, notes], focus: f, now: T0 + 9 * MIN });
+  assert.equal(paused.dial.label, "Paused");
+  assert.equal(paused.dial.a11y, "Paused, 19 minutes left");
   assert.equal(view({ items: [read, notes], now: T0 + 25 * MIN }).dial.label, "Time's up");
 });
 

@@ -234,7 +234,7 @@ export function focusView(input: FocusViewInput): FocusView {
 
   if (!resting && plannedMs > 0 && (kind === "timed" || kind === "single")) leftMs = stepCountdown(focus, plannedMs, now).leftMs;
   // A paused clock says so whatever the dial counts; the numbers stay as they were.
-  if (!running && dial.tone === "focus" && dial.label !== "Time's up" && dial.label !== "Paused") {
+  if (!running && dial.tone === "focus" && dial.label !== "Time's up") {
     dial = { ...dial, label: "Paused", a11y: `Paused, ${dial.a11y}` };
   }
 
