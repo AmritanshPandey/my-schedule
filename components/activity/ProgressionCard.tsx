@@ -1,6 +1,6 @@
 "use client";
 
-import { IconTrendingUp } from "@tabler/icons-react";
+import { IconSparkles } from "@tabler/icons-react";
 import Button from "@/components/ui/Button";
 import type { ProgressionSuggestion } from "@/lib/subtaskProgression";
 import { describeEvidence, describeStep } from "@/lib/subtaskProgression";
@@ -23,9 +23,9 @@ export default function ProgressionCard({
   onDecide: (decision: "accepted" | "held") => void;
 }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 px-4 py-3.5 dark:border-white/[0.08]">
+    <div className="rounded-[22px] bg-neutral-100 px-4 py-3.5 dark:bg-white/[0.05]">
       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400">
-        <IconTrendingUp size={13} strokeWidth={2.2} aria-hidden="true" />
+        <IconSparkles size={14} strokeWidth={2.2} aria-hidden="true" />
         Ready to step up
       </div>
       <p className="mt-1.5 text-[16px] font-bold text-neutral-900 dark:text-white">{name}</p>
