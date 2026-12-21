@@ -261,6 +261,23 @@ test("a paused timed step says so, and time's up at zero", () => {
   assert.equal(view({ items: [read, notes], now: T0 + 25 * MIN }).dial.label, "Time's up");
 });
 
+test("a paused counting dial says Paused and keeps its numbers", () => {
+  let f = startFocus({ taskId: "t1", day: "Monday", dateISO: DATE, stepIds: ["s1"], now: T0 });
+  f = focusReducer(f, { type: "pause", now: T0 });
+  const v = view({ items: [squat], category: strengthCat, focus: f });
+  assert.equal(v.running, false);
+  assert.equal(v.dial.label, "Paused");
+  assert.equal(v.dial.value, "8");
+  assert.match(v.dial.a11y, /^Paused, 8 of 8 reps/);
+});
+
+test("time left is given for a planned length, for the time's-up alert", () => {
+  assert.equal(view({ items: [read, notes], now: T0 + 5 * MIN }).leftMs, 15 * MIN);
+  assert.equal(view({ now: T0 }).leftMs, 60 * MIN);
+  assert.equal(view({ items: [squat], category: strengthCat }).leftMs, null);
+  assert.equal(view({ items: [read, notes] }).finalStep, false);
+});
+
 test("the final undone step offers Finish", () => {
   const f = startFocus({ taskId: "t1", day: "Monday", dateISO: DATE, stepIds: ["a", "b"], alreadyDone: ["a"], now: T0 });
   const v = view({ items: [read, notes], focus: f });

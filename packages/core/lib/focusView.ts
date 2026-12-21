@@ -80,6 +80,10 @@ export interface FocusView {
   currentTitle: string;
   nextTitle: string | null;
   stepDone: boolean;
+  /** The last step left to do: its main button finishes the session. */
+  finalStep: boolean;
+  /** Time left on a planned length (timed step or a task's own times), else null. */
+  leftMs: number | null;
   targetLine: string;
   dial: FocusDialView;
   figures: FocusFigure[];
@@ -185,6 +189,7 @@ export function focusView(input: FocusViewInput): FocusView {
 
   // ── The dial ──
   let dial: FocusDialView;
+  let leftMs: number | null = null;
   const plannedMs = kind === "single" ? (taskMinutes(task) ?? 0) * 60_000 : (stepMin ?? 0) * 60_000;
   if (resting) {
     const left = restRemainingSeconds(focus, now);
@@ -219,12 +224,18 @@ export function focusView(input: FocusViewInput): FocusView {
     dial = { tone: "focus", ...segmented(doneCount, total), label: "Steps", value: String(doneCount), of: `/${total}`, sub, a11y: `${doneCount} of ${total} steps done` };
   } else if (plannedMs > 0) {
     // Timed step, or a task with a planned length: count down.
-    const { leftMs, done } = stepCountdown(focus, plannedMs, now);
-    const label = done ? "Time's up" : running ? "Left" : "Paused";
-    dial = { tone: "focus", ...arc(stepMs / plannedMs), label, value: formatClock(leftMs), of: null, sub: `of ${formatClock(plannedMs)}`, a11y: done ? "Time's up" : minutesLeftPhrase(leftMs) };
+    const cd = stepCountdown(focus, plannedMs, now);
+    const label = cd.done ? "Time's up" : running ? "Left" : "Paused";
+    dial = { tone: "focus", ...arc(stepMs / plannedMs), label, value: formatClock(cd.leftMs), of: null, sub: `of ${formatClock(plannedMs)}`, a11y: cd.done ? "Time's up" : minutesLeftPhrase(cd.leftMs) };
   } else {
     // No planned length: count up, lapping the dial once a minute.
     dial = { tone: "focus", ...arc((stepMs % 60_000) / 60_000), label: running ? "Elapsed" : "Paused", value: formatClock(stepMs), of: null, sub: "No set length", a11y: `${formatClock(stepMs)} elapsed` };
+  }
+
+  if (!resting && plannedMs > 0 && (kind === "timed" || kind === "single")) leftMs = stepCountdown(focus, plannedMs, now).leftMs;
+  // A paused clock says so whatever the dial counts; the numbers stay as they were.
+  if (!running && dial.tone === "focus" && dial.label !== "Time's up" && dial.label !== "Paused") {
+    dial = { ...dial, label: "Paused", a11y: `Paused, ${dial.a11y}` };
   }
 
   // ── The figures ──
@@ -298,6 +309,8 @@ export function focusView(input: FocusViewInput): FocusView {
     currentTitle: item?.task ?? task.title,
     nextTitle,
     stepDone,
+    finalStep: isFinal,
+    leftMs,
     targetLine,
     dial,
     figures,
