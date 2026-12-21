@@ -69,11 +69,14 @@ export const INTAKE = [
   intake("half", "Run a half marathon by May", /\b(when|deadline|race date|by when)\b/i),
   intake("books", "Read 20 books this year", /\bhow many books (do|would) you (want|like|plan|hope)\b/i),
   intake("trip", "Learn Spanish for a trip to Mexico in June", /\b(which language|when is|when's) |\bwhy\b/i),
-  intake("weight", "Lose 5 kg before my wedding in April", /\b(how much(?! do you (currently |now )?weigh)|when is|wedding date|how many kg)\b/i),
+  intake("weight", "Lose 5 kg before my wedding in April", /\b(how much weight (do|are|would) you (want|aim|hop|plan)|how many kg|when is|wedding date)\b/i),
   intake("pullups", "Get to 10 pull-ups", /\bhow many pull-?ups do you want\b/i),
   intake("aws", "Pass the AWS Solutions Architect exam in 8 weeks", /\b(which exam|when is|exam date)\b/i),
   intake("meditate", "Meditate every day", null),
   intake("app", "Ship my side project, a habit tracker app, in 6 weeks", /\b(what is the project|what.*project is|deadline)\b/i),
+  intake("wedding-said", "Lose 5 kg before my wedding in April, 3 mornings a week", /\b(when is|wedding date|how much weight (do|are|would) you (want|aim|hop|plan)|how many kg|how many (days|times)|what time|morning)\b/i),
+  intake("diwali", "Get fit by Diwali", /\b(when is|by when|deadline|which date)\b/i),
+  intake("cat", "Prepare for the CAT in 6 months", /\b(which exam|when is|exam date|deadline)\b/i),
 ];
 
 // ── A whole new plan ─────────────────────────────────────────────────────────
@@ -100,6 +103,12 @@ export const PLAN = [
     { weeks: [4, 5], categoryId: null }),
   planCase("app", "Ship my habit tracker app in 6 weeks", ["What's built: login and the database", "Stack: React Native"], { daysPerWeek: 4, partOfDay: "evening" },
     { weeks: [6, 6], categoryId: "c-work", icon: "code" }),
+  planCase("wedding", "Lose 5 kg before my wedding in April, 3 mornings a week", ["Current weight: 80 kg"], { daysPerWeek: 3, partOfDay: "morning" },
+    { weeks: [18, 19], measure: [80, 75] }),
+  planCase("diwali", "Get fit by Diwali", ["Exercise now: none"], { daysPerWeek: 4, partOfDay: "morning" },
+    { weeks: [44, 45] }),
+  planCase("cat", "Prepare for the CAT in 6 months", ["Mock test score now: 60 percentile"], { daysPerWeek: 6, partOfDay: "evening" },
+    { weeks: [25, 27] }),
 ];
 
 // ── Changing a plan ──────────────────────────────────────────────────────────

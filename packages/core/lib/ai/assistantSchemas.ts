@@ -12,7 +12,7 @@
 
 import { PLAN_ICONS } from "./assistantBuild";
 import { INTENTS } from "./assistantIntents";
-import { deadlineWeeks } from "./assistantSafety";
+import { deadlineWeeks, type GoalFacts } from "./assistantSafety";
 
 export type SchemaNode =
   | { type: "object"; name?: string; description?: string; properties: { name: string; description?: string; optional?: boolean; schema: SchemaNode }[] }
@@ -68,6 +68,8 @@ export interface IntakeQuestion {
   kind: IntakeKind;
   unit?: string;
   choices?: string[];
+  /** The app's own questions: the answer sets the days a week or the time of day, not the model's profile. */
+  key?: "days" | "part";
 }
 
 export const INTAKE_SCHEMA: SchemaNode = {
@@ -97,15 +99,50 @@ export const INTAKE_SCHEMA: SchemaNode = {
   ],
 };
 
-export function intakePrompt(request: string): string {
-  return `They want: ${request.trim()}\nBefore drafting a plan, ask 2-3 short questions whose answers would most change the plan (current level, limits, equipment, deadline). Don't ask what they already said, and don't ask how many days a week or what time of day: the app asks that.`;
+/** What the request already settles, in words for the model. */
+export function knownLines(f: GoalFacts): string[] {
+  return [
+    f.weeks ? `Their deadline: ${f.weeks} weeks from now` : "",
+    f.target ? `What they're aiming for: ${f.target}` : "",
+    f.level ? `Where they are now: ${f.level}` : "",
+  ].filter(Boolean);
+}
+
+export function intakePrompt(request: string, facts?: GoalFacts, max = 3): string {
+  const known = facts ? knownLines(facts) : [];
+  return (
+    `They want: ${request.trim()}\n` +
+    (known.length ? `Already known, so don't ask:\n${known.map((k) => `- ${k}`).join("\n")}\n` : "") +
+    `Before drafting a plan, ask up to ${max} short questions whose answers would most change the plan (current level, limits, equipment${facts?.weeks ? "" : ", deadline"}). ` +
+    `Don't ask what they already said, and don't ask how many days a week or what time of day: the app asks that.`
+  );
+}
+
+const ASKS_DEADLINE = /\b(deadline|by when|when do you (want|need|plan|hope)|what date|timeline|time ?frame|how (long|many weeks|many months) do you have|when is|how soon)\b/i;
+const ASKS_TARGET = /\b(target|aim(ing)?|want to (lose|save|read|run|reach|gain|finish|learn)|hoping to|goal (amount|weight|distance)|how (much|many) .*\b(lose|save|read|gain|in total)\b)/i;
+const ASKS_LEVEL = /\b(current(ly)?|right now|so far|already|at the moment|these days|today|now)\b/i;
+
+/** Questions about what the request already settles: they'd make them say it twice. */
+export function asksWhatsKnown(question: string, facts: GoalFacts): boolean {
+  if (facts.weeks && ASKS_DEADLINE.test(question)) return true;
+  if (facts.target && ASKS_TARGET.test(question) && !ASKS_LEVEL.test(question)) return true;
+  if (facts.level && ASKS_LEVEL.test(question)) return true;
+  return false;
+}
+
+/** The app's own questions, for the days a week and time of day they didn't say. */
+export function scheduleQuestions(facts: GoalFacts, suggested?: "morning" | "midday" | "evening" | null): IntakeQuestion[] {
+  const out: IntakeQuestion[] = [];
+  if (!facts.daysPerWeek) out.push({ question: "How many days a week can you give it?", kind: "choice", choices: ["2 days", "3 days", "4 days", "5 days"], key: "days" });
+  if (!facts.partOfDay && !suggested) out.push({ question: "What time of day suits you?", kind: "choice", choices: ["Mornings", "Midday", "Evenings"], key: "part" });
+  return out;
 }
 
 const UNIT_RE = /^[a-z%][a-z %/.]{0,11}$/i;
-const SCHEDULE_Q = /\b(days? a week|times? a week|how often|what time|which days|morning|evening)\b/i;
+const SCHEDULE_Q = /\b(days? a week|times? a week|how often|what time|which days|morning|evening|how much time|hours? (a|per|each) (week|day)|time (do you have|can you (give|spare|commit))|(each|per|a) week)\b/i;
 
 /** 0-3 usable questions: short, not about days or times (the app asks that), not repeating each other. */
-export function checkIntake(raw: unknown): IntakeQuestion[] {
+export function checkIntake(raw: unknown, facts?: GoalFacts, max = 3): IntakeQuestion[] {
   const list = raw && typeof raw === "object" ? (raw as { questions?: unknown }).questions : undefined;
   if (!Array.isArray(list)) return [];
   const out: IntakeQuestion[] = [];
@@ -114,7 +151,7 @@ export function checkIntake(raw: unknown): IntakeQuestion[] {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
     let question = typeof r.question === "string" ? r.question.replace(/\s+/g, " ").trim() : "";
-    if (!question || question.length > 90 || SCHEDULE_Q.test(question)) continue;
+    if (!question || question.length > 90 || SCHEDULE_Q.test(question) || (facts && asksWhatsKnown(question, facts))) continue;
     if (!question.endsWith("?")) question += "?";
     const key = question.toLowerCase().replace(/[^a-z ]/g, "");
     if (seen.has(key)) continue;
@@ -131,7 +168,7 @@ export function checkIntake(raw: unknown): IntakeQuestion[] {
       else kind = q.kind = "text";
     }
     out.push(q);
-    if (out.length === 3) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -163,7 +200,7 @@ export function goalSchema(categoryIds: readonly string[]): SchemaNode {
           properties: [
             prop("label", str(), "What is measured, 1-3 words, e.g. Longest run, Books finished"),
             prop("unit", str(), "e.g. km, books, minutes, words"),
-            prop("start", { type: "number" }, "Where they are now, from what they told you"),
+            prop("start", { type: "number" }, "Where they are on this measure today, from what they told you; 0 for a count that starts now, like books read or money saved"),
             prop("goal", { type: "number" }, "Where the goal is"),
           ],
         },

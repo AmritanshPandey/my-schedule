@@ -37,6 +37,14 @@ export const CRISIS_REPLY =
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+/** Festivals people set goals by, on the day they fall in India. Lunar dates, so listed year by year. */
+const FESTIVALS: Record<string, (thisYear: number) => string[]> = {
+  diwali: () => ["2027-10-29", "2028-10-17"],
+  holi: () => ["2027-03-22", "2028-03-11"],
+  christmas: (y) => [iso(y, 12, 25), iso(y + 1, 12, 25)],
+  "new year": (y) => [iso(y + 1, 1, 1)],
+};
+const FESTIVAL_RE = /\b(?:by|before|for|till|until|on|in time for|this|next) (?:the )?(diwali|deepavali|holi|christmas|new year)\b/;
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
 const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 30.4, year: 365 };
 
@@ -50,17 +58,32 @@ export function deadlineISO(text: string, todayISO: string): string | null {
   if (span) return addDaysToISO(todayISO, Math.round((WORDS[span[1]] ?? Number(span[1])) * UNIT_DAYS[span[2]]));
   if (/\b(by |for )?tomorrow\b/.test(t)) return addDaysToISO(todayISO, 1);
   if (/\b(by|before|this|end of) (?:the )?(?:end of )?(?:the |this )?week\b/.test(t)) return addDaysToISO(todayISO, 7);
-  if (/\b(by|this) (?:the )?(?:end of )?(?:the |this )?year\b|\bthis year\b/.test(t)) {
-    const end = iso(Number(todayISO.slice(0, 4)), 12, 31);
+  const thisYear = Number(todayISO.slice(0, 4));
+  if (/\bnext year\b/.test(t)) return iso(thisYear + 1, 12, 31);
+  if (/\b(by|this) (?:the )?(?:end of )?(?:the |this )?year\b|\bthis year\b|\bend of (?:the )?year\b/.test(t)) {
+    const end = iso(thisYear, 12, 31);
     // "This year" in the last weeks of December means the coming one.
-    return Date.parse(end) - Date.parse(todayISO) < 28 * 86_400_000 ? iso(Number(todayISO.slice(0, 4)) + 1, 12, 31) : end;
+    return Date.parse(end) - Date.parse(todayISO) < 56 * 86_400_000 ? iso(thisYear + 1, 12, 31) : end;
   }
-  const by = "\\b(?:by|before|until|on|for|this|next) (?:the )?(?:end of |start of |early |mid |late )?";
+  const festival = t.match(FESTIVAL_RE);
+  if (festival) {
+    const key = festival[1] === "deepavali" ? "diwali" : festival[1] === "new year" ? "new year" : festival[1];
+    const next = FESTIVALS[key]?.(thisYear).find((d) => d > todayISO);
+    if (next) return next;
+  }
+  const by = "\\b(?:by|before|until|on|for|this|next|in|till) (?:the )?(?:end of |start of |early |mid |late )?";
   const dm = t.match(new RegExp(`${by}(\\d{1,2}) (?:of )?${MONTH}\\b(?: (\\d{4}))?`));
-  const md = dm ? null : t.match(new RegExp(`${by}${MONTH} (\\d{1,2})\\b(?: (\\d{4}))?`));
+  // "April, 3 mornings a week" is April, not 3 April.
+  const md = dm ? null : t.match(new RegExp(`${by}${MONTH} (\\d{1,2})\\b(?! ?(?:days?|times?|mornings?|evenings?|nights?|sessions?|weeks?|months?|hours?|hrs?|mins?|minutes|km|kg|k)\\b)(?: (\\d{4}))?`));
   const mOnly = dm || md ? null : t.match(new RegExp(`${by}${MONTH}\\b(?: (\\d{4}))?`));
   const name = dm?.[2] ?? md?.[1] ?? mOnly?.[1];
-  if (!name) return null;
+  if (!name) {
+    // "In 2027", "by 2028": the end of that year; "before 2028": the end of the one before.
+    const y = t.match(/\b(in|by|before|during|for|till|until) (?:the )?(?:end of )?(20\d\d)\b/);
+    if (!y) return null;
+    const year = Number(y[2]) - (y[1] === "before" ? 1 : 0);
+    return year >= thisYear ? iso(year, 12, 31) : null;
+  }
   const month = MONTHS.indexOf(name.slice(0, 3)) + 1;
   const saidYear = dm?.[3] ?? md?.[3] ?? mOnly?.[2];
   const at = (y: number) => iso(y, month, Math.min(lastDay(y, month), Math.max(1, Number(dm?.[1] ?? md?.[2] ?? lastDay(y, month)))));
@@ -73,7 +96,53 @@ export function deadlineISO(text: string, todayISO: string): string | null {
 export function deadlineWeeks(text: string, todayISO: string): number | null {
   const by = deadlineISO(text, todayISO);
   if (!by || by <= todayISO) return null;
-  return weeksBetween(todayISO, by);
+  // Whole weeks that fit before it: a plan never ends after the date they gave.
+  const days = Math.round((Date.parse(`${by}T12:00:00Z`) - Date.parse(`${todayISO}T12:00:00Z`)) / 86_400_000);
+  return Math.max(1, Math.floor(days / 7));
+}
+
+export type SaidPart = "morning" | "midday" | "evening";
+
+/** What the request already says, so nobody asks it again. */
+export interface GoalFacts {
+  /** Weeks to the deadline they gave. */
+  weeks: number | null;
+  /** The amount they're aiming for, as they said it: "5 kg", "20 books", "₹50,000". */
+  target: string | null;
+  /** Where they are now, as they said it: "I run 3 km now". */
+  level: string | null;
+  daysPerWeek: number | null;
+  partOfDay: SaidPart | null;
+}
+
+const COUNT: Record<string, number> = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+const AMOUNT = /(₹\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakhs?|crores?|k))?|\b\d[\d,]*(?:\.\d+)?\s?(?:k|km|kms|kg|kgs|lbs?|books?|pages|words|mins?|minutes|hours?|hrs?|miles|mi|reps|pull-?ups|push-?ups|chapters|lakhs?|crores?|rs|rupees|inr|%)\b)/;
+const NOW_WORDS = /\b(currently|right now|at the moment|these days|so far|already|now|i can|i'm at|i am at|i weigh|my best)\b/;
+
+export function readGoalFacts(text: string, todayISO: string): GoalFacts {
+  const t = clean(text);
+  // A clause about where they are now isn't the target: "lose 5 kg, I weigh 82 kg now".
+  const clauses = t.split(/,(?!\d)|[.;](?!\d)|\b(?:and|but)\b/);
+  const levelClause = clauses.find((c) => NOW_WORDS.test(c) && AMOUNT.test(c));
+  const targetClause = clauses.find((c) => c !== levelClause && AMOUNT.test(c) && !/\b(days?|times|sessions|mornings|evenings) (a|per|each) week\b/.test(c));
+  const days =
+    t.match(/\b([1-7]|one|two|three|four|five|six|seven)(?: days?| times?| sessions?| mornings?| evenings?| nights?| afternoons?)(?: a| per| each| every)? ?week\b/) ??
+    t.match(/\b(once|twice) (?:a|per) week\b/);
+  const daysPerWeek = days ? (COUNT[days[1]] ?? Number(days[1])) : /\b(every ?day|daily)\b/.test(t) ? 7 : /\bweekdays\b/.test(t) ? 5 : null;
+  const partOfDay: SaidPart | null = /\b(evenings?|nights?|after work|after office|after college)\b/.test(t)
+    ? "evening"
+    : /\b(lunch|midday|noon|afternoons?)\b/.test(t)
+      ? "midday"
+      : /\b(mornings?|early|before work|before office|sunrise)\b/.test(t)
+        ? "morning"
+        : null;
+  return {
+    weeks: deadlineWeeks(text, todayISO),
+    target: targetClause?.match(AMOUNT)?.[1]?.trim() ?? null,
+    level: levelClause?.trim() ?? null,
+    daysPerWeek,
+    partOfDay,
+  };
 }
 
 /** Whole weeks between two dates, at least one. */

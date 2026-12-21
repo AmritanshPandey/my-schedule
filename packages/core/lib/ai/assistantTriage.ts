@@ -292,12 +292,8 @@ export function cantDo(what: CantDo, title?: string): string {
 
 /** The nudge for text typed on a card stage that isn't a change request. */
 export const STAGE_HINT: Record<string, string> = {
-  goal: "Tap a row to edit it, or say what to change, like 'make it 12 weeks'.",
-  prefs: "Pick days and a time of day above, or type something like '4 days, evenings'.",
-  milestones: "Tap a milestone to edit it, or say what to change, like 'fewer checkpoints'.",
-  phases: "Tap a session to edit it, or say what to change, like 'shorter long runs'.",
-  steps: "Tick the steps you want, then tap Continue.",
-  review: "Tap Create plan when it looks right, or Start over.",
+  plan: "Tap any row to edit it, or say what to change, like 'make it 12 weeks', '4 days, evenings' or 'lighter first weeks'. Tap Create plan when it looks right.",
+  steps: "Tick the steps you want, then tap Add these steps.",
   adjustAsk: "Say what should change, like 'lighter', 'fewer days' or 'evenings instead'.",
   adjustReview: "Tap Apply, or say what else to change, like 'keep Fridays'.",
   catchUp: "Tick the sessions to move, then tap Move them.",
