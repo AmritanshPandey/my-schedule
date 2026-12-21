@@ -15,7 +15,8 @@ const HYPE = /\b(amazing|awesome|incredible|crush(?:ing)?|epic|let'?s go|you'?ve
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
 
 function numbersIn(text: string): string[] {
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n)));
+  // "1,50,000" and "150,000" are one number each.
+  return (text.match(/\d{1,3}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
 }
 
 /** Every number in what the model was given or drafted, as allowed strings. */

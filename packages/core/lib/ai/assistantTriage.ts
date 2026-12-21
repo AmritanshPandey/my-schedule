@@ -99,7 +99,7 @@ const NOT_BEHIND = /\b(haven'?t|have not|didn'?t|did not|never|not) (missed|miss
 const ADJUST = /\b(change|move|shift|reschedule|lighter|heavier|easier|harder|less|more|liter|fewer|shorter|longer|reduce|increase|cut|adjust|edit|tweak|evenings?|mornings?)\b/;
 export const GOAL =
   /\b(run|running|jog|jogging|marathon|5k|10k|read|reading|learn|learning|lose|losing|gain|save|saving|build|ship|launch|write|writing|practi[cs]e|meditat\w*|study|studying|finish|get better|improve|train|training|swim|cycle|cycling|bike|lift|walk|sleep|quit|cook|code|coding|draw|pass|prepare|master|become|grow|earn|pay off|fit|fitter|healthy|healthier|stronger|habit|exam|course|language)\b/;
-const QUANTITY = /\b\d+(\.\d+)?\s?(k|km|kms|kg|kgs|lb|lbs|books?|pages|words|mins?|minutes|hours?|hrs?|days|weeks|months|miles|mi|reps|songs|chapters|%)\b/;
+const QUANTITY = /\b\d+(\.\d+)?\s?(k|km|kms|kg|kgs|lb|lbs|books?|pages|words|mins?|minutes|hours?|hrs?|days|weeks|months|miles|mi|reps|songs|chapters|lakhs?|crores?|rs|rupees|inr|%)\b|₹\s?\d/;
 const DEADLINE = /\bby (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|next|the end|end of|summer|winter|spring|autumn|fall|\d)/;
 
 // Things worth keeping up: stopping one of these means ending something, while
@@ -232,11 +232,12 @@ export function isTooThin(text: string): boolean {
 const EXAMPLES: ReadonlyArray<{ topic: RegExp; goal: string }> = [
   { topic: /fit|run|sport|workout|gym|exercise|train|cardio|health/, goal: "Run a 5K in 8 weeks" },
   { topic: /read|book/, goal: "Read 12 books this year" },
-  { topic: /language|spanish|french|german|japanese|italian/, goal: "Hold a 10-minute conversation in Spanish by June" },
-  { topic: /learn|study|course|skill|school|exam/, goal: "Finish an online course in 6 weeks" },
+  { topic: /language|spanish|french|german|japanese|italian|hindi|tamil|telugu|kannada|marathi|bengali/, goal: "Hold a 10-minute conversation in Spanish by June" },
+  { topic: /exam|upsc|jee|neet|\bcat\b|gate|boards?\b|ssc|bank po/, goal: "Prepare for the CAT in 6 months" },
+  { topic: /learn|study|course|skill|school/, goal: "Finish an online course in 6 weeks" },
   { topic: /work|career|project|business|side|deep|code|ship/, goal: "Ship a side project in 6 weeks" },
-  { topic: /mind|meditat|well|calm|stress|sleep/, goal: "Meditate 10 minutes a day for a month" },
-  { topic: /money|financ|save|budget/, goal: "Save $1,000 in 3 months" },
+  { topic: /mind|meditat|yoga|well|calm|stress|sleep/, goal: "Do yoga for 20 minutes a day for a month" },
+  { topic: /money|financ|sav(e|ing)|budget|invest/, goal: "Save ₹50,000 in 6 months" },
   { topic: /writ|journal|blog/, goal: "Write 4 blog posts this month" },
   { topic: /music|guitar|piano|sing/, goal: "Learn 3 songs on guitar in 8 weeks" },
 ];

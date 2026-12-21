@@ -130,17 +130,28 @@ export function useScheduleDB() {
   const [synced, setSynced] = useState(false);
   /** This app is too old for the data it found (lib/modelVersion.ts): read-only. */
   const [outdated, setOutdated] = useState(isAppOutdated());
+  // The latest schedule, ahead of the render that will show it. Every change
+  // starts from this and goes through `replaceSchedule` (see lib/useScheduleDB.ts).
   const scheduleRef = useRef(schedule);
   const historyRef = useRef<Schedule[]>([]);
   const [canUndo, setCanUndo] = useState(false);
   // The storage key the in-memory `schedule` was hydrated for. The write
   // effect only persists when this matches the current `storageKey`.
   const loadedKeyRef = useRef<string | null>(null);
-  // Suppresses the immediate echo-write right after hydrating from disk/cloud.
-  const skipNextWriteRef = useRef(false);
+  // The schedule just hydrated or already saved, so the write effect doesn't
+  // save it again. It names that exact schedule: an edit landing before the
+  // same render makes a different one, which must be saved.
+  const alreadySavedRef = useRef<Schedule | null>(null);
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The write the debounce is holding, so a backgrounding app can flush it.
   const pendingWriteRef = useRef<(() => void) | null>(null);
+
+  /** The only way `schedule` changes: the ref at once, the render when React gets to it. */
+  const replaceSchedule = useCallback((next: Schedule, options?: { alreadySaved?: boolean }) => {
+    scheduleRef.current = next;
+    if (options?.alreadySaved) alreadySavedRef.current = next;
+    setScheduleState(next);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -171,7 +182,6 @@ export function useScheduleDB() {
 
     const hasLocalData = !!stored || !!legacyGuestStored;
     loadedKeyRef.current = activeStorageKey;
-    skipNextWriteRef.current = true;
 
     // A record a newer build wrote (the app was downgraded): show it, never write it.
     noteModelVersion(stored);
@@ -183,12 +193,12 @@ export function useScheduleDB() {
       // A corrupt record falls back to empty but keeps going — the cloud merge
       // below can still restore a healthy snapshot.
       localSchedule = safeMigrate(stored);
-      setScheduleState(localSchedule ?? emptyEmpty());
+      replaceSchedule(localSchedule ?? emptyEmpty(), { alreadySaved: true });
     } else if (legacyGuestStored) {
       const migrated = safeMigrate(legacyGuestStored);
       if (migrated) {
         const now = Date.now();
-        setScheduleState(migrated);
+        replaceSchedule(migrated, { alreadySaved: true });
         try {
           writeRecord(activeStorageKey, migrated);
           writeLocalLastUpdated(now, activeUid);
@@ -197,11 +207,11 @@ export function useScheduleDB() {
           logWriteError(err);
         }
       } else {
-        setScheduleState(emptyEmpty());
+        replaceSchedule(emptyEmpty(), { alreadySaved: true });
         if (!activeUid) setIsFirstLaunch(true);
       }
     } else {
-      setScheduleState(emptyEmpty());
+      replaceSchedule(emptyEmpty(), { alreadySaved: true });
       if (!activeUid) setIsFirstLaunch(true);
     }
     setReady(true);
@@ -223,8 +233,7 @@ export function useScheduleDB() {
           if (guestSchedule && hasMeaningfulData(guestSchedule)) {
             const now = Date.now();
             loadedKeyRef.current = activeStorageKey;
-            skipNextWriteRef.current = true; // persisted + synced manually below
-            setScheduleState(guestSchedule);
+            replaceSchedule(guestSchedule, { alreadySaved: true }); // persisted + synced manually below
             setIsFirstLaunch(false);
             try {
               writeRecord(activeStorageKey, guestSchedule);
@@ -244,7 +253,7 @@ export function useScheduleDB() {
     return () => {
       cancelled = true;
     };
-  }, [storageKey, storageUid]);
+  }, [storageKey, storageUid, replaceSchedule]);
 
   // ── Cloud-merge listener ─────────────────────────────────────────────────
   useEffect(() => {
@@ -268,25 +277,23 @@ export function useScheduleDB() {
       setIsFirstLaunch(false);
       writeLocalLastUpdated(lastUpdated, storageUid);
       if (changed) {
-        scheduleRef.current = merged;
+        // `pushed`: already in the cloud — persist locally without an echo push.
+        // Otherwise the debounced write effect persists this and queues the
+        // push: the merge may hold local entities the cloud has never seen.
+        replaceSchedule(merged, { alreadySaved: pushed });
         if (pushed) {
-          // Already in the cloud — persist locally without an echo push.
-          skipNextWriteRef.current = true;
           try {
             writeRecord(activeStorageKey, merged);
           } catch (err) {
             logWriteError(err);
           }
         }
-        // Otherwise the debounced write effect persists this and queues the
-        // push: the merge may hold local entities the cloud has never seen.
-        setScheduleState(merged);
         return true;
       }
       if (storageUid && !pushed && !schedulesEqual(migrated, merged)) queueSync(merged);
       return true;
     });
-  }, [storageKey, storageUid]);
+  }, [storageKey, storageUid, replaceSchedule]);
 
   useEffect(() => onAppOutdatedChange(setOutdated), []);
 
@@ -296,17 +303,18 @@ export function useScheduleDB() {
     // Read-only: persisting would write this build's older shape over newer data.
     if (outdated || isAppOutdated()) return;
     if (loadedKeyRef.current !== storageKey) return;
-    if (skipNextWriteRef.current) {
-      skipNextWriteRef.current = false;
-      return;
-    }
+    const alreadySaved = alreadySavedRef.current === schedule;
+    alreadySavedRef.current = null;
+    if (alreadySaved) return;
     if (writeTimer.current) clearTimeout(writeTimer.current);
-    const snap = schedule;
     const key = storageKey;
-    if (storageUid) noteLatestSchedule(snap);
+    if (storageUid) noteLatestSchedule(schedule);
     const write = () => {
       pendingWriteRef.current = null;
       const now = Date.now();
+      // Not the schedule this timer was set for: a merge may have saved a newer
+      // one since, and writing the older copy would put it back.
+      const snap = scheduleRef.current;
       try {
         writeRecord(key, snap);
         writeLocalLastUpdated(now, storageUid);
@@ -333,10 +341,6 @@ export function useScheduleDB() {
     return () => sub.remove();
   }, []);
 
-  useEffect(() => {
-    scheduleRef.current = schedule;
-  }, [schedule]);
-
   // ── One-time adoption of the pre-port native notes store ─────────────────
   useEffect(() => {
     if (!ready || !storageKey) return;
@@ -347,11 +351,10 @@ export function useScheduleDB() {
     const adopted = legacyNotes.filter((n) => n && typeof n.id === 'string' && !known.has(n.id));
     if (adopted.length > 0) {
       const next = stampSchedule(prev, { ...prev, notes: [...adopted, ...(prev.notes ?? [])] });
-      scheduleRef.current = next;
-      setScheduleState(next);
+      replaceSchedule(next);
     }
     storage.delete(LEGACY_NOTES_KEY);
-  }, [ready, storageKey]);
+  }, [ready, storageKey, replaceSchedule]);
 
   const setSchedule = useCallback((updater: (prev: Schedule) => Schedule, options?: { stamp?: boolean }) => {
     // Edits that could never be saved would vanish on restart; refuse them
@@ -362,11 +365,10 @@ export function useScheduleDB() {
     const next = options?.stamp === false ? raw : stampSchedule(prev, raw);
     if (next !== prev) {
       historyRef.current = pushHistory(historyRef.current, prev, HISTORY_LIMIT);
-      scheduleRef.current = next;
       setCanUndo(true);
     }
-    setScheduleState(next);
-  }, []);
+    replaceSchedule(next);
+  }, [replaceSchedule]);
 
   /** Pop the last snapshot off the undo stack and restore it. */
   const undo = useCallback(() => {
@@ -377,23 +379,19 @@ export function useScheduleDB() {
     // Stamp the step backwards too, so an undone delete isn't re-deleted by
     // the next cloud merge (see lib/useScheduleDB.ts).
     const next = stampSchedule(scheduleRef.current, restored);
-    scheduleRef.current = next;
     setCanUndo(rest.length > 0);
-    setScheduleState(next);
-  }, []);
+    replaceSchedule(next);
+  }, [replaceSchedule]);
 
   // Auto-miss across the day-start boundary while the app stays open.
   useEffect(() => {
     if (!ready) return;
     const id = setInterval(() => {
-      // The ref moves at once, as in the cloud merge above: an edit landing
-      // before the render must build on the rollover, not replace it.
-      const next = applyAutoMissed(scheduleRef.current, new Date());
-      scheduleRef.current = next;
-      setScheduleState(next);
+      // From the ref: an edit landing before the render builds on the rollover.
+      replaceSchedule(applyAutoMissed(scheduleRef.current, new Date()));
     }, 60_000);
     return () => clearInterval(id);
-  }, [ready]);
+  }, [ready, replaceSchedule]);
 
   /**
    * Restore a backup. "merge" adds back what's missing and keeps everything
@@ -407,17 +405,15 @@ export function useScheduleDB() {
     const current = scheduleRef.current;
     const target = mode === 'merge' ? restoreMissing(current, migrated) : migrated;
     const next = stampSchedule(current, target);
-    scheduleRef.current = next;
-    setScheduleState(next);
+    replaceSchedule(next);
     setIsFirstLaunch(false);
     return { ok: true, added: mode === 'merge' ? restoredCount(current, target) : 0 };
-  }, []);
+  }, [replaceSchedule]);
 
   async function clearData(): Promise<void> {
     if (isAppOutdated()) return;
     const empty = stampSchedule(scheduleRef.current, emptyEmpty());
-    scheduleRef.current = empty;
-    setScheduleState(empty);
+    replaceSchedule(empty);
     if (storageKey) {
       try {
         writeRecord(storageKey, empty);
