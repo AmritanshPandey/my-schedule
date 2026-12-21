@@ -301,7 +301,8 @@ export default function FocusMode({
               </div>
             )}
             <div className="text-center">
-              <h2 className={`text-[24px] font-extrabold leading-tight lg:text-[28px] ${v.stepDone ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-950 dark:text-white"}`}>
+              {/* A task with no steps is already named in the header: the heading stays for screen readers only. */}
+              <h2 className={`text-[24px] font-extrabold leading-tight lg:text-[28px] ${v.kind === "single" ? "sr-only" : ""} ${v.stepDone ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-950 dark:text-white"}`}>
                 {v.currentTitle}
               </h2>
               {v.targetLine && <p className="mt-1 text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{v.targetLine}</p>}

@@ -56,7 +56,8 @@ function Stepper({ label, value, unit, onStep, step }: { label: string; value: n
         {button(-step, 'Less', IconMinus)}
         <View className="min-w-0 flex-1 items-center" accessible accessibilityLabel={`${label} ${shown}`} accessibilityLiveRegion="polite">
           <Text numberOfLines={1} adjustsFontSizeToFit className="text-[22px] font-extrabold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
-            {shown}
+            {fmt(value)}
+            {unit && value != null ? <Text className="text-[14px] font-bold text-neutral-500 dark:text-neutral-400"> {unit}</Text> : null}
           </Text>
           <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{label}</Text>
         </View>

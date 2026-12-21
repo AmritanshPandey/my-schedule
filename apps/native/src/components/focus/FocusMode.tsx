@@ -247,9 +247,12 @@ export default function FocusMode({
         ) : null}
 
         <View className="items-center">
-          <Text className={`text-center text-[24px] font-extrabold leading-tight ${v.stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : doneOrCurrent}`}>
-            {v.currentTitle}
-          </Text>
+          {/* A task with no steps is already named in the header. */}
+          {v.kind !== 'single' ? (
+            <Text className={`text-center text-[24px] font-extrabold leading-tight ${v.stepDone ? 'text-neutral-400 line-through dark:text-neutral-500' : doneOrCurrent}`}>
+              {v.currentTitle}
+            </Text>
+          ) : null}
           {v.targetLine ? (
             <Text className="mt-1 text-center text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
               {v.targetLine}

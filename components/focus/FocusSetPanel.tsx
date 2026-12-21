@@ -35,6 +35,7 @@ function Stepper({ label, value, unit, step, onStep }: { label: string; value: n
     tick(500);
   }
   const shown = `${fmt(value)}${unit && value != null ? ` ${unit}` : ""}`;
+  const showUnit = !!unit && value != null;
   const button = (delta: number, name: string, icon: React.ReactNode) => (
     <button
       type="button"
@@ -60,7 +61,10 @@ function Stepper({ label, value, unit, step, onStep }: { label: string; value: n
     <div className="flex min-w-0 flex-1 items-center justify-between rounded-[22px] bg-neutral-100 p-2 dark:bg-white/[0.05]">
       {button(-step, "Less", <IconMinus size={18} strokeWidth={2.4} />)}
       <div className="min-w-0 flex-1 text-center" aria-live="polite">
-        <p className="truncate text-[22px] font-extrabold tabular-nums text-neutral-950 dark:text-white">{shown}</p>
+        <p className="whitespace-nowrap text-[22px] font-extrabold tabular-nums text-neutral-950 dark:text-white" aria-label={shown}>
+          {fmt(value)}
+          {showUnit && <span className="ml-0.5 text-[14px] font-bold text-neutral-500 dark:text-neutral-400">{unit}</span>}
+        </p>
         <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{label}</p>
       </div>
       {button(step, "More", <IconPlus size={18} strokeWidth={2.4} />)}
