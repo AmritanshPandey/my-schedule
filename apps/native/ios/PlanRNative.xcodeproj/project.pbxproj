@@ -22,6 +22,7 @@
 		A1B2C3D4E5F6A7B8C9D0E1F3 /* PlanRAI.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E1F5 /* PlanRAI.m */; };
 		B2C3D4E5F6A7B8C9D0E1F201 /* PlanRAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6A7B8C9D0E1F203 /* PlanRAssistant.swift */; };
 		B2C3D4E5F6A7B8C9D0E1F202 /* PlanRAssistant.m in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6A7B8C9D0E1F204 /* PlanRAssistant.m */; };
+		A7C1E05B2F9D4C6E8B301D02 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7C1E05B2F9D4C6E8B301D01 /* PrivacyInfo.xcprivacy */; };
 		DDB4F2FEF67673A86ADA45D0 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD7570EA5F44138E27048AC /* Provider.swift */; };
 		E3C7493329FC49DFC1B7BFCB /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AEEEACC83353F6E2C70A2F27 /* WidgetKit.framework */; };
 		E7E8B779C1264CFC1B61EAF6 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDFF081EA47FF0060BF9A6F2 /* Snapshot.swift */; };
@@ -65,6 +66,7 @@
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = PlanRNative/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = PlanRNative/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		95FA0566E60390FB491DC09D /* PlanRWidgetBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanRNative/PlanRWidgetBridge.swift; sourceTree = "<group>"; };
+		A7C1E05B2F9D4C6E8B301D01 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9BD7570EA5F44138E27048AC /* Provider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Provider.swift; sourceTree = "<group>"; };
 		AEEEACC83353F6E2C70A2F27 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		AF179E9D3E660E7A96002509 /* PlanRWidgetBridge.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = PlanRNative/PlanRWidgetBridge.m; sourceTree = "<group>"; };
@@ -179,6 +181,7 @@
 				9BD7570EA5F44138E27048AC /* Provider.swift */,
 				EDFF081EA47FF0060BF9A6F2 /* Snapshot.swift */,
 				65F6704BE9C97B90637E4E1C /* Info.plist */,
+				A7C1E05B2F9D4C6E8B301D01 /* PrivacyInfo.xcprivacy */,
 				FC7EEBA3BCD8922BD8D32B34 /* PlanRWidget.entitlements */,
 			);
 			name = PlanRWidget;
@@ -284,6 +287,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7C1E05B2F9D4C6E8B301D02 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
