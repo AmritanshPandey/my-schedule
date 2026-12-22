@@ -32,8 +32,8 @@ export default function FocusResumeBar({
     <View pointerEvents="box-none" className="absolute inset-x-0 z-40 items-center px-4" style={{ bottom }}>
       <View accessibilityRole="summary" className="w-full max-w-[420px] flex-row items-center gap-3 rounded-2xl bg-neutral-900 py-1.5 pl-4 pr-1.5 dark:bg-white">
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-[14px] font-bold text-white dark:text-neutral-950">{taskTitle}</Text>
-          <Text className="text-[12px] font-semibold text-white/70 dark:text-neutral-600" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text numberOfLines={1} className="text-[15px] font-bold text-white dark:text-neutral-950">{taskTitle}</Text>
+          <Text className="text-[13px] font-semibold text-white/70 dark:text-neutral-600" style={{ fontVariant: ['tabular-nums'] }}>
             {state.runningSince == null ? 'Paused · ' : 'Focus · '}
             {formatClock(totalElapsedMs(state, now))}
           </Text>
@@ -45,7 +45,7 @@ export default function FocusResumeBar({
           className="h-11 flex-row items-center gap-1.5 rounded-xl bg-white/15 px-4 active:bg-white/25 dark:bg-neutral-950/10"
         >
           <Icon icon={IconPlayerPlay} size={16} strokeWidth={2.6} className="text-white dark:text-neutral-950" />
-          <Text className="text-[15px] font-bold text-white dark:text-neutral-950">Resume</Text>
+          <Text className="text-[16px] font-bold text-white dark:text-neutral-950">Resume</Text>
         </Pressable>
       </View>
     </View>

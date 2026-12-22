@@ -82,13 +82,13 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
             <View className="flex-1">
               <Input accessibilityLabel="Minutes" placeholder="min" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} />
             </View>
-            <Text className="text-[16px] font-bold text-neutral-500">:</Text>
+            <Text className="text-[17px] font-bold text-neutral-500">:</Text>
             <View className="flex-1">
               <Input accessibilityLabel="Seconds" placeholder="sec" keyboardType="number-pad" value={seconds} onChangeText={setSeconds} />
             </View>
           </View>
           {timeError ? <FieldError>{timeError}</FieldError> : null}
-          <Text accessibilityLiveRegion="polite" className="mt-2 text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+          <Text accessibilityLiveRegion="polite" className="mt-2 text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
             {pace ? `Pace ${pace}` : ' '}
           </Text>
         </View>

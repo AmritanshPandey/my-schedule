@@ -190,17 +190,17 @@ export default function FocusMode({
           </Glass>
         </Pressable>
         <View className="min-w-0 flex-1 items-center">
-          <Text numberOfLines={1} className="text-[16px] font-bold text-neutral-900 dark:text-white">
+          <Text numberOfLines={1} className="text-[17px] font-bold text-neutral-900 dark:text-white">
             {task.title}
           </Text>
-          <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
             {v.subtitle}
           </Text>
         </View>
         <View accessible accessibilityLabel={`Session time ${v.totalClock}`}>
         <Glass className="h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3">
           <Icon icon={IconClock} size={14} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
-          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="text-[15px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
             {v.totalClock}
           </Text>
         </Glass>
@@ -221,11 +221,11 @@ export default function FocusMode({
             ))}
           </View>
           <View className="mt-2 flex-row items-center gap-3">
-            <Text numberOfLines={1} className={`min-w-0 flex-1 text-[13px] font-bold ${doneOrCurrent}`}>
+            <Text numberOfLines={1} className={`min-w-0 flex-1 text-[14px] font-bold ${doneOrCurrent}`}>
               {v.currentTitle}
             </Text>
             {v.nextTitle ? (
-              <Text numberOfLines={1} className="max-w-[55%] text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <Text numberOfLines={1} className="max-w-[55%] text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
                 Next <Text className="text-neutral-800 dark:text-neutral-200">{v.nextTitle}</Text>
               </Text>
             ) : null}
@@ -258,18 +258,18 @@ export default function FocusMode({
             </Text>
           ) : null}
           {v.targetLine ? (
-            <Text className="mt-1 text-center text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+            <Text className="mt-1 text-center text-[16px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
               {v.targetLine}
             </Text>
           ) : null}
-          {item?.info ? <Text className="mt-1 text-center text-[14px] text-neutral-500 dark:text-neutral-400">{item.info}</Text> : null}
+          {item?.info ? <Text className="mt-1 text-center text-[15px] text-neutral-500 dark:text-neutral-400">{item.info}</Text> : null}
           {context.length > 0 ? (
             contextOpen ? (
               <View className="mt-3 w-full gap-1.5">
                 {context.map(({ label: l, value }) => (
                   <View key={l} className="flex-row gap-4">
-                    <Text className="w-28 text-[14px] text-neutral-500 dark:text-neutral-400">{l}</Text>
-                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{value}</Text>
+                    <Text className="w-28 text-[15px] text-neutral-500 dark:text-neutral-400">{l}</Text>
+                    <Text className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">{value}</Text>
                   </View>
                 ))}
               </View>
@@ -280,7 +280,7 @@ export default function FocusMode({
                 accessibilityLabel={`Show details: ${context.map((c) => `${c.label} ${c.value}`).join(', ')}`}
                 className="mt-1 min-h-[44px] justify-center"
               >
-                <Text numberOfLines={1} className="text-center text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
+                <Text numberOfLines={1} className="text-center text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">
                   {context.map((c) => c.value).join(' · ')}
                 </Text>
               </Pressable>
@@ -302,7 +302,7 @@ export default function FocusMode({
                   {f.value}
                 </Text>
               </View>
-              <Text className="mt-0.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{f.label}</Text>
+              <Text className="mt-0.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{f.label}</Text>
             </View>
           ))}
         </View>
@@ -387,7 +387,7 @@ export default function FocusMode({
           <Pressable className="absolute inset-0 bg-black/30" onPress={() => setConfirmLeave(false)} accessibilityRole="button" accessibilityLabel="Stay in focus" />
           <View className="rounded-t-[28px] bg-white px-5 pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(32, insets.bottom + 12) }}>
             <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">Leave focus?</Text>
-            <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
+            <Text className="mt-1 text-[15px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
             <View className="mt-5 gap-2">
               <Button variant="primary" fullWidth onPress={() => { setConfirmLeave(false); onHide(); }}>
                 Leave, keep the session
@@ -398,7 +398,7 @@ export default function FocusMode({
               <Button variant="destructiveSecondary" fullWidth onPress={() => { setConfirmLeave(false); onDiscard(); }}>
                 Discard session
               </Button>
-              <Text className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</Text>
+              <Text className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</Text>
             </View>
           </View>
         </View>

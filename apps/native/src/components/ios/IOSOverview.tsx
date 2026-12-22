@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconCalendar, IconCheck, IconChevronRight, IconClipboardList, IconRepeat } from '@tabler/icons-react-native';
+import { IconCalendar, IconCheck, IconChevronDown, IconChevronRight, IconClipboardList, IconRepeat } from '@tabler/icons-react-native';
 import type { DayKey, ProgressTracker, Schedule, Task } from '@planr/core/lib/scheduleTypes';
 import type { MissedTask, NeedsAttention, UnreliableSlotTask } from '@planr/core/lib/needsAttention';
 import {
@@ -117,6 +117,7 @@ export default function IOSOverview({
   const nextSubtasks = nextUp.kind === 'task' ? todayPlan.rows.find((row) => row.task.id === nextUp.task.id)?.subtasks ?? null : null;
   const goalPace = useMemo(() => selectGoalPace(schedule, { limit: MOBILE_GOAL_ROWS, withMilestoneOnly: true }), [schedule]);
   const showSetup = !setupDismissed && setup.show;
+  const [showMore, setShowMore] = useState(false);
 
   return (
     <View testID="overview-dashboard" className="gap-4 px-4 pt-5">
@@ -127,14 +128,14 @@ export default function IOSOverview({
           <Text accessibilityRole="header" className="text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-neutral-950 dark:text-white">
             Set up your first day
           </Text>
-          <Text className="mt-1 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">Three steps, about two minutes.</Text>
+          <Text className="mt-1 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">Three steps, about two minutes.</Text>
           <View className="mt-3 flex-row items-center gap-3">
             <View accessible accessibilityLabel={`${setup.doneCount} of 3 setup steps done`} className="flex-1 flex-row gap-1.5">
               {setup.steps.map(({ key, done }) => (
                 <View key={key} className={`h-1.5 flex-1 rounded-full ${done ? 'bg-[#00A63E] dark:bg-[#2FD46E]' : 'bg-emerald-900/10 dark:bg-white/[0.10]'}`} />
               ))}
             </View>
-            <Text className="shrink-0 text-[12px] font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{setup.doneCount} of 3</Text>
+            <Text className="shrink-0 text-[13px] font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{setup.doneCount} of 3</Text>
           </View>
           <View className="mt-3 gap-1">
             {setup.steps.map(({ key, label, done }, index) => {
@@ -174,7 +175,7 @@ export default function IOSOverview({
                   </View>
                   <Text
                     numberOfLines={1}
-                    className={`min-w-0 flex-1 text-[14px] font-bold ${done ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-950 dark:text-white'}`}
+                    className={`min-w-0 flex-1 text-[15px] font-bold ${done ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-950 dark:text-white'}`}
                   >
                     {label}
                   </Text>
@@ -233,15 +234,34 @@ export default function IOSOverview({
 
       <CheckInsCard rows={checkIns} limit={MOBILE_TRACKER_ROWS} onLog={onLogTracker} onOpenTracking={() => onNavigate(8)} />
 
-      <YourDayCard shape={dayShape} nowMinutes={nowMinutes} />
-
       <WeekBarsCard status={weekStatus} onOpenDay={(dateISO) => onReviewDay(DAYS[(new Date(`${dateISO}T00:00:00`).getDay() + 6) % 7])} />
 
       <GoalPaceMobileCard rows={goalPace.rows} onOpenPlan={onOpenPlan} />
 
       {weekDraft ? <WeekDraftCard draft={weekDraft} setSchedule={setSchedule} onOpen={onOpenWeekDraft} /> : null}
 
-      <InsightsCard schedule={schedule} drafted={weekDraft?.changes} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} onOpenTracking={() => onNavigate(8)} />
+      {/* What to do comes first; the reading waits behind one row. */}
+      <Pressable
+        testID="overview-more"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showMore }}
+        onPress={() => {
+          haptic('light');
+          setShowMore((v) => !v);
+        }}
+        className="min-h-[48px] flex-row items-center justify-center gap-1.5 active:opacity-70"
+      >
+        <Text className="text-[16px] font-semibold text-neutral-700 dark:text-neutral-300">{showMore ? 'Show less' : 'Your day and insights'}</Text>
+        <View style={showMore ? { transform: [{ rotate: '180deg' }] } : undefined}>
+          <Icon icon={IconChevronDown} size={18} strokeWidth={2.2} className="text-neutral-700 dark:text-neutral-300" />
+        </View>
+      </Pressable>
+      {showMore ? (
+        <>
+          <YourDayCard shape={dayShape} nowMinutes={nowMinutes} />
+          <InsightsCard schedule={schedule} drafted={weekDraft?.changes} setSchedule={setSchedule} onToast={onToast} onReviewTask={onReviewTask} onReviewDay={onReviewDay} onOpenTracking={() => onNavigate(8)} />
+        </>
+      ) : null}
     </View>
   );
 }

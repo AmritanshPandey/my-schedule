@@ -101,7 +101,7 @@ export function SectionRule() {
 /** A section heading inside a page ("Date", "Time slots"). */
 export function PageLabel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <Text accessibilityRole="header" className={`mb-2 text-[15px] font-semibold text-neutral-900 dark:text-white ${className}`}>
+    <Text accessibilityRole="header" className={`mb-2 text-[16px] font-semibold text-neutral-900 dark:text-white ${className}`}>
       {children}
     </Text>
   );

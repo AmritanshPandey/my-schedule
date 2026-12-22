@@ -81,11 +81,11 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
         <View className="flex-1">
           <Input accessibilityLabel={`${label} minutes`} keyboardType="number-pad" value={min} onChangeText={setMin} />
         </View>
-        <Text className="text-[16px] font-bold text-neutral-500">:</Text>
+        <Text className="text-[17px] font-bold text-neutral-500">:</Text>
         <View className="flex-1">
           <Input accessibilityLabel={`${label} seconds`} keyboardType="number-pad" value={sec} onChangeText={setSec} />
         </View>
-        <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">/km</Text>
+        <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">/km</Text>
       </View>
     </View>
   );
@@ -139,22 +139,22 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
         </View>
         <TimeInput label="Usual time (optional)" value={time} onChange={setTime} />
         <View className="min-h-[44px] flex-row items-center justify-between gap-3">
-          <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">Also add this as a goal</Text>
+          <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">Also add this as a goal</Text>
           <Toggle on={createGoal} onChange={setCreateGoal} label="Also add this as a goal" />
         </View>
 
         {preview ? (
           <View className="rounded-2xl border border-neutral-200/70 bg-white p-4 dark:border-white/[0.07] dark:bg-neutral-900">
-            <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">
+            <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">
               {preview.summary.weeks} weeks · {preview.summary.runsPerWeek} runs a week · long run grows {preview.summary.longRunFromKm} to {preview.summary.longRunToKm} km
             </Text>
             <View className="mt-3 gap-1.5">
               {preview.week1.map((s) => (
                 <View key={s.id} className="flex-row gap-2">
-                  <Text className="w-10 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <Text className="w-10 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
                     {new Date(`${s.dateISO}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })}
                   </Text>
-                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[13px] font-medium text-neutral-800 dark:text-neutral-200">
+                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-medium text-neutral-800 dark:text-neutral-200">
                     {s.title} · {headline(s)}
                   </Text>
                 </View>
@@ -163,8 +163,8 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
           </View>
         ) : null}
 
-        <Text className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</Text>
-        {tried && error ? <Text accessibilityRole="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{error}</Text> : null}
+        <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</Text>
+        {tried && error ? <Text accessibilityRole="alert" className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{error}</Text> : null}
       </View>
     </BottomSheet>
   );

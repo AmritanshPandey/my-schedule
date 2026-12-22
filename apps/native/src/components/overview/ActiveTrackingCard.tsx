@@ -40,7 +40,7 @@ export default function ActiveTrackingCard({
   return (
     <View testID="overview-tracking-card" className={`${CARD} px-4 pb-2 pt-4`}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[16px] font-bold text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="text-[17px] font-bold text-neutral-950 dark:text-white">
           Active tracking
         </Text>
         {hidden > 0 && (
@@ -60,7 +60,7 @@ export default function ActiveTrackingCard({
 
       {rows.length === 0 ? (
         <View className="items-center py-5">
-          <Text className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">Track a metric on any plan to see it move here.</Text>
+          <Text className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">Track a metric on any plan to see it move here.</Text>
           <Button
             variant="secondary"
             size="md"
@@ -86,7 +86,7 @@ export default function ActiveTrackingCard({
               >
                 <View className="min-w-0 flex-1">
                   <View className="flex-row items-center gap-2">
-                    <Text numberOfLines={1} className="shrink text-[15px] font-semibold text-neutral-950 dark:text-white">
+                    <Text numberOfLines={1} className="shrink text-[16px] font-semibold text-neutral-950 dark:text-white">
                       {tracker.title}
                     </Text>
                     {checkIn.due && (
@@ -95,14 +95,14 @@ export default function ActiveTrackingCard({
                           checkIn.overdue ? 'bg-rose-500/10 dark:bg-rose-400/10' : 'bg-amber-500/12 dark:bg-amber-400/12'
                         }`}
                       >
-                        <Text className={`text-[11px] font-bold ${checkIn.overdue ? 'text-rose-700 dark:text-rose-300' : 'text-amber-800 dark:text-amber-300'}`}>
+                        <Text className={`text-[13px] font-bold ${checkIn.overdue ? 'text-rose-700 dark:text-rose-300' : 'text-amber-800 dark:text-amber-300'}`}>
                           Due
                         </Text>
                       </View>
                     )}
                   </View>
                   <View className="mt-0.5 flex-row items-center gap-1.5">
-                    <Text numberOfLines={1} className="shrink text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+                    <Text numberOfLines={1} className="shrink text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
                       {latestValue !== null ? `${fmt(latestValue)}${unit ? ` ${unit}` : ''}` : 'Nothing logged yet'}
                     </Text>
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}

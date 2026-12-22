@@ -69,7 +69,7 @@ const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
 function CountBadge({ count }: { count: number }) {
   return (
     <View className="h-8 min-w-8 items-center justify-center rounded-full bg-neutral-100 px-2 dark:bg-white/[0.08]">
-      <Text className="text-[14px] font-semibold tabular-nums text-neutral-900 dark:text-white">{count}</Text>
+      <Text className="text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">{count}</Text>
     </View>
   );
 }
@@ -97,7 +97,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
         className="flex-shrink-0 flex-row items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 dark:bg-sky-400/10"
       >
         <Icon icon={IconBeach} size={18} strokeWidth={2} className="text-sky-800 dark:text-sky-200" />
-        {streak.streak > 0 && <Text className="text-[14px] font-semibold tabular-nums text-sky-800 dark:text-sky-200">{streak.streak}</Text>}
+        {streak.streak > 0 && <Text className="text-[15px] font-semibold tabular-nums text-sky-800 dark:text-sky-200">{streak.streak}</Text>}
       </View>
     );
   }
@@ -114,7 +114,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       <LinearGradient colors={['#E11D48', '#B85C00']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6 }}>
         <Icon icon={IconFlame} size={18} strokeWidth={2} className="text-white" />
-        <Text className="text-[14px] font-semibold tabular-nums text-white">{streak.streak}</Text>
+        <Text className="text-[15px] font-semibold tabular-nums text-white">{streak.streak}</Text>
       </View>
     </View>
   );
@@ -126,7 +126,7 @@ function NextUpMeta({ time, minutes }: { time?: string; minutes: number }) {
   return (
     <View accessible accessibilityLabel={`Next up${text ? `, ${text}` : ''}`} className="mt-5 flex-row items-center gap-1.5">
       <Icon icon={IconClock} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-      <Text className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{text}</Text>
+      <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{text}</Text>
     </View>
   );
 }
@@ -165,7 +165,7 @@ export function OverviewHero({
   return (
     <View className={CARD}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-[16px] font-medium text-neutral-900 dark:text-white">{dateLabel}</Text>
+        <Text className="text-[17px] font-medium text-neutral-900 dark:text-white">{dateLabel}</Text>
         <StreakBadge streak={streak} />
       </View>
 
@@ -173,7 +173,7 @@ export function OverviewHero({
         <View className="mt-5 flex-row items-center gap-3">
           {/* Amber while there's work left, easing into green as it gets done. */}
           <ProgressBar pct={pct} height={8} className="flex-1" fillGradient={doneBarColors(pct, colorScheme === 'dark')} />
-          <Text accessibilityLabel={`${done} of ${total} done`} className="text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          <Text accessibilityLabel={`${done} of ${total} done`} className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total}
           </Text>
         </View>
@@ -195,7 +195,7 @@ export function OverviewHero({
                 className="min-h-[44px] flex-row items-center gap-1.5 rounded-full bg-neutral-100 px-4 active:scale-[0.97] dark:bg-white/[0.08]"
               >
                 <Icon icon={IconListCheck} size={18} strokeWidth={1.9} className="text-neutral-600 dark:text-neutral-300" />
-                <Text className="text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+                <Text className="text-[15px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
                   {subtasks.done}/{subtasks.total}
                 </Text>
                 <Icon icon={IconArrowUpRight} size={18} strokeWidth={1.9} className="text-neutral-600 dark:text-neutral-300" />
@@ -250,7 +250,7 @@ export function OverviewHero({
               </Pressable>
             ) : null}
           </View>
-          <Text numberOfLines={1} className="mt-1 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{headline(next.session)}</Text>
+          <Text numberOfLines={1} className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{headline(next.session)}</Text>
           <View className="mt-4 flex-row gap-3 border-t border-neutral-100 pt-4 dark:border-white/[0.07]">
             <Button
               variant="primary"
@@ -282,7 +282,7 @@ export function OverviewHero({
         <View className="mt-5 flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
             <Text className="text-[24px] font-bold leading-[30px] text-neutral-950 dark:text-white">Day done</Text>
-            <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Everything on today's list is finished.</Text>
+            <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Everything on today's list is finished.</Text>
           </View>
           <Button
             variant="secondary"
@@ -299,7 +299,7 @@ export function OverviewHero({
       ) : (
         <>
           <Text className="mt-5 text-[24px] font-bold leading-[30px] text-neutral-950 dark:text-white">Plan your day</Text>
-          <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</Text>
+          <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</Text>
           <Button
             variant="primary"
             size="lg"
@@ -401,6 +401,8 @@ export function AttentionCard({
     })),
   ];
   const visible = expanded ? rows : rows.slice(0, ATTENTION_ROWS);
+  // Keeps the arrows in line when only some rows can be dismissed.
+  const anyDismissable = visible.some((row) => row.dismissKey);
   const hidden = rows.length - Math.min(rows.length, ATTENTION_ROWS);
 
   return (
@@ -439,10 +441,10 @@ export function AttentionCard({
               }}
               className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2"
             >
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-medium text-neutral-950 dark:text-white">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[17px] font-medium text-neutral-950 dark:text-white">
                 {title}
               </Text>
-              {!quiet && <Text className="text-[14px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</Text>}
+              {!quiet && <Text className="text-[15px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</Text>}
               <Icon icon={IconArrowUpRight} size={20} strokeWidth={1.9} className="text-neutral-700 dark:text-neutral-300" />
             </Pressable>
             {dismissKey ? (
@@ -457,9 +459,9 @@ export function AttentionCard({
               >
                 <Icon icon={IconX} size={19} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
               </IconButton>
-            ) : (
+            ) : anyDismissable ? (
               <View className="w-10" />
-            )}
+            ) : null}
           </View>
         ))}
       </View>
@@ -473,7 +475,7 @@ export function AttentionCard({
           }}
           className="mt-1 min-h-[44px] flex-row items-center gap-1 self-start"
         >
-          <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
+          <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
           <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
             <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
           </View>
@@ -504,10 +506,10 @@ export function CheckInsCard({
         {rows.slice(0, limit).map(({ tracker, state }, index) => (
           <View key={tracker.id} className={`flex-row items-center gap-3 py-3 ${index > 0 ? 'border-t border-neutral-100 dark:border-white/[0.07]' : ''}`}>
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-[16px] font-medium text-neutral-950 dark:text-white">
+              <Text numberOfLines={1} className="text-[17px] font-medium text-neutral-950 dark:text-white">
                 {tracker.title}
               </Text>
-              <Text numberOfLines={1} className={`mt-0.5 text-[14px] font-semibold ${state.overdue ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+              <Text numberOfLines={1} className={`mt-0.5 text-[15px] font-semibold ${state.overdue ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
                 {checkInStatusLabel(state)}
               </Text>
             </View>
@@ -534,7 +536,7 @@ export function CheckInsCard({
         }}
         className="mt-1 min-h-[44px] flex-row items-center gap-1 self-start"
       >
-        <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">Open Tracking</Text>
+        <Text className="text-[16px] font-medium text-neutral-500 dark:text-neutral-400">Open Tracking</Text>
         <Icon icon={IconChevronRight} size={18} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
       </Pressable>
     </View>
@@ -565,7 +567,7 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
         <Text accessibilityRole="header" className="text-[17px] font-semibold text-neutral-950 dark:text-white">
           Your day
         </Text>
-        <Text numberOfLines={1} className="shrink text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+        <Text numberOfLines={1} className="shrink text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
           {formatMinutesBrief(shape.plannedMinutes)} planned · {formatMinutesBrief(shape.freeMinutes)} free
         </Text>
       </View>
@@ -589,7 +591,7 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
       </View>
       <View className="mt-2 flex-row justify-between">
         {ticks.map((t) => (
-          <Text key={t} className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400">
+          <Text key={t} className="text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
             {clockLabel(t)}
           </Text>
         ))}
@@ -598,11 +600,11 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
         {legend.map((row) => (
           <View key={row.id} className="flex-row items-center gap-2">
             <View className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: row.color ?? NEUTRAL_BLOCK }} />
-            <Text className="text-[14px] font-medium text-neutral-950 dark:text-white">{row.label}</Text>
-            <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">{formatMinutesBrief(row.minutes)}</Text>
+            <Text className="text-[15px] font-medium text-neutral-950 dark:text-white">{row.label}</Text>
+            <Text className="text-[15px] text-neutral-500 dark:text-neutral-400">{formatMinutesBrief(row.minutes)}</Text>
           </View>
         ))}
-        {more > 0 && <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">+{more} more</Text>}
+        {more > 0 && <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">+{more} more</Text>}
       </View>
     </View>
   );
@@ -620,7 +622,7 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
         </Text>
         {status.verdict && (
           <View className={`rounded-full px-3 py-1 ${VERDICT_PILL[status.verdict].box}`}>
-            <Text className={`text-[13px] font-semibold ${VERDICT_PILL[status.verdict].text}`}>{WEEK_VERDICT_LABEL[status.verdict]}</Text>
+            <Text className={`text-[14px] font-semibold ${VERDICT_PILL[status.verdict].text}`}>{WEEK_VERDICT_LABEL[status.verdict]}</Text>
           </View>
         )}
       </View>
@@ -629,7 +631,7 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
           {status.verdictPct}
           <Text className="text-[30px] font-bold">%</Text>
         </Text>
-        <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
+        <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
       </View>
       <View className="mt-5 flex-row gap-2">
         {status.days.map((day) => {
@@ -653,13 +655,13 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
               >
                 {fill > 0 && <View className={`w-full rounded-full ${color}`} style={{ height: `${Math.max(fill, 18)}%` }} />}
               </View>
-              <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{day.label}</Text>
-              <Text className="-mt-1 text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">{Number(day.dateISO.slice(8, 10))}</Text>
+              <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{day.label}</Text>
+              <Text className="-mt-1 text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">{Number(day.dateISO.slice(8, 10))}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text className="mt-4 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
+      <Text className="mt-4 border-t border-neutral-100 pt-3 text-[15px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
         {`${status.tasksDone} of ${status.tasksTotal} tasks${status.partial > 0 ? ` · ${status.partial} partly done` : ''}`}
       </Text>
     </View>
@@ -676,7 +678,7 @@ export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; 
   if (rows.length === 0) return null;
   return (
     <View testID="overview-goal-pace" className={CARD}>
-      <CardTitle title="Goal on pace" trailing={<CountBadge count={rows.length} />} />
+      <CardTitle title="Goals" />
       <View className="mt-2">
         {rows.map(({ plan, milestone, state }, index) => (
           <Pressable
@@ -693,18 +695,20 @@ export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; 
                 <Text numberOfLines={1} className="text-[17px] font-medium text-neutral-950 dark:text-white">
                   {milestone ? milestone.title : plan.title}
                 </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">
-                  {milestone ? `${plan.title} · due ${shortDate(milestone.plannedEndDate)}` : plan.title}
-                </Text>
               </View>
               {state ? <HealthBadge health={state.health} /> : null}
             </View>
+            {milestone ? (
+              <Text numberOfLines={1} className="mt-0.5 text-[15px] text-neutral-500 dark:text-neutral-400">
+                {`${plan.title} · due ${shortDate(milestone.plannedEndDate)}`}
+              </Text>
+            ) : null}
             {state && state.overallProgress !== null && (
               <View className="mt-3 flex-row items-center gap-4">
-                <View className="w-[58%]">
+                <View className="flex-1">
                   <ProgressBar pct={state.overallProgress} height={6} fillClassName={HEALTH_FILL[state.health]} />
                 </View>
-                <Text className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{state.overallProgress}%</Text>
+                <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{state.overallProgress}%</Text>
               </View>
             )}
           </Pressable>

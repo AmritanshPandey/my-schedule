@@ -42,7 +42,7 @@ export default function BuilderHints({
               className={`mt-0.5 shrink-0 ${warn ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-500 dark:text-neutral-400'}`}
             />
             <View className="min-w-0 flex-1">
-              <Text className="text-[13px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{hint.message}</Text>
+              <Text className="text-[14px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{hint.message}</Text>
               {hint.action && onAction && (
                 <Button
                   variant="secondary"

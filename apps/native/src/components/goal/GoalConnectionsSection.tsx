@@ -55,7 +55,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
             className="flex-row items-center gap-1"
           >
             <Icon icon={IconPlus} size={13} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
-            <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Connect</Text>
+            <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Connect</Text>
           </Pressable>
         )}
       </View>
@@ -77,7 +77,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                   strokeWidth={2}
                   className={`mt-0.5 shrink-0 ${warn ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-500 dark:text-neutral-400'}`}
                 />
-                <Text className={`flex-1 text-[12.5px] leading-relaxed ${warn ? 'text-amber-900 dark:text-amber-200' : 'text-neutral-600 dark:text-neutral-300'}`}>
+                <Text className={`flex-1 text-[14px] leading-relaxed ${warn ? 'text-amber-900 dark:text-amber-200' : 'text-neutral-600 dark:text-neutral-300'}`}>
                   {impact.message}
                 </Text>
               </View>
@@ -87,7 +87,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
       )}
 
       {rows.length === 0 && !adding && (
-        <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
+        <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">
           {linkable.length === 0
             ? 'Create another goal to connect this one to.'
             : 'Not connected to anything yet — link a goal this one depends on, supports, or competes with.'}
@@ -103,7 +103,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
                 <Icon icon={IconArrowsSplit2} size={13} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                <Text className="min-w-0 flex-1 truncate text-[13px] text-neutral-700 dark:text-neutral-300">
+                <Text className="min-w-0 flex-1 truncate text-[14px] text-neutral-700 dark:text-neutral-300">
                   <Text className="font-semibold">{perspectiveLabel(perspective)}</Text> {other.title}
                 </Text>
               </View>
@@ -141,8 +141,8 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                     on ? 'border-emerald-500/60 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/[0.09]' : 'border-neutral-200 dark:border-white/10'
                   }`}
                 >
-                  <Text className="text-[12.5px] font-bold text-neutral-900 dark:text-white">{option.label}</Text>
-                  <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">{option.hint}</Text>
+                  <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{option.label}</Text>
+                  <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{option.hint}</Text>
                 </Pressable>
               );
             })}
@@ -159,7 +159,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                   onPress={() => setDraftOtherId(g.id)}
                   className={`rounded-full border px-3 py-1.5 ${on ? 'border-neutral-950 bg-neutral-950 dark:border-white dark:bg-white' : 'border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-white/[0.04]'}`}
                 >
-                  <Text className={`text-[13px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-300'}`}>{g.title}</Text>
+                  <Text className={`text-[14px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-300'}`}>{g.title}</Text>
                 </Pressable>
               );
             })}

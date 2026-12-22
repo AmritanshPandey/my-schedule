@@ -25,7 +25,7 @@ export default function CategoryNote({ analysis }: { analysis: CategoryAnalysis 
   if (!note.onDevice) return null;
   return (
     <View className="px-1">
-      <Text className="text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{note.text}</Text>
+      <Text className="text-[15px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{note.text}</Text>
       <OnDeviceLabel />
     </View>
   );

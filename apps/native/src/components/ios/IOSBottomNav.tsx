@@ -137,7 +137,7 @@ export default function IOSBottomNav({ activeTab, onTabChange, trailing }: IOSBo
                 />
                 <Text
                   numberOfLines={1}
-                  className={`text-[11.5px] leading-none ${
+                  className={`text-[13px] leading-none ${
                     active ? 'font-semibold text-neutral-950 dark:text-white' : 'font-medium text-neutral-700 dark:text-neutral-300'
                   }`}
                 >

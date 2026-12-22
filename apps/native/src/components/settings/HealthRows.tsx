@@ -29,8 +29,8 @@ export default function HealthRows() {
         <Icon icon={IconHeartbeat} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-300" />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Apple Health</Text>
-        <Text className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">
+        <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Apple Health</Text>
+        <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
           {connected ? 'Runs you record fill in your planned runs.' : 'Fill in planned runs from the runs you record.'}
         </Text>
       </View>

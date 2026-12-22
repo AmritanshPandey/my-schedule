@@ -33,7 +33,7 @@ function TimeLabel({ value, className, style }: { value: string; className: stri
   return (
     <Text numberOfLines={1} className={className} style={style}>
       {match ? match[1] : value}
-      {match && <Text className="text-[10px] font-bold">{` ${match[2].toUpperCase()}`}</Text>}
+      {match && <Text className="text-[12px] font-bold">{` ${match[2].toUpperCase()}`}</Text>}
     </Text>
   );
 }
@@ -126,7 +126,7 @@ function IOSTimelineRow({
   const countText = mode === 'steps' ? `${completedCount} of ${totalCount}` : `${completedCount}/${totalCount || itemCount}`;
   // Start takes the count's place, so the count joins the line under the title.
   const metaCount = canStart && hasItems ? countText : '';
-  const metaText = [routineLabel, visibleLabel, duration, metaCount].filter(Boolean).join(' · ');
+  const metaText = [duration, metaCount, visibleLabel, routineLabel].filter(Boolean).join(' · ');
   // Any tracked task opens its detail — that's where focus mode starts, and a
   // task with no subtasks or description still has a timer to run.
   const hasDetail = hasItems || !!task.description?.trim() || tracked;
@@ -233,7 +233,7 @@ function IOSTimelineRow({
   } else if (partlyDone) {
     trailing = (
       <View className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
-        <Text className="text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
+        <Text className="text-[13px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
       </View>
     );
   } else if (canStart) {
@@ -253,9 +253,9 @@ function IOSTimelineRow({
     );
   } else if (hasItems) {
     trailing = (
-      <View className="shrink-0 flex-row items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 dark:border-white/[0.10] dark:bg-white/[0.04]">
-        <Icon icon={IconListCheck} size={13} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-        <Text className="text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+      <View className="shrink-0 flex-row items-center gap-1.5">
+        <Icon icon={IconListCheck} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
+        <Text className="text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
           {countText}
         </Text>
       </View>
@@ -273,7 +273,7 @@ function IOSTimelineRow({
           ? 'border-emerald-500/40 bg-white dark:bg-neutral-900'
           : 'border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-neutral-900';
 
-  const timeText = 'text-right text-[13px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400';
+  const timeText = 'text-right text-[14px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400';
 
   return (
     <View className="flex-row items-stretch gap-3 pb-3">
@@ -285,12 +285,12 @@ function IOSTimelineRow({
             haptic('light');
             onQuickRetime();
           }}
-          className="w-[56px] shrink-0 items-end justify-center"
+          className="w-[62px] shrink-0 items-end justify-center"
         >
           <TimeLabel value={timeLabel} className={timeText} style={{ textDecorationLine: 'underline', textDecorationStyle: 'dotted' }} />
         </Pressable>
       ) : (
-        <View className="w-[56px] shrink-0 items-end justify-center">
+        <View className="w-[62px] shrink-0 items-end justify-center">
           <TimeLabel value={timeLabel} className={timeText} />
         </View>
       )}
@@ -330,7 +330,7 @@ function IOSTimelineRow({
         >
           <View className="min-w-0 flex-1">
             <Text
-              className={`line-clamp-2 text-[16px] font-bold leading-tight ${
+              className={`line-clamp-2 text-[17px] font-bold leading-tight ${
                 !tracked || done
                   ? 'text-neutral-500 dark:text-neutral-400'
                   : missed
@@ -343,7 +343,7 @@ function IOSTimelineRow({
             {dotColor || metaText ? (
               <View className="mt-0.5 flex-row items-center gap-1.5">
                 {dotColor ? <View className="h-2 w-2 rounded-full" style={{ backgroundColor: dotColor }} /> : null}
-                {metaText ? <Text className="truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{metaText}</Text> : null}
+                {metaText ? <Text className="truncate text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{metaText}</Text> : null}
               </View>
             ) : null}
           </View>

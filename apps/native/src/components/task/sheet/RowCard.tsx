@@ -31,11 +31,11 @@ const RowCard = forwardRef<ComponentRef<typeof View>, RowCardProps>(function Row
     >
       <View className="h-6 w-6 shrink-0 items-center justify-center">{icon}</View>
       <View className="min-w-0 flex-1">
-        <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">{title}</Text>
+        <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">{title}</Text>
         {chips.length > 0 ? (
           <ChipList chips={chips} />
         ) : (
-          <Text className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">{subtitle}</Text>
+          <Text className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">{subtitle}</Text>
         )}
       </View>
       <Icon icon={IconChevronRight} size={20} strokeWidth={2} className="shrink-0 text-neutral-700 dark:text-neutral-300" />

@@ -190,6 +190,14 @@ the friendliness that offsets all the numbers.
 - **Label** (700, 11px, 0.08em, UPPERCASE): Stat captions ("TASKS DONE"), section eyebrows.
   Reserved for short captions only — never a sentence.
 
+### iPhone app scale
+The iPhone app (Avenir Next) reads at arm's length, so it runs larger than the desktop:
+- **Row and card titles** 17px, 600 to 700. **Body and fields** 16 to 17px.
+- **Supporting line** 15px, 500. One per row; anything more belongs on the detail page.
+- **Section labels and captions** 14px, 600, sentence case. No uppercase labels.
+- **Badges, tab labels, column heads** 13px. **AM/PM, version line, small table heads** 12px.
+- Nothing is set under 12px (`apps/native/__tests__/readableText.test.ts` checks this).
+
 ### Named Rules
 **The One Big Number Rule.** Display size is for a single headline metric per card. If two
 numbers fight for Display weight, neither is the headline; demote one to Title.

@@ -24,7 +24,7 @@ interface MissedTaskSheetProps {
   onMarkDone: (missed: MissedTask) => void;
 }
 
-const LABEL = 'text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
+const LABEL = 'text-[14px] font-semibold text-neutral-600 dark:text-neutral-400';
 
 function friendlyDate(iso: string, todayISO: string): string {
   if (iso === todayISO) return 'Today';
@@ -92,7 +92,7 @@ export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismi
                   }`}
                 >
                   <Text
-                    className={`text-[14px] font-bold ${
+                    className={`text-[15px] font-bold ${
                       dateISO === todayISO ? 'text-white dark:text-neutral-950' : 'text-neutral-600 dark:text-neutral-300'
                     }`}
                   >
@@ -108,7 +108,7 @@ export default function MissedTaskSheet({ missed, onClose, onReschedule, onDismi
             <View>
               <TimeInput label="At" value={timeStr} onChange={setTimeStr} ariaLabel="Start time" />
               {originalStart != null && (
-                <Text className="mt-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                <Text className="mt-1.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
                   {keepsOriginalTime ? 'Keeping the original time' : `Original: ${formatDisplayTime(minutesToInputTime(originalStart))}`}
                 </Text>
               )}

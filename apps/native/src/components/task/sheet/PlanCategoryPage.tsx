@@ -103,7 +103,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
                   className={`${TILE} ${active ? TILE_ON : TILE_OFF}`}
                 >
                   <Icon icon={iconGlyph(c.icon)} size={22} strokeWidth={1.9} className={accentStyles(c.color).icon} />
-                  <Text numberOfLines={2} className="text-center text-[13px] font-semibold text-neutral-800 dark:text-neutral-100">
+                  <Text numberOfLines={2} className="text-center text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
                     {c.title}
                   </Text>
                 </Pressable>
@@ -118,7 +118,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
               className={`${TILE} border-dashed border-neutral-300 dark:border-white/20`}
             >
               <Icon icon={IconPlus} size={22} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-              <Text className="text-[13px] font-semibold text-neutral-800 dark:text-neutral-100">New</Text>
+              <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">New</Text>
             </Pressable>
           </View>
         </View>
@@ -139,7 +139,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
                     className={`${PILL} ${on ? TILE_ON : TILE_OFF}`}
                   >
                     <Icon icon={iconGlyph(t.icon)} size={18} strokeWidth={1.9} className={accentStyles(t.color).icon} />
-                    <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</Text>
+                    <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</Text>
                   </Pressable>
                 );
               })}

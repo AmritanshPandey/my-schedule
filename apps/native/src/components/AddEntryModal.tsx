@@ -103,9 +103,9 @@ export default function AddEntryModal({ isOpen, onClose, onSave, metric, quickAm
 
         <View className="items-center">
           <FigureField label={`${metric?.name ?? 'Value'}${unit ? `, ${unit}` : ''}`} value={value} onChange={setValue} onSubmit={handleSave} error={error} />
-          {unit ? <Text className="text-[16px] font-medium text-neutral-500 dark:text-neutral-400">{unit}</Text> : null}
+          {unit ? <Text className="text-[17px] font-medium text-neutral-500 dark:text-neutral-400">{unit}</Text> : null}
           {error ? <FieldError>{error}</FieldError> : null}
-          {reference && <Text className="mt-2 text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{reference}</Text>}
+          {reference && <Text className="mt-2 text-[15px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{reference}</Text>}
         </View>
 
         {!!quickAmounts?.length && (

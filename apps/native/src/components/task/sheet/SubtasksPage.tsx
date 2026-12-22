@@ -206,7 +206,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
         {ideas ? (
           <View testID="step-ideas" className="gap-1 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
             {ideas.length === 0 ? (
-              <Text className="py-1 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">No {noun}s to suggest for this one. Try a more specific title.</Text>
+              <Text className="py-1 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">No {noun}s to suggest for this one. Try a more specific title.</Text>
             ) : (
               ideas.map((st, i) => {
                 const detail = [
@@ -229,8 +229,8 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                       strokeWidth={2}
                       className={picked[i] ? 'text-neutral-950 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}
                     />
-                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-900 dark:text-white">{st.title}</Text>
-                    {detail ? <Text className="text-[12.5px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
+                    <Text className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-900 dark:text-white">{st.title}</Text>
+                    {detail ? <Text className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
                   </Pressable>
                 );
               })
@@ -250,7 +250,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                 </View>
               ) : null}
             </View>
-            <Text className="text-[11.5px] font-medium text-neutral-500 dark:text-neutral-400">Suggested on device. Check the figures before you train.</Text>
+            <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Suggested on device. Check the figures before you train.</Text>
           </View>
         ) : null}
 
@@ -274,7 +274,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                 setModeChoice(next);
               }}
             />
-            <Text className="mt-1.5 text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</Text>
+            <Text className="mt-1.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</Text>
           </View>
         ) : null}
 
@@ -305,18 +305,18 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           >
             <View className="flex-1 flex-row items-center gap-1.5">
               <Icon icon={IconClock} size={13} strokeWidth={2.2} className={check.error ? 'text-rose-500 dark:text-rose-400' : 'text-blue-500 dark:text-blue-400'} />
-              <Text className="flex-1 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
+              <Text className="flex-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">
                 Total {noun} time
                 {check.bufferTotal > 0 ? ` (incl. ${formatMinutes(check.bufferTotal)} buffer)` : ''}
               </Text>
             </View>
-            <Text className={`text-[13px] font-extrabold tabular-nums ${check.error ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}>
+            <Text className={`text-[14px] font-extrabold tabular-nums ${check.error ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}>
               {check.combined != null ? formatMinutes(check.combined) : '—'}
               {allottedMinutes != null ? <Text className="text-neutral-600 dark:text-neutral-400"> / {formatMinutes(allottedMinutes)}</Text> : null}
             </Text>
           </View>
         ) : null}
-        {check.error ? <Text className="text-[12px] font-semibold text-rose-600 dark:text-rose-400">{check.error}</Text> : null}
+        {check.error ? <Text className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{check.error}</Text> : null}
       </View>
     </SheetPage>
   );
