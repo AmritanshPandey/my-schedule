@@ -206,7 +206,7 @@ export default function CoachMarks({ open, steps, onFinish }: CoachMarksProps) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+            <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
               {index + 1} of {steps.length}
             </p>
             <IconButton label="Skip tour" variant="ghost" size="xs" onClick={finish}>

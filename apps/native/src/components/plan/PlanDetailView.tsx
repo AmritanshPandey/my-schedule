@@ -735,8 +735,8 @@ export default function PlanDetailView({
           )}
 
           {/* Marker. The 4px ring masks the connector, so it matches the page
-              background behind it (#F3F4F1 / #0E0E0E). */}
-          <View className="relative z-10 -m-1 mt-[-2px] rounded-full bg-[#F3F4F1] p-1 dark:bg-[#0E0E0E]">
+              background behind it (#F0F3F2 / #060807). */}
+          <View className="relative z-10 -m-1 mt-[-2px] rounded-full bg-[#F0F3F2] p-1 dark:bg-[#060807]">
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"

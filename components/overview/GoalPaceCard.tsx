@@ -101,7 +101,7 @@ export default function GoalPaceCard({
                 {state && state.overallProgress !== null && (
                   <span className="mt-3 flex items-center gap-4">
                     <ProgressBar pct={state.overallProgress} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[state.health]} />
-                    <span className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{state.overallProgress}%</span>
+                    <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{state.overallProgress}%</span>
                   </span>
                 )}
               </button>

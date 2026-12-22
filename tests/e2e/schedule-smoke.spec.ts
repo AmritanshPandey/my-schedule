@@ -267,9 +267,10 @@ async function expectNoBannedVisualEffects(page: Page) {
       .filter((element) => {
         // Purposeful glass/elevation on floating chrome (nav bars, sticky
         // headers, modal panels) is a sanctioned exception, marked with
-        // data-glass. The guard still catches decorative glass/shadow slop
-        // everywhere else.
-        if (element.closest("[data-glass]")) return false;
+        // data-glass; a live readout's glow (the filling bar, the now line) is
+        // marked data-signal. The guard still catches decorative glass/shadow
+        // slop everywhere else.
+        if (element.closest("[data-glass], [data-signal]")) return false;
         // The phone's streak badge is the one designed gradient (rose to amber).
         if (element.matches("[data-testid='overview-streak']")) return false;
         const className = element.getAttribute("class") ?? "";

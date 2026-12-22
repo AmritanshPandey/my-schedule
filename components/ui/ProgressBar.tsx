@@ -24,6 +24,11 @@ interface ProgressBarProps {
   className?: string;
   /** Extend/override the track background. */
   trackClassName?: string;
+  /**
+   * Live progress (today's run, the plan in motion): the fill carries the
+   * signal glow. Keep it to the one bar per screen that is happening now.
+   */
+  live?: boolean;
 }
 
 /**
@@ -41,17 +46,20 @@ export default function ProgressBar({
   animateOnMount = false,
   className = "",
   trackClassName = "",
+  live = false,
 }: ProgressBarProps) {
   const clamped = Math.max(0, Math.min(100, pct));
   const width = clamped <= 0 ? 0 : minVisible ? Math.max(clamped, 6) : clamped;
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-neutral-200 dark:bg-white/10 ${rounded} ${trackClassName} ${className}`}
+      // A live bar lets its glow spill past the track; the fill never exceeds it.
+      className={`relative w-full ${live ? "" : "overflow-hidden"} bg-neutral-200 dark:bg-white/10 ${rounded} ${trackClassName} ${className}`}
       style={{ height }}
     >
       <m.div
-        className={`absolute inset-y-0 left-0 ${rounded} ${fillColor ? "" : fillClassName}`}
+        data-signal={live ? "" : undefined}
+        className={`absolute inset-y-0 left-0 ${rounded} ${fillColor ? "" : fillClassName} ${live ? "shadow-signal" : ""}`}
         style={fillColor ? { backgroundColor: fillColor } : undefined}
         initial={animateOnMount ? { width: 0 } : false}
         animate={{ width: `${width}%` }}

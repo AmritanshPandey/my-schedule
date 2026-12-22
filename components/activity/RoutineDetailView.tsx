@@ -59,7 +59,7 @@ interface RoutineDetailViewProps {
   /** Every milestone — shows which ones this routine advances. Absent = hidden. */
 }
 
-const EYEBROW = "text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400";
+const EYEBROW = "text-[11px] font-bold text-neutral-600 dark:text-neutral-400";
 
 export default function RoutineDetailView({
   ritual,
@@ -130,7 +130,7 @@ export default function RoutineDetailView({
   const hasPlan = items.length > 0 || !!goal || !!ritual.duration || !!ritual.notes;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#F5F5F5] dark:bg-[#0E0E0E]">
+    <div className="flex h-full min-h-0 flex-col bg-ground">
       <DetailHeader
         title={ritual.title}
         onBack={onBack}

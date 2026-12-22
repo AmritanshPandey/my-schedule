@@ -102,7 +102,8 @@ export function resolveAccentColor(color: string | undefined, icon: string): Acc
 
 // ── Task card / timeline block styles ─────────────────────────────────────────
 // light: color-100 fill → clear pastel card
-// dark:  color-950 fill → deep dark card
+// dark:  a 10% tint of color-400 with a 25% hairline → the plan's colour reads
+//        as a signal on the near-black ground instead of a saturated slab
 // These must be hardcoded strings so Tailwind JIT includes the classes.
 
 export function timelineCardStyles(color: string) {
@@ -120,8 +121,8 @@ export function timelineCardStyles(color: string) {
     durationBadge: string;
   }> = {
     red: {
-      cardBg:        "bg-red-100 dark:bg-red-950",
-      blockBorder:   "border border-red-200/70 dark:border-red-800/40",
+      cardBg:        "bg-red-100 dark:bg-red-400/10",
+      blockBorder:   "border border-red-200/70 dark:border-red-400/25",
       accentBar:     "border-l-[3px] border-l-red-500 dark:border-l-red-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-red-700/80 dark:text-red-300/80",
@@ -132,8 +133,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-red-200/70 text-red-700 dark:bg-red-400/20 dark:text-red-300",
     },
     orange: {
-      cardBg:        "bg-orange-100 dark:bg-orange-950",
-      blockBorder:   "border border-orange-200/70 dark:border-orange-800/40",
+      cardBg:        "bg-orange-100 dark:bg-orange-400/10",
+      blockBorder:   "border border-orange-200/70 dark:border-orange-400/25",
       accentBar:     "border-l-[3px] border-l-orange-500 dark:border-l-orange-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-orange-700/80 dark:text-orange-300/80",
@@ -144,8 +145,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-orange-200/70 text-orange-700 dark:bg-orange-400/20 dark:text-orange-300",
     },
     amber: {
-      cardBg:        "bg-amber-100 dark:bg-amber-950",
-      blockBorder:   "border border-amber-200/70 dark:border-amber-800/40",
+      cardBg:        "bg-amber-100 dark:bg-amber-400/10",
+      blockBorder:   "border border-amber-200/70 dark:border-amber-400/25",
       accentBar:     "border-l-[3px] border-l-amber-500 dark:border-l-amber-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-amber-700/80 dark:text-amber-300/80",
@@ -156,8 +157,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-amber-200/70 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300",
     },
     yellow: {
-      cardBg:        "bg-yellow-100 dark:bg-yellow-950",
-      blockBorder:   "border border-yellow-200/70 dark:border-yellow-800/40",
+      cardBg:        "bg-yellow-100 dark:bg-yellow-400/10",
+      blockBorder:   "border border-yellow-200/70 dark:border-yellow-400/25",
       accentBar:     "border-l-[3px] border-l-yellow-500 dark:border-l-yellow-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-yellow-700/80 dark:text-yellow-300/80",
@@ -168,8 +169,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-yellow-200/70 text-yellow-700 dark:bg-yellow-400/20 dark:text-yellow-300",
     },
     lime: {
-      cardBg:        "bg-lime-100 dark:bg-lime-950",
-      blockBorder:   "border border-lime-200/70 dark:border-lime-800/40",
+      cardBg:        "bg-lime-100 dark:bg-lime-400/10",
+      blockBorder:   "border border-lime-200/70 dark:border-lime-400/25",
       accentBar:     "border-l-[3px] border-l-lime-500 dark:border-l-lime-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-lime-700/80 dark:text-lime-300/80",
@@ -180,8 +181,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-lime-200/70 text-lime-700 dark:bg-lime-400/20 dark:text-lime-300",
     },
     green: {
-      cardBg:        "bg-green-100 dark:bg-green-950",
-      blockBorder:   "border border-green-200/70 dark:border-green-800/40",
+      cardBg:        "bg-green-100 dark:bg-green-400/10",
+      blockBorder:   "border border-green-200/70 dark:border-green-400/25",
       accentBar:     "border-l-[3px] border-l-green-500 dark:border-l-green-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-green-700/80 dark:text-green-300/80",
@@ -192,8 +193,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-green-200/70 text-green-700 dark:bg-green-400/20 dark:text-green-300",
     },
     emerald: {
-      cardBg:        "bg-emerald-100 dark:bg-emerald-950",
-      blockBorder:   "border border-emerald-200/70 dark:border-emerald-800/40",
+      cardBg:        "bg-emerald-100 dark:bg-emerald-400/10",
+      blockBorder:   "border border-emerald-200/70 dark:border-emerald-400/25",
       accentBar:     "border-l-[3px] border-l-emerald-500 dark:border-l-emerald-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-emerald-700/80 dark:text-emerald-300/80",
@@ -204,8 +205,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-emerald-200/70 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-300",
     },
     teal: {
-      cardBg:        "bg-teal-100 dark:bg-teal-950",
-      blockBorder:   "border border-teal-200/70 dark:border-teal-800/40",
+      cardBg:        "bg-teal-100 dark:bg-teal-400/10",
+      blockBorder:   "border border-teal-200/70 dark:border-teal-400/25",
       accentBar:     "border-l-[3px] border-l-teal-500 dark:border-l-teal-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-teal-700/80 dark:text-teal-300/80",
@@ -216,8 +217,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-teal-200/70 text-teal-700 dark:bg-teal-400/20 dark:text-teal-300",
     },
     cyan: {
-      cardBg:        "bg-cyan-100 dark:bg-cyan-950",
-      blockBorder:   "border border-cyan-200/70 dark:border-cyan-800/40",
+      cardBg:        "bg-cyan-100 dark:bg-cyan-400/10",
+      blockBorder:   "border border-cyan-200/70 dark:border-cyan-400/25",
       accentBar:     "border-l-[3px] border-l-cyan-500 dark:border-l-cyan-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-cyan-700/80 dark:text-cyan-300/80",
@@ -228,8 +229,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-cyan-200/70 text-cyan-700 dark:bg-cyan-400/20 dark:text-cyan-300",
     },
     sky: {
-      cardBg:        "bg-sky-100 dark:bg-sky-950",
-      blockBorder:   "border border-sky-200/70 dark:border-sky-800/40",
+      cardBg:        "bg-sky-100 dark:bg-sky-400/10",
+      blockBorder:   "border border-sky-200/70 dark:border-sky-400/25",
       accentBar:     "border-l-[3px] border-l-sky-500 dark:border-l-sky-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-sky-700/80 dark:text-sky-300/80",
@@ -240,8 +241,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-sky-200/70 text-sky-700 dark:bg-sky-400/20 dark:text-sky-300",
     },
     blue: {
-      cardBg:        "bg-blue-100 dark:bg-blue-950",
-      blockBorder:   "border border-blue-200/70 dark:border-blue-800/40",
+      cardBg:        "bg-blue-100 dark:bg-blue-400/10",
+      blockBorder:   "border border-blue-200/70 dark:border-blue-400/25",
       accentBar:     "border-l-[3px] border-l-blue-500 dark:border-l-blue-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-blue-700/80 dark:text-blue-300/80",
@@ -252,8 +253,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-blue-200/70 text-blue-700 dark:bg-blue-400/20 dark:text-blue-300",
     },
     indigo: {
-      cardBg:        "bg-indigo-100 dark:bg-indigo-950",
-      blockBorder:   "border border-indigo-200/70 dark:border-indigo-800/40",
+      cardBg:        "bg-indigo-100 dark:bg-indigo-400/10",
+      blockBorder:   "border border-indigo-200/70 dark:border-indigo-400/25",
       accentBar:     "border-l-[3px] border-l-indigo-500 dark:border-l-indigo-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-indigo-700/80 dark:text-indigo-300/80",
@@ -264,8 +265,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-indigo-200/70 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-300",
     },
     violet: {
-      cardBg:        "bg-violet-100 dark:bg-violet-950",
-      blockBorder:   "border border-violet-200/70 dark:border-violet-800/40",
+      cardBg:        "bg-violet-100 dark:bg-violet-400/10",
+      blockBorder:   "border border-violet-200/70 dark:border-violet-400/25",
       accentBar:     "border-l-[3px] border-l-violet-500 dark:border-l-violet-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-violet-700/80 dark:text-violet-300/80",
@@ -276,8 +277,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-violet-200/70 text-violet-700 dark:bg-violet-400/20 dark:text-violet-300",
     },
     purple: {
-      cardBg:        "bg-purple-100 dark:bg-purple-950",
-      blockBorder:   "border border-purple-200/70 dark:border-purple-800/40",
+      cardBg:        "bg-purple-100 dark:bg-purple-400/10",
+      blockBorder:   "border border-purple-200/70 dark:border-purple-400/25",
       accentBar:     "border-l-[3px] border-l-purple-500 dark:border-l-purple-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-purple-700/80 dark:text-purple-300/80",
@@ -288,8 +289,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-purple-200/70 text-purple-700 dark:bg-purple-400/20 dark:text-purple-300",
     },
     fuchsia: {
-      cardBg:        "bg-fuchsia-100 dark:bg-fuchsia-950",
-      blockBorder:   "border border-fuchsia-200/70 dark:border-fuchsia-800/40",
+      cardBg:        "bg-fuchsia-100 dark:bg-fuchsia-400/10",
+      blockBorder:   "border border-fuchsia-200/70 dark:border-fuchsia-400/25",
       accentBar:     "border-l-[3px] border-l-fuchsia-500 dark:border-l-fuchsia-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-fuchsia-700/80 dark:text-fuchsia-300/80",
@@ -300,8 +301,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-fuchsia-200/70 text-fuchsia-700 dark:bg-fuchsia-400/20 dark:text-fuchsia-300",
     },
     pink: {
-      cardBg:        "bg-pink-100 dark:bg-pink-950",
-      blockBorder:   "border border-pink-200/70 dark:border-pink-800/40",
+      cardBg:        "bg-pink-100 dark:bg-pink-400/10",
+      blockBorder:   "border border-pink-200/70 dark:border-pink-400/25",
       accentBar:     "border-l-[3px] border-l-pink-500 dark:border-l-pink-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-pink-700/80 dark:text-pink-300/80",
@@ -312,8 +313,8 @@ export function timelineCardStyles(color: string) {
       durationBadge: "bg-pink-200/70 text-pink-700 dark:bg-pink-400/20 dark:text-pink-300",
     },
     rose: {
-      cardBg:        "bg-rose-100 dark:bg-rose-950",
-      blockBorder:   "border border-rose-200/70 dark:border-rose-800/40",
+      cardBg:        "bg-rose-100 dark:bg-rose-400/10",
+      blockBorder:   "border border-rose-200/70 dark:border-rose-400/25",
       accentBar:     "border-l-[3px] border-l-rose-500 dark:border-l-rose-400",
       title:         "text-neutral-900 dark:text-white",
       planLabel:     "text-rose-700/80 dark:text-rose-300/80",

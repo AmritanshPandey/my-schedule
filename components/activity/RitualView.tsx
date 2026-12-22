@@ -425,7 +425,6 @@ export default function RitualView({
         {/* ── Header ───────────────────────────────────────────────────────── */}
         {!phoneShell && (
         <MainTitleSection
-          label="Daily practice"
           title="Routines"
           actions={
             <>

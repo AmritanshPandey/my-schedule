@@ -37,7 +37,7 @@ export default function ScheduleAppClient() {
   return (
     <KeyboardBoundary>
       {useIOSAppShell === null ? (
-        <main className="min-h-dvh bg-[#F5F5F5] dark:bg-[#111111]" />
+        <main className="min-h-dvh bg-ground" />
       ) : useIOSAppShell ? (
         <IOSScheduleApp />
       ) : (

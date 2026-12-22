@@ -98,7 +98,7 @@ export default function TrackerDetail({
         {figure === null ? (
           <p className="text-[22px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</p>
         ) : (
-          <p className="text-[44px] font-bold leading-[50px] tracking-[-1px] tabular-nums text-neutral-950 dark:text-white">
+          <p className="readout text-[44px] font-semibold leading-[50px] text-neutral-950 dark:text-white">
             {formatFigure(figure, places)}
             {unit && <span className="text-[18px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400"> {unit}</span>}
           </p>
@@ -189,7 +189,7 @@ export default function TrackerDetail({
               className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg py-2.5 text-left ${BUTTON_FOCUS_RING}`}
             >
               <span className={`flex-1 ${LABEL}`}>Entries</span>
-              <span className={`tabular-nums ${VALUE}`}>{entries.length}</span>
+              <span className={`readout ${VALUE}`}>{entries.length}</span>
               <IconChevronDown size={18} strokeWidth={2} aria-hidden="true" className={`text-neutral-400 transition-transform duration-200 motion-reduce:transition-none ${entriesOpen ? "rotate-180" : ""}`} />
             </button>
             {entriesOpen && (
@@ -199,7 +199,7 @@ export default function TrackerDetail({
                   return (
                     <li key={entry.id} className="flex min-h-[44px] items-center gap-3">
                       <span className={`flex-1 ${LABEL}`}>{formatDateShort(entry.date)}</span>
-                      <span className={`tabular-nums ${VALUE}`}>{reading}</span>
+                      <span className={`readout ${VALUE}`}>{reading}</span>
                       <IconButton label={`Delete ${reading} on ${formatDateShort(entry.date)}`} variant="destructive" size="sm" onClick={() => onDeleteEntry(entry.id)}>
                         <IconTrash size={16} strokeWidth={2} />
                       </IconButton>

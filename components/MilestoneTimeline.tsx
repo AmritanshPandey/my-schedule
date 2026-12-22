@@ -319,7 +319,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       <div className="rounded-2xl border border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-neutral-900 px-5 py-5">
         <div className="mb-3 flex items-center gap-1.5">
           <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+          <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
             Milestone roadmap
           </p>
         </div>
@@ -339,7 +339,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       {/* Section header */}
       <div className="mb-3 flex items-center gap-1.5 px-4">
         <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+        <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
           Milestone roadmap
         </p>
       </div>

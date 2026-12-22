@@ -175,7 +175,7 @@ export default function AIReviewSheet({
             catches a wrong plan before it is written. */}
         {review.target.kind !== "none" && (
           <div className="flex flex-col gap-2 rounded-2xl border border-neutral-200 px-4 py-3 dark:border-white/[0.08]">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
               {review.target.kind === "plan" ? "Plan" : "Task"}
             </span>
             {review.target.match.status === "resolved" ? (

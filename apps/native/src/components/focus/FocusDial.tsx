@@ -141,7 +141,7 @@ export default function FocusDial({
       ) : null}
       <View className="items-center px-12">
         <Text
-          className={`text-[13px] font-bold uppercase tracking-[0.14em] ${
+          className={`text-[13px] font-bold ${
             running && !rest ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'
           }`}
         >

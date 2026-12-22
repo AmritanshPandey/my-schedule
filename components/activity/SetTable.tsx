@@ -76,7 +76,7 @@ export default function SetTable({
 
   return (
     <div>
-      <div className={`grid ${cols} items-center gap-2 px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400`}>
+      <div className={`grid ${cols} items-center gap-2 px-1 pb-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400`}>
         <span className="text-center">Set</span>
         <span>Previous</span>
         {showWeight && <span className="text-center">{weightUnit}</span>}
@@ -162,7 +162,7 @@ function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps
   const done = sets.filter((s) => s.done).length;
   return (
     <div>
-      <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400">
+      <p className="px-1 pb-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
         Rounds · <span className="tabular-nums">{done} of {sets.length}</span>
       </p>
       <div className="flex flex-col gap-1.5">

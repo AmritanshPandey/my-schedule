@@ -993,7 +993,7 @@ export default function PlanDetailView({
                 { label: "Logged",   value: `${entries.length}` },
               ].map(({ label, value }) => (
                 <div key={label} className="flex-1 px-4 py-3 text-center">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+                  <p className="text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
                     {label}
                   </p>
                   <p className="mt-0.5 text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">
@@ -1137,10 +1137,10 @@ export default function PlanDetailView({
 
         {/* Marker. The ring masks the connector, so it has to match the surface
             behind it — the page background, since this list has no card of its
-            own. ring-white sat as a visible halo on #F3F4F1. */}
+            own. ring-white sat as a visible halo on the page. */}
         <div
           aria-hidden="true"
-          className={`relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-[#F3F4F1] dark:ring-[#0E0E0E] ${
+          className={`relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-ground ${
             isCompleted
               ? "bg-green-500 text-white"
               : isDelayed
@@ -1346,7 +1346,7 @@ export default function PlanDetailView({
               key={label}
               className="rounded-[14px] border border-neutral-200 bg-neutral-50 px-[14px] py-3 dark:border-white/[0.08] dark:bg-white/[0.03]"
             >
-              <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.7px] text-neutral-500 dark:text-neutral-400">
+              <p className="mb-1.5 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
                 {label}
               </p>
               <p className="text-[19px] font-extrabold leading-[1.1] tracking-[-0.5px] text-neutral-950 dark:text-white">
@@ -1532,7 +1532,7 @@ export default function PlanDetailView({
                     {/* Milestone suggestion cards */}
                     {msg.suggestedMilestones && msg.suggestedMilestones.length > 0 && (
                       <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        <p className="mb-2 text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
                           Suggested milestones
                         </p>
                         {msg.suggestedMilestones.map((m, mIdx) => {
@@ -2359,7 +2359,7 @@ export default function PlanDetailView({
               {/* Description */}
               {m.description && (
                 <div className="mb-5">
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Description
                   </p>
                   <p className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">
@@ -2371,7 +2371,7 @@ export default function PlanDetailView({
               {/* Notes */}
               {m.notes && (
                 <div className="mb-5">
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Notes
                   </p>
                   <p className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">
@@ -2385,7 +2385,7 @@ export default function PlanDetailView({
                   link by hand. */}
               {progress?.hasLinkedTasks && (
                 <div className="mb-5" data-testid="milestone-tasks">
-                  <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Tasks counted
                   </p>
                   <p className="mb-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
@@ -2411,7 +2411,7 @@ export default function PlanDetailView({
                   is one of the sources the headline blends. */}
               {onSetMilestoneLink && (linkedRoutineIds.length > 0 || linkableRoutines.length > 0) && (
                 <div className="mb-5" data-testid="milestone-routines">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Linked routines
                   </p>
                   {linkedRoutineIds.length > 0 && (
@@ -2478,7 +2478,7 @@ export default function PlanDetailView({
                   (lib/milestoneCriteria.ts). Set in Edit; when every one is
                   met the milestone completes itself. */}
               <div className="mb-5" data-testid="milestone-criteria">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                   What counts as done
                 </p>
                 {criteria.length > 0 ? (
@@ -2606,7 +2606,7 @@ export default function PlanDetailView({
 
               {slots.length > 1 && (
                 <div className="mb-6">
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Times
                   </p>
                   <div className="space-y-1.5">
@@ -2638,7 +2638,7 @@ export default function PlanDetailView({
               {/* Subtasks */}
               {subtaskCount > 0 && (
                 <div className="mb-6">
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Subtasks · {subtaskCount}
                   </p>
                   <div className="space-y-1.5">

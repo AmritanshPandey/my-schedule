@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { IconCheck, IconChecklist } from "@tabler/icons-react";
-import { Eyebrow, PageTitle } from "@/components/ui/Typography";
+import { PageTitle, typography } from "@/components/ui/Typography";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { ICON } from "@/components/ui/Icon";
 import Button from "@/components/ui/Button";
@@ -116,7 +116,8 @@ function MainTitleSectionInner({
     <div className={className}>
       <div className="flex flex-row items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {label && <Eyebrow className="mb-2">{label}</Eyebrow>}
+          {/* Context, not a kicker: the date, or who is signed in. Sentence case. */}
+          {label && <p className={`mb-0.5 ${typography.pageContext}`}>{label}</p>}
           <div className="flex items-baseline gap-[9px]">
             <PageTitle
               className={smallTitle ? "text-[20px] tracking-[-0.5px]" : ""}
@@ -132,7 +133,7 @@ function MainTitleSectionInner({
             )}
 
             {counter && (
-              <span className="inline-flex shrink-0 items-center gap-1 tabular-nums text-[13px] font-bold leading-none tracking-[-0.1px] text-neutral-500 dark:text-neutral-400">
+              <span className="readout inline-flex shrink-0 items-center gap-1 text-[13px] font-medium leading-none tracking-[-0.1px] text-neutral-500 dark:text-neutral-400">
                 <IconChecklist {...ICON.badge} strokeWidth={1.8} />
                 {counter.done}/{counter.total}
               </span>
@@ -154,6 +155,7 @@ function MainTitleSectionInner({
           rounded="rounded-[2px]"
           fillClassName="bg-green-500"
           className="mt-[10px]"
+          live
         />
       )}
     </div>

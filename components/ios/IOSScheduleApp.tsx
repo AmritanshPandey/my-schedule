@@ -1986,10 +1986,10 @@ export default function IOSScheduleApp() {
   // shrink-0 on <main>: it is a flex child of <body> (via a display:contents
   // wrapper). Without it, when the day's content is taller than one screen the
   // flex column shrinks <main> back to its min-height (100dvh), so its
-  // bg-[#F3F4F1] only paints the first screenful and the taller content
+  // bg-ground only paints the first screenful and the taller content
   // overflows onto the body's lighter bg — a two-tone band mid-list.
   return (
-    <main className="min-h-dvh shrink-0 bg-[#F3F4F1] text-neutral-900 dark:bg-[#0E0E0E] dark:text-white">
+    <main className="min-h-dvh shrink-0 bg-ground text-neutral-900 dark:text-white">
       {!subtasksRef && activeTab !== 6 && (
         <IOSHeader
           title={selectedPlan ? selectedPlan.title : openTracker ? openTracker.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Plans" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
@@ -2321,7 +2321,7 @@ export default function IOSScheduleApp() {
 
       {detailRitual && (
         <div
-          className="fixed inset-0 z-50 bg-[#F5F5F5] dark:bg-[#0E0E0E]"
+          className="fixed inset-0 z-50 bg-ground"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           <RoutineDetailView

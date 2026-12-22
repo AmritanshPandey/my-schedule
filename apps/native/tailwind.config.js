@@ -13,11 +13,28 @@
  *   app's `rounded-pr-sm`.
  * - The weight ceiling: globals.css caps `font-bold`/`extrabold`/`black` at
  *   600 ("hierarchy comes from scale, color, and spacing rather than heavy
- *   type"), so they map to Avenir Next Demi Bold here too.
+ *   type"), so they map to Geist SemiBold here too.
+ * - The neutral ramp: globals.css tints it a breath toward the brand green
+ *   (OKLCH chroma 0.002-0.006 at hue 165) and deepens the dark end; the hexes
+ *   below are those values converted, so both apps share one near-black.
  *
  * Spacing needs no override: metro.config.js sets `inlineRem: 16`, the web's
  * root size, so `p-4` is 16px on both.
  */
+const neutral = {
+  50: '#F9FAFA',
+  100: '#F4F5F5',
+  200: '#E3E6E5',
+  300: '#D1D5D3',
+  400: '#9EA2A0',
+  500: '#707472',
+  600: '#4F5351',
+  700: '#3D413F',
+  800: '#242725',
+  900: '#111513',
+  950: '#060807',
+};
+
 const brandGreen = {
   50: '#F0FDF4',
   100: '#DCFCE7',
@@ -41,10 +58,11 @@ module.exports = {
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
-      // The actual web font — app/globals.css's --font-sans. "Avenir Next" is
-      // an iOS/macOS system font, so no custom font file/linking is needed.
+      // The web's fonts (app/globals.css --font-sans / --font-mono), bundled
+      // in ios/PlanRNative/Fonts and registered under UIAppFonts.
       fontFamily: {
-        sans: ['Avenir Next'],
+        sans: ['Geist'],
+        mono: ['Geist Mono'],
       },
       fontWeight: {
         bold: '600',
@@ -64,17 +82,18 @@ module.exports = {
         display: '28px',
       },
       colors: {
+        neutral,
         green: brandGreen,
         emerald: brandGreen,
         'momentum-green': '#00A63E',
         'momentum-green-accent': '#2FD46E',
         'streak-green': '#00C950',
         'green-pressed': '#008236',
-        ink: '#0A0A0A',
-        'ink-soft': '#171717',
-        'surface-light': '#FAFAFA',
-        'surface-dark': '#0A0A0A',
-        'card-dark': '#171717',
+        ink: '#060807',
+        'ink-soft': '#111513',
+        'surface-light': '#F0F3F2',
+        'surface-dark': '#060807',
+        'card-dark': '#111513',
         muted: '#737373',
         danger: '#FB2C36',
         'at-risk': '#E17100',

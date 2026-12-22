@@ -99,7 +99,7 @@ export default function TrackerDetail({
         {figure === null ? (
           <Text className="text-[22px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</Text>
         ) : (
-          <Text className="text-[44px] font-bold leading-[50px] tracking-[-1px] tabular-nums text-neutral-950 dark:text-white">
+          <Text className="readout text-[44px] font-semibold leading-[50px] tracking-[-1px] text-neutral-950 dark:text-white">
             {formatFigure(figure, places)}
             {unit ? <Text className="text-[18px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
           </Text>
@@ -193,7 +193,7 @@ export default function TrackerDetail({
             >
               <Row>
                 <Text className={`flex-1 ${LABEL}`}>Entries</Text>
-                <Text className={`tabular-nums ${VALUE}`}>{entries.length}</Text>
+                <Text className={`readout ${VALUE}`}>{entries.length}</Text>
                 <Icon icon={entriesOpen ? IconChevronUp : IconChevronDown} size={18} strokeWidth={2} className="text-neutral-400" />
               </Row>
             </Pressable>
@@ -203,7 +203,7 @@ export default function TrackerDetail({
                 return (
                   <View key={entry.id} className="min-h-[44px] flex-row items-center gap-3 border-t border-neutral-100 dark:border-white/[0.06]">
                     <Text className={`flex-1 ${LABEL}`}>{formatDateShort(entry.date)}</Text>
-                    <Text className={`tabular-nums ${VALUE}`}>{reading}</Text>
+                    <Text className={`readout ${VALUE}`}>{reading}</Text>
                     <IconButton label={`Delete ${reading} on ${formatDateShort(entry.date)}`} variant="destructive" size="sm" onPress={() => onDeleteEntry(entry.id)}>
                       <Icon icon={IconTrash} size={16} strokeWidth={2} className={ICON_BUTTON_TONE.destructive} />
                     </IconButton>

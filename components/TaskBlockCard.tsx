@@ -261,7 +261,9 @@ export function TaskBlockCard({
           className="shrink-0 self-center opacity-70"
         />
       )}
-      <span className="min-w-0 truncate">{task.title}</span>
+      {/* A grid block with room shows two lines of title rather than cutting
+          it at the first: "Organic chem revision" read as "Organic che…". */}
+      <span className={`min-w-0 ${isList || compact || narrow ? "truncate" : "line-clamp-2 break-words"}`}>{task.title}</span>
     </span>
   );
 

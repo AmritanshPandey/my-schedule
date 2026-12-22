@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Appearance, Easing, StyleSheet, View } from 'react-native';
 
 /** ios/PlanRNative/Images.xcassets/SplashBackground — keep the two in step. */
-const BACKGROUND = { light: '#F3F4F1', dark: '#0E0E0E' } as const;
+const BACKGROUND = { light: '#F0F3F2', dark: '#060807' } as const;
 const INK = { light: '#0A0A0A', dark: '#FFFFFF' } as const;
 const GREEN = { light: '#008236', dark: '#2FD46E' } as const;
 

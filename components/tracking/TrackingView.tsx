@@ -113,7 +113,7 @@ function TrackerRow({
             {status.text}
           </span>
         </span>
-        <span className="max-w-[45%] shrink-0 text-right tabular-nums">
+        <span className="readout max-w-[45%] shrink-0 text-right">
           {figure !== null && (
             <span className="block truncate text-[16px] font-semibold text-neutral-950 dark:text-white">
               {formatFigure(figure, figurePlaces(stat))}

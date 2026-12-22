@@ -21,6 +21,7 @@ import {
   type LoadVerdict,
 } from "@/lib/capacityModel";
 import CompletionTrendCard from "@/components/analytics/CompletionTrendCard";
+import { typography } from "@/components/ui/Typography";
 import {
   selectActiveTracking,
   selectGoalPace,
@@ -392,12 +393,10 @@ export default function OverviewDashboard({
       <div className="mx-auto w-full max-w-[1320px] pt-5 lg:pt-4">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">
+            <p className={typography.pageContext}>
               {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
             </p>
-            <h1 className="mt-0.5 text-[30px] font-extrabold leading-tight tracking-[-0.04em] text-neutral-950 dark:text-white">
-              Overview
-            </h1>
+            <h1 className={`mt-0.5 ${typography.pageTitle}`}>Overview</h1>
           </div>
           <StreakPill streak={weekStatus.streak} />
         </div>

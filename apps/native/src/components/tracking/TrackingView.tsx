@@ -103,7 +103,7 @@ function TrackerRow({
         </View>
         <View className="max-w-[45%] shrink-0 items-end">
           {value !== null && (
-            <Text numberOfLines={1} className="text-[17px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+            <Text numberOfLines={1} className="readout text-[17px] font-semibold text-neutral-950 dark:text-white">
               {value}
               {unit ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
             </Text>

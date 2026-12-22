@@ -200,7 +200,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
   const settingTitle = 'text-[14px] font-semibold text-neutral-800 dark:text-white';
 
   return (
-    <View className="min-h-full bg-[#F5F5F5] dark:bg-[#111111]">
+    <View className="min-h-full bg-[#F0F3F2] dark:bg-[#060807]">
       <View className="px-4 pb-12 pt-6">
         {/* Page title */}
         <View className="mb-6">

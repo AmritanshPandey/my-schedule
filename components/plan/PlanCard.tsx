@@ -121,30 +121,27 @@ function PlanCardInner({
           noise wearing the costume of a signal. "Not started today" at the
           foot of the card already states the honest fact. */}
       {!running && (
-        <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-neutral-500 dark:text-neutral-400">
+        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400 dark:bg-neutral-500" />
-          <span className="uppercase tracking-[0.07em]">{planLifecycleLabel(plan)}</span>
+          <span>{planLifecycleLabel(plan)}</span>
         </div>
       )}
 
       {statusCfg && (
         <m.div
-          className={`flex items-center gap-1.5 text-[10.5px] font-bold ${statusCfg.text}`}
+          className={`flex items-center gap-1.5 text-[12px] font-semibold ${statusCfg.text}`}
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: "easeOut" }}
         >
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusCfg.dot} ${
-              statusCfg.pulse ? "animate-pulse" : ""
+              statusCfg.pulse ? "motion-safe:animate-pulse" : ""
             }`}
           />
-          {/* Tracking is scoped to the words. Applied to the whole row it also
-              spaced the digit away from its own percent sign, which read as
-              "0 %" — a stray space, not a number. */}
-          <span className="uppercase tracking-[0.07em]">{statusCfg.label}</span>
+          <span>{statusCfg.label}</span>
           <span aria-hidden className="opacity-60">·</span>
-          <span className="tabular-nums">
+          <span className="readout">
             <AnimatedNumber value={consistency} />%
           </span>
         </m.div>

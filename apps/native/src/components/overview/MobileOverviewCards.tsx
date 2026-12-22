@@ -114,7 +114,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       <LinearGradient colors={['#E11D48', '#B85C00']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6 }}>
         <Icon icon={IconFlame} size={18} strokeWidth={2} className="text-white" />
-        <Text className="text-[15px] font-semibold tabular-nums text-white">{streak.streak}</Text>
+        <Text className="readout text-[15px] font-semibold text-white">{streak.streak}</Text>
       </View>
     </View>
   );

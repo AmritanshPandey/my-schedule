@@ -27,7 +27,7 @@ function Stat({ stat, points }: { stat: AnalysisStat; points: boolean }) {
   return (
     <div className="min-w-0 px-3 py-2.5">
       <dt className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{stat.label}</dt>
-      <dd className="mt-0.5 truncate text-[20px] font-semibold tabular-nums text-neutral-950 dark:text-white">{stat.value}</dd>
+      <dd className="mt-0.5 readout truncate text-[20px] font-semibold text-neutral-950 dark:text-white">{stat.value}</dd>
       {delta && (
         <dd className={`text-[12px] font-semibold tabular-nums ${up ? "text-green-700 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
           {delta} <span className="font-medium">vs before</span>

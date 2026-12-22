@@ -641,7 +641,7 @@ function StatTile({
     <div className="h-[98px] rounded-2xl border border-neutral-200 bg-white px-4 py-3.5 dark:border-white/[0.08] dark:bg-neutral-900">
       <div className="mb-1 flex items-center gap-1.5">
         <Icon size={12} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+        <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
           {label}
         </p>
       </div>
@@ -744,7 +744,7 @@ function WeekSummary({
 
   return (
     <div className="rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900 px-4 py-4 mb-6">
-      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400 mb-3">
+      <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400 mb-3">
         This week
       </p>
 
@@ -790,7 +790,7 @@ function WeekSummary({
       {/* Stats */}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-neutral-50 dark:bg-white/[0.03] px-3 py-2.5">
-          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+          <p className="mb-0.5 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
             Tasks done
           </p>
           <p className="text-[20px] font-extrabold tabular-nums leading-none text-neutral-950 dark:text-white">
@@ -799,7 +799,7 @@ function WeekSummary({
           </p>
         </div>
         <div className="rounded-xl bg-neutral-50 dark:bg-white/[0.03] px-3 py-2.5">
-          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+          <p className="mb-0.5 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
             Habits done
           </p>
           <p className="text-[20px] font-extrabold tabular-nums leading-none text-neutral-950 dark:text-white">
@@ -3650,7 +3650,6 @@ export default function ScheduleApp() {
         <div className="mx-auto w-full max-w-[1500px]">
           {/* Header */}
           <MainTitleSection
-            label="Stay on track"
             title="My plans"
             actions={
               <div className="flex items-center gap-2">
@@ -3775,7 +3774,7 @@ export default function ScheduleApp() {
   const showMobileTaskDetailPage = !!subtasksRef && !isDesktopViewport;
 
   return (
-    <main className="min-h-dvh bg-[#F3F4F1] text-neutral-900 dark:bg-[#0E0E0E] dark:text-white lg:flex lg:h-dvh lg:gap-10 lg:overflow-hidden lg:p-4">
+    <main className="min-h-dvh bg-ground text-neutral-900 dark:text-white lg:flex lg:h-dvh lg:gap-10 lg:overflow-hidden lg:p-4">
 
       {/* ── Desktop sidebar (hidden on mobile) ─────────────────────────────── */}
       {!iosSafeMode && (
@@ -4391,7 +4390,7 @@ export default function ScheduleApp() {
                                 }}
                               >
                                 {isMidnight ? (
-                                  <span className="text-[10px] font-bold text-neutral-500 dark:text-neutral-400 dark:text-white/25 leading-none uppercase tracking-wide">
+                                  <span className="text-[10px] font-bold text-neutral-500 dark:text-neutral-400 dark:text-white/25 leading-none">
                                     tmrw
                                   </span>
                                 ) : (
@@ -5034,7 +5033,7 @@ export default function ScheduleApp() {
 
       {detailRitual && (
         <div
-          className="fixed inset-0 z-50 bg-[#F5F5F5] dark:bg-[#0E0E0E]"
+          className="fixed inset-0 z-50 bg-ground"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           <RoutineDetailView

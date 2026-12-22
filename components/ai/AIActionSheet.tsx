@@ -366,7 +366,7 @@ export default function AIActionSheet({
               transition={{ duration: 0.18 }}
             >
               <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-500/15 dark:bg-emerald-500/5">
-                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   <IconSparkles size={11} strokeWidth={2.2} />
                   One quick thing
                 </p>

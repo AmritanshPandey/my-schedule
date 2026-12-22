@@ -333,7 +333,7 @@ function IOSHeader({
   const titleClass = 'truncate text-[17px] font-semibold leading-none text-neutral-950 dark:text-white';
   // On glass the icons sit on a moving backdrop, so they take full ink.
   const iconClass = glass ? 'text-neutral-800 dark:text-neutral-100' : ICON_BUTTON_TONE.ghost;
-  const page = colorScheme === 'dark' ? '#0E0E0E' : '#F3F4F1';
+  const page = colorScheme === 'dark' ? '#060807' : '#F0F3F2';
   // The bar's own height, so the backdrop stays solid behind the whole bar
   // and only fades out below it.
   const [barHeight, setBarHeight] = useState(0);
@@ -360,7 +360,7 @@ function IOSHeader({
   return (
     <View
       className={`absolute inset-x-0 top-0 z-30 px-4 pb-2 ${
-        glass ? '' : 'border-b border-neutral-200/80 bg-[#F3F4F1]/95 dark:border-white/[0.08] dark:bg-[#0E0E0E]/95'
+        glass ? '' : 'border-b border-neutral-200/80 bg-[#F0F3F2]/95 dark:border-white/[0.08] dark:bg-[#060807]/95'
       }`}
       style={{ paddingTop: insets.top + 10 }}
       onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
@@ -2200,7 +2200,7 @@ export default function IOSScheduleApp() {
   ) : null;
 
   return (
-    <View className="flex-1 bg-[#F3F4F1] dark:bg-[#0E0E0E]">
+    <View className="flex-1 bg-[#F0F3F2] dark:bg-[#060807]">
       {fullPage ? (
         <View className="flex-1 bg-white dark:bg-neutral-950" style={{ paddingTop: insets.top }}>
           {outdated && <UpdateRequiredBanner className="mx-4 mt-2" />}
@@ -2571,7 +2571,7 @@ export default function IOSScheduleApp() {
       />
 
       {detailRitual && (
-        <View className="absolute inset-0 z-50 bg-[#F5F5F5] dark:bg-[#0E0E0E]" style={{ paddingTop: insets.top }}>
+        <View className="absolute inset-0 z-50 bg-[#F0F3F2] dark:bg-[#060807]" style={{ paddingTop: insets.top }}>
           <RoutineDetailView
             ritual={detailRitual}
             ritualCompletions={routineData.ritualCompletions}
