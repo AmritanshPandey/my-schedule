@@ -10,6 +10,7 @@ npm run eval:assistant                    # every case, 3 runs each (2 runs take
 npm run eval:assistant -- --runs 1        # quicker, noisier
 npm run eval:assistant -- --kind adjust   # one kind
 npm run eval:assistant -- --case half     # cases whose id contains "half"
+npm run eval:assistant -- --kind plan --no-guides  # plans without the per-goal guides, to compare
 npm run eval:assistant -- --verbose       # print each failed check as it happens
 npm run eval:assistant -- --resume        # carry on a run that was cut short
 ```

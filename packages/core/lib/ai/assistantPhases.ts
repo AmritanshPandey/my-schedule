@@ -242,6 +242,88 @@ export function checkPhaseSessions(raw: unknown, milestoneCount: number, prefs: 
   return keepSessionNames(phases);
 }
 
+/** A last phase that eases off keeps at least this much of the week before it. */
+const TAPER_FLOOR = 0.6;
+/** Phases evened out together still climb: this far below their average to this far above. */
+const CLIMB = 0.1;
+/** A length in the name ("10-minute walk") has to stay true. */
+const NAMED_LENGTH = /\b\d+[ -]?min/i;
+
+/**
+ * Weekly minutes that never drop. Where the model starts too heavy and tails
+ * off, those phases share their average instead (pool adjacent violators),
+ * climbing gently, so the plan evens out rather than getting heavier.
+ */
+function climbing(weekly: number[]): number[] {
+  const blocks: { sum: number; n: number }[] = [];
+  for (const m of weekly) {
+    blocks.push({ sum: m, n: 1 });
+    while (blocks.length > 1) {
+      const [a, b] = blocks.slice(-2);
+      if (a.sum / a.n <= b.sum / b.n) break;
+      blocks.splice(-2, 2, { sum: a.sum + b.sum, n: a.n + b.n });
+    }
+  }
+  let prev = 0;
+  return blocks.flatMap(({ sum, n }) =>
+    Array.from({ length: n }, (_, i) => {
+      const lean = n === 1 ? 0 : CLIMB * ((2 * i) / (n - 1) - 1);
+      prev = Math.max(prev, (sum / n) * (1 + lean));
+      return prev;
+    }),
+  );
+}
+
+/** Sessions resized toward `target` minutes a week: more often when days are free, then longer or shorter. */
+function resize(sessions: readonly TaskPlanDraft[], target: number, daysPerWeek: number): TaskPlanDraft[] {
+  const out = sessions.map((s) => ({ ...s }));
+  const free = () => daysPerWeek - out.reduce((n, s) => n + s.sessionsPerWeek, 0);
+  while (free() > 0 && weeklyMinutes(out) * 1.25 < target) {
+    const least = out.reduce((a, b) => (b.sessionsPerWeek < a.sessionsPerWeek ? b : a));
+    if (weeklyMinutes(out) + least.minutes > target) break;
+    least.sessionsPerWeek += 1;
+  }
+  const flexible = out.filter((s) => !NAMED_LENGTH.test(s.title));
+  const fixed = weeklyMinutes(out) - weeklyMinutes(flexible);
+  if (!flexible.length) return out;
+  // Never more than half as long again: a 20-minute session doesn't become 90.
+  const scale = Math.min(1.5, Math.max(0, target - fixed) / weeklyMinutes(flexible));
+  for (const s of flexible) s.minutes = Math.min(180, Math.max(10, Math.round((s.minutes * scale) / 5) * 5));
+  return out;
+}
+
+/** Rounding to 5 minutes can leave a week just short of `floor`: add up to a few 5-minute steps. */
+function nudgeUp(sessions: TaskPlanDraft[], floor: number): TaskPlanDraft[] {
+  for (let guard = 6; guard > 0 && weeklyMinutes(sessions) < floor; guard--) {
+    const room = sessions.filter((s) => s.minutes < 180 && !NAMED_LENGTH.test(s.title));
+    if (!room.length) break;
+    room.reduce((a, b) => (b.sessionsPerWeek < a.sessionsPerWeek ? b : a)).minutes += 5;
+  }
+  return sessions;
+}
+
+/**
+ * The plan builds up: no phase asks for less time a week than the one before.
+ * With `taper` (a race, an exam) the last phase may ease off, though not to
+ * almost nothing. Phases that already climb are left exactly as drafted.
+ */
+export function buildUp(phases: PhaseDraft[], daysPerWeek: number, taper = false): PhaseDraft[] {
+  const weekly = phases.map((p) => weeklyMinutes(p.sessions));
+  const eases = taper && phases.length > 2 && weekly[weekly.length - 1] < weekly[weekly.length - 2];
+  const targets = climbing(eases ? weekly.slice(0, -1) : weekly);
+  if (eases) targets.push(Math.max(weekly[weekly.length - 1], targets[targets.length - 1] * TAPER_FLOOR));
+  const out: PhaseDraft[] = [];
+  phases.forEach((p, i) => {
+    const before = out[i - 1]?.sessions;
+    const floor = !before ? 0 : weeklyMinutes(before) * (eases && i === phases.length - 1 ? TAPER_FLOOR - 0.1 : 1);
+    let sessions = Math.abs(targets[i] - weekly[i]) < 0.5 ? p.sessions.map((s) => ({ ...s })) : nudgeUp(resize(p.sessions, targets[i], daysPerWeek), floor);
+    // Too small to stretch that far: carry on with the sessions of the phase before.
+    if (before && weeklyMinutes(sessions) < floor) sessions = nudgeUp(resize(before, targets[i], daysPerWeek), floor);
+    out.push({ sessions });
+  });
+  return out;
+}
+
 /** Each phase's first and last day: from the plan start (or the day after the previous milestone) to its milestone. */
 export function phaseDates(milestones: readonly MilestoneDraft[], startISO: string): { from: string; until: string }[] {
   return milestones.map((m, i) => ({

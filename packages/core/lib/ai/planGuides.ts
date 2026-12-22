@@ -46,6 +46,8 @@ export interface PlanGuide {
   names: string[];
   /** How it builds up, and its safe limits. */
   build: string;
+  /** The last phase eases off before the day itself: a race, an exam. */
+  taper?: boolean;
 }
 
 interface Entry extends PlanGuide {
@@ -74,6 +76,7 @@ const GUIDES: Entry[] = [
   },
   {
     kind: "exam",
+    taper: true,
     match: /\b(exams?|cat|gmat|gre|upsc|jee|neet|gate|ielts|toefl|sat|ca inter|ca final|boards?|entrance|certification|certified|aws|azure|cfa|test prep|mock tests?)\b/i,
     measure: "Mock test score (percentile or %), if they gave a score now.",
     checkpoints: "Checkpoints are a part of the syllabus finished or a mock score reached, like 'Finish Quant syllabus once' or 'Score 80 percentile in a full mock'.",
@@ -159,6 +162,7 @@ const GUIDES: Entry[] = [
   },
   {
     kind: "running",
+    taper: true,
     match: /\b(run|runs|running|runner|jog\w*|marathon|half marathon|5k|10k|21k|42k|ultra|race)\b/i,
     measure: "Longest run in km, from their longest run now to the race distance.",
     checkpoints: "Checkpoints are distances run, like 'Run 3 km without stopping' or 'Long run of 15 km'.",

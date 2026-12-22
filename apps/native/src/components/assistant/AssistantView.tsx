@@ -13,7 +13,7 @@ import { isAppliable } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary, validateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
-import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, placePhases, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
+import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, placePhases, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { planGuideFor, renameCopiedSessions } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
@@ -784,9 +784,10 @@ export default function AssistantView({
     if (!r.ok) return fail({}, r.why), null;
     const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
     if (!checked.length) return fail({}, 'unusable'), null;
-    // Names they asked for themselves stay.
-    const named = change ? checked : renameCopiedSessions(checked, milestones, planGuideFor(s.request ?? '', s.profile));
-    return placePhases(scheduleRef.current, named, milestones, prefs, todayISO);
+    // Names and lengths they asked for themselves stay.
+    const guide = planGuideFor(s.request ?? '', s.profile);
+    const sized = change ? checked : buildUp(renameCopiedSessions(checked, milestones, guide), prefs.daysPerWeek, guide?.taper);
+    return placePhases(scheduleRef.current, sized, milestones, prefs, todayISO);
   }
 
   /** Goal, milestones and weekly sessions, one after another, then one card to check. */
