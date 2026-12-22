@@ -846,7 +846,7 @@ export default function PlanDetailView({
         key={`${task.id}-${activeDays.join("")}`}
         type="button"
         onClick={() => setViewingTask({ task, activeDays, sourceDay: activeDays[0] })}
-        className="group w-full flex items-center gap-3 rounded-xl border-b border-neutral-100 px-3 py-3.5 text-left transition-colors last:border-b-0 hover:bg-neutral-50 active:bg-neutral-100 dark:border-white/[0.05] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.06]"
+        className="group flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-4 text-left transition-colors last:border-b-0 hover:bg-neutral-50 active:bg-neutral-100 dark:border-white/[0.05] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.06]"
       >
         <div className="flex-1 min-w-0">
           {/* Line 1: Title */}
@@ -902,7 +902,7 @@ export default function PlanDetailView({
         className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900"
       >
         {/* Tracker header */}
-        <div className="px-5 pt-5 pb-4">
+        <div className="px-4 pb-3 pt-4">
           {isEditingThis ? (
             <TrackerEditForm
               tracker={tracker}
@@ -916,10 +916,10 @@ export default function PlanDetailView({
           ) : (
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <h3 className="text-[20px] font-bold text-neutral-950 dark:text-white leading-tight">
+                <h3 className="text-[18px] font-bold text-neutral-950 dark:text-white leading-tight">
                   {tracker.title}
                   {tracker.unit && (
-                    <span className="ml-1.5 text-[16px] font-normal text-neutral-500 dark:text-neutral-400">
+                    <span className="ml-1.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                       ({tracker.unit})
                     </span>
                   )}
@@ -930,14 +930,9 @@ export default function PlanDetailView({
               </div>
               {trackersEditMode && (
                 <div className="flex items-center gap-0.5 shrink-0 -mt-0.5">
-                  <button
-                    type="button"
-                    aria-label="Edit tracker"
-                    onClick={() => setEditingTrackerId(tracker.id)}
-                    className="h-8 w-8 flex items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300 transition-colors"
-                  >
+                  <IconButton label="Edit tracker" variant="ghost" size="sm" onClick={() => setEditingTrackerId(tracker.id)}>
                     <IconEdit size={16} strokeWidth={2} />
-                  </button>
+                  </IconButton>
                   <IconButton
                     label="Delete tracker"
                     variant="destructive"
@@ -954,10 +949,11 @@ export default function PlanDetailView({
 
         {/* Chart */}
         {!isEditingThis && (
-          <div className="px-3 pb-3">
+          <div className="px-4 pb-4">
             {entries.length > 0 ? (
               <>
                 <ProgressChart
+                  bare
                   entries={entries}
                   color={plan.color}
                   metric={{ name: tracker.title, unit: tracker.unit ?? "" }}
@@ -965,8 +961,8 @@ export default function PlanDetailView({
                 />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
-                <p className="mt-1.5 text-[10px] text-neutral-500 dark:text-neutral-400">
-                  <span className="font-semibold text-green-600 dark:text-green-400">Green</span> = trending toward your goal
+                <p className="mt-2 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                  <span className="font-semibold text-green-600 dark:text-green-400">Green</span> means moving toward your goal
                 </p>
               </>
             ) : (
@@ -989,11 +985,11 @@ export default function PlanDetailView({
               {[
                 ...(todayTotal > 0 ? [{ label: "Today", value: `${todayTotal}${unit}` }] : []),
                 { label: "Last",     value: `${last.value}${unit}` },
-                { label: "Avg (all)", value: `${fmtAvg}${unit}` },
+                { label: "Average", value: `${fmtAvg}${unit}` },
                 { label: "Logged",   value: `${entries.length}` },
               ].map(({ label, value }) => (
                 <div key={label} className="flex-1 px-4 py-3 text-center">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+                  <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
                     {label}
                   </p>
                   <p className="mt-0.5 text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">
@@ -1007,23 +1003,18 @@ export default function PlanDetailView({
 
         {/* All entries */}
         {!isEditingThis && (
-          <div className="border-t border-neutral-100 dark:border-white/[0.06] px-5 pb-5">
-            <div className="flex items-center justify-between py-3.5">
-              <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <div className="border-t border-neutral-100 dark:border-white/[0.06] px-4 pb-2">
+            <div className="flex items-center justify-between py-2">
+              <p className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
                 {entries.length > 0 ? `${entries.length} entr${entries.length === 1 ? "y" : "ies"}` : "Entries"}
               </p>
-              <button
-                type="button"
-                onClick={() => onOpenAddEntry(tracker)}
-                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors"
-              >
-                <IconPlus size={12} strokeWidth={2} />
+              <Button variant="ghost" size="sm" className="-mr-3.5" onClick={() => onOpenAddEntry(tracker)} icon={<IconPlus size={14} strokeWidth={2.2} />}>
                 Add entry
-              </button>
+              </Button>
             </div>
             {entries.length === 0 ? (
               <p className="text-[12px] text-neutral-500 dark:text-neutral-400 pb-1">
-                Tap Add Entry to start tracking.
+                Add an entry to start the chart.
               </p>
             ) : (
               <div className={entries.length > 6 ? "max-h-[280px] overflow-y-auto overscroll-contain" : ""}>
@@ -1099,7 +1090,7 @@ export default function PlanDetailView({
     const health = milestoneStateById.get(m.id);
     const isActive   = status === "active";
     const isDelayed  = status === "delayed";
-    const daysLabel = `${m.plannedDurationDays} Day${m.plannedDurationDays === 1 ? "" : "s"}`;
+    const daysLabel = `${m.plannedDurationDays} day${m.plannedDurationDays === 1 ? "" : "s"}`;
     const rangeLabel = `${formatDate(m.startDate)} – ${formatDate(m.plannedEndDate)}`;
     // Only worth a second badge once it says something the lifecycle status
     // pill doesn't already — a brand-new/completed/not-yet-started milestone
@@ -1176,7 +1167,7 @@ export default function PlanDetailView({
           <div className="mb-1 flex items-center gap-2">
             <p className={`text-[16px] leading-snug tracking-[-0.3px] ${
               isCompleted
-                ? "font-semibold line-through text-neutral-400 dark:text-neutral-500"
+                ? "font-semibold text-neutral-600 dark:text-neutral-400"
                 : "font-bold text-neutral-950 dark:text-white"
             }`}>
               {m.title}
@@ -1184,12 +1175,12 @@ export default function PlanDetailView({
             {showHealthBadge && <MilestoneHealthBadge health={health.health} />}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`text-[12.5px] font-medium ${
+            <span className={`text-[13px] font-medium ${
               isCompleted ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-500 dark:text-neutral-400"
             }`}>
               {rangeLabel}
             </span>
-            <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-[10px] py-[3px] text-[10.5px] font-bold ${
+            <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
               isActive
                 ? "border-neutral-950 bg-neutral-950 text-neutral-50 dark:border-white dark:bg-white dark:text-neutral-950"
                 : isDelayed
@@ -1205,7 +1196,7 @@ export default function PlanDetailView({
           {((m.linkedActivities?.length ?? 0) > 0 || (m.linkedTrackers?.length ?? 0) > 0 || (m.linkedRituals?.length ?? 0) > 0) && (
             <div className="mt-1.5 flex items-center gap-2">
               {(m.linkedActivities?.length ?? 0) > 0 && (
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+                <span className="flex items-center gap-1 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
                   <IconListCheck size={12} strokeWidth={2} className="shrink-0" aria-hidden="true" />
                   {progress?.hasLinkedTasks
                     ? `${progress.completedCount}/${progress.totalCount} tasks`
@@ -1213,13 +1204,13 @@ export default function PlanDetailView({
                 </span>
               )}
               {(m.linkedTrackers?.length ?? 0) > 0 && (
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+                <span className="flex items-center gap-1 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
                   <IconChartLine size={12} strokeWidth={2} className="shrink-0" aria-hidden="true" />
                   {m.linkedTrackers!.length} tracker{m.linkedTrackers!.length !== 1 ? "s" : ""}
                 </span>
               )}
               {(m.linkedRituals?.length ?? 0) > 0 && (
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+                <span className="flex items-center gap-1 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
                   <IconRepeat size={12} strokeWidth={2} className="shrink-0" aria-hidden="true" />
                   {m.linkedRituals!.length} routine{m.linkedRituals!.length !== 1 ? "s" : ""}
                 </span>
@@ -1234,10 +1225,10 @@ export default function PlanDetailView({
               <ProgressBar
                 pct={rowPct}
                 height={4}
-                fillClassName={isCompleted ? "bg-neutral-300 dark:bg-white/20" : "bg-emerald-500"}
+                fillClassName={isCompleted ? "bg-green-500" : "bg-emerald-500"}
                 className="w-full max-w-[160px]"
               />
-              <span className="text-[11px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
+              <span className="text-[12px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                 {rowPct}%
               </span>
             </div>
@@ -1245,7 +1236,7 @@ export default function PlanDetailView({
           {/* Forecast vs target — only once there's an actual projection and
               the milestone isn't already resolved/not-yet-underway. */}
           {health?.forecastDate && showHealthBadge && (
-            <p className="mt-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
               Projected {formatDateShort(health.forecastDate)} · Target {formatDateShort(m.plannedEndDate)}
             </p>
           )}
@@ -1299,21 +1290,20 @@ export default function PlanDetailView({
         : "Progress builds as your milestones move.";
     const progressBlendNote =
       totalMilestones === 0
-        ? "= Task Consistency (no milestones yet)"
+        ? "From task consistency, until you add milestones"
         : planMilestonePct !== null
           ? `Average of ${totalMilestones} milestone${totalMilestones !== 1 ? "s" : ""}`
-          : "= Task Consistency (nothing logged yet)";
+          : "From task consistency, until a milestone has progress";
 
     return (
-      <div className="space-y-[10px]">
-        {/* Plan Progress card */}
-        <div className="rounded-2xl border border-neutral-200 bg-white px-[18px] pt-[18px] pb-4 dark:border-white/[0.08] dark:bg-neutral-900">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
+        <div className="p-4">
           {/* Header row */}
           <div className="flex items-center justify-between mb-3">
             <p className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">
               Plan progress
             </p>
-            <p className="text-[20px] font-extrabold tracking-[-0.5px] text-green-600 dark:text-green-400">
+            <p className={`text-[20px] font-extrabold tabular-nums tracking-[-0.5px] ${overallPct > 0 ? "text-green-600 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
               {overallPct}%
             </p>
           </div>
@@ -1321,41 +1311,41 @@ export default function PlanDetailView({
           {/* Smooth animated fill bar */}
           <ProgressBar
             pct={overallPct}
-            height={10}
+            height={8}
             fillClassName="bg-green-600"
             className="mb-3"
           />
 
-          <p className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
             {progressSummary}
           </p>
-          <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {progressBlendNote}
           </p>
         </div>
 
-        {/* 2×2 stats grid */}
-        <div className="grid grid-cols-2 gap-[10px]">
+        {/* The figures behind it, ruled off inside the same card */}
+        <div className="grid grid-cols-2">
           {([
             { label: "Current focus",  value: currentPhaseName ?? "Starting out", caption: null },
             { label: "Task consistency", value: `${consistencyPct}%`, caption: "Since plan start" },
             { label: "Days left", value: roadmapStats.targetDate ? String(Math.max(0, Math.ceil((new Date(roadmapStats.targetDate).getTime() - Date.now()) / 86_400_000))) : "—", caption: null },
             { label: "Target date",   value: targetLabel, caption: null },
-          ] as { label: string; value: string; caption: string | null }[]).map(({ label, value, caption }) => (
+          ] as { label: string; value: string; caption: string | null }[]).map(({ label, value, caption }, i) => (
             <div
               key={label}
-              className="rounded-[14px] border border-neutral-200 bg-neutral-50 px-[14px] py-3 dark:border-white/[0.08] dark:bg-white/[0.03]"
+              className={`border-t border-neutral-100 px-4 py-3.5 dark:border-white/[0.06] ${i % 2 ? "border-l" : ""}`}
             >
-              <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.7px] text-neutral-500 dark:text-neutral-400">
+              <p className="mb-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
                 {label}
               </p>
-              <p className="text-[19px] font-extrabold leading-[1.1] tracking-[-0.5px] text-neutral-950 dark:text-white">
+              <p className="text-[17px] font-bold leading-tight tabular-nums tracking-[-0.3px] text-neutral-950 dark:text-white">
                 {value}
               </p>
               {/* Distinguishes this from Accuracy's month-scoped % on the
                   Planning tab — same-looking numbers, different windows. */}
               {caption && (
-                <p className="mt-0.5 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">{caption}</p>
+                <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{caption}</p>
               )}
             </div>
           ))}
@@ -1768,7 +1758,7 @@ export default function PlanDetailView({
                 }
               />
 
-              <div className="rounded-2xl border border-neutral-200 bg-white px-4 dark:border-white/[0.08] dark:bg-neutral-900">
+              <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
                 {uniqueTasks.length === 0 ? (
                   <div className="py-10 text-center">
                     <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400 max-w-[220px] mx-auto">
@@ -1923,7 +1913,7 @@ export default function PlanDetailView({
       {/* Plan info. When the shell owns the header (hideHeader, iOS/mobile), it
           already pads the content below its fixed header — so skip our own top
           padding to keep the plan content flush under it, with no gap strip. */}
-      <div className={`space-y-2 px-4 lg:px-8 lg:pt-6 ${hideHeader ? "pt-0" : "pt-3"}`}>
+      <div className={`space-y-4 px-4 lg:px-8 lg:pt-6 ${hideHeader ? "pt-0" : "pt-3"}`}>
         <div className={`items-start justify-between gap-4 ${hideHeader ? "hidden" : "hidden lg:flex"}`}>
           <h1 className="min-w-0 text-[32px] font-bold leading-tight text-neutral-950 dark:text-white">
             {plan.title}
@@ -1968,43 +1958,46 @@ export default function PlanDetailView({
             )}
           </div>
         </div>
+        {(plan.description || dateRange) && (
+          <div className="space-y-1">
+            {plan.description && (
+              <p className="max-w-[70ch] text-[16px] font-medium leading-relaxed text-pretty text-neutral-700 dark:text-neutral-300">
+                {plan.description}
+              </p>
+            )}
+            {dateRange && (
+              <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+                {dateRange}
+              </p>
+            )}
+          </div>
+        )}
         {/* Held state, stated plainly. Neutral, never alarm-coloured: this is
             the user's own decision being reflected back, not a problem. The
-            second sentence is the part that matters — it says what pausing
-            actually bought them, which is why it is safe to use. */}
+            sentence says what pausing actually bought them, which is why it
+            is safe to use. */}
         {!running && (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-            <IconPlayerPause size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400" />
-            <div className="min-w-0">
-              <p className="text-[13px] font-bold text-neutral-800 dark:text-neutral-200">
+          <div className="flex items-start gap-3 rounded-2xl bg-black/[0.04] p-4 dark:bg-white/[0.06]">
+            <IconPlayerPause size={18} strokeWidth={2} className="mt-px shrink-0 text-neutral-700 dark:text-neutral-300" />
+            <div className="min-w-0 max-w-[70ch] space-y-0.5">
+              <p className="text-[14px] font-bold text-neutral-900 dark:text-white">
                 {planLifecycleLabel(plan)}
               </p>
-              <p className="text-[12.5px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                Its tasks aren&apos;t expected while it&apos;s {planLifecycleLabel(plan).toLowerCase()} — nothing is
-                marked missed and no streak counts against you. Everything is kept, and resuming
-                puts it back exactly as it was.
+              <p className="text-[14px] font-medium leading-snug text-pretty text-neutral-600 dark:text-neutral-300">
+                Its tasks aren&apos;t expected while it&apos;s {planLifecycleLabel(plan).toLowerCase()}, so nothing is
+                marked missed and no streak breaks. Resume it any time.
               </p>
             </div>
           </div>
-        )}
-        {plan.description && (
-          <p className="text-[16px] leading-relaxed text-neutral-600 dark:text-neutral-400">
-            {plan.description}
-          </p>
-        )}
-        {dateRange && (
-          <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
-            {dateRange}
-          </p>
         )}
       </div>
 
       {/* ── Tab switcher — below lg only, where three columns will not fit ── */}
       <div className="mx-4 mt-6 lg:hidden">
 
-        <div className="relative flex rounded-2xl bg-neutral-100 dark:bg-white/[0.06] p-1">
+        <div className="relative flex rounded-2xl bg-black/[0.05] p-1 dark:bg-white/[0.06]">
           <m.div
-            className="absolute rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-800"
+            className="absolute rounded-xl border border-black/[0.06] bg-white dark:border-white/[0.08] dark:bg-neutral-800"
             style={{ top: "4px", bottom: "4px", left: "4px", width: `calc((100% - 8px) / ${mobileTabs.length})`, willChange: "transform" }}
             animate={{ x: `${Math.max(mobileTabs.indexOf(planTab), 0) * 100}%` }}
             transition={{ type: "spring", stiffness: 400, damping: 30, mass: 0.8 }}
@@ -2013,9 +2006,10 @@ export default function PlanDetailView({
             <button
               key={tab}
               type="button"
+              aria-pressed={planTab === tab}
               onClick={() => setPlanTab(tab)}
-              className={`relative flex-1 py-2.5 rounded-xl text-[13px] font-semibold transition-colors duration-200 z-10 ${
-                planTab === tab ? "text-neutral-950 dark:text-white" : "text-neutral-500 dark:text-neutral-400"
+              className={`relative z-10 min-h-11 flex-1 rounded-xl text-[14px] font-semibold transition-colors duration-200 ${
+                planTab === tab ? "text-neutral-950 dark:text-white" : "text-neutral-600 dark:text-neutral-400"
               }`}
             >
               {tab === "planning" ? "Tasks" : tab === "roadmap" ? "Milestones" : "Coach"}
@@ -2281,7 +2275,7 @@ export default function PlanDetailView({
                     <ProgressBar
                       pct={health.overallProgress}
                       height={6}
-                      fillClassName={isCompleted ? "bg-neutral-300 dark:bg-white/20" : "bg-emerald-500"}
+                      fillClassName={isCompleted ? "bg-green-500" : "bg-emerald-500"}
                     />
                   )}
                   {health.metricMovedWrongDirection && (
