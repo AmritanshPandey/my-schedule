@@ -11,9 +11,18 @@ import {
   type FocusRecap,
   type FocusState,
 } from "@/lib/focusSession";
-import type { LoggedSet } from "@/lib/useScheduleDB";
+import type { FocusTime } from "@/lib/focusLogs";
+import type { FocusLog, LoggedSet } from "@planr/core/lib/scheduleTypes";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "@/lib/safeStorage";
 import { todayISO } from "@/lib/dateUtils";
+
+/** What the finish screen shows. `log` is the session's row, at what the clock says. */
+export interface FinishedFocus {
+  title: string;
+  recap: FocusRecap;
+  time: FocusTime;
+  log: FocusLog;
+}
 
 /**
  * The PWA's focus session: the state, its device-local persistence, and
@@ -28,7 +37,7 @@ export function useFocusSession() {
   const [state, setState] = useState<FocusState | null>(null);
   const [open, setOpen] = useState(false);
   /** The finish screen's figures, shown after the session itself is gone. */
-  const [recap, setRecap] = useState<{ title: string; recap: FocusRecap } | null>(null);
+  const [recap, setRecap] = useState<FinishedFocus | null>(null);
   /** Sets an older build kept unsaved in the session; the host saves them once. */
   const [pendingDrafts, setPendingDrafts] = useState<{ taskId: string; dateISO: string; drafts: Array<{ subtaskId: string; sets: LoggedSet[] }> } | null>(null);
 
@@ -96,9 +105,9 @@ export function useFocusSession() {
   }, [persist]);
 
   /** Forget the session and show its recap in its place. */
-  const finish = useCallback((title: string, result: FocusRecap) => {
+  const finish = useCallback((result: FinishedFocus) => {
     persist(null);
-    setRecap({ title, recap: result });
+    setRecap(result);
     setOpen(false);
   }, [persist]);
   const closeRecap = useCallback(() => setRecap(null), []);

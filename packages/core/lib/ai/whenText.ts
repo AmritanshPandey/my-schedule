@@ -85,7 +85,30 @@ function clock(h: string, m: string | undefined, s: string | undefined, hint: Da
   return (hour % 24) * 60 + min;
 }
 
-export function readWhen(text: string, now: Date, toward: "future" | "past" = "future"): When {
+const HINDI_DAY: Record<string, string> = { somvar: "monday", somwar: "monday", mangalvar: "tuesday", mangalwar: "tuesday", budhvar: "wednesday", budhwar: "wednesday", guruvar: "thursday", guruwar: "thursday", shukravar: "friday", shukrawar: "friday", shanivar: "saturday", shaniwar: "saturday", ravivar: "sunday", raviwar: "sunday" };
+
+/** "kal subah 10 baje" → "tomorrow in the morning at 10": Hindi words for when, as people type them in English. */
+function fromHindi(text: string, toward: "future" | "past"): string {
+  if (!/\b(?:kal|aaj|parson?|subah|dopahar|sha+m|raat|baje|har roz|rozana|\w+[vw]a+r)\b/i.test(text)) return text;
+  // "Kal ho na ho tonight": they've said the day, so "kal" is part of a name.
+  const dayWord = new RegExp(`\\b(?:today|tonight|tomorrow|yesterday|${DAY})\\b`, "i").test(text);
+  const day = (word: string) => (said: string) => (dayWord ? said : word);
+  return text
+    .replace(/\b(?:har roz|rozana)\b/gi, "every day")
+    .replace(/\bparson?\b/gi, day(toward === "past" ? "day before yesterday" : "day after tomorrow"))
+    .replace(/\bkal\b/gi, day(toward === "past" ? "yesterday" : "tomorrow"))
+    .replace(/\baaj\b/gi, day("today"))
+    .replace(/\bsubah\b(?: ko)?/gi, "in the morning")
+    .replace(/\bdopahar\b(?: ko)?/gi, "in the afternoon")
+    .replace(/\bsha+m\b(?: ko)?/gi, (m, at: number, all: string) => (/^shaam/i.test(m) || / ko$/i.test(m) || /(?:today|tomorrow) $/i.test(all.slice(0, at)) ? "in the evening" : m))
+    .replace(/\braat\b(?: ko)?/gi, "at night")
+    .replace(/\bsa+dhe (\d{1,2}) baje\b/gi, "at $1:30")
+    .replace(/\b(?:at )?(\d{1,2}(?:[:.]\d{2})?) baje\b/gi, "at $1")
+    .replace(/\b\w+[vw]a+r\b/gi, (w) => HINDI_DAY[w.toLowerCase().replace(/a+r$/, "ar")] ?? w);
+}
+
+export function readWhen(said: string, now: Date, toward: "future" | "past" = "future"): When {
+  const text = fromHindi(said, toward);
   const today = localISODate(now);
   const year = now.getFullYear();
   let s = ` ${text.replace(/[’`]/g, "'").replace(/\s+/g, " ").trim()} `;
@@ -251,8 +274,9 @@ export function readWhen(text: string, now: Date, toward: "future" | "past" = "f
   // A range needs a sign that it's a time: "read pages 10-20" isn't one.
   take(new RegExp(`\\b(from |at |between )?${CLOCK} ?(?:-|–|to|until|till|and) ?${CLOCK}(?![\\d%]|\\w)`), (m, at) => {
     const [, lead, h1, m1, s1, h2, m2, s2] = m;
-    // "Tomorrow 11-12" at the end, with a day named, is one too.
-    const closing = found.length > 0 && /[-–]/.test(m[0]) && !s.slice(at + m[0].length).trim() && !/\b(?:pages?|chapters?|weeks?|sets?|reps?|units?|lessons?|levels?|parts?) ?$/i.test(s.slice(0, at));
+    // "Tomorrow 11-12" or "sunday 10 to 1" at the end, with a day named, is one too.
+    const joined = /[-–]/.test(m[0]) || (/\b(?:to|until|till)\b/i.test(m[0]) && Number(h1) <= 12 && Number(h2) <= 12);
+    const closing = found.length > 0 && joined && !s.slice(at + m[0].length).trim() && !/\b(?:pages?|chapters?|weeks?|sets?|reps?|units?|lessons?|levels?|parts?) ?$/i.test(s.slice(0, at));
     if (!lead && !m1 && !m2 && !s1 && !s2 && !closing) return false;
     if (/and/i.test(m[0].replace(lead ?? "", "")) && !/between/i.test(lead ?? "")) return false;
     const e = clock(h2, m2, s2, out.part);

@@ -152,6 +152,7 @@ function twoGyms() {
   const s = empty();
   s.activities.monday = [gym("a", "06:00 AM", "07:00 AM")];
   s.activities.thursday = [gym("b", "06:00 PM", "07:00 PM", { continuesTaskId: "b" })];
+  s.focusLogs = [{ id: "b~2026-11-26T09:00:00.000Z", taskId: "b", dateISO: "2026-11-26", startedAt: "2026-11-26T09:00:00.000Z", seconds: 600 }];
   s.setLogs = [{ id: "b~s1~2026-11-26", taskId: "b", subtaskId: "s1", dateISO: "2026-11-26", sets: [{ weight: 60, reps: 8 }], completedAt: "2026-11-26T18:40:00" }];
   s.progressionSteps = [{ id: "p1", taskId: "b", subtaskId: "s1", periodStartISO: "2026-11-16", decision: "accepted", to: { weight: 62.5 }, decidedAt: "2026-11-23T10:00:00" }];
   s.preferences = {};
@@ -161,6 +162,7 @@ function twoGyms() {
 test("logged sets, progression and continuation links follow the combined task", () => {
   const out = combineDuplicateTasks(twoGyms()).schedule;
   assert.deepEqual(out.setLogs.map((l) => [l.id, l.taskId]), [["a~s1~2026-11-26", "a"]]);
+  assert.equal(out.focusLogs[0].taskId, "a", "focus time follows its task");
   assert.equal(out.progressionSteps[0].taskId, "a");
   assert.equal(out.activities.thursday[0].continuesTaskId, "a");
 });

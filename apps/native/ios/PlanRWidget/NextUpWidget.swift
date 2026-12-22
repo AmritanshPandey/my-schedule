@@ -11,6 +11,7 @@ import WidgetKit
 struct PlanRWidgets: WidgetBundle {
   var body: some Widget {
     NextUpWidget()
+    if #available(iOS 16.2, *) { FocusLiveActivity() }
   }
 }
 

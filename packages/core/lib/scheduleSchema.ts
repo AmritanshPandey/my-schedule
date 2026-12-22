@@ -325,6 +325,14 @@ const loggedSet = z.object({
   done: z.boolean(),
 }).passthrough();
 
+export const FocusLogSchema = z.object({
+  id: nonEmptyId,
+  taskId: nonEmptyId,
+  dateISO: isoDate,
+  startedAt: isoDateTime,
+  seconds: z.number().finite().nonnegative(),
+}).passthrough();
+
 export const SetLogSchema = z.object({
   id: nonEmptyId,
   taskId: nonEmptyId,
@@ -467,6 +475,7 @@ export const ScheduleSchema = z.object({
   ritualCompletions: z.array(RitualCompletionSchema),
   // Optional for the same reason as goalConnections: older schedules lack them.
   setLogs: z.array(SetLogSchema).optional(),
+  focusLogs: z.array(FocusLogSchema).optional(),
   progressionSteps: z.array(ProgressionStepSchema).optional(),
   notes: z.array(NoteSchema),
   events: z.array(ScheduleEventSchema),

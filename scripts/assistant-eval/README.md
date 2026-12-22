@@ -51,6 +51,19 @@ twice. A case counts as passing only if it passes on every run.
 The Mac's model build can be a little ahead of or behind the phone's after an
 OS update, so treat differences of a few percent as noise.
 
+## Single tasks
+
+```bash
+npm run eval:assistant -- --kind task --split dev --no-model --runs 1 --verbose
+npm run eval:assistant -- --kind task --split held --no-model --runs 1
+```
+
+`task-cases.mjs` holds single tasks in two sets. Work on the reader with `dev`.
+Score `held` before and after, without tuning to its failures; once you've read
+them, move those cases to `dev` and write new ones. `--no-model` answers with
+the app's own rules alone, which takes about a second. A sentence the rules
+would pass to the model then counts as "not a task".
+
 ## Adding cases
 
 When the Assistant gets something wrong on a real phone, add that input to

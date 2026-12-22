@@ -38,7 +38,7 @@ async function startFocus(page: Page, desktop: boolean) {
     await page.getByRole("button", { name: "Overview" }).first().click();
     await page.getByRole("button", { name: /^Open subtasks/ }).first().click();
   }
-  await page.getByRole("button", { name: "Start focus" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(focus(page)).toBeVisible();
 }
 
@@ -72,6 +72,20 @@ test("a lift is done set by set from the dial", async ({ page }, info) => {
   await focus(page).getByRole("button", { name: "Finish workout" }).first().click();
   await expect(focus(page)).toBeHidden();
   await expect(page.getByText(/2 of 2 steps/).first()).toBeVisible();
+});
+
+test("a rest that ran out while the app was closed is over on return", async ({ page }, info) => {
+  await startFocus(page, !info.project.name.startsWith("mobile"));
+  await focus(page).getByRole("button", { name: "Complete set" }).first().click();
+  await expect(dial(page)).toHaveAttribute("aria-label", /^Rest, /);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => /"restEndsAt":\d/.test(localStorage.getItem(k) ?? ""));
+    if (!key) throw new Error("no rest running");
+    const s = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...s, restEndsAt: Date.now() - 60_000 }));
+  });
+  await page.reload();
+  await expect(dial(page)).toHaveAttribute("aria-label", /^8 of 8 reps/);
 });
 
 test("on a wide screen the steps sit beside the dial", async ({ page }, info) => {

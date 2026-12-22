@@ -9,12 +9,15 @@
  *  - adjust: "make it lighter" → changes to a plan's sessions
  *  - quick:  one sentence in Quick add, "Fill in from title" → a task draft
  *  - say:    the same sentences typed to the Assistant → the card it offers
+ *  - task:   more single tasks, some held back from tuning (task-cases.mjs)
  *  - steps:  a task → its steps
  *  - today:  "what's on today" → a 1-2 sentence note true to the facts
  *
  * Add a case whenever the Assistant gets something wrong on a real phone:
  * that's how this set stays honest.
  */
+
+import { HELD, TASKS } from "./task-cases.mjs";
 
 // ── Routing ──────────────────────────────────────────────────────────────────
 // expect: newPlan | today | catchUp | adjustPlan | progress | unclear.
@@ -205,4 +208,4 @@ export const TODAY_NOTES = [
   { kind: "today", id: "evening", at: "2026-12-15T19:45:00" },
 ];
 
-export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...ADJUST, ...QUICK, ...SAY, ...STEPS, ...TODAY_NOTES];
+export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...ADJUST, ...QUICK, ...SAY, ...TASKS, ...HELD, ...STEPS, ...TODAY_NOTES];

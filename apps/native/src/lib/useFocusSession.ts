@@ -10,12 +10,21 @@ import {
   type FocusRecap,
   type FocusState,
 } from '@planr/core/lib/focusSession';
-import type { LoggedSet } from '@planr/core/lib/scheduleTypes';
+import type { FocusTime } from '@planr/core/lib/focusLogs';
+import type { FocusLog, LoggedSet } from '@planr/core/lib/scheduleTypes';
 import { todayISO } from '@planr/core/lib/dateUtils';
 import { storage } from '../storage/mmkv';
 import { armRestAlert, armStepAlert, cancelRestAlert, cancelStepAlert } from './reminders';
 import { focusAlertTimes } from './focusAlerts';
 import { logError } from './errorLog';
+
+/** What the finish screen shows. `log` is the session's row, at what the clock says. */
+export interface FinishedFocus {
+  title: string;
+  recap: FocusRecap;
+  time: FocusTime;
+  log: FocusLog;
+}
 
 function read(): FocusState | null {
   try {
@@ -62,7 +71,7 @@ export function useFocusSession(restTitle: (state: FocusState) => string, stepTa
   const [state, setState] = useState<FocusState | null>(initial.state);
   const [open, setOpen] = useState(() => initial.state != null);
   const [pendingDrafts, setPendingDrafts] = useState<PendingDrafts | null>(initial.pending);
-  const [recap, setRecap] = useState<{ title: string; recap: FocusRecap } | null>(null);
+  const [recap, setRecap] = useState<FinishedFocus | null>(null);
   const titleRef = useRef(restTitle);
   titleRef.current = restTitle;
   const targetRef = useRef(stepTargetMs);
@@ -117,11 +126,11 @@ export function useFocusSession(restTitle: (state: FocusState) => string, stepTa
     setOpen(false);
   }, []);
   /** Forget the session and show its recap in its place. */
-  const finish = useCallback((title: string, result: FocusRecap) => {
+  const finish = useCallback((result: FinishedFocus) => {
     write(null);
     setState(null);
     setOpen(false);
-    setRecap({ title, recap: result });
+    setRecap(result);
   }, []);
   const closeRecap = useCallback(() => setRecap(null), []);
   const clearPendingDrafts = useCallback(() => setPendingDrafts(null), []);

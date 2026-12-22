@@ -41,10 +41,12 @@ import { quickAmountsForUnit } from '@planr/core/lib/quickAmounts';
 import { valueForDate } from '@planr/core/lib/metricEntries';
 import { upsertSetLog } from '@planr/core/lib/setLogs';
 import { useFocusSession } from '../../lib/useFocusSession';
+import { useFocusActivity } from '../../lib/useFocusActivity';
+import { focusedSecondsOn } from '@planr/core/lib/focusLogs';
 import { decideProgression, pendingProgressionsForTask } from '@planr/core/lib/subtaskProgression';
 import FocusHost, { focusItems, runningFocusTitle } from '../focus/FocusHost';
 import FocusResumeBar from '../focus/FocusResumeBar';
-import { currentStepId, stepTarget } from '@planr/core/lib/focusSession';
+import { currentStepId, stepTarget, type FocusState } from '@planr/core/lib/focusSession';
 import { currentTargets } from '@planr/core/lib/subtaskTargets';
 import {
   addSubtaskToTasks,
@@ -601,28 +603,52 @@ export default function IOSScheduleApp() {
   }, [detailRitualId, schedule.activities, schedule.routines]);
   const editingRitual = editRitualId ? routineData.rituals.find((r) => r.id === editRitualId) ?? null : null;
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
+  /** The session's current step: its name, and its planned length when it's timed. */
+  const focusStep = (state: FocusState): { name: string; targetMs: number | null } => {
+    const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
+    const stepId = currentStepId(state);
+    const item = task && stepId ? focusItems(task, plansById).find((i) => i.id === stepId) : undefined;
+    const minutes = task && !task.allDay && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
+    return { name: item?.task ?? '', targetMs: minutes != null ? minutes * 60_000 : null };
+  };
   // Focus mode: device-local, restored on launch if a session from today is open.
   const focus = useFocusSession(
     (state) => {
       const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
       return task ? `Back to ${task.title}` : 'Back to it';
     },
-    // The current step's planned length, so a timed step running out alerts in the background.
-    (state) => {
-      const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
-      const stepId = currentStepId(state);
-      const item = task && stepId ? focusItems(task, plansById).find((i) => i.id === stepId) : undefined;
-      const minutes = task && !task.allDay && item ? stepTarget(item, currentTargets(item, task.id, schedule.progressionSteps)) : null;
-      return minutes != null ? minutes * 60_000 : null;
-    },
+    (state) => focusStep(state).targetMs,
   );
   const focusShowing = focus.open && !!focus.state;
+  // The Lock Screen timer, and the screen staying on while focus is open.
+  useFocusActivity(focus.state, focus.open, ready, (state) => {
+    const task = schedule.activities[state.day as DayKey]?.find((t) => t.id === state.taskId);
+    if (!task) return null;
+    const step = focusStep(state);
+    return { title: task.title, step: step.name, stepTargetMs: step.targetMs };
+  });
+  /** Start focus on a task's occurrence, or go back to it when it's the one running. */
+  function startFocusOn(task: Task, day: DayKey, dateISO: string) {
+    focus.start({
+      taskId: task.id,
+      day,
+      dateISO,
+      stepIds: focusItems(task, plansById).map((item) => item.id),
+      alreadyDone: doneSubtaskIds(task),
+    });
+  }
 
+  const reopenFocus = focus.reopen;
   // Taps on the home-screen / Lock Screen widget: planr://task/<id>?date=…
-  // opens that task's detail, planr://today opens Today.
+  // opens that task's detail, planr://today opens Today. The focus timer's is
+  // planr://focus, which shows the running session again.
   useEffect(() => {
     if (!ready) return undefined;
     const open = (url: string | null | undefined) => {
+      if (url && /^planr:\/\/focus\b/.test(url)) {
+        reopenFocus();
+        return;
+      }
       const match = url ? /^planr:\/\/(task|today)(?:\/([^?#]+))?(?:\?date=(\d{4}-\d{2}-\d{2}))?/.exec(url) : null;
       if (!match) return;
       setActiveTab(0);
@@ -639,7 +665,7 @@ export default function IOSScheduleApp() {
     void Linking.getInitialURL().then(open);
     const sub = Linking.addEventListener('url', ({ url }) => open(url));
     return () => sub.remove();
-  }, [ready]);
+  }, [ready, reopenFocus]);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
   // The log sheet outlives entryTracker by its dismissal, so it keeps the last
   // tracker's labels while it slides away rather than flashing "Value".
@@ -1679,6 +1705,8 @@ export default function IOSScheduleApp() {
                     dateISO,
                   })
                 }
+                onStartFocus={() => startFocusOn(task, day, dateISO)}
+                focusRunning={focus.state?.taskId === task.id && focus.state.dateISO === dateISO}
               />
             );
           })
@@ -1754,17 +1782,9 @@ export default function IOSScheduleApp() {
               focus.state && subtasksTask && focus.state.taskId === subtasksTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null
             }
             onStartFocus={
-              subtasksTask && subtasksRef.dateISO === todayISO()
-                ? () =>
-                    focus.start({
-                      taskId: subtasksTask.id,
-                      day: subtasksRef.day,
-                      dateISO: subtasksRef.dateISO,
-                      stepIds: focusItems(subtasksTask, plansById).map((item) => item.id),
-                      alreadyDone: doneSubtaskIds(subtasksTask),
-                    })
-                : undefined
+              subtasksTask && subtasksRef.dateISO === todayISO() ? () => startFocusOn(subtasksTask, subtasksRef.day, subtasksRef.dateISO) : undefined
             }
+            focusedSeconds={subtasksTask ? focusedSecondsOn(schedule.focusLogs, subtasksTask.id, subtasksRef.dateISO) : 0}
           />
         </ErrorBoundary>
       );

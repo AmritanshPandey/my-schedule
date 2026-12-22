@@ -113,13 +113,15 @@ export default function FocusMode({
     dispatch({ type: "adjustRest", seconds, now: Date.now() });
   }
 
-  // A finished rest ends itself, with a tap and the cue.
+  // A finished rest ends itself, with a tap and the cue; quietly when it ran out while focus was closed.
   const restLeft = restRemainingSeconds(focus, now);
   const lastRest = useRef(restLeft);
   useEffect(() => {
-    if (resting && running && restLeft === 0 && lastRest.current > 0) {
-      haptic("medium");
-      playFocusCue();
+    if (resting && running && restLeft === 0) {
+      if (lastRest.current > 0) {
+        haptic("medium");
+        playFocusCue();
+      }
       dispatch({ type: "skipRest" });
     }
     lastRest.current = restLeft;

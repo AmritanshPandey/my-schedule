@@ -31,8 +31,9 @@ test("a time on its own leaves the form's day alone", () => {
 test("part of a day is a suggestion, not something said", () => {
   const r = read("haircut saturday morning 90 mins");
   assert.equal(r.startTime, undefined);
-  assert.equal(r.suggestedStart, "09:00");
-  assert.equal(slot(fill("haircut saturday morning 90 mins").draft), "09:00 AM-10:30 AM");
+  // The long run is 8 to 10.
+  assert.equal(r.suggestedStart, "10:00");
+  assert.equal(slot(fill("haircut saturday morning 90 mins").draft), "10:00 AM-11:30 AM");
 });
 
 test("a length with no time goes at the block's usual time, or the first that fits", () => {

@@ -50,7 +50,7 @@ import { normalizeTasks, entryToTask, resetStaleCompletions } from "./scheduleNo
 import { applyAutoMissed } from "./consistency/autoMiss";
 import { normalizeVacations } from "./vacation";
 import { CategoryRegistry } from "./taskCategories";
-import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema } from "./scheduleSchema";
+import { validateSchedule, PlanGeneratorSchema, SessionSchema, SessionLogSchema, PlanAdjustmentSchema, FocusLogSchema } from "./scheduleSchema";
 import { entityMap, normalizeSyncMeta } from "./stampSchedule";
 import { retireTimesRituals } from "./ritualMigrations";
 import { migrateTargetsToGoals } from "./goalTargetMigration";
@@ -737,6 +737,7 @@ function normalizeStored(raw: unknown): Schedule {
       planAdjustments: normalizeRows(r.planAdjustments, PlanAdjustmentSchema),
       events: normalizeScheduleEvents(r.events),
       setLogs: normalizeSetLogs(r.setLogs),
+      focusLogs: normalizeRows(r.focusLogs, FocusLogSchema),
       progressionSteps: normalizeProgressionSteps(r.progressionSteps),
       preferences,
       // Carried raw here and pruned once in safeMigrate, where the final live
@@ -778,6 +779,7 @@ function normalizeStored(raw: unknown): Schedule {
       planAdjustments: normalizeRows(r.planAdjustments, PlanAdjustmentSchema),
       events: normalizeScheduleEvents(r.events),
       setLogs: normalizeSetLogs(r.setLogs),
+      focusLogs: normalizeRows(r.focusLogs, FocusLogSchema),
       progressionSteps: normalizeProgressionSteps(r.progressionSteps),
       preferences,
       // Carried raw here and pruned once in safeMigrate, where the final live
@@ -827,6 +829,7 @@ function normalizeStored(raw: unknown): Schedule {
     planAdjustments: normalizeRows(r.planAdjustments, PlanAdjustmentSchema),
     events: normalizeScheduleEvents(r.events),
       setLogs: normalizeSetLogs(r.setLogs),
+      focusLogs: normalizeRows(r.focusLogs, FocusLogSchema),
       progressionSteps: normalizeProgressionSteps(r.progressionSteps),
     preferences,
     syncMeta: r.syncMeta as ScheduleSyncMeta | undefined,
@@ -964,6 +967,7 @@ export function emptySchedule(): Schedule {
     events: [],
     preferences: {},
     setLogs: [],
+    focusLogs: [],
     progressionSteps: [],
   };
 }
