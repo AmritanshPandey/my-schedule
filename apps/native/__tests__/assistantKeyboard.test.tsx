@@ -23,7 +23,7 @@ test('the composer is lifted by the keyboard, less the home indicator inset it n
   expect(footerLift(0, 34)).toBe(0);
 });
 
-test('the conversation ends above the open keyboard, and gets its height back when it closes', () => {
+test('the Assistant says it can make mistakes, and its conversation ends above the open keyboard', () => {
   const none = () => {};
   const schedule = { goals: [], plans: [], progressTrackers: [], metricEntries: [], milestones: [], routines: [], categories: [], activities: Object.fromEntries(DAYS.map((d) => [d, []])), preferences: {} } as unknown as Schedule;
   let root!: ReactTestRenderer.ReactTestRenderer;
@@ -37,6 +37,9 @@ test('the conversation ends above the open keyboard, and gets its height back wh
       </SafeAreaProvider>,
     );
   });
+  // Always on screen, whatever the step.
+  expect(root.root.findAll((n) => n.props.children === 'Can make mistakes. Check its answers.').length).toBeGreaterThan(0);
+
   const bodyHeight = () => StyleSheet.flatten(root.root.findAllByProps({ testID: 'assistant-body' })[0].props.style).height;
   const keyboard = (event: string, height: number) =>
     ReactTestRenderer.act(() => {
