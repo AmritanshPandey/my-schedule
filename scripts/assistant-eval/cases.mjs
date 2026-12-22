@@ -136,6 +136,49 @@ export const PLAN = [
     { weeks: [8, 26], sessions: /\b(draw\w*|sketch\w*|shad\w*|proportions?|portraits?|lines?|faces?|features?|studies|study|eyes?)\b/i }),
 ];
 
+// Plan requests written after the guides, to see how they do on goals they
+// weren't tuned to (--kind plan --split held). Several have no guide on purpose.
+const heldPlan = (...args) => ({ ...planCase(...args), id: `held-${args[0]}`, split: "held" });
+
+export const HELD_PLANS = [
+  heldPlan("10k", "run a 10k at the end of march", ["Longest run now: 5 km", "Any injuries: none"], { daysPerWeek: 3, partOfDay: "morning" },
+    { weeks: [13, 16], measure: [5, 10], sessions: /\b(run\w*|jog\w*|tempo|intervals?|strength|strides?|hills?)\b/i }),
+  heldPlan("ielts", "get band 7.5 in IELTS in 10 weeks", ["Practice test score now: 6"], { daysPerWeek: 5, partOfDay: "evening" },
+    { weeks: [10, 10], measure: [6, 7.5], sessions: /\b(writ\w*|speak\w*|listen\w*|read\w*|mocks?|tests?|essays?|vocab\w*|grammar|sectional)\b/i }),
+  heldPlan("upsc", "clear UPSC prelims in May 2027", ["Attempt: first", "Syllabus done: polity only"], { daysPerWeek: 6, partOfDay: "morning" },
+    { weeks: [19, 24], sessions: /\b(polity|history|geography|economy|csat|current affairs|newspaper|revis\w*|mocks?|tests?|syllabus|environment|topic|answers?|questions?|sectional)\b/i }),
+  heldPlan("tabla", "learn the tabla", ["Experience: none", "Tabla: borrowed, at home"], { daysPerWeek: 4, partOfDay: "evening" },
+    { weeks: [8, 30], sessions: /\b(tabla|bols?|taals?|teental|strokes?|rhythms?|kaidas?|theka|beats?|play along|finger\w*)\b/i }),
+  heldPlan("swim", "learn to swim", ["Swimming now: can't float", "Pool: near work"], { daysPerWeek: 3, partOfDay: "morning" },
+    { weeks: [6, 24], sessions: /\b(swim\w*|float\w*|kick\w*|breath\w*|strokes?|freestyle|pool|water|laps?|glid\w*)\b/i }),
+  heldPlan("save", "save 1,00,000 rupees for a Ladakh trip by June", ["Saved so far: 20,000"], { daysPerWeek: 2, partOfDay: "evening" },
+    { weeks: [22, 29], measure: [20000, 100000], sessions: /\b(budget\w*|sav\w*|spend\w*|expens\w*|money|transfer|track\w*|bills?|finances?)\b/i }),
+  heldPlan("bench", "bench press 80 kg", ["Best bench now: 60 kg", "Gym: yes"], { daysPerWeek: 3, partOfDay: "evening" },
+    { weeks: [8, 36], measure: [60, 80], sessions: /\b(bench|press|chest|upper|push|triceps?|strength|shoulders?|back|rows?)\b/i }),
+  heldPlan("smoking", "quit smoking", ["Cigarettes a day now: 10"], { daysPerWeek: 5, partOfDay: "evening" },
+    { weeks: [3, 26], sessions: /\b(crav\w*|smok\w*|cigarettes?|quit\w*|breath\w*|walk\w*|triggers?|urges?|support|nicotine|track\w*|journal\w*)\b/i }),
+  heldPlan("sourdough", "learn to bake sourdough bread", ["Baking so far: cakes from a mix"], { daysPerWeek: 2, partOfDay: "morning" },
+    { weeks: [4, 20], sessions: /\b(bak\w*|bread|loaf|loaves|dough|sourdough|starter|knead\w*|shap\w*|ferment\w*|proof\w*|recipes?)\b/i }),
+  heldPlan("surya", "do surya namaskar every morning", ["Done so far: a few times"], { daysPerWeek: 7, partOfDay: "morning" },
+    { weeks: [3, 16], sessions: /\b(surya|sun salut\w*|namaskar|yoga|stretch\w*|mobility|breath\w*)\b/i }),
+  heldPlan("kannada", "learn enough Kannada to chat with my neighbours", ["Kannada now: a few words"], { daysPerWeek: 4, partOfDay: "evening" },
+    { weeks: [8, 30], sessions: /\b(kannada|vocab\w*|speak\w*|listen\w*|conversation|grammar|phrases?|words)\b/i }),
+  heldPlan("podcast", "start a podcast and put out 8 episodes", ["Episodes so far: none", "Topic: history"], { daysPerWeek: 3, partOfDay: "evening" },
+    { weeks: [7, 26], measure: [0, 8], sessions: /\b(record\w*|edit\w*|script\w*|episodes?|research\w*|publish\w*|guests?|ideas?)\b/i }),
+  heldPlan("lose-8", "I want to go from 78 kg to 70 kg", ["Exercise now: walks on weekends"], { daysPerWeek: 4, partOfDay: "morning" },
+    { weeks: [8, 40], measure: [78, 70], sessions: FITNESS }),
+  heldPlan("typing", "type at 60 words per minute", ["Typing speed now: 30 words per minute"], { daysPerWeek: 5, partOfDay: "evening" },
+    { weeks: [4, 20], measure: [30, 60], sessions: /\b(typ\w*|keys?|keyboard|drills?|speed|accuracy|home row)\b/i }),
+  heldPlan("portfolio", "have my design portfolio online by the end of February", ["Ready now: 2 case studies"], { daysPerWeek: 3, partOfDay: "evening" },
+    { weeks: [9, 12], sessions: /\b(case stud\w*|design\w*|build\w*|writ\w*|pages?|site|portfolio|test\w*|publish\w*|release|projects?)\b/i }),
+  heldPlan("speaking", "get comfortable speaking in front of people", ["Talks given: one, at college"], { daysPerWeek: 3, partOfDay: "evening" },
+    { weeks: [4, 26], sessions: /\b(speech\w*|speak\w*|talks?|present\w*|record\w*|rehears\w*|toastmasters|stor(y|ies)|voice|audience)\b/i }),
+  heldPlan("wake-6", "wake up at 6 every day", ["Wake-up time now: 8:30"], { daysPerWeek: 7, partOfDay: "morning" },
+    { weeks: [2, 12], sessions: /\b(wak\w*|wind\w*|bed\w*|sleep|screens?|alarm|light|morning)\b/i }),
+  heldPlan("boards", "help my daughter get ready for her class 10 boards in March", ["Weakest subject: maths"], { daysPerWeek: 5, partOfDay: "evening" },
+    { weeks: [10, 16], sessions: /\b(math\w*|science|english|topic|revis\w*|papers?|tests?|mocks?|practice|stud(y|ies)|sectional)\b/i }),
+];
+
 // ── Changing a plan ──────────────────────────────────────────────────────────
 // expect per task: a number (exact), "up" or "down", or a part of day.
 // Tasks not named must stay as they are. any: every change goes this way.
@@ -208,4 +251,4 @@ export const TODAY_NOTES = [
   { kind: "today", id: "evening", at: "2026-12-15T19:45:00" },
 ];
 
-export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...ADJUST, ...QUICK, ...SAY, ...TASKS, ...HELD, ...STEPS, ...TODAY_NOTES];
+export const ALL = [...ROUTE, ...INTAKE, ...PLAN, ...HELD_PLANS, ...ADJUST, ...QUICK, ...SAY, ...TASKS, ...HELD, ...STEPS, ...TODAY_NOTES];
