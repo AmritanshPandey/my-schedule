@@ -8,9 +8,9 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
 const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
-  'on-track': { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
-  'at-risk': { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
-  behind: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
+  on_pace: { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
+  behind: { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
+  off_track: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
 };
 
 /**
@@ -20,7 +20,7 @@ const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
  * counts. Tapping it opens the week on Today.
  */
 export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus; onOpen: () => void }) {
-  const { verdict, verdictPct, tasksDone, tasksTotal, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
+  const { verdict, verdictNote, verdictPct, tasksDone, tasksTotal, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
 
   if (!hasData) {
     return (
@@ -36,7 +36,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
   const comparison = weekComparison(vsLastWeekPct);
   const up = comparison?.direction === 'up';
   const summary = [
-    verdict ? `${WEEK_VERDICT_LABEL[verdict]}, ${verdictPct}% of what's been due` : "Fresh week, nothing's due yet",
+    verdict ? `${WEEK_VERDICT_LABEL[verdict]}, ${verdictPct}% of what's been due` : verdictNote?.replace(/\.$/, ''),
     comparison?.text ?? null,
     `${tasksDone} of ${tasksTotal} tasks done`,
     `${routinesDone} of ${routinesTotal} routines done`,
@@ -86,7 +86,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
             )}
           </>
         ) : (
-          <Text className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Fresh week. Nothing is due yet.</Text>
+          <Text className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{verdictNote}</Text>
         )}
 
         <View className="mt-4 flex-row gap-3">

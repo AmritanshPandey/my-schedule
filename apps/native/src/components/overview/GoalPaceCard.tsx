@@ -57,7 +57,7 @@ export default function GoalPaceCard({
       </View>
 
       <View className="mt-1">
-        {rows.map(({ plan, milestone, state, callout }, index) =>
+        {rows.map(({ plan, health, milestone, state, callout }, index) =>
           milestone ? (
             <View key={plan.id} className={index > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}>
             <Pressable
@@ -77,14 +77,14 @@ export default function GoalPaceCard({
                 {/* How far along it is, so a slipping goal reads before its badge is read. */}
                 {state && state.overallProgress !== null && (
                   <View className="mt-2 flex-row items-center gap-2">
-                    <ProgressBar pct={state.overallProgress} height={5} fillClassName={HEALTH_FILL[state.health]} className="flex-1" />
+                    <ProgressBar pct={state.overallProgress} height={5} fillClassName={HEALTH_FILL[health.health]} className="flex-1" />
                     <Text className="w-9 shrink-0 text-right text-[13px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                       {state.overallProgress}%
                     </Text>
                   </View>
                 )}
               </View>
-              {state && <HealthBadge health={state.health} />}
+              <HealthBadge health={health.health} />
               <Icon icon={IconChevronRight} size={16} strokeWidth={2.2} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
             </Pressable>
             {/* What to do about a slipping milestone — the milestone half of

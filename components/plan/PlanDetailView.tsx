@@ -33,6 +33,7 @@ import { haptic } from "@/lib/haptics";
 import ProgressChart from "@/components/ProgressChart";
 import BottomSheet from "@/components/ui/BottomSheet";
 import ProgressBar from "@/components/ui/ProgressBar";
+import { healthFromMilestone, planHealth } from "@/lib/health";
 import HealthBadge from "@/components/ui/HealthBadge";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -169,7 +170,7 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
 // the Goals surface renders the same vocabulary from the same source rather
 // than a second copy that can drift.
 function MilestoneHealthBadge({ health, size = "sm" }: { health: MilestoneState["health"]; size?: "sm" | "md" }) {
-  return <HealthBadge health={health} size={size} />;
+  return <HealthBadge health={healthFromMilestone(health)} size={size} />;
 }
 
 // ── AI Coach streaming status ─────────────────────────────────────────────────
@@ -1132,10 +1133,10 @@ export default function PlanDetailView({
 
         {/* Marker. The ring masks the connector, so it has to match the surface
             behind it — the page background, since this list has no card of its
-            own. ring-white sat as a visible halo on #F3F4F1. */}
+            own. ring-white sat as a visible halo on the page. */}
         <div
           aria-hidden="true"
-          className={`relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-[#F3F4F1] dark:ring-[#0E0E0E] ${
+          className={`relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-4 ring-ground ${
             isCompleted
               ? "bg-green-500 text-white"
               : isDelayed
@@ -1286,12 +1287,10 @@ export default function PlanDetailView({
     // milestone rows show. With nothing to measure yet it falls back to Task
     // Consistency, and the note says so.
     const overallPct = planMilestonePct ?? consistencyPct;
-    const progressSummary =
-      overallPct === 0
-        ? "Log progress on a milestone to start."
-        : overallPct >= 80
-        ? "You're on track."
-        : "Progress builds as your milestones move.";
+    // The plan's verdict, the one its card and the Overview show. The bar above
+    // it says how far along; only this says how it's going.
+    const verdict = planHealth(schedule, plan);
+    const progressSummary = (running && verdict.reason) || (overallPct === 0 ? "Log progress on a milestone to start." : "");
     const progressBlendNote =
       totalMilestones === 0
         ? "From task consistency, until you add milestones"
@@ -1304,9 +1303,12 @@ export default function PlanDetailView({
         <div className="p-4">
           {/* Header row */}
           <div className="flex items-center justify-between mb-3">
-            <p className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">
-              Plan progress
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">
+                Plan progress
+              </p>
+              {running && <HealthBadge health={verdict.health} size="md" />}
+            </div>
             <p className={`text-[20px] font-extrabold tabular-nums tracking-[-0.5px] ${overallPct > 0 ? "text-green-600 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
               {overallPct}%
             </p>
@@ -1320,9 +1322,11 @@ export default function PlanDetailView({
             className="mb-3"
           />
 
-          <p className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
-            {progressSummary}
-          </p>
+          {progressSummary && (
+            <p className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
+              {progressSummary}
+            </p>
+          )}
           <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {progressBlendNote}
           </p>
@@ -1526,7 +1530,7 @@ export default function PlanDetailView({
                     {/* Milestone suggestion cards */}
                     {msg.suggestedMilestones && msg.suggestedMilestones.length > 0 && (
                       <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        <p className="mb-2 text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
                           Suggested milestones
                         </p>
                         {msg.suggestedMilestones.map((m, mIdx) => {
@@ -2357,7 +2361,7 @@ export default function PlanDetailView({
               {/* Description */}
               {m.description && (
                 <div className="mb-5">
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Description
                   </p>
                   <p className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">
@@ -2369,7 +2373,7 @@ export default function PlanDetailView({
               {/* Notes */}
               {m.notes && (
                 <div className="mb-5">
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Notes
                   </p>
                   <p className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">
@@ -2383,7 +2387,7 @@ export default function PlanDetailView({
                   link by hand. */}
               {progress?.hasLinkedTasks && (
                 <div className="mb-5" data-testid="milestone-tasks">
-                  <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Tasks counted
                   </p>
                   <p className="mb-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
@@ -2409,7 +2413,7 @@ export default function PlanDetailView({
                   is one of the sources the headline blends. */}
               {onSetMilestoneLink && (linkedRoutineIds.length > 0 || linkableRoutines.length > 0) && (
                 <div className="mb-5" data-testid="milestone-routines">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Linked routines
                   </p>
                   {linkedRoutineIds.length > 0 && (
@@ -2476,7 +2480,7 @@ export default function PlanDetailView({
                   (lib/milestoneCriteria.ts). Set in Edit; when every one is
                   met the milestone completes itself. */}
               <div className="mb-5" data-testid="milestone-criteria">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                   What counts as done
                 </p>
                 {criteria.length > 0 ? (
@@ -2604,7 +2608,7 @@ export default function PlanDetailView({
 
               {slots.length > 1 && (
                 <div className="mb-6">
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Times
                   </p>
                   <div className="space-y-1.5">
@@ -2636,7 +2640,7 @@ export default function PlanDetailView({
               {/* Subtasks */}
               {subtaskCount > 0 && (
                 <div className="mb-6">
-                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+                  <p className="mb-2.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                     Subtasks · {subtaskCount}
                   </p>
                   <div className="space-y-1.5">

@@ -309,7 +309,7 @@ export default function TaskDetailView({
   const dayNoteBlock =
     !onSaveDayNote || (readOnly && !dayNote) ? null : (
       <div className="rounded-xl bg-neutral-50 px-3.5 py-3 dark:bg-white/[0.04]">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
           <IconNotes size={12} strokeWidth={2.2} className="shrink-0" />
           {dayLabel ? `Note for ${dayLabel}` : "Note for this day"}
         </div>
@@ -385,7 +385,7 @@ export default function TaskDetailView({
       {/* The category's own fields: a Details card of the ones filled in; empty ones stay hidden. */}
       {detailRows.length > 0 && (
         <section aria-labelledby="task-details-heading" className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-          <h3 id="task-details-heading" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">Details</h3>
+          <h3 id="task-details-heading" className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">Details</h3>
           <dl data-testid="task-details" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             {detailRows.map(({ def, value }) => (
               <div key={def.key} className="contents">
@@ -419,7 +419,7 @@ export default function TaskDetailView({
       })}
 
       {items.length > 0 && fieldTemplate && fieldTemplate.listLabel !== "Checklist" && (
-        <p className="-mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">{fieldTemplate.listLabel}</p>
+        <p className="-mb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">{fieldTemplate.listLabel}</p>
       )}
       {items.length > 0 && (
         <div className="flex flex-col gap-2">

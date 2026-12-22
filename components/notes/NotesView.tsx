@@ -69,7 +69,7 @@ function tagColor(tag: string) {
 
 function SectionLabel({ icon, label }: { icon?: React.ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-1.5 px-1 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+    <div className="flex items-center gap-1.5 px-1 pb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
       {icon}
       {label}
     </div>

@@ -42,7 +42,7 @@ export default function TodayRitualsBar({
   return (
     <div className="mb-3">
       <div className="mb-2 flex items-center justify-between px-0.5">
-        <span className="text-[12px] font-black uppercase tracking-[0.10em] text-neutral-800 dark:text-neutral-200">
+        <span className="text-[12px] font-black text-neutral-800 dark:text-neutral-200">
           Routines
         </span>
         <div className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">

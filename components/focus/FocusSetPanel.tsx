@@ -65,7 +65,7 @@ function Stepper({ label, value, unit, step, onStep }: { label: string; value: n
           {fmt(value)}
           {showUnit && <span className="ml-0.5 text-[14px] font-bold text-neutral-500 dark:text-neutral-400">{unit}</span>}
         </p>
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{label}</p>
+        <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">{label}</p>
       </div>
       {button(step, "More", <IconPlus size={18} strokeWidth={2.4} />)}
     </div>

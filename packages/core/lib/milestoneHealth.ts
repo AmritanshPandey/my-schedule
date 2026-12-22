@@ -8,7 +8,7 @@
  * whatever useMemo calls calculateMilestoneState whenever a linked task, a
  * tracker entry, or the milestone itself changes.
  *
- * Mirrors lib/planInsights.ts's derivePlanStatus for the health-derivation
+ * Mirrors lib/health.ts's doingHealth for the health-derivation
  * shape: a small ordered enum, a grace period before a new/quiet milestone
  * can read as failing, and every threshold centralized here as a named
  * constant rather than scattered through the UI.
@@ -101,7 +101,7 @@ export interface RoutineInputs {
 // ── Thresholds — centralized here, nothing hardcoded inline in the UI ──────────
 
 /** Days a milestone gets before "nothing logged yet" reads as at-risk/delayed
- *  rather than just getting started — mirrors lib/planInsights.ts's PROVING_DAYS. */
+ *  rather than just getting started — mirrors lib/health.ts's PROVING_DAYS. */
 export const GETTING_STARTED_DAYS = 7;
 /** A short milestone gets a shorter grace period — about the first third of
  *  it, never under this — so a one-week milestone can still warn in time. */
@@ -612,7 +612,7 @@ function consistencyBucket(consistency: number | null): "on_track" | "at_risk" |
  * completion cadence, and vice versa — whichever signal is worse wins,
  * except "ahead" is a pace-only bonus tier (consistency has no equivalent of
  * "ahead of 100%") that only survives when consistency isn't itself a
- * problem. Mirrors lib/planInsights.ts's derivePlanStatus in shape (small
+ * problem. Mirrors lib/health.ts's doingHealth in shape (small
  * enum, grace period, named thresholds).
  */
 export function calculateMilestoneHealth(input: {
@@ -648,6 +648,10 @@ export function calculateMilestoneHealth(input: {
   // not evidence of falling behind, so it can't read as at_risk/delayed.
   if (stillEarly && input.hasLoggedActivity === false) return "getting_started";
 
+  // A repeating task's bar is full after its first tick, with weeks of it
+  // still due. In the first days that is no more a verdict than any other tick.
+  if (stillEarly && paceGap && paceGap.remaining > 0) return "getting_started";
+
   // Target reached: the work is done and only closing the milestone is left,
   // so it can't read as behind (a red "Delayed" next to a full bar), whatever
   // the day-by-day consistency or the date.
@@ -658,17 +662,16 @@ export function calculateMilestoneHealth(input: {
   // Target date passed and not completed: never reads on_track/ahead past the deadline.
   if (todayStr > milestone.plannedEndDate) return "delayed";
 
+  // Inside the grace period a few days of rate is too little to grade either
+  // way: one tick on day one would read as ahead, one gap as at risk.
+  if (stillEarly) return "getting_started";
+
   const pace = paceBucket(paceGap, forecastDate, daysAheadBehind);
   const cadence = consistencyBucket(consistency);
 
-  if (pace === null && cadence === null) return stillEarly ? "getting_started" : "delayed";
+  if (pace === null && cadence === null) return "delayed";
   if (pace === "ahead" && (cadence === null || HEALTH_RANK[cadence] >= HEALTH_RANK.on_track)) return "ahead";
-  const graded = pace === null ? cadence! : cadence === null ? pace : HEALTH_RANK[pace] <= HEALTH_RANK[cadence] ? pace : cadence;
-  // Inside the grace period a few days of rate is too little to call someone
-  // behind — logging the first session must never make a milestone look worse
-  // than logging nothing. Good news can show early; bad news waits.
-  if (stillEarly && (graded === "at_risk" || graded === "delayed")) return "getting_started";
-  return graded;
+  return pace === null ? cadence! : cadence === null ? pace : HEALTH_RANK[pace] <= HEALTH_RANK[cadence] ? pace : cadence;
 }
 
 // ── Status message ───────────────────────────────────────────────────────────
@@ -687,7 +690,12 @@ function buildStatusMessage(
   /** What "consistency" is measured over — named so the sentence points at
    *  the thing that actually slipped. */
   cadenceLabel: string = "task consistency",
+  /** Whether a tracker is behind the pace. Without one there is no metric to credit. */
+  hasMetric = true,
 ): string {
+  const cadence = hasMetric
+    ? `Your metric is on pace, but ${cadenceLabel}`
+    : cadenceLabel.charAt(0).toUpperCase() + cadenceLabel.slice(1);
   const target = formatDateShort(milestone.plannedEndDate);
   switch (health) {
     case "completed":
@@ -695,16 +703,16 @@ function buildStatusMessage(
     case "not_started":
       return `Starts ${formatDateShort(milestone.startDate)}.`;
     case "getting_started":
-      return "Getting started. Check back once there's a bit more activity to go on.";
+      return "Too early to say. Check back after a few more days.";
     case "ahead":
       return forecastDate
         ? `You're ahead of pace and may reach this milestone by ${formatDateShort(forecastDate)}, before your ${target} target.`
         : "You're ahead of pace and may reach this milestone early.";
     case "on_track":
-      return `You're on track to reach this milestone by ${target}.`;
+      return `You're on pace to reach this milestone by ${target}.`;
     case "at_risk":
       if (consistencyLimited) {
-        return `Your metric is on pace, but ${cadenceLabel} has dropped to ${consistency}%, and that's what's putting this at risk.`;
+        return `${cadence} has dropped to ${consistency}%, and that's what's holding this back.`;
       }
       return forecastDate
         ? `Your current pace projects this milestone for ${formatDateShort(forecastDate)}, ${
@@ -713,7 +721,7 @@ function buildStatusMessage(
         : "Your recent consistency has dropped. You're slightly behind the pace needed to hit your target.";
     case "delayed":
       if (consistencyLimited) {
-        return `Your metric is on pace, but ${cadenceLabel} has fallen to ${consistency}%, which is delaying this milestone.`;
+        return `${cadence} has fallen to ${consistency}%, which is pushing this off track.`;
       }
       return forecastDate
         ? `At your current pace, this milestone is projected to finish ${formatDateShort(forecastDate)}, after your ${target} target.`
@@ -844,7 +852,7 @@ export function calculateMilestoneState(params: {
 
   const cadenceLabel = hasTasks && hasRoutines ? "task and routine consistency" : hasRoutines ? "routine consistency" : "task consistency";
   const statusMessage = buildStatusMessage(
-    health, milestone, forecastDate, consistencyLimited, consistency, hasLoggedActivity, localISODate(now), cadenceLabel,
+    health, milestone, forecastDate, consistencyLimited, consistency, hasLoggedActivity, localISODate(now), cadenceLabel, primaryTracker !== null,
   );
 
   return {

@@ -65,7 +65,7 @@ export default function TrackerQuickBar({
   return (
     <div className="mb-3">
       {/* Section label */}
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+      <p className="mb-1.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
         Trackers
       </p>
 

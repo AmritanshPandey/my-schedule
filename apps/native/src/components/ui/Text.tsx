@@ -13,7 +13,7 @@ import { cssInterop, useColorScheme } from 'nativewind';
  * The app's Text and TextInput — RN's own, plus the three things the PWA's
  * class strings expect from the browser that React Native doesn't give:
  *
- * 1. The font. app/globals.css sets "Avenir Next" once on <body> and the
+ * 1. The font. app/globals.css sets Geist once on <body> and the
  *    cascade does the rest; RN has no font inheritance, and React 19 dropped
  *    `defaultProps` for function components (RN's Text is one), so patching
  *    defaults can't reach it either. Every string goes through here instead.
@@ -33,12 +33,20 @@ import { cssInterop, useColorScheme } from 'nativewind';
  * line match for its web original rather than a re-expression of it.
  *
  * 4. Tight leading. A browser lets glyphs spill out of a short line box;
- *    iOS cuts them off at the top. Avenir Next is tall (ascent + descent is
- *    about 1.37× its size), so the PWA's `leading-none` / `leading-tight`
- *    clipped every big number and title. See `fitLineHeight` below.
+ *    iOS cuts them off at the top. Geist's ascent + descent is 1.30× its
+ *    size, so the PWA's `leading-none` / `leading-tight` would clip big
+ *    numbers and titles. See `fitLineHeight` below.
+ *
+ * 5. `readout`, the web's utility for figures (globals.css): Geist Mono with
+ *    tabular digits and a slight negative tracking.
+ *
+ * Geist ships in the app (ios/PlanRNative/Fonts, listed under UIAppFonts).
+ * iOS picks the face from fontFamily plus fontWeight, so `font-semibold`
+ * resolves to Geist-SemiBold with no per-weight name.
  */
-const BASE: TextStyle = { fontFamily: 'Avenir Next' };
+const BASE: TextStyle = { fontFamily: 'Geist' };
 const TNUM: TextStyle = { fontVariant: ['tabular-nums'] };
+const READOUT: TextStyle = { fontFamily: 'Geist Mono', fontVariant: ['tabular-nums'] };
 
 /** How far the iOS text-size setting may enlarge text (see above). */
 export const MAX_FONT_SCALE = 1.3;
@@ -46,10 +54,11 @@ export const MAX_FONT_SCALE = 1.3;
 const TRUNCATE_RE = /(?:^|\s)truncate(?:\s|$)/;
 const CLAMP_RE = /(?:^|\s)line-clamp-(\d)(?:\s|$)/;
 const TNUM_RE = /(?:^|\s)tabular-nums(?:\s|$)/;
+const READOUT_RE = /(?:^|\s)readout(?:\s|$)/;
 const LEADING_RE = /(?:^|\s|:)leading-/;
 
-/** Avenir Next's own ascent + descent, as a multiple of its font size. */
-const NATURAL_LINE_HEIGHT = 1.37;
+/** Geist's own ascent + descent (hhea 1005 + 295 per 1000), as a multiple of its font size. */
+const NATURAL_LINE_HEIGHT = 1.3;
 
 /**
  * Raises a line height shorter than the font to the font's own height, and
@@ -97,7 +106,7 @@ export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function 
       className={cls}
       numberOfLines={lines}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      style={[BASE, TNUM_RE.test(cls) ? TNUM : null, style]}
+      style={[BASE, TNUM_RE.test(cls) ? TNUM : null, READOUT_RE.test(cls) ? READOUT : null, style]}
       {...props}
     />
   );
@@ -124,7 +133,7 @@ export const TextInput = forwardRef<TextInputRef, TextInputProps>(function TextI
       className={cls}
       placeholderTextColor={placeholderTextColor ?? (colorScheme === 'dark' ? '#A3A3A3' : '#737373')}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      style={[BASE, TNUM_RE.test(cls) ? TNUM : null, style]}
+      style={[BASE, TNUM_RE.test(cls) ? TNUM : null, READOUT_RE.test(cls) ? READOUT : null, style]}
       {...props}
     />
   );

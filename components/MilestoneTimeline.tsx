@@ -15,6 +15,7 @@ import type { Schedule, Milestone, Plan, Task } from "@/lib/useScheduleDB";
 import { addDaysToISO, localISODate, todayISO as getTodayISO } from "@/lib/dateUtils";
 import { trackingScope } from "@/lib/vacation";
 import { calculateMilestoneProgress, type MilestoneProgress } from "@/lib/planProgress";
+import { HEALTH_LABEL } from "@/lib/health";
 import { calculateMilestoneState, type MilestoneHealth } from "@/lib/milestoneHealth";
 
 interface MilestoneTimelineProps {
@@ -95,9 +96,9 @@ function statusBadgeClasses(tone: DotTone): string {
 }
 
 /** "Active"/"Upcoming" etc — same label a bare `status` would have shown,
- *  except "at_risk" (which isn't a `Milestone["status"]` value at all). */
+ *  except the two that are verdicts, which use the shared words. */
 function toneLabel(tone: DotTone): string {
-  return tone === "at_risk" ? "At risk" : tone.charAt(0).toUpperCase() + tone.slice(1);
+  return tone === "at_risk" ? HEALTH_LABEL.behind : tone === "delayed" ? HEALTH_LABEL.off_track : tone.charAt(0).toUpperCase() + tone.slice(1);
 }
 
 function dotInner(m: Milestone, tone: DotTone): React.ReactNode {
@@ -320,7 +321,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       <div className="rounded-2xl border border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-neutral-900 px-5 py-5">
         <div className="mb-3 flex items-center gap-1.5">
           <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+          <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
             Milestone roadmap
           </p>
         </div>
@@ -340,7 +341,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       {/* Section header */}
       <div className="mb-3 flex items-center gap-1.5 px-4">
         <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+        <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
           Milestone roadmap
         </p>
       </div>
@@ -438,7 +439,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
                         className={dotClasses(tone, isSelected)}
                         style={{ left: cx }}
                         onClick={() => setSelectedId(isSelected ? null : m.id)}
-                        title={tone === "at_risk" ? `${m.title} — at risk` : m.title}
+                        title={tone === "at_risk" ? `${m.title}, behind` : m.title}
                       >
                         {dotInner(m, tone)}
                       </button>
@@ -467,8 +468,8 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
           [
             { cls: "bg-emerald-500", label: "Completed" },
             { cls: "bg-blue-500", label: "Active" },
-            { cls: "bg-amber-400", label: "At risk" },
-            { cls: "bg-rose-400", label: "Delayed" },
+            { cls: "bg-amber-400", label: HEALTH_LABEL.behind },
+            { cls: "bg-rose-400", label: HEALTH_LABEL.off_track },
             {
               cls: "border border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-800",
               label: "Upcoming",

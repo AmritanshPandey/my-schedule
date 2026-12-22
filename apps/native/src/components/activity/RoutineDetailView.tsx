@@ -132,7 +132,7 @@ export default function RoutineDetailView({
   const hasPlan = items.length > 0 || !!goal || !!ritual.duration || !!ritual.notes;
 
   return (
-    <View className="min-h-0 flex-1 bg-[#F5F5F5] dark:bg-[#0E0E0E]">
+    <View className="min-h-0 flex-1 bg-[#F0F3F2] dark:bg-[#060807]">
       <DetailHeader
         title={ritual.title}
         onBack={onBack}

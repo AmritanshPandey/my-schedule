@@ -458,7 +458,7 @@ export default function AIPlanCreatorSheet({
         <SheetHeader eyebrow="AI" title="Plan with AI" onClose={onClose} />
 
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-500/15 dark:bg-emerald-500/5">
-          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
             <IconSparkles size={11} strokeWidth={2.2} />
             One quick thing
           </p>
@@ -609,7 +609,7 @@ export default function AIPlanCreatorSheet({
                       : "border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/15 dark:bg-amber-500/5 dark:text-amber-300"
                   }`}
                 >
-                  <p className="mb-1 font-semibold uppercase tracking-[0.06em] text-[10px]">
+                  <p className="mb-1 font-semibold text-[10px]">
                     {isError ? "Needs attention" : "Worth a look"}
                   </p>
                   <ul className="space-y-0.5">

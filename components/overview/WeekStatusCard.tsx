@@ -77,7 +77,7 @@ export default function WeekStatusCard({
   onOpen?: () => void;
   children?: ReactNode;
 }) {
-  const { days, verdict, verdictPct, tasksDone, tasksTotal, partial, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
+  const { days, verdict, verdictNote, verdictPct, tasksDone, tasksTotal, partial, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
 
   if (!hasData) {
     return (
@@ -123,14 +123,14 @@ export default function WeekStatusCard({
           )}
         </>
       ) : (
-        <p className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Fresh week. Nothing is due yet.</p>
+        <p className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{verdictNote}</p>
       )}
 
       {!compact && verdict && <WeekLineChart days={days} />}
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div className={`${SOFT_PANEL} px-3 py-2.5`}>
-          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">Tasks done</p>
+          <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Tasks done</p>
           <p className="mt-1 text-[20px] font-extrabold leading-none tabular-nums text-neutral-950 dark:text-white">
             {tasksDone}/{tasksTotal}
           </p>
@@ -139,7 +139,7 @@ export default function WeekStatusCard({
           )}
         </div>
         <div className={`${SOFT_PANEL} px-3 py-2.5`}>
-          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">Routine done</p>
+          <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Routine done</p>
           <p className="mt-1 text-[20px] font-extrabold leading-none tabular-nums text-neutral-950 dark:text-white">
             {routinesDone}/{routinesTotal}
           </p>

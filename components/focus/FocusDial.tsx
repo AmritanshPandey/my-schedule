@@ -96,7 +96,7 @@ export default function FocusDial({ dial, running, onToggle }: { dial: FocusDial
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center px-12 text-center" aria-hidden="true">
         <span
-          className={`text-[12px] font-bold uppercase tracking-[0.14em] ${
+          className={`text-[12px] font-bold ${
             running && !rest ? "text-[#008236] dark:text-[#2FD46E]" : "text-neutral-500 dark:text-neutral-400"
           }`}
         >

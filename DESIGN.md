@@ -6,42 +6,46 @@ colors:
   momentum-green-accent: "#2FD46E"
   streak-green: "#00C950"
   green-pressed: "#008236"
-  ink: "#0A0A0A"
-  ink-soft: "#171717"
-  surface-light: "#FAFAFA"
-  surface-dark: "#0A0A0A"
-  card-dark: "#171717"
-  muted: "#737373"
+  ink: "#060807"
+  ink-soft: "#111513"
+  ground-light: "#F0F3F2"
+  surface-light: "#F9FAFA"
+  surface-dark: "#060807"
+  card-dark: "#111513"
+  muted: "#707472"
 # Type sizes mirror the --text-* ladder in app/globals.css. Category colour is
 # not listed here: it belongs to the user's TaskCategory records, not the theme.
 typography:
   display:
-    fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "28px"
     fontWeight: 600
     lineHeight: 1
     letterSpacing: "-0.01em"
   headline:
-    fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "20px"
     fontWeight: 600
     lineHeight: 1.1
   title:
-    fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.3
   body:
-    fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.5
   label:
-    fontFamily: "Nunito, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "11px"
-    fontWeight: 700
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
     lineHeight: 1.2
-    letterSpacing: "0.08em"
+  readout:
+    fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontVariantNumeric: "tabular-nums slashed-zero"
+    letterSpacing: "-0.02em"
 rounded:
   sm: "6px"
   md: "12px"
@@ -123,7 +127,8 @@ and the **sterile corporate calendar** (no lifeless Outlook grid).
 - Dark-mode-first; both themes are first-class, never an afterthought.
 - One confident accent (Momentum Green) on a disciplined neutral base.
 - Near-flat, border-defined surfaces — depth from hairlines and tonal layering, not shadow.
-- Single typeface (Nunito) carrying the whole hierarchy through weight and scale.
+- One family, two cuts: Geist for words, Geist Mono for the figures (readouts).
+- A soft green glow, only on what is live right now (the now-line, today, today's progress).
 - Motion is feedback, not choreography: fast, purposeful, reduced-motion-safe.
 
 ## 2. Colors
@@ -138,7 +143,7 @@ set of category and status hues for data.
   for live streak indicators; **Green Pressed** (#008236) is the pressed/active state.
 
 ### Secondary
-- **Ink** (#0A0A0A) / **Ink Soft** (#171717): The *neutral* primary action color. The
+- **Ink** (#060807) / **Ink Soft** (#111513): The *neutral* primary action color. The
   default UI button is ink, not green — green is reserved for affirmative/progress moments.
   Ink Soft also serves as the dark-mode card surface.
 
@@ -155,29 +160,41 @@ set of category and status hues for data.
   ramp for the instruments. **Info Blue** (#155DFC): links and informational accents.
 
 ### Neutral
-- **Surface Light** (#FAFAFA): Light-theme body background.
-- **Surface Dark** (#0A0A0A): Dark-theme body background (neutral-950).
-- **Card Dark** (#171717): Dark-theme card/surface (neutral-900).
-- **Muted** (#737373): Secondary text, labels, inactive icons (neutral-500). Hairline
-  borders are `neutral-200/70` (light) and `white/[0.07]` (dark).
+The neutral ramp is Tailwind's lightness, tinted a breath toward Momentum Green (OKLCH
+chroma 0.002 to 0.006 at hue 165) and deepened at the dark end, so dark mode sits on a true
+near-black instead of a flat grey. It is defined once in `app/globals.css` and mirrored as
+hexes in `apps/native/tailwind.config.js`.
+- **Ground** (`bg-ground`: #F0F3F2 light, #060807 dark): The page every shell sits on.
+  Never hard-code a page colour; the iPhone app's SplashBackground matches it.
+- **Surface Light** (#F9FAFA): Light-theme surface (neutral-50).
+- **Surface Dark** (#060807): Dark-theme body background (neutral-950).
+- **Card Dark** (#111513): Dark-theme card/surface (neutral-900).
+- **Muted** (#707472): Secondary text in light (neutral-500, 4.55:1 on neutral-50). Dark
+  muted text uses neutral-400 (7.8:1 on neutral-950). Hairline borders are
+  `neutral-200/70` (light) and `white/[0.07]` (dark).
 
 ### Named Rules
 **The One Signal Rule.** Momentum Green means progress: done, success, streak, the
 next-step CTA. It never appears as decoration. If green isn't reporting forward motion, it
 shouldn't be on screen.
 
-**The Ink-First Rule.** The default action button is ink (#0A0A0A), not green. Green is
+**The Ink-First Rule.** The default action button is ink (#060807), not green. Green is
 spent on completing work (Mark done, Done, Complete). Creating, adding and saving are ink.
 Two green buttons competing on one screen is a bug.
 
 ## 3. Typography
 
-**Display / Body / Label Font:** Nunito (with `ui-sans-serif, system-ui, sans-serif`)
+**Text:** Geist (`next/font` via the `geist` package on the web; bundled TTFs under
+`apps/native/ios/PlanRNative/Fonts` on iPhone). **Figures:** Geist Mono.
 
-**Character:** One warm, rounded humanist sans carries the entire system. Hierarchy comes
-from weight (500 → 800) and scale, never from a second typeface. Nunito's rounded
-terminals keep the dense, data-heavy screens feeling approachable rather than clinical —
-the friendliness that offsets all the numbers.
+**Character:** A crisp, engineered grotesque for an instrument panel. Hierarchy comes from
+scale and weight (400 to 600; globals.css caps every heavier weight at 600), never from a
+third typeface. The mono cut is reserved for readouts: numbers someone tracks (a tracker's
+value, a percentage, a streak, a day number on the calendar).
+
+**Readouts.** Use the `readout` class (web utility in globals.css; mapped by
+`apps/native/src/components/ui/Text.tsx` on iPhone): Geist Mono, tabular digits, slashed
+zero, -0.02em. It goes on the figure only, never on its unit label or on a sentence.
 
 ### Hierarchy
 - **Display** (800, 40px, line-height 1, -0.01em): The single big number on a card — the
@@ -187,11 +204,16 @@ the friendliness that offsets all the numbers.
   list-row primary text.
 - **Body** (500, 13px, 1.5): Supporting copy, descriptions, secondary row text. Cap long
   prose at 65–75ch.
-- **Label** (700, 11px, 0.08em, UPPERCASE): Stat captions ("TASKS DONE"), section eyebrows.
-  Reserved for short captions only — never a sentence.
+- **Label** (600, 13px, sentence case): Stat captions ("Tasks done"), small section labels.
+  Never uppercase or tracked; the one exception is a calendar's weekday column heads.
+
+### Page header
+Every page uses one header: an optional context line (`typography.pageContext`: the date,
+or who is signed in) over the page title (`typography.pageTitle`, 30px, 600, -0.035em).
+`MainTitleSection` renders it. No kicker or eyebrow above a page title.
 
 ### iPhone app scale
-The iPhone app (Avenir Next) reads at arm's length, so it runs larger than the desktop:
+The iPhone app (Geist) reads at arm's length, so it runs larger than the desktop:
 - **Row and card titles** 17px, 600 to 700. **Body and fields** 16 to 17px.
 - **Supporting line** 15px, 500. One per row; anything more belongs on the detail page.
 - **Section labels and captions** 14px, 600, sentence case. No uppercase labels.
@@ -202,8 +224,8 @@ The iPhone app (Avenir Next) reads at arm's length, so it runs larger than the d
 **The One Big Number Rule.** Display size is for a single headline metric per card. If two
 numbers fight for Display weight, neither is the headline; demote one to Title.
 
-**The Sentence-Case Rule.** Body and titles are sentence case. Uppercase is for Labels of
-≤4 words only. No ALL-CAPS sentences, ever.
+**The Sentence-Case Rule.** Everything is sentence case: titles, labels, status words
+("At risk", "Needs focus"). No ALL-CAPS anywhere except a calendar's weekday heads.
 
 ## 4. Elevation
 
@@ -215,19 +237,23 @@ whisper-soft.
 
 ### Shadow Vocabulary
 
-Four tokens in `app/globals.css`, and nothing else. Each resolves through a
-theme-switched var, because a shadow tuned for white is invisible on `#0A0A0A`.
+Five tokens in `app/globals.css`, and nothing else. Each resolves through a
+theme-switched var, because a shadow tuned for white is invisible on `#060807`.
 
 - **`shadow-nav`** — the floating bottom nav / app shell.
 - **`shadow-popover`** — bottom sheets, menus, anything overlaying content.
 - **`shadow-hero`** — the two designated hero moments (streak banner, primary
   dashboard metric). Not for ordinary cards.
-- **`shadow-now`** — the current-task ring. A *signal*, not depth: it is the one
-  place a shadow is allowed to spend Momentum Green.
+- **`shadow-now`** — the current-task ring. A *signal*, not depth.
+- **`shadow-signal`** — the live glow: a soft green halo in dark, a faint green
+  hairline in light. Only on state that is happening now: the now-line, today's
+  marker on the calendar, and a `ProgressBar` with `live` (today's progress, the
+  page title's bar). Elements using it carry `data-signal`.
 
 There is deliberately **no card shadow**. A resting card is a hairline over a
 tonal surface; see the rule directly below. Any element using one of these must
-carry `data-glass`, or `tests/e2e/schedule-smoke.spec.ts` fails the build.
+carry `data-glass` (or `data-signal` for the glow), or
+`tests/e2e/schedule-smoke.spec.ts` fails the build.
 
 ### Named Rules
 **The Border-Before-Shadow Rule.** A resting surface is defined by its border and tone, not
@@ -253,7 +279,7 @@ like a button; if a case isn't covered, extend the component.
 
 | Variant | Light | Dark | Use it for |
 |---|---|---|---|
-| `primary` | Ink #0A0A0A fill, white label | White fill, ink label | The main action of a sheet, card or empty state: Create, Add, Save, Reschedule, Continue, Go to. The default. |
+| `primary` | Ink #060807 fill, white label | White fill, ink label | The main action of a sheet, card or empty state: Create, Add, Save, Reschedule, Continue, Go to. The default. |
 | `cta` (Button only) | #008236 fill, white (4.95:1) | #2FD46E fill, ink (10.2:1) | Completing work and nothing else: Mark done, Done, Complete session, Complete goal. Never two on one screen. Adding or creating is `primary`, not green. Where **Start** leads (a task with a time or steps, today), it is `primary` and Done beside it is `secondary`. |
 | `secondary` | `black/5%` wash, neutral-900 label | `white/8%` wash, neutral-100 label | Alternatives beside a primary ("Cancel", "Skip"), standing tools like Add / Edit / Duplicate, and an action repeated down a list (each row's "+ Log"). The everyday icon button. |
 | `ghost` | Transparent, neutral-600 (7.8:1) | Transparent, neutral-300 (12:1) | Low-emphasis and inline actions: "Clear", "Show all", toolbar icons, header icons on glass. |
@@ -296,7 +322,7 @@ Button `sm`.
 - **Pressed:** the hover fill plus `scale(0.97)`, 150ms. Paired with a light haptic on native.
   Reduced motion keeps the colour change and drops the scale.
 - **Focus-visible:** 2px ring, 2px offset, #008236 (light, 4.95:1 on white) / #2FD46E (dark,
-  10.2:1 on #0A0A0A). Never `outline: none` without it.
+  on #060807). Never `outline: none` without it.
 - **Disabled:** 40% opacity, no hover or press, `cursor: not-allowed`, `aria-disabled`.
   Prefer explaining why over disabling.
 - **Loading:** `loading` swaps the leading icon for a spinner in the label colour, keeps the
@@ -374,21 +400,25 @@ The same component, two registers — it knows where it is.
 ### Timeline Block (Week Grid)
 The colored task block on the desktop week grid (and its taller mobile list twin).
 - **Identity = category color.** The block carries its plan's category hue three ways at
-  once: a 1px full border in the hue, an 8% tint wash of the hue across the whole block
-  (18% in dark), and a 3px `inset` left rail (`box-shadow: inset 3px 0 0`) reinforcing the
+  once: a 1px full border in the hue, a tint wash across the whole block (the hue's 100 in
+  light; a 10% tint of its 400 with a 25% border in dark, so blocks read as signal on
+  near-black rather than saturated slabs), and a 3px `inset` left rail (`box-shadow: inset 3px 0 0`) reinforcing the
   edge. The time text and duration pill are the same hue. **This is the one sanctioned
   exception to the side-stripe ban** — the rail is legal here because the *entire* block is
   saturated in the color (border + tint + text), so the rail reinforces an identity rather
   than being a lone stripe on a neutral card.
 - **Shape:** `rounded-[8px]` (grid) / `rounded-[18px]` (list). Surface is white / neutral-900
   under the tint.
-- **Content:** plan eyebrow (8px uppercase), title, then a bottom-pinned time row in the
-  category hue with a hairline duration pill.
+- **Content:** plan label, title (two lines where the block is tall enough, one line in
+  short or narrow blocks), then a bottom-pinned time row with a hairline duration pill.
 - **Checkbox:** 18–22px, `rounded-[5px]`; fills Streak Green when done/partial, Rose when
   missed. Resolved blocks drop to 60% opacity with a strikethrough.
 - **Hover (grid):** lifts 1px with a soft `0 6px 16px -6px rgba(0,0,0,0.25)` shadow.
-- **The now-line:** a 1.5px Rose (#FB2C36) rule with a 7px dot, ticking every minute on
-  today's column only.
+- **The now-line:** a 1.5px Momentum Green rule with a 7px dot and the signal glow,
+  ticking every minute on today's column only. Green because "now" is live progress, not
+  an alarm.
+- **Day header:** today's name and date in Momentum Green with a glowing dot; the picked
+  day takes a tonal column and a 2px ink rule along its foot (never a solid ink block).
 
 ### Signature Component — The Instruments
 Three live readouts are the system's signature, all reading on one status ramp (green ≥70%,
@@ -440,12 +470,12 @@ orchestrated entrances, no scroll-driven sequences. Every motion has a
 ### Do:
 - **Do** keep Momentum Green (#00A63E) for progress only — CTAs, completion, streaks, the
   next action. Let its rarity make it mean something (The One Signal Rule).
-- **Do** make the default action button ink (#0A0A0A), spending green only on the
+- **Do** make the default action button ink (#060807), spending green only on the
   action that completes work (The Ink-First Rule).
 - **Do** define resting surfaces with 1px hairline borders and tonal layering; reach for
   shadow only when an element truly floats (The Border-Before-Shadow Rule).
-- **Do** carry the whole type hierarchy with Nunito weight + scale; one Display number per
-  card.
+- **Do** carry the type hierarchy with Geist scale + weight, set tracked figures in
+  `readout` (Geist Mono), and keep one Display number per card.
 - **Do** build every button from `Button` / `IconButton` (pill / circle, press scale, haptics on mobile); keep
   tap targets ≥44px.
 - **Do** match motion to the surface: springs for mobile sheets, short eased curves for

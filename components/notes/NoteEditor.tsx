@@ -647,7 +647,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
         {/* Linked tasks */}
         <div className="border-b border-neutral-100 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
           <div className="mx-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-5 lg:max-w-5xl xl:max-w-6xl">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
               <IconLink size={12} strokeWidth={2.2} />
               Linked tasks
             </span>
@@ -693,7 +693,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
         {linkedPlans.length > 0 && (
           <div className="border-b border-neutral-100 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
             <div className="mx-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-5 lg:max-w-5xl xl:max-w-6xl">
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
                 <IconSparkles size={12} strokeWidth={2.2} />
                 Linked plans
               </span>

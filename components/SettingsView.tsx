@@ -75,7 +75,7 @@ function useAINavLabel(): string {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.10em] text-neutral-500 dark:text-neutral-400">
+    <p className="mb-2 px-1 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
       {children}
     </p>
   );
@@ -228,7 +228,7 @@ export function SettingsView({
   }, [onUpdatePreferences]);
 
   return (
-    <div className="min-h-full bg-[#F5F5F5] dark:bg-[#111111]">
+    <div className="min-h-full bg-ground">
       <div
         className="mx-auto max-w-2xl px-4 pt-6 lg:px-8 lg:pt-8"
         style={{ paddingBottom: "max(48px, calc(env(safe-area-inset-bottom) + 32px))" }}

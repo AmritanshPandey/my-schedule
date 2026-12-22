@@ -225,7 +225,7 @@ test("a completed milestone counts as 100 even with nothing linked to it", () =>
 
 // ── Health aggregation ───────────────────────────────────────────────────────
 
-test("one delayed milestone makes the whole goal delayed", () => {
+test("one delayed milestone makes the whole goal off track", () => {
   // m1 is unambiguously fine (completed); m2 is unambiguously delayed (a
   // linked task, nothing done, planned end already past). Both states are
   // pinned explicitly so this can't pass because the *other* milestone
@@ -247,13 +247,13 @@ test("one delayed milestone makes the whole goal delayed", () => {
     goal(),
     NOW("2026-09-10"),
   );
-  assert.equal(state.health, "delayed");
+  assert.equal(state.health, "off_track");
   assert.equal(state.milestonesCompleted, 1);
   assert.equal(state.milestonesOffTrack, 1);
   assert.equal(goalNeedsAttention(state), true);
 });
 
-test("an all-complete goal reads completed and says so", () => {
+test("an all-complete goal reads done and says so", () => {
   const state = calculateGoalProgress(
     schedule({
       plans: [plan({ goalId: "g1" })],
@@ -265,13 +265,13 @@ test("an all-complete goal reads completed and says so", () => {
     goal(),
     NOW("2026-09-10"),
   );
-  assert.equal(state.health, "completed");
+  assert.equal(state.health, "done");
   assert.equal(state.progress, 100);
   assert.equal(state.milestonesCompleted, 2);
   assert.equal(goalNeedsAttention(state), false);
 });
 
-test("an explicitly completed goal reads completed regardless of its milestones", () => {
+test("an explicitly completed goal reads done regardless of its milestones", () => {
   const state = calculateGoalProgress(
     schedule({
       plans: [plan({ goalId: "g1" })],
@@ -280,7 +280,7 @@ test("an explicitly completed goal reads completed regardless of its milestones"
     goal({ status: "completed" }),
     NOW("2026-09-10"),
   );
-  assert.equal(state.health, "completed");
+  assert.equal(state.health, "done");
   assert.equal(state.statusMessage, "Goal completed.");
 });
 

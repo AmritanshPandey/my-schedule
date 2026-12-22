@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   PlanR's launch screen: the app icon's full-stop mark (72pt), centred on the app's
-  own page colour (SplashBackground: #F3F4F1 light, #0E0E0E dark). The JS
+  own page colour (SplashBackground: #F0F3F2 light, #060807 dark). The JS
   side draws the same mark in the same place (src/components/ui/LaunchOverlay)
   and animates from there, so the hand-off has no flash or jump.
 -->

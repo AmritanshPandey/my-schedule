@@ -204,7 +204,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
         {allItems.length > 0 && (
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between px-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.10em] text-neutral-500 dark:text-neutral-400">
+              <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
                 Include ({items.length}/{allItems.length})
               </p>
               <div className="flex items-center gap-3">

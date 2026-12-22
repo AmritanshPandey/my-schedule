@@ -24,7 +24,7 @@ export default function ProgressionCard({
 }) {
   return (
     <div className="rounded-[22px] bg-neutral-100 px-4 py-3.5 dark:bg-white/[0.05]">
-      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-neutral-500 dark:text-neutral-400">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
         <IconSparkles size={14} strokeWidth={2.2} aria-hidden="true" />
         Ready to step up
       </div>

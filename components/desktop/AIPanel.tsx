@@ -105,7 +105,7 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       className="mt-2 w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.10] dark:bg-neutral-900"
     >
       <div className="mb-3 flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
           New plan
         </span>
         <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Review and edit before creating</span>
@@ -354,7 +354,7 @@ function ClarificationCard({
       transition={{ duration: 0.25, ease: "easeOut" }}
       className="mt-2 rounded-2xl border border-amber-300/60 bg-amber-50/60 p-3 dark:border-amber-400/25 dark:bg-amber-400/[0.07]"
     >
-      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
+      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
         Needs an answer
       </span>
       <p className="mt-1 text-[13px] font-semibold text-neutral-900 dark:text-white">{payload.question}</p>
@@ -413,7 +413,7 @@ function ActionCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             {ACTION_LABELS[action.type]}
           </span>
           <p className="mt-1 truncate text-[13px] font-semibold text-neutral-900 dark:text-white">{title}</p>

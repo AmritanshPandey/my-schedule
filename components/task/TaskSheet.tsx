@@ -944,7 +944,7 @@ export function TaskSheet({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 28 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-40 h-dvh overflow-y-auto overscroll-contain bg-[#F3F4F1] text-neutral-900 dark:bg-[#0E0E0E] dark:text-white"
+            className="fixed inset-0 z-40 h-dvh overflow-y-auto overscroll-contain bg-ground text-neutral-900 dark:text-white"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
             {sheetContent}

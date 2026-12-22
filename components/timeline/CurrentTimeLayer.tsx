@@ -43,10 +43,10 @@ function CurrentTimeLayerInner({
       style={{ top }}
     >
       <div className="relative shrink-0 flex h-3 w-3 items-center justify-center -ml-[5px]">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
-        <span className="relative h-2 w-2 rounded-full bg-red-500" />
+        <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60 motion-safe:animate-ping" />
+        <span className="relative h-2 w-2 rounded-full bg-green-600 dark:bg-green-400" />
       </div>
-      <div className="h-[1.5px] flex-1 bg-red-500" />
+      <div data-signal="" className="h-[1.5px] flex-1 bg-green-600 shadow-signal dark:bg-green-400" />
     </div>
   );
 }

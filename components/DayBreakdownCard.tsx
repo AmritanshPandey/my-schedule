@@ -308,7 +308,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
               {/* neutral-500/400 rather than 400/500: #A1A1A1 on white is
                   2.5:1 and fails AA at this size, as does neutral-500 on the
                   dark card. This pairing clears 4.5:1 in both themes. */}
-              <span className="mt-1 max-w-full truncate text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+              <span className="mt-1 max-w-full truncate text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
                 {hoveredSlice ? hoveredSlice.label : "Committed"}
               </span>
             </div>
@@ -371,7 +371,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
           this is room, not a booking. */}
       {committedMinutes > 0 && (freeSlots.usable.length > 0 || freeSlots.shortCount > 0) && (
         <div data-testid="day-breakdown-free-slots" className="mt-4">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+          <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
             Unscheduled slots
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -428,7 +428,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
           third named only in a footnote below. */}
       <div className="mt-4 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+          <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
             Active hours
           </p>
           <p className="shrink-0 text-[12px] font-bold tabular-nums text-neutral-700 dark:text-neutral-300">

@@ -121,7 +121,7 @@ const PROVIDER_BLURB: Record<ProviderKind, string> = {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.10em] text-neutral-500 dark:text-neutral-400">
+    <p className="mb-2 px-1 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
       {children}
     </p>
   );
@@ -266,15 +266,15 @@ function ProviderForm({
           </p>
         </div>
         {isActive && needsDownload ? (
-          <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
+          <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
             Not downloaded
           </span>
         ) : isActive ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             Active
           </span>
         ) : (
-          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
+          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[10px] font-bold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
             Use this
           </span>
         )}
@@ -667,7 +667,7 @@ export function AIView({ onClose }: AIViewProps) {
   }
 
   return (
-    <div className="min-h-full bg-[#F5F5F5] dark:bg-[#111111]">
+    <div className="min-h-full bg-ground">
       <div
         className="mx-auto max-w-2xl px-4 pt-6 lg:px-8 lg:pt-8"
         style={{ paddingBottom: "max(48px, calc(env(safe-area-inset-bottom) + 32px))" }}

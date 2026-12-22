@@ -92,7 +92,7 @@ export default function ActiveTrackingCard({
                     )}
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+                    <span className="truncate readout text-[13px] font-medium text-neutral-600 dark:text-neutral-300">
                       {latestValue !== null ? `${fmt(latestValue)}${unit ? ` ${unit}` : ""}` : "Nothing logged yet"}
                     </span>
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}
@@ -101,7 +101,7 @@ export default function ActiveTrackingCard({
                 <Sparkline values={series} className={lineTone} />
                 <IconButton
                   label={`Log ${tracker.title}`}
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   onClick={() => { haptic("light"); onLogTracker(tracker); }}
                 >

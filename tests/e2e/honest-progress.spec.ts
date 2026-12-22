@@ -141,7 +141,7 @@ test("a finished step stays done tomorrow, and a partly done day isn't a miss", 
   await tab(page, "Overview").click();
   const week = page.getByTestId(isPhone(page) ? "overview-week" : "overview-week-status");
   await expect(week).toContainText("90%");
-  await expect(week).toContainText("On track");
+  await expect(week).toContainText("On pace");
   await expect(week).toContainText("1 partly done");
   await expect(page.getByTestId("overview-dashboard")).not.toContainText("Missed yesterday");
   if (testInfo.project.name === "desktop-chromium") {

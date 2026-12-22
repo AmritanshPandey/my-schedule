@@ -1100,7 +1100,7 @@ export function WeekGrid({
                   transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-neutral-900"
                 >
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  <p className="mb-2 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
                     Pick days · {customDays.length} selected
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1179,15 +1179,17 @@ export function WeekGrid({
                 <div
                   key={day}
                   className={`group relative flex border-r border-neutral-200 transition-colors last:border-r-0 dark:border-white/[0.07] ${
-                    isActive ? "bg-neutral-950 dark:bg-white" : isOff ? "bg-sky-500/[0.07] hover:bg-sky-500/[0.12] dark:bg-sky-400/[0.07]" : "hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
+                    isActive ? "bg-neutral-100 dark:bg-white/[0.06]" : isOff ? "bg-sky-500/[0.07] hover:bg-sky-500/[0.12] dark:bg-sky-400/[0.07]" : "hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
                   }`}
                 >
+                  {/* The picked day: a tonal column and an ink rule along its foot. */}
+                  {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-neutral-950 dark:bg-white" />}
                   {isOff && (
                     <IconBeach
                       size={14}
                       strokeWidth={2}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute left-1.5 top-1.5 ${isActive ? "text-sky-300 dark:text-sky-700" : "text-sky-700 dark:text-sky-300"}`}
+                      className="pointer-events-none absolute left-1.5 top-1.5 text-sky-700 dark:text-sky-300"
                     />
                   )}
                   <button
@@ -1195,13 +1197,15 @@ export function WeekGrid({
                     onClick={() => { haptic("light"); onDaySelect(day); }}
                     className="flex flex-1 flex-col items-center justify-center gap-2"
                   >
-                    <span className={`text-[13px] font-semibold leading-none ${
-                      isActive ? "text-white/90 dark:text-neutral-900" : dayIsToday ? "text-rose-500" : "text-neutral-600 dark:text-neutral-300"
+                    <span className={`flex items-center gap-1.5 text-[13px] font-semibold leading-none ${
+                      dayIsToday ? "text-green-700 dark:text-green-400" : "text-neutral-600 dark:text-neutral-300"
                     }`}>
+                      {dayIsToday && <span aria-hidden="true" data-signal="" className="h-1.5 w-1.5 rounded-full bg-green-600 shadow-signal dark:bg-green-400" />}
                       {DAY_SHORT[day]}
+                      {dayIsToday && <span className="sr-only">, today</span>}
                     </span>
-                    <span className={`text-[22px] font-extrabold tabular-nums leading-none ${
-                      isActive ? "text-white dark:text-neutral-900" : dayIsToday ? "text-rose-500" : "text-neutral-900 dark:text-neutral-100"
+                    <span className={`readout text-[22px] font-semibold leading-none ${
+                      dayIsToday ? "text-green-700 dark:text-green-400" : "text-neutral-900 dark:text-neutral-100"
                     }`}>
                       {date.getDate()}
                     </span>
@@ -1212,11 +1216,7 @@ export function WeekGrid({
                       type="button"
                       aria-label={`${DAY_SHORT[day]} actions — swap, duplicate or clear day`}
                       onClick={(e) => { e.stopPropagation(); haptic("light"); onDayActions(day); }}
-                      className={`absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 ${
-                        isActive
-                          ? "text-white/80 hover:bg-white/15 dark:text-neutral-900/70 dark:hover:bg-black/10"
-                          : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-white/[0.08]"
-                      }`}
+                      className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-neutral-500 opacity-70 transition-opacity hover:bg-neutral-200/70 hover:opacity-100 focus-visible:opacity-100 dark:text-neutral-400 dark:hover:bg-white/[0.08]"
                     >
                       <IconDotsVertical size={14} strokeWidth={2} />
                     </button>
@@ -1230,7 +1230,7 @@ export function WeekGrid({
         {hasUntimed && (
           <div className="grid border-b border-neutral-200 dark:border-white/[0.07]" style={{ gridTemplateColumns: gridTemplate }}>
             <div className="sticky left-0 z-20 flex items-start justify-end border-r border-neutral-200 bg-white px-2 pt-2 dark:border-white/[0.07] dark:bg-neutral-950">
-              <span className="text-[9px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">Any time</span>
+              <span className="text-[9px] font-semibold text-neutral-500 dark:text-neutral-400">Any time</span>
             </div>
             {days.map(({ day, tasks, dayIsToday, dateISO }) => {
               const untimed = tasks.filter((t) => t.allDay || parseTimeToMinutes(t.startTime) == null);
@@ -1737,10 +1737,11 @@ export function WeekGrid({
 
                 {showNow && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 z-[4] border-t-[1.5px] border-rose-500"
+                    data-signal=""
+                    className="pointer-events-none absolute inset-x-0 z-[4] h-[1.5px] bg-green-600 shadow-signal dark:bg-green-400"
                     style={{ top: (now - startMin) * PX_MIN }}
                   >
-                    <span className="absolute -left-[3px] -top-[4px] h-[7px] w-[7px] rounded-full bg-rose-500" />
+                    <span className="absolute -left-[3px] -top-[2.75px] h-[7px] w-[7px] rounded-full bg-green-600 dark:bg-green-400" />
                   </div>
                 )}
               </div>

@@ -26,7 +26,7 @@ interface MissedTaskSheetProps {
   onMarkDone: (missed: MissedTask) => void;
 }
 
-const LABEL = "text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400";
+const LABEL = "text-[11px] font-bold text-neutral-600 dark:text-neutral-400";
 
 function friendlyDate(iso: string, todayISO: string): string {
   if (iso === todayISO) return "Today";

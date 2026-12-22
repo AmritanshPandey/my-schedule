@@ -15,6 +15,7 @@ import type { TrackerStat } from '@planr/core/lib/trackerStats';
 import { haptic } from '../../lib/haptics';
 import TrackerEditForm from '../plan/TrackerEditForm';
 import Button, { BUTTON_TEXT } from '../ui/Button';
+import { healthFromMilestone } from '@planr/core/lib/health';
 import HealthBadge from '../ui/HealthBadge';
 import { Icon } from '../ui/Icon';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
@@ -99,7 +100,7 @@ export default function TrackerDetail({
         {figure === null ? (
           <Text className="text-[22px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</Text>
         ) : (
-          <Text className="text-[44px] font-bold leading-[50px] tracking-[-1px] tabular-nums text-neutral-950 dark:text-white">
+          <Text className="readout text-[44px] font-semibold leading-[50px] tracking-[-1px] text-neutral-950 dark:text-white">
             {formatFigure(figure, places)}
             {unit ? <Text className="text-[18px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
           </Text>
@@ -172,7 +173,7 @@ export default function TrackerDetail({
               <View className="flex-row items-center gap-3">
                 <Text className={LABEL}>Milestone</Text>
                 <Text numberOfLines={1} className={`min-w-0 flex-1 text-right ${VALUE}`}>{milestoneLink.milestone.title}</Text>
-                <HealthBadge health={milestoneLink.state.health} />
+                <HealthBadge health={healthFromMilestone(milestoneLink.state.health)} />
               </View>
               {/* Silent when the trend is too scattered to quote. */}
               {pace && <Text className="mt-1.5 text-[14px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</Text>}
@@ -193,7 +194,7 @@ export default function TrackerDetail({
             >
               <Row>
                 <Text className={`flex-1 ${LABEL}`}>Entries</Text>
-                <Text className={`tabular-nums ${VALUE}`}>{entries.length}</Text>
+                <Text className={`readout ${VALUE}`}>{entries.length}</Text>
                 <Icon icon={entriesOpen ? IconChevronUp : IconChevronDown} size={18} strokeWidth={2} className="text-neutral-400" />
               </Row>
             </Pressable>
@@ -203,7 +204,7 @@ export default function TrackerDetail({
                 return (
                   <View key={entry.id} className="min-h-[44px] flex-row items-center gap-3 border-t border-neutral-100 dark:border-white/[0.06]">
                     <Text className={`flex-1 ${LABEL}`}>{formatDateShort(entry.date)}</Text>
-                    <Text className={`tabular-nums ${VALUE}`}>{reading}</Text>
+                    <Text className={`readout ${VALUE}`}>{reading}</Text>
                     <IconButton label={`Delete ${reading} on ${formatDateShort(entry.date)}`} variant="destructive" size="sm" onPress={() => onDeleteEntry(entry.id)}>
                       <Icon icon={IconTrash} size={16} strokeWidth={2} className={ICON_BUTTON_TONE.destructive} />
                     </IconButton>

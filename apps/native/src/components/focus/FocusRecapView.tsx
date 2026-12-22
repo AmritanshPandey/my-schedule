@@ -145,7 +145,7 @@ export default function FocusRecapView({
       <ScrollView className="min-h-0 flex-1" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 28 }}>
         <View className="items-center">
           <Seal complete={complete} />
-          <Text className={`mt-6 text-[14px] font-bold uppercase tracking-[0.14em] ${complete ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'}`}>
+          <Text className={`mt-6 text-[14px] font-bold ${complete ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'}`}>
             {complete ? 'Session complete' : 'Session ended'}
           </Text>
           <Text accessibilityRole="header" className="mt-2 text-center text-[32px] font-extrabold leading-tight tracking-[-0.6px] text-neutral-950 dark:text-white">

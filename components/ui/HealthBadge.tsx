@@ -7,25 +7,19 @@ import {
   IconCircleDashed,
   IconCircleDot,
   IconPlayerPause,
-  IconTrendingUp,
   type IconProps,
 } from "@tabler/icons-react";
 import type { ComponentType } from "react";
+import { HEALTH_LABEL } from "@/lib/health";
 import type { GoalHealth } from "@/lib/goalProgress";
 
 /**
  * The one health badge in the app.
  *
- * Milestone health and goal health share a vocabulary on purpose (see
- * lib/goalProgress.ts): a goal reading "At risk" above milestone rows that also
- * read "At risk" is the only way the two surfaces can agree. Keeping a second
- * copy of this colour map next to each surface is exactly how they stop
- * agreeing, so it lives here and both import it.
- *
- * `GoalHealth` is a superset of `MilestoneState["health"]` — it adds the
- * `no_plans` setup state, which is deliberately neutral rather than red: a goal
- * with nothing linked yet is an empty form, not a failing goal. `paused`, a goal
- * whose plans are all on hold, is neutral for the same reason.
+ * Plans, milestones and goals all get their verdict from lib/health.ts, in one
+ * set of words, and every surface shows it through this badge, so the same plan
+ * can't read one way here and another there. `no_plans` and `paused` aren't
+ * verdicts: a goal with nothing to measure is an empty form, not a failing one.
  */
 /**
  * Icons rather than emoji, and a distinct *shape* per state rather than a
@@ -38,28 +32,26 @@ export const HEALTH_BADGE: Record<
   GoalHealth,
   { Icon: ComponentType<IconProps>; label: string; className: string }
 > = {
-  completed:       { Icon: IconCircleCheck,  label: "Completed",       className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
-  not_started:     { Icon: IconCircleDashed, label: "Not started",     className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
-  no_plans:        { Icon: IconCircleDashed, label: "Not set up",      className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
-  paused:          { Icon: IconPlayerPause,  label: "Paused",          className: "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400" },
-  getting_started: { Icon: IconCircleDot,    label: "Getting started", className: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400" },
-  ahead:           { Icon: IconTrendingUp,   label: "Ahead",           className: "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" },
-  on_track:        { Icon: IconCircleCheck,  label: "On track",        className: "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" },
-  at_risk:         { Icon: IconAlertTriangle,label: "At risk",         className: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400" },
-  delayed:         { Icon: IconAlertCircle,  label: "Delayed",         className: "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400" },
+  done:        { Icon: IconCircleCheck,   label: HEALTH_LABEL.done,        className: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400" },
+  not_started: { Icon: IconCircleDashed,  label: HEALTH_LABEL.not_started, className: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400" },
+  no_plans:    { Icon: IconCircleDashed,  label: "Not set up",             className: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400" },
+  paused:      { Icon: IconPlayerPause,   label: "Paused",                 className: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400" },
+  too_early:   { Icon: IconCircleDot,     label: HEALTH_LABEL.too_early,   className: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400" },
+  on_pace:     { Icon: IconCircleCheck,   label: HEALTH_LABEL.on_pace,     className: "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400" },
+  behind:      { Icon: IconAlertTriangle, label: HEALTH_LABEL.behind,      className: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400" },
+  off_track:   { Icon: IconAlertCircle,   label: HEALTH_LABEL.off_track,   className: "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400" },
 };
 
 /** The fill colour a progress bar should use for a given health. */
 export const HEALTH_FILL: Record<GoalHealth, string> = {
-  completed:       "bg-neutral-400 dark:bg-neutral-500",
-  not_started:     "bg-neutral-300 dark:bg-neutral-600",
-  no_plans:        "bg-neutral-300 dark:bg-neutral-600",
-  paused:          "bg-neutral-300 dark:bg-neutral-600",
-  getting_started: "bg-sky-500",
-  ahead:           "bg-green-500",
-  on_track:        "bg-emerald-500",
-  at_risk:         "bg-amber-500",
-  delayed:         "bg-rose-500",
+  done: "bg-neutral-400 dark:bg-neutral-500",
+  not_started: "bg-neutral-300 dark:bg-neutral-600",
+  no_plans: "bg-neutral-300 dark:bg-neutral-600",
+  paused: "bg-neutral-300 dark:bg-neutral-600",
+  too_early: "bg-neutral-400 dark:bg-neutral-500",
+  on_pace: "bg-emerald-500",
+  behind: "bg-amber-500",
+  off_track: "bg-rose-500",
 };
 
 export default function HealthBadge({

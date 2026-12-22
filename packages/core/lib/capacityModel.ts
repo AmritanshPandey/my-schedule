@@ -175,14 +175,15 @@ function copiesOfEachTask(schedule: Pick<Schedule, "activities">): Task[][] {
  * the app was in use that week, which is exactly what we are trying to detect.
  */
 function firstRecordedDate(tasks: readonly Task[]): string | null {
-  let earliest: string | null = null;
+  // The earliest moment, turned into a date once: this reads every event there is.
+  let earliest = Infinity;
   for (const task of tasks) {
     for (const event of task.completionHistory ?? []) {
-      const dateISO = localISODate(new Date(event.completedAt));
-      if (earliest === null || dateISO < earliest) earliest = dateISO;
+      const at = Date.parse(event.completedAt);
+      if (at < earliest) earliest = at;
     }
   }
-  return earliest;
+  return earliest === Infinity ? null : localISODate(new Date(earliest));
 }
 
 // ── The model ────────────────────────────────────────────────────────────────

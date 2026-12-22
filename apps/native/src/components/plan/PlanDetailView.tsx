@@ -44,6 +44,7 @@ import { haptic } from '../../lib/haptics';
 import ProgressChart from '../ProgressChart';
 import BottomSheet from '../ui/BottomSheet';
 import ProgressBar from '../ui/ProgressBar';
+import { healthFromMilestone, planHealth } from '@planr/core/lib/health';
 import HealthBadge from '../ui/HealthBadge';
 import SheetHeader from '../ui/SheetHeader';
 import ActionBar from '../ui/ActionBar';
@@ -161,7 +162,7 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
 // date-derived lifecycle status (resolveMilestoneStatus) shown next to it.
 
 function MilestoneHealthBadge({ health, size = 'sm' }: { health: MilestoneState['health']; size?: 'sm' | 'md' }) {
-  return <HealthBadge health={health} size={size} />;
+  return <HealthBadge health={healthFromMilestone(health)} size={size} />;
 }
 
 /** The web's animated segmented tab switcher (a sliding white pill). */
@@ -706,7 +707,7 @@ export default function PlanDetailView({
       : isActive || isDelayed
         ? `due ${formatDateShort(m.plannedEndDate)}`
         : `${formatDateShort(m.startDate)} – ${formatDateShort(m.plannedEndDate)}`;
-    const standing = isDelayed ? 'Overdue' : isActive ? (health?.health === 'delayed' ? 'Now, running late' : health?.health === 'at_risk' ? 'Now, at risk' : 'Now') : '';
+    const standing = isDelayed ? 'Overdue' : isActive ? (health?.health === 'delayed' ? 'Now, off track' : health?.health === 'at_risk' ? 'Now, behind' : 'Now') : '';
     const standingTone =
       isDelayed || health?.health === 'at_risk' || health?.health === 'delayed' ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400';
 
@@ -732,8 +733,8 @@ export default function PlanDetailView({
           )}
 
           {/* Marker. The 4px ring masks the connector, so it matches the page
-              background behind it (#F3F4F1 / #0E0E0E). */}
-          <View className="relative z-10 -m-1 mt-[-2px] rounded-full bg-[#F3F4F1] p-1 dark:bg-[#0E0E0E]">
+              background behind it (#F0F3F2 / #060807). */}
+          <View className="relative z-10 -m-1 mt-[-2px] rounded-full bg-[#F0F3F2] p-1 dark:bg-[#060807]">
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -821,6 +822,8 @@ export default function PlanDetailView({
     // Plan Progress averages the milestones' headline figures (the same
     // numbers the rows show); with nothing to measure yet, Task Consistency.
     const overallPct = planMilestonePct ?? consistencyPct;
+    // The plan's verdict, the one the Overview shows for it.
+    const verdict = planHealth(schedule, plan);
     const daysLeft = roadmapStats.targetDate
       ? Math.max(0, Math.ceil((new Date(roadmapStats.targetDate).getTime() - Date.now()) / 86_400_000))
       : null;
@@ -831,10 +834,16 @@ export default function PlanDetailView({
     return (
       <View className="rounded-2xl border border-neutral-200 bg-white p-[18px] dark:border-white/[0.08] dark:bg-neutral-900">
         <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
+          <View className="shrink flex-row flex-wrap items-center gap-2">
+            <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
+            {running && <HealthBadge health={verdict.health} size="md" />}
+          </View>
           <Text className="text-[22px] font-extrabold tabular-nums text-green-700 dark:text-green-400">{overallPct}%</Text>
         </View>
         <ProgressBar pct={overallPct} height={8} fillClassName="bg-green-600" />
+        {running && verdict.reason ? (
+          <Text className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{verdict.reason}</Text>
+        ) : null}
         {currentPhaseName ? (
           <Text className="mt-3 text-[16px] font-medium text-neutral-800 dark:text-neutral-200">Next: {currentPhaseName}</Text>
         ) : null}

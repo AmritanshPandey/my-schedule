@@ -33,11 +33,14 @@ interface TextProps {
 // value outright: they are the two styles that appear on every surface in the app,
 // so they are tuned for the worst of them rather than for white.
 export const typography = {
-  pageTitle:       "text-display font-semibold leading-tight tracking-[-0.3px] text-neutral-950 dark:text-white",
+  // One page header everywhere: an optional context line (pageContext) over this.
+  pageTitle:       "text-[30px] font-semibold leading-tight tracking-[-0.035em] text-neutral-950 dark:text-white",
+  pageContext:     "text-[13px] font-semibold text-neutral-600 dark:text-neutral-400",
   sectionTitle:    "text-headline font-semibold leading-tight tracking-[-0.3px] text-neutral-950 dark:text-white",
   sheetTitle:      "text-lead font-semibold text-neutral-950 dark:text-white",
   subsectionTitle: "text-subtitle font-semibold text-neutral-950 dark:text-white",
-  eyebrow:         "text-label font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400",
+  // A small sentence-case label. Never all-caps: one header style everywhere.
+  eyebrow:         "text-label font-semibold text-neutral-600 dark:text-neutral-400",
   body:            "text-bodylg font-medium leading-relaxed text-neutral-600 dark:text-neutral-400",
   caption:         "text-caption font-medium text-neutral-600 dark:text-neutral-400",
 } as const;

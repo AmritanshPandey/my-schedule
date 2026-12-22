@@ -1078,14 +1078,14 @@ export function TaskSheet({
         <ModalNestingContext.Provider value>
           <SheetFooterContext.Provider value={footerStore}>
             <SheetHeaderSlotContext.Provider value={headerStore}>
-              <View className="flex-1 bg-[#F3F4F1] dark:bg-[#0E0E0E]" style={{ paddingTop: insets.top }}>
+              <View className="flex-1 bg-[#F0F3F2] dark:bg-[#060807]" style={{ paddingTop: insets.top }}>
                 <View className="border-b border-neutral-200 bg-white pb-1 dark:border-white/[0.08] dark:bg-neutral-950">
                   <HeaderBar store={headerStore} />
                 </View>
                 <ScrollView ref={pageScroller} className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: dockHeight }}>
                   <SheetScrollContext.Provider value={scrollPageToEnd}>{pageNode}</SheetScrollContext.Provider>
                 </ScrollView>
-                <GlassDock onHeight={setDockHeight} page={{ light: '#F3F4F1', dark: '#0E0E0E' }}>
+                <GlassDock onHeight={setDockHeight} page={{ light: '#F0F3F2', dark: '#060807' }}>
                   <View className="min-w-0 flex-1 gap-2">
                     <FooterHost store={footerStore} />
                   </View>

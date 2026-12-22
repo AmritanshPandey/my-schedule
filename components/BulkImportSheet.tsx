@@ -365,7 +365,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
           </Button>
         </div>
         <div className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
-          <div className="border-b border-neutral-100 px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:border-white/[0.06] dark:text-neutral-400">
+          <div className="border-b border-neutral-100 px-4 py-2.5 text-[11px] font-bold text-neutral-500 dark:border-white/[0.06] dark:text-neutral-400">
             Source
           </div>
           <textarea
@@ -428,7 +428,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                               <IconSparkles size={11} strokeWidth={2.5} />New plan
                             </span>
                             <span className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{p.title}</span>

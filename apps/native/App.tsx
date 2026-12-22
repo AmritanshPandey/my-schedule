@@ -19,7 +19,7 @@ import { installGlobalErrorHandlers } from './src/lib/errorLog';
 // (chained — RN's own handling is unchanged), as the web does at startup.
 installGlobalErrorHandlers();
 
-// The web app's font ("Avenir Next", app/globals.css) is applied by
+// The web app's font (Geist, app/globals.css) is applied by
 // src/components/ui/Text.tsx, which every string in the app renders through:
 // React 19 ignores `defaultProps` on function components such as RN's Text,
 // so patching its defaults here would have no effect.
