@@ -175,11 +175,11 @@ function PlanTabSwitcher<T extends string>({ tabs, value, onChange, label }: { t
   }, [index, segment, x]);
 
   return (
-    <View className="relative flex-row rounded-2xl bg-neutral-100 p-1 dark:bg-white/[0.06]" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityRole="tablist">
+    <View className="relative flex-row rounded-2xl bg-black/[0.05] p-1 dark:bg-white/[0.06]" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityRole="tablist">
       {segment > 0 && (
         // Classes go on the inner View: NativeWind doesn't style Animated.View.
         <Animated.View style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: segment, transform: [{ translateX: x }] }}>
-          <View className="flex-1 rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-800" />
+          <View className="flex-1 rounded-xl border border-black/[0.06] bg-white dark:border-white/[0.08] dark:bg-neutral-800" />
         </Animated.View>
       )}
       {tabs.map((tab) => (
@@ -188,9 +188,9 @@ function PlanTabSwitcher<T extends string>({ tabs, value, onChange, label }: { t
           accessibilityRole="tab"
           accessibilityState={{ selected: value === tab }}
           onPress={() => onChange(tab)}
-          className="relative z-10 flex-1 items-center rounded-xl py-2.5"
+          className="relative z-10 min-h-[44px] flex-1 items-center justify-center rounded-xl"
         >
-          <Text className={`text-[14px] font-semibold ${value === tab ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>{label(tab)}</Text>
+          <Text className={`text-[14px] font-semibold ${value === tab ? 'text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{label(tab)}</Text>
         </Pressable>
       ))}
     </View>
@@ -517,7 +517,7 @@ export default function PlanDetailView({
         key={`${task.id}-${activeDays.join('')}`}
         accessibilityRole="button"
         onPress={() => setViewingTask({ task, activeDays, sourceDay: activeDays[0] })}
-        className={`w-full flex-row items-center gap-3 rounded-xl px-3 py-3.5 active:bg-neutral-100 dark:active:bg-white/[0.06] ${
+        className={`w-full flex-row items-center gap-3 px-4 py-4 active:bg-neutral-100 dark:active:bg-white/[0.06] ${
           isLastRow ? '' : 'border-b border-neutral-100 dark:border-white/[0.05]'
         }`}
       >
@@ -580,7 +580,7 @@ export default function PlanDetailView({
     return (
       <View key={tracker.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
         {/* Tracker header */}
-        <View className="px-5 pb-4 pt-5">
+        <View className="px-4 pb-3 pt-4">
           {isEditingThis ? (
             <TrackerEditForm
               tracker={tracker}
@@ -594,22 +594,17 @@ export default function PlanDetailView({
           ) : (
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1">
-                <Text accessibilityRole="header" className="text-[20px] font-bold leading-tight text-neutral-950 dark:text-white">
+                <Text accessibilityRole="header" className="text-[18px] font-bold leading-tight text-neutral-950 dark:text-white">
                   {tracker.title}
-                  {tracker.unit ? <Text className="text-[17px] font-normal text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
+                  {tracker.unit ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
                 </Text>
                 {trendResult !== null && trendResult.direction !== 'neutral' && <TrendBadge trend={trendResult} />}
               </View>
               {trackersEditMode && (
                 <View className="-mt-0.5 shrink-0 flex-row items-center gap-0.5">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit tracker"
-                    onPress={() => setEditingTrackerId(tracker.id)}
-                    className="h-8 w-8 items-center justify-center rounded-lg"
-                  >
-                    <Icon icon={IconEdit} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-                  </Pressable>
+                  <IconButton label="Edit tracker" variant="ghost" size="sm" onPress={() => setEditingTrackerId(tracker.id)}>
+                    <Icon icon={IconEdit} size={16} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
+                  </IconButton>
                   <IconButton label="Delete tracker" variant="destructive" size="sm" onPress={() => onDeleteTracker(tracker.id)}>
                     <Icon icon={IconTrash} size={16} strokeWidth={2} className={ICON_BUTTON_TONE.destructive} />
                   </IconButton>
@@ -621,14 +616,14 @@ export default function PlanDetailView({
 
         {/* Chart */}
         {!isEditingThis && (
-          <View className="px-3 pb-3">
+          <View className="px-4 pb-4">
             {entries.length > 0 ? (
               <>
-                <ProgressChart entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
+                <ProgressChart bare entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
-                <Text className="mt-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">
-                  <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> = trending toward your goal
+                <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                  <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your goal
                 </Text>
               </>
             ) : (
@@ -653,7 +648,7 @@ export default function PlanDetailView({
                 {[
                   ...(todayTotal > 0 ? [{ label: 'Today', value: `${todayTotal}${unit}` }] : []),
                   { label: 'Last', value: `${last.value}${unit}` },
-                  { label: 'Avg (all)', value: `${fmtAvg}${unit}` },
+                  { label: 'Average', value: `${fmtAvg}${unit}` },
                   { label: 'Logged', value: `${entries.length}` },
                 ].map(({ label, value }, i) => (
                   <View key={label} className={`flex-1 px-4 py-3 ${i > 0 ? 'border-l border-neutral-100 dark:border-white/[0.06]' : ''}`}>
@@ -667,18 +662,17 @@ export default function PlanDetailView({
 
         {/* All entries */}
         {!isEditingThis && (
-          <View className="border-t border-neutral-100 px-5 pb-5 dark:border-white/[0.06]">
-            <View className="flex-row items-center justify-between py-3.5">
+          <View className="border-t border-neutral-100 px-4 pb-2 dark:border-white/[0.06]">
+            <View className="flex-row items-center justify-between py-2">
               <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
                 {entries.length > 0 ? `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}` : 'Entries'}
               </Text>
-              <Pressable accessibilityRole="button" onPress={() => onOpenAddEntry(tracker)} hitSlop={8} className="flex-row items-center gap-1.5">
-                <Icon icon={IconPlus} size={12} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-                <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Add entry</Text>
-              </Pressable>
+              <Button variant="ghost" size="sm" className="-mr-3.5" onPress={() => onOpenAddEntry(tracker)} icon={<Icon icon={IconPlus} size={14} strokeWidth={2.2} className={BUTTON_TEXT.ghost} />}>
+                Add entry
+              </Button>
             </View>
             {entries.length === 0 ? (
-              <Text className="pb-1 text-[13px] text-neutral-500 dark:text-neutral-400">Tap Add Entry to start tracking.</Text>
+              <Text className="pb-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Add an entry to start the chart.</Text>
             ) : entries.length > 6 ? (
               <ScrollView nestedScrollEnabled style={{ maxHeight: 280 }}>
                 {entryRows}
@@ -865,7 +859,7 @@ export default function PlanDetailView({
           }
         />
 
-        <View className="rounded-2xl border border-neutral-200 bg-white px-4 dark:border-white/[0.08] dark:bg-neutral-900">
+        <View className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
           {uniqueTasks.length === 0 ? (
             <View className="items-center py-10">
               <Text className="max-w-[220px] text-center text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
@@ -1013,7 +1007,7 @@ export default function PlanDetailView({
     <View>
       {/* Plan info. When the shell owns the header (hideHeader), it already
           pads the content below its fixed header — no top padding here. */}
-      <View className={`gap-2 px-4 ${hideHeader ? 'pt-0' : 'pt-3'}`}>
+      <View className={`gap-4 px-4 ${hideHeader ? 'pt-0' : 'pt-3'}`}>
         {!hideHeader && (
           <View className="flex-row items-start justify-between gap-4">
             <Text accessibilityRole="header" className="min-w-0 flex-1 text-[32px] font-bold leading-tight text-neutral-950 dark:text-white">
@@ -1062,21 +1056,24 @@ export default function PlanDetailView({
             </View>
           </View>
         )}
+        {plan.description || dateRange ? (
+          <View className="gap-1">
+            {plan.description ? <Text className="text-[17px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
+            {dateRange ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
+          </View>
+        ) : null}
         {/* Held state, stated plainly. Neutral, never alarm-coloured. */}
         {!running && (
-          <View className="flex-row items-start gap-2.5 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-            <Icon icon={IconPlayerPause} size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400" />
-            <View className="min-w-0 flex-1">
-              <Text className="text-[14px] font-bold text-neutral-800 dark:text-neutral-200">{planLifecycleLabel(plan)}</Text>
-              <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                Its tasks aren't expected while it's {planLifecycleLabel(plan).toLowerCase()} — nothing is marked missed and no streak counts against you. Everything is
-                kept, and resuming puts it back exactly as it was.
+          <View className="flex-row items-start gap-3 rounded-2xl bg-black/[0.04] p-4 dark:bg-white/[0.06]">
+            <Icon icon={IconPlayerPause} size={18} strokeWidth={2} className="mt-px shrink-0 text-neutral-700 dark:text-neutral-300" />
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{planLifecycleLabel(plan)}</Text>
+              <Text className="text-[15px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
+                Its tasks aren't expected while it's {planLifecycleLabel(plan).toLowerCase()}, so nothing is marked missed and no streak breaks. Resume it any time.
               </Text>
             </View>
           </View>
         )}
-        {plan.description ? <Text className="text-[17px] leading-relaxed text-neutral-600 dark:text-neutral-400">{plan.description}</Text> : null}
-        {dateRange ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
       </View>
 
       {/* ── Tab switcher ── */}
@@ -1308,7 +1305,7 @@ export default function PlanDetailView({
                       </View>
                     )}
                     {health.overallProgress !== null && (
-                      <ProgressBar pct={health.overallProgress} height={6} fillClassName={isCompleted ? 'bg-neutral-300 dark:bg-white/20' : 'bg-emerald-500'} />
+                      <ProgressBar pct={health.overallProgress} height={6} fillClassName={isCompleted ? 'bg-green-500' : 'bg-emerald-500'} />
                     )}
                     {health.metricMovedWrongDirection && (
                       <Text className="text-[14px] font-medium text-rose-600 dark:text-rose-400">This has moved away from your target since you started.</Text>

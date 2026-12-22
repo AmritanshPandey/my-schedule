@@ -435,12 +435,8 @@ function detectWeekdayDip(reliability: SlotReliability): Insight[] {
   }];
 }
 
-function completeWeeks(trend: ExecutionTrend) {
-  return trend.weeks.filter((w) => !w.isCurrentWeek && w.scheduled > 0);
-}
-
 function detectDecline(trend: ExecutionTrend): Insight[] {
-  const last = completeWeeks(trend).slice(-4);
+  const last = trend.history.slice(-4);
   if (last.length < 4) return [];
   const falling = last.every((w, i) => i === 0 || w.pct < last[i - 1].pct);
   const drop = last[0].pct - last[3].pct;
@@ -478,7 +474,7 @@ function detectMomentum(allStats: TaskExecutionStats[], trend: ExecutionTrend, r
     });
   }
 
-  const weeks = completeWeeks(trend);
+  const weeks = trend.history;
   const lastWeek = weeks[weeks.length - 1];
   if (weeks.length >= 3 && lastWeek) {
     const best = Math.max(...weeks.map((w) => w.pct));

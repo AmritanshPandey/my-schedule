@@ -49,10 +49,10 @@ export function DayPill({ label, active }: { label: string; active: boolean }) {
   return (
     <View
       className={`h-[26px] w-[26px] shrink-0 items-center justify-center rounded-pr-sm ${
-        active ? 'bg-neutral-950 dark:bg-white' : ''
+        active ? 'bg-black/[0.07] dark:bg-white/[0.12]' : ''
       }`}
     >
-      <Text className={`text-[13px] font-bold ${active ? 'text-white dark:text-neutral-950' : 'text-neutral-500 dark:text-neutral-400'}`}>
+      <Text className={`text-[13px] font-bold ${active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
         {label}
       </Text>
     </View>
