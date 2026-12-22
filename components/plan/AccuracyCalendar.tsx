@@ -4,92 +4,25 @@ import { useMemo, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { IconChevronLeft, IconChevronRight, IconLayoutGrid, IconPlus } from "@tabler/icons-react";
 import type { DayKey, Task } from "@/lib/useScheduleDB";
-import { todayISO, localISODate } from "@/lib/dateUtils";
+import { todayISO } from "@/lib/dateUtils";
 import { isPlanTask } from "@/lib/planTasks";
-import { completedOnDate } from "@/lib/consistency/calculateDailyStats";
-import { completionForDate, isTrackedTask } from "@/lib/taskCompletion";
-import { isTaskScheduledOn } from "@/lib/taskOccurrence";
-import { isOffTracking, type TrackingScope } from "@/lib/vacation";
+import { planMonth, type PlanCalendarStatus } from "@/lib/planCalendar";
+import type { TrackingScope } from "@/lib/vacation";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { SectionTitle } from "@/components/ui/Typography";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const JS_DOW_KEY: DayKey[] = [
-  "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
-];
 const DOW_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-type DayStatus = "completed" | "missed" | "partial" | "upcoming" | "none";
-
-interface CalDay {
-  day: number;
-  dateISO: string;
-  status: DayStatus;
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function buildCalendarDays(
-  year: number,
-  month: number,
-  planId: string,
-  activities: Record<DayKey, Task[]>,
-  today: string,
-  planStart?: string,
-  planEnd?: string,
-  /** Tracking start and time off (trackingScope(preferences)): those days stay blank. */
-  trackingStart?: TrackingScope,
-): CalDay[] {
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const result: CalDay[] = [];
-
-  for (let d = 1; d <= daysInMonth; d++) {
-    const date = new Date(year, month, d);
-    const iso = localISODate(date);
-    const dayKey = JS_DOW_KEY[date.getDay()];
-
-    if ((planStart && iso < planStart) || (planEnd && iso > planEnd) || isOffTracking(trackingStart, iso)) {
-      result.push({ day: d, dateISO: iso, status: "none" });
-      continue;
-    }
-
-    const tasks = (activities[dayKey] ?? []).filter(
-      (t) => isPlanTask(t, planId) && isTrackedTask(t) && isTaskScheduledOn(t, iso, true, trackingStart),
-    );
-
-    if (!tasks.length) {
-      result.push({ day: d, dateISO: iso, status: "none" });
-      continue;
-    }
-
-    if (iso > today) {
-      result.push({ day: d, dateISO: iso, status: "upcoming" });
-      continue;
-    }
-
-    const done = completedOnDate(tasks, iso, iso === today);
-    const status: DayStatus =
-      done === tasks.length
-        ? "completed"
-        // A day with any of it done isn't a miss.
-        : done > 0 || tasks.some((t) => completionForDate(t, iso).partial)
-        ? "partial"
-        : "missed";
-    result.push({ day: d, dateISO: iso, status });
-  }
-
-  return result;
-}
-
-function cellStyles(status: DayStatus): string {
+function cellStyles(status: PlanCalendarStatus): string {
   switch (status) {
     case "completed":
       return "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/[0.18] dark:text-emerald-300";
@@ -132,25 +65,11 @@ export default function AccuracyCalendar({
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
 
-  const calDays = useMemo(
-    () => buildCalendarDays(year, month, planId, activities, today, planStartDate, planEndDate, trackingStart),
+  const stats = useMemo(
+    () => planMonth({ year, month, planId, activities, today, planStart: planStartDate, planEnd: planEndDate, trackingStart }),
     [year, month, planId, activities, today, planStartDate, planEndDate, trackingStart],
   );
-
-  const stats = useMemo(() => {
-    let completed = 0, missed = 0, partial = 0, upcoming = 0;
-    for (const d of calDays) {
-      if (d.status === "completed") completed++;
-      else if (d.status === "missed") missed++;
-      else if (d.status === "partial") partial++;
-      else if (d.status === "upcoming") upcoming++;
-    }
-    const scheduled = completed + missed + partial;
-    const accuracy = scheduled > 0 ? Math.round((completed / scheduled) * 100) : 0;
-    return { completed, missed, partial, upcoming, accuracy };
-  }, [calDays]);
-
-  const scheduled = stats.completed + stats.missed + stats.partial;
+  const { days: calDays, scheduled } = stats;
   const firstDow = new Date(year, month, 1).getDay(); // 0 = Sunday
 
   const hasTasks = useMemo(
