@@ -170,3 +170,17 @@ test("a length in the name stays true, and sessions fit the days", () => {
     assert.ok(p.sessions.reduce((n, s) => n + s.sessionsPerWeek, 0) <= 3);
   }
 });
+
+test("a plan is long enough for the amount", () => {
+  const words = m("Words written", "words", 0, 60000);
+  assert.equal(P.shortestWeeks("write my novel, about 60,000 words", words), 15);
+  assert.equal(P.shortestWeeks("finish my novel", m("Words written", "words", 40000, 60000)), 5);
+  assert.equal(P.shortestWeeks("start a youtube channel", m("Videos published", "videos", 0, 12)), 12);
+  assert.equal(P.shortestWeeks("write a huge saga", m("Words written", "words", 0, 90_000 * 4)), 52);
+  // No word count: still a whole book. A piece of one isn't.
+  assert.equal(P.shortestWeeks("write my first novel", undefined), 12);
+  assert.equal(P.shortestWeeks("write the first chapter of my novel", undefined), 0);
+  assert.equal(P.shortestWeeks("read a novel", undefined), 0);
+  assert.equal(P.shortestWeeks("lose 5 kg", m("Weight", "kg", 82, 77)), 0);
+  assert.equal(P.shortestWeeks("write a 1500 word essay", m("Words written", "words", 0, 1500)), 1);
+});
