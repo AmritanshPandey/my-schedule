@@ -1,3 +1,6 @@
+// Makes this file a module, so the names below stay local to it and don't clash with Node's types.
+export {};
+
 type Entry = { name: string; isDirectory(): boolean };
 declare const __dirname: string;
 // The app's types don't include Node's, so the three calls used here are typed by hand.
@@ -20,6 +23,3 @@ test('no text is set smaller than 12pt', () => {
   );
   expect(small.filter((s) => !ICON_TEXT.includes(s))).toEqual([]);
 });
-
-// Makes this file a module, so `__dirname` above doesn't clash with Node's types in the root type check.
-export {};
