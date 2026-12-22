@@ -27,6 +27,7 @@ import { buildRitualMonthDays } from "@/lib/consistency/ritualCalendar";
 import { quickAmountsForRitual } from "@/lib/quickAmounts";
 import { describeRecurrence } from "@/lib/ritualRecurrence";
 import { followedPhrase, formatAmount, routineDetailItems, routineGoalLabel, routineWhenLabel } from "@/lib/routineDetails";
+import { formatMinutes } from "@/lib/timeUtils";
 import { iconGlyph, getIconPickerStyle } from "@/components/SectionIcons";
 import DetailHeader from "@/components/ui/DetailHeader";
 import ProgressBar from "@/components/ui/ProgressBar";
@@ -209,7 +210,7 @@ export default function RoutineDetailView({
                     <span className="rounded-full border border-neutral-200 px-3 py-1 text-[12px] font-bold text-neutral-700 dark:border-white/[0.10] dark:text-neutral-200">{goal}</span>
                   )}
                   {ritual.duration ? (
-                    <span className="rounded-full border border-neutral-200 px-3 py-1 text-[12px] font-bold text-neutral-700 dark:border-white/[0.10] dark:text-neutral-200">About {ritual.duration} min</span>
+                    <span className="rounded-full border border-neutral-200 px-3 py-1 text-[12px] font-bold text-neutral-700 dark:border-white/[0.10] dark:text-neutral-200">About {ritual.duration > 60 ? formatMinutes(ritual.duration) : `${ritual.duration} min`}</span>
                   ) : null}
                 </div>
               )}

@@ -445,3 +445,184 @@ test("a routine's wording says how often it really runs", async () => {
     assert.equal(said(days, { recurrence }), words);
   }
 });
+
+// ── What was recorded stays recorded ─────────────────────────────────────────
+
+const { buildRoutineInsights: insightsOf } = await import("../lib/consistency/routineInsights.ts");
+const { applyAutoMissed } = await import("../lib/consistency/autoMiss.ts");
+const { selectTodayRoutines } = await import("../lib/overview.ts");
+const water = (over = {}) => ({ id: "w", title: "Water", time: "08:00", anyTime: true, trackingType: "quantity", target: 2000, unit: "ml", ...over });
+const list = (steps) => ({ id: "c", title: "Morning", time: "06:00", trackingType: "checklist", steps });
+const edit = (s, id, over, now = NOW) => R.updateRoutine(id, { ...formOf(shim(s, id)), ...over }, now)(s);
+const past = (n) => Array.from({ length: n }, (_, i) => dayOf(TODAY, -i - 1));
+const viewDone = (s, id, iso) => {
+  const { rituals, ritualCompletions } = R.routineView(s);
+  return completedRitualIdsOn(rituals, ritualCompletions, iso).has(id);
+};
+const agree = (s, id, iso, expected, note) => {
+  assert.equal(doneOn(s, id, iso), expected, `${note ?? iso}: Today`);
+  assert.equal(viewDone(s, id, iso), expected, `${note ?? iso}: Routine tab`);
+};
+const missedEvent = (id, iso) => ({ ...doneEvent(id, iso), id: `${id}~${iso}~missed`, completionType: "missed" });
+const withMissed = (s, id, iso) => {
+  const day = dayKeyOfISO(iso);
+  return { ...s, activities: { ...s.activities, [day]: s.activities[day].map((t) => (t.id === id ? { ...t, completionHistory: [...(t.completionHistory ?? []), missedEvent(id, iso)] } : t)) } };
+};
+
+test("a new routine starts today: the days before it aren't misses", () => {
+  for (const data of [
+    { title: "Read", time: "21:00" },
+    { title: "Run", time: "07:00", recurrence: { kind: "interval", intervalDays: 2, anchorDate: "2026-12-10" } },
+  ]) {
+    let id;
+    let s = R.addRoutine(data, (x) => (id = x), NOW)(base());
+    s = R.markRoutineDone(id, TODAY, 100, NOW)(s);
+    const { rituals, ritualCompletions } = R.routineView(s);
+    const stats = calculateRitualStats(rituals[0], ritualCompletions, TODAY);
+    assert.deepEqual([stats.adherencePct, stats.followedPct, stats.streak], [100, 100, 1], data.title);
+    assert.equal(buildAllRoutinesMonthDays(rituals, ritualCompletions, 2026, 11, TODAY).filter((d) => d.status === "missed").length, 0);
+    assert.equal(insightsOf(rituals, ritualCompletions, TODAY).needsAttention, null);
+  }
+});
+
+test("a task added to a routine from the task sheet starts today too", async () => {
+  const { draftToSave } = await import("../packages/core/lib/taskDraft/io.ts");
+  const schedule = { mode: "repeat", dateISO: TODAY, days: [...DAYS], rangeWeekdaysOn: false, every: { unit: "week", interval: 1 }, end: { kind: "never" }, allDay: false, slots: [{ startTime: "08:00 AM", endTime: "09:00 AM" }], groups: [], touched: true };
+  const draft = { taskType: "task", title: "Stretch", planId: "", categoryId: "", schedule, details: {}, subtasks: [], subtaskMode: null, note: "", streak: false, guessed: new Set() };
+  const ctx = { plans: [], categories: [], todayISO: TODAY };
+  const from = (over, sched = {}, c = {}) => draftToSave({ ...draft, ...over, schedule: { ...schedule, ...sched } }, { ...ctx, ...c }).taskDraft.activeFrom;
+  assert.equal(from({ routineId: "rt" }), TODAY);
+  assert.equal(from({ routineId: "rt" }, { dateISO: "2026-12-20" }), "2026-12-20");
+  assert.equal(from({ routineId: "rt" }, { mode: "once" }), undefined);
+  assert.equal(from({ routineId: "rt" }, {}, { taskId: "t" }), undefined, "an edit never hides the past");
+  assert.equal(from({}), undefined);
+});
+
+test("changing the goal leaves past days as they were recorded", () => {
+  let s = withRoutine(water());
+  for (const iso of past(5)) s = R.logRoutineAmount("w", iso, 2000, NOW)(s);
+  for (const target of [3000, 1000, undefined]) {
+    const out = edit(s, "w", { target });
+    const { rituals, ritualCompletions } = R.routineView(out);
+    const stats = calculateRitualStats(rituals[0], ritualCompletions, dayOf(TODAY, -1));
+    assert.equal(stats.streak, 5, `target ${target}`);
+    const p = ritualDayProgress(rituals[0], ritualCompletions.filter((c) => c.date === dayOf(TODAY, -1)));
+    assert.deepEqual([p.complete, p.markedDone, p.followed, p.value], [true, false, 100, 2000]);
+  }
+  // Lowering it doesn't finish a day that closed short of the goal.
+  const short = dayOf(TODAY, -6);
+  let low = withMissed(R.logRoutineAmount("w", short, 1200, NOW)(s), "w", short);
+  low = edit(low, "w", { target: 1000 });
+  agree(low, "w", short, false, "short day");
+  // Logging more on a day already recorded done keeps it done.
+  const more = R.logRoutineAmount("w", dayOf(TODAY, -1), 100, NOW)(edit(s, "w", { target: 3000 }));
+  agree(more, "w", dayOf(TODAY, -1), true, "logged more");
+});
+
+test("changing the items leaves past days as they were recorded", () => {
+  const items = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+  let s = withRoutine(list(items));
+  for (const iso of past(4)) for (const { id } of items) s = R.toggleRoutineStep("c", id, iso, NOW)(s);
+  const short = dayOf(TODAY, -5);
+  s = withMissed(R.toggleRoutineStep("c", "a", short, NOW)(s), "c", short);
+  const more = edit(s, "c", { steps: [...items, { id: "x", label: "X" }] });
+  for (const iso of past(4)) agree(more, "c", iso, true);
+  const fewer = edit(s, "c", { steps: [items[0]] });
+  for (const iso of past(4)) agree(fewer, "c", iso, true);
+  agree(fewer, "c", short, false, "short day");
+});
+
+test("a day two devices finished between them closes as done", () => {
+  const iso = dayOf(TODAY, -1);
+  const s = withRoutine(water());
+  const log = (n) => ({ ...doneEvent("w", iso), id: `log${n}`, completionType: "log", value: 1000 });
+  s.activities.sunday = s.activities.sunday.map((t) => ({ ...t, completionHistory: [log(1), log(2)] }));
+  const out = applyAutoMissed({ ...s, preferences: { lastRolloverISO: iso } }, NOW);
+  agree(out, "w", iso, true);
+  assert.equal(R.taskHistory(out, "w").some((e) => e.completionType === "missed"), false);
+});
+
+test("changing today's goal or items changes today on every screen", () => {
+  let s = R.logRoutineAmount("w", TODAY, 1200, NOW)(withRoutine(water()));
+  agree(s, "w", TODAY, false, "before");
+  s = edit(s, "w", { target: 1000 });
+  agree(s, "w", TODAY, true, "lowered");
+  assert.equal(copyOf(s, "monday", "w").completed, true);
+  s = edit(s, "w", { target: 3000 });
+  agree(s, "w", TODAY, false, "raised");
+  assert.equal(copyOf(s, "monday", "w").completed, undefined);
+  agree(edit(s, "w", { trackingType: undefined, target: undefined, unit: undefined }), "w", TODAY, false, "tracking off");
+
+  let c = withRoutine(list([{ id: "a", label: "A" }, { id: "b", label: "B" }]));
+  c = R.toggleRoutineStep("c", "a", TODAY, NOW)(c);
+  c = edit(c, "c", { steps: [{ id: "a", label: "A" }] });
+  agree(c, "c", TODAY, true, "item removed");
+  c = edit(c, "c", { steps: [{ id: "a", label: "A" }, { id: "z", label: "Z" }] });
+  agree(c, "c", TODAY, false, "item added");
+  agree(edit(R.markRoutineDone("c", TODAY, 100, NOW)(c), "c", { steps: [{ id: "q", label: "Q" }] }), "c", TODAY, true, "marked by hand");
+});
+
+test("a weekday taken out and put back gets its days back", () => {
+  let s = R.markRoutineDone("g", TODAY, 80, NOW)(withRoutine({ id: "g", title: "Gym", time: "07:00" }));
+  const days = (...d) => ({ repeatDays: d, recurrence: { kind: "custom", days: d } });
+  s = edit(s, "g", days("tuesday", "wednesday"));
+  assert.equal(R.taskHistory(s, "g").length, 1);
+  s = edit(s, "g", days("monday", "tuesday"));
+  agree(s, "g", TODAY, true, "put back");
+  assert.equal(copyOf(s, "monday", "g").completed, true, "today's live flag too");
+  assert.equal(copyOf(s, "tuesday", "g").completionHistory?.length ?? 0, 0);
+  s = R.unmarkRoutineDone("g", TODAY, NOW)(s);
+  agree(s, "g", TODAY, false, "unmarked");
+});
+
+test("a day whose record already sits on another weekday can be cleared", () => {
+  const stray = () => inRoutine({ monday: [rtTask("t")], tuesday: [rtTask("t", { completionHistory: [doneEvent("t", TODAY)] })] });
+  for (const [name, change] of [["unmark", R.unmarkRoutineDone], ["toggle", R.toggleRoutineDay]]) {
+    const s = change("t", TODAY, NOW)(stray());
+    agree(s, "t", TODAY, false, name);
+    assert.equal(R.taskHistory(s, "t").length, 0, name);
+  }
+  const rated = R.markRoutineDone("t", TODAY, 60, NOW)(stray());
+  assert.deepEqual(R.taskHistory(rated, "t").map((e) => e.followed), [60], "re-rated, not marked twice");
+  agree(rated, "t", TODAY, true, "re-rated");
+});
+
+test("an overnight routine keeps its length when it moves", () => {
+  const s = inRoutine(everyDay(rtTask("t", { startTime: "11:00 PM", endTime: "07:00 AM" })));
+  assert.equal(shim(s, "t").duration, 480);
+  const t = copyOf(edit(s, "t", { time: "22:30" }), "monday");
+  assert.deepEqual([t.startTime, t.endTime], ["10:30 PM", "06:30 AM"]);
+});
+
+test("today's row says whether its tick can be taken back", () => {
+  const today = localISODate(new Date());
+  const row = (s) => selectTodayRoutines(s, today).rows[0];
+  const s = withRoutine(water({ target: 500 }));
+  assert.deepEqual([row(s).done, row(s).markedDone], [false, false]);
+  const logged = row(R.logRoutineAmount("w", today, 500)(s));
+  assert.deepEqual([logged.done, logged.markedDone], [true, false]);
+  const marked = row(R.markRoutineDone("w", today)(s));
+  assert.deepEqual([marked.done, marked.markedDone], [true, true]);
+});
+
+test("today still open doesn't count against the week", () => {
+  let s = inRoutine(everyDay(rtTask("t")));
+  for (const iso of past(13)) s = R.markRoutineDone("t", iso, 100, NOW)(s);
+  const at = (x) => { const v = R.routineView(x); return insightsOf(v.rituals, v.ritualCompletions, TODAY); };
+  assert.deepEqual([at(s).overallPct, at(s).deltaVsLastWeek], [100, 0]);
+  const first = inRoutine(everyDay(rtTask("t", { activeFrom: TODAY })));
+  assert.equal(at(first).overallPct, null);
+  assert.equal(at(R.markRoutineDone("t", TODAY, 100, NOW)(first)).overallPct, 100);
+});
+
+test("a day that hasn't come can't be done, but an old mark on one can be cleared", () => {
+  const tomorrow = dayOf(TODAY, 1);
+  const s = withRoutine(water());
+  assert.equal(R.markRoutineDone("w", tomorrow, 100, NOW)(s), s);
+  assert.equal(R.toggleRoutineDay("w", tomorrow, NOW)(s), s);
+  assert.equal(R.logRoutineAmount("w", tomorrow, 2000, NOW)(s), s);
+  const c = withRoutine(list([{ id: "a", label: "A" }]));
+  assert.equal(R.toggleRoutineStep("c", "a", tomorrow, NOW)(c), c);
+  const marked = inRoutine(everyDay(rtTask("t", { completionHistory: [doneEvent("t", tomorrow)] })));
+  assert.equal(viewDone(R.unmarkRoutineDone("t", tomorrow, NOW)(marked), "t", tomorrow), false);
+});

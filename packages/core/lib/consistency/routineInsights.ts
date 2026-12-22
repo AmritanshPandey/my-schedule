@@ -36,6 +36,7 @@ function windowPct(
   completions: RitualCompletion[],
   startISO: string,
   endISO: string,
+  todayISO: string,
   trackingStart?: TrackingScope,
 ): number | null {
   // Index the window's rows once rather than re-scanning the whole history
@@ -56,8 +57,11 @@ function windowPct(
     const iso = localISODate(cursor);
     for (const ritual of rituals) {
       if (!ritualScheduledOnDate(ritual, iso, trackingStart)) continue;
+      const complete = isRitualDayComplete(ritual, rowsByKey.get(`${ritual.id}|${iso}`) ?? []);
+      // Today isn't missed until it's over.
+      if (iso === todayISO && !complete) continue;
       scheduled++;
-      if (isRitualDayComplete(ritual, rowsByKey.get(`${ritual.id}|${iso}`) ?? [])) done++;
+      if (complete) done++;
     }
     cursor.setDate(cursor.getDate() + 1);
   }
@@ -78,8 +82,8 @@ export function buildRoutineInsights(
     return localISODate(d);
   };
 
-  const overallPct = rituals.length > 0 ? windowPct(rituals, completions, iso(-6), iso(0), trackingStart) : null;
-  const lastWeekPct = rituals.length > 0 ? windowPct(rituals, completions, iso(-13), iso(-7), trackingStart) : null;
+  const overallPct = rituals.length > 0 ? windowPct(rituals, completions, iso(-6), iso(0), todayISO, trackingStart) : null;
+  const lastWeekPct = rituals.length > 0 ? windowPct(rituals, completions, iso(-13), iso(-7), todayISO, trackingStart) : null;
   const deltaVsLastWeek =
     overallPct !== null && lastWeekPct !== null ? overallPct - lastWeekPct : null;
 

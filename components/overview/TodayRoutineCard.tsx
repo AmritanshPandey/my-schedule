@@ -19,6 +19,7 @@ export default function TodayRoutineCard({
   total,
   atRiskIds,
   onToggle,
+  onOpenRitual,
   onOpenRoutine,
 }: {
   rows: TodayRoutineRow[];
@@ -27,6 +28,8 @@ export default function TodayRoutineCard({
   /** Routines with a streak that ends tonight unless they're done. */
   atRiskIds?: ReadonlySet<string>;
   onToggle: (ritualId: string, done: boolean) => void;
+  /** Opens one routine: where the logs or ticks that finished it can be undone. */
+  onOpenRitual: (ritualId: string) => void;
   /** Opens the Routine tab. */
   onOpenRoutine: () => void;
 }) {
@@ -51,7 +54,7 @@ export default function TodayRoutineCard({
         </div>
       ) : (
         <ul className="mt-2 divide-y divide-neutral-100 dark:divide-white/[0.06]">
-          {rows.map(({ ritual, cadenceLabel, goalLabel, done: isDone }) => {
+          {rows.map(({ ritual, cadenceLabel, goalLabel, done: isDone, markedDone }) => {
             const style = getIconPickerStyle(ritual.icon ?? "");
             const Glyph = iconGlyph(ritual.icon ?? "");
             const atRisk = !isDone && atRiskIds?.has(ritual.id);
@@ -88,7 +91,8 @@ export default function TodayRoutineCard({
                   title={ritual.title}
                   done={isDone}
                   missed={false}
-                  onPress={() => onToggle(ritual.id, isDone)}
+                  label={isDone && !markedDone ? `${ritual.title} is done. Open it` : undefined}
+                  onPress={() => (isDone && !markedDone ? onOpenRitual(ritual.id) : onToggle(ritual.id, isDone))}
                 />
               </li>
             );

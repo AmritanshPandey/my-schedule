@@ -71,10 +71,14 @@ export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): 
     };
   }
 
-  // Done by the task's own rule (a Steps task): the steps left don't hold it open.
+  // Recorded as done by the task's own rule: what is left of today's goal or
+  // items doesn't hold it open.
   if (entries.some((e) => e.auto)) {
     return { value, target: ritual.target, complete: true, stepsDone: doneIds.size, stepsTotal, entries, markedDone: false, followed: 100 };
   }
+
+  // Recorded as missed: a goal or list made smaller since doesn't finish it.
+  const closed = entries.some((e) => e.missed);
 
   switch (ritual.trackingType) {
     case "quantity":
@@ -82,7 +86,7 @@ export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): 
     case "count": {
       const target = ritual.target;
       const hasTarget = typeof target === "number" && target > 0;
-      const complete = hasTarget ? value >= target : value > 0;
+      const complete = !closed && (hasTarget ? value >= target : value > 0);
       const followed = value <= 0 ? null : hasTarget ? Math.min(100, Math.round((value / target) * 100)) : 100;
       return { value, target, complete, stepsDone: 0, stepsTotal: 0, entries, markedDone: false, followed };
     }
@@ -90,7 +94,7 @@ export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): 
       const stepsDone = doneIds.size;
       // No steps defined yet — fall back to checkbox semantics rather than
       // being permanently uncompletable.
-      const complete = stepsTotal > 0 ? stepsDone >= stepsTotal : entries.length > 0;
+      const complete = !closed && (stepsTotal > 0 ? stepsDone >= stepsTotal : entries.length > 0);
       const followed = stepsDone === 0
         ? (complete ? 100 : null)
         : stepsTotal > 0 ? Math.min(100, Math.round((stepsDone / stepsTotal) * 100)) : 100;
@@ -98,7 +102,8 @@ export function ritualDayProgress(ritual: Ritual, entries: RitualCompletion[]): 
     }
     case "checkbox":
     default: {
-      const complete = entries.length > 0;
+      // Amounts logged before tracking was turned off aren't the routine done.
+      const complete = !closed && entries.some((e) => e.value === undefined);
       return { value: 0, target: undefined, complete, stepsDone: 0, stepsTotal: 0, entries, markedDone: false, followed: complete ? 100 : null };
     }
   }

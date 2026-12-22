@@ -119,6 +119,6 @@ export interface SaveContext {
   dayStartTime?: string;
   /** Hours of sleep; with `dayStartTime` it sets where the waking day ends. */
   sleepHours?: number;
-  /** Today's date. A repeat starting after it saves that start as `activeFrom`. */
+  /** Today's date. A repeat starting after it, or new to a routine, saves its start as `activeFrom`. */
   todayISO?: string;
 }

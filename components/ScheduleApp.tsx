@@ -4720,6 +4720,7 @@ export default function ScheduleApp() {
                 onLogTracker={(tracker) => setEntryTracker(tracker)}
                 onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
                 onUnmarkRitualDone={(id) => handleUnmarkRitualDone(id, todayISO())}
+                onOpenRitual={setDetailRitualId}
                 onMissedTask={(id, ids) => handleMarkTaskMissed(id, ids, todayKey, todayISO())}
                 onAddTask={() => { setActiveDay(todayKey); openCreateSheet(); }}
                 onHandleMissed={setMissedSheet}

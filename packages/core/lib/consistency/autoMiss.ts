@@ -25,6 +25,7 @@ import { allStepsDone, isOneOffTask, isStepsTask } from "../subtaskMode";
 import { occurrenceProgress } from "../taskProgress";
 import { getSlots } from "../taskMutations";
 import { isOnVacation } from "../vacation";
+import { settleDay } from "../routines";
 
 /** Never backfill more than a month, so a long-absent user isn't flooded. */
 export const MAX_LOOKBACK_DAYS = 31;
@@ -96,6 +97,15 @@ export function applyAutoMissed(schedule: Schedule, now: Date): Schedule {
       if (!isTaskScheduledOn(task, d, true)) return task; // honors recurrence/skips/active window
       const state = completionForDate(task, d);
       if (state.completed || state.missed || hasMissedEvent(task, d)) return task; // already resolved for that date
+      // Two devices can finish a day only between them, and neither records it.
+      if (task.routineId && getSlots(task).length === 1) {
+        const settled = settleDay(task, d, activeDayISO);
+        if (completionForDate(settled, d).completed) {
+          bucketChanged = true;
+          changed = true;
+          return settled;
+        }
+      }
       // Every step finished and the task not ended yet: nothing was left to miss.
       if (isStepsTask(task) && !isOneOffTask(task) && allStepsDone(task)) return task;
 
