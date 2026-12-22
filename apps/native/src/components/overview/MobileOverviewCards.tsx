@@ -56,6 +56,7 @@ import HealthBadge, { HEALTH_FILL } from '../ui/HealthBadge';
 import ProgressBar from '../ui/ProgressBar';
 import { Icon, type TablerIcon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import WeekDayBars from './WeekDayBars';
 
 /** White on the page tint, no border, generous radius. */
 const CARD = 'rounded-[26px] bg-white p-5 dark:bg-neutral-900';
@@ -637,33 +638,14 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
       ) : (
         <Text className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</Text>
       )}
-      <View className="mt-5 flex-row gap-2">
-        {status.days.map((day) => {
-          const fill = day.isFuture || day.total === 0 ? 0 : Math.max(day.pct, day.missed > 0 && day.credit === 0 ? 100 : 0);
-          const color = day.credit === 0 && day.missed > 0 ? 'bg-rose-500' : day.pct >= 100 ? 'bg-emerald-600' : 'bg-amber-500';
-          return (
-            <Pressable
-              key={day.day}
-              accessibilityRole="button"
-              accessibilityLabel={`${day.label}: ${day.done} of ${day.total} done${day.partial ? `, ${day.partial} partly done` : ''}${day.missed ? `, ${day.missed} missed` : ''}`}
-              onPress={() => {
-                haptic('light');
-                onOpenDay(day.dateISO);
-              }}
-              className="flex-1 items-center gap-1.5"
-            >
-              <View
-                className={`h-16 w-full justify-end overflow-hidden rounded-full border ${
-                  day.isToday ? 'border-2 border-emerald-600 dark:border-emerald-400' : 'border-neutral-200 dark:border-white/[0.12]'
-                }`}
-              >
-                {fill > 0 && <View className={`w-full rounded-full ${color}`} style={{ height: `${Math.max(fill, 18)}%` }} />}
-              </View>
-              <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{day.label}</Text>
-              <Text className="-mt-1 text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">{Number(day.dateISO.slice(8, 10))}</Text>
-            </Pressable>
-          );
-        })}
+      <View className="mt-4">
+        <WeekDayBars
+          days={status.days}
+          onOpenDay={(dateISO) => {
+            haptic('light');
+            onOpenDay(dateISO);
+          }}
+        />
       </View>
       <Text className="mt-4 border-t border-neutral-100 pt-3 text-[15px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
         {`${status.tasksDone} of ${status.tasksTotal} tasks${status.partial > 0 ? ` · ${status.partial} partly done` : ''}`}

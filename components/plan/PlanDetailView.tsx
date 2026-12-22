@@ -959,7 +959,6 @@ export default function PlanDetailView({
             {entries.length > 0 ? (
               <>
                 <ProgressChart
-                  bare
                   entries={entries}
                   color={plan.color}
                   metric={{ name: tracker.title, unit: tracker.unit ?? "" }}

@@ -220,8 +220,8 @@ export default function OverviewDashboard({
   const openPlan = (planId: string) => (onOpenPlan ? onOpenPlan(planId) : onNavigate(1));
 
   return (
-    <div data-testid="overview-dashboard" className="pb-24 lg:pb-8">
-      <div className="mx-auto w-full max-w-[1320px] pt-5 lg:pt-4">
+    <div data-testid="overview-dashboard" className="pb-24">
+      <div className="mx-auto w-full max-w-[1320px] px-4 pt-5 lg:px-0 lg:pt-4">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
             <p className={typography.pageContext}>
@@ -236,72 +236,80 @@ export default function OverviewDashboard({
           <FirstPlanCard onStart={setSchedule} onRun5k={onRun5k} onDismiss={dismissGettingStarted} />
         ) : (
           <div className="stagger-rise flex flex-col gap-4">
-            {/* Today: the work, the routines, the numbers. */}
+            {/* Two stacks on a wide screen, so a short card never leaves a hole
+                under it: today, the day's shape and the week; then routines, numbers,
+                goals and the longer trend. Narrower, everything runs in reading order. */}
             <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <TodayPlanCard
-                plan={todayPlan}
-                plans={schedule.plans}
-                onMarkDone={onMarkTaskDone}
-                onToggleSlot={onToggleSlot}
-                onMissed={onMissedTask}
-                onOpenSubtasks={onOpenSubtasks}
-                onAddTask={onAddTask ?? (() => onNavigate(0))}
-                onOpenSession={onOpenSession}
-              />
-              <TodayRoutineCard
-                rows={todayRoutines.rows}
-                done={todayRoutines.done}
-                total={todayRoutines.total}
-                atRiskIds={atRiskRitualIds}
-                onToggle={(id, done) => (done ? onUnmarkRitualDone?.(id) : onMarkRitualDone?.(id))}
-                onOpenRitual={(id) => onOpenRitual?.(id)}
-                onOpenRoutine={() => onNavigate(2)}
-              />
-              <ActiveTrackingCard
-                rows={tracking}
-                onLogTracker={onLogTracker}
-                onOpenTracking={() => onNavigate(8)}
-                onSetUp={() => onNavigate(1)}
-              />
-            </div>
-
-            {/* The day's shape and the goals it serves. */}
-            <div className="grid items-start gap-4 xl:grid-cols-3">
-              {hasScheduledTasks && (
-                <div className={`${CARD} overflow-hidden`}>
-                  <DayBreakdownCard
-                    activities={schedule.activities}
+              <div className="contents xl:flex xl:flex-col xl:gap-4">
+                <div className="min-w-0">
+                  <TodayPlanCard
+                    plan={todayPlan}
                     plans={schedule.plans}
-                    categories={schedule.categories}
-                    todayKey={todayKey}
-                    todayISO={todayISO}
-                    preferences={schedule.preferences}
-                    onFillSlot={onCreateTaskAtTime}
+                    onMarkDone={onMarkTaskDone}
+                    onToggleSlot={onToggleSlot}
+                    onMissed={onMissedTask}
+                    onOpenSubtasks={onOpenSubtasks}
+                    onAddTask={onAddTask ?? (() => onNavigate(0))}
+                    onOpenSession={onOpenSession}
                   />
                 </div>
-              )}
-              <div className={hasScheduledTasks ? "xl:col-span-2" : "xl:col-span-3"}>
-                <GoalPaceCard
-                  rows={goalPace.rows}
-                  totalCount={goalPace.totalCount}
-                  onOpenPlan={openPlan}
-                  onSeeAll={() => onNavigate(1)}
-                  onAdaptMilestone={onAdaptMilestone}
-                />
-              </div>
-            </div>
-
-            {/* The week, and the longer trend. */}
-            <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <WeekStatusCard status={weekStatus}>
-                <CapacityCheck load={weekLoad} heaviest={weekHeaviestDay} />
-              </WeekStatusCard>
-              <RoutineConsistencyCard rows={routineConsistency.rows} pct={routineConsistency.pct} />
-              {hasScheduledTasks && (
-                <div data-testid="overview-progress-card">
-                  <CompletionTrendCard schedule={schedule} />
+                {hasScheduledTasks && (
+                  <div className={`${CARD} min-w-0 overflow-hidden max-xl:order-1 md:max-xl:col-span-2`}>
+                    <DayBreakdownCard
+                      activities={schedule.activities}
+                      plans={schedule.plans}
+                      categories={schedule.categories}
+                      todayKey={todayKey}
+                      todayISO={todayISO}
+                      preferences={schedule.preferences}
+                      onFillSlot={onCreateTaskAtTime}
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 max-xl:order-3">
+                  <WeekStatusCard status={weekStatus}>
+                    <CapacityCheck load={weekLoad} heaviest={weekHeaviestDay} />
+                  </WeekStatusCard>
                 </div>
-              )}
+              </div>
+              <div className="contents xl:col-span-2 xl:flex xl:flex-col xl:gap-4">
+                <div className="contents xl:grid xl:grid-cols-2 xl:items-start xl:gap-4">
+                  <TodayRoutineCard
+                    rows={todayRoutines.rows}
+                    done={todayRoutines.done}
+                    total={todayRoutines.total}
+                    atRiskIds={atRiskRitualIds}
+                    onToggle={(id, done) => (done ? onUnmarkRitualDone?.(id) : onMarkRitualDone?.(id))}
+                    onOpenRitual={(id) => onOpenRitual?.(id)}
+                    onOpenRoutine={() => onNavigate(2)}
+                  />
+                  <ActiveTrackingCard
+                    rows={tracking}
+                    onLogTracker={onLogTracker}
+                    onOpenTracking={() => onNavigate(8)}
+                    onSetUp={() => onNavigate(1)}
+                  />
+                </div>
+                <div className="min-w-0 max-xl:order-2 md:max-xl:col-span-2">
+                  <GoalPaceCard
+                    rows={goalPace.rows}
+                    totalCount={goalPace.totalCount}
+                    onOpenPlan={openPlan}
+                    onSeeAll={() => onNavigate(1)}
+                    onAdaptMilestone={onAdaptMilestone}
+                  />
+                </div>
+                <div className="contents xl:grid xl:grid-cols-2 xl:items-start xl:gap-4">
+                  <div className="min-w-0 max-xl:order-3">
+                    <RoutineConsistencyCard rows={routineConsistency.rows} pct={routineConsistency.pct} />
+                  </div>
+                  {hasScheduledTasks && (
+                    <div data-testid="overview-progress-card" className="min-w-0 max-xl:order-3">
+                      <CompletionTrendCard schedule={schedule} />
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

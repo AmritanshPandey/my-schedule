@@ -53,6 +53,7 @@ import type { ExecutionStreak } from "@/lib/consistency/calculateExecutionStreak
 import type { ProgressTracker } from "@/lib/useScheduleDB";
 import { taskDurationMinutes } from "@/lib/intelligence/taskStats";
 import { VERDICT_PILL } from "./tone";
+import WeekDayBars from "./WeekDayBars";
 
 /** The phone Overview's card: white on the page tint, no border, generous radius. */
 export const MOBILE_CARD = "rounded-[26px] bg-white p-5 dark:bg-neutral-900";
@@ -551,12 +552,7 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
 
 // ── This week ───────────────────────────────────────────────────────────────
 
-/**
- * The week so far as one figure (how much of what was due got done) and a
- * capsule per day, filled to that day's completion: green when it all got
- * done, amber for part, rose when it was all missed; days ahead stay empty
- * and today is ringed.
- */
+/** The week so far as one figure (how much of what was due got done), over a column per day. */
 export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpenDay: (dateISO: string) => void }) {
   if (!status.hasData) return null;
   return (
@@ -577,33 +573,8 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
       ) : (
         <p className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
       )}
-      <div className="mt-5 grid grid-cols-7 gap-2">
-        {status.days.map((day) => {
-          const fill = day.isFuture || day.total === 0 ? 0 : Math.max(day.pct, day.missed > 0 && day.credit === 0 ? 100 : 0);
-          const color =
-            day.credit === 0 && day.missed > 0 ? "bg-rose-500"
-            : day.pct >= 100 ? "bg-emerald-600"
-            : "bg-amber-500";
-          return (
-            <button
-              key={day.day}
-              type="button"
-              onClick={() => { haptic("light"); onOpenDay(day.dateISO); }}
-              aria-label={`${day.label}: ${day.done} of ${day.total} done${day.partial ? `, ${day.partial} partly done` : ""}${day.missed ? `, ${day.missed} missed` : ""}`}
-              className="flex flex-col items-center gap-1.5"
-            >
-              <span
-                className={`relative flex h-16 w-full items-end overflow-hidden rounded-full border ${
-                  day.isToday ? "border-emerald-600 ring-2 ring-emerald-600/20 dark:border-emerald-400" : "border-neutral-200 dark:border-white/[0.12]"
-                }`}
-              >
-                {fill > 0 && <span className={`w-full rounded-full ${color}`} style={{ height: `${Math.max(fill, 18)}%` }} />}
-              </span>
-              <span className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{day.label}</span>
-              <span className="-mt-1 text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">{Number(day.dateISO.slice(8, 10))}</span>
-            </button>
-          );
-        })}
+      <div className="mt-4">
+        <WeekDayBars days={status.days} height={76} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
       </div>
       <p className="mt-4 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
         {status.tasksDone} of {status.tasksTotal} tasks

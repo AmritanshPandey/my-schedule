@@ -298,7 +298,7 @@ export function buildDayBreakdown(
           ...categorySlices,
           {
             id: UNSCHEDULED_ID,
-            label: "Unscheduled",
+            label: "Free",
             color: null,
             minutes: unscheduledMinutes,
             pct: Math.round((unscheduledMinutes / SCHEDULE_DAY_MINUTES) * 100),

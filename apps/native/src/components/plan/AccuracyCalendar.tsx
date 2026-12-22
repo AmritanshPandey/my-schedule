@@ -22,20 +22,14 @@ const MONTHS = [
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function cellStyles(status: PlanCalendarStatus): { box: string; text: string } {
-  switch (status) {
-    case 'completed':
-      return { box: 'bg-emerald-100 dark:bg-emerald-500/[0.18]', text: 'text-emerald-900 dark:text-emerald-300' };
-    case 'missed':
-      return { box: 'bg-red-100 dark:bg-red-500/[0.18]', text: 'text-red-700 dark:text-red-300' };
-    case 'partial':
-      return { box: 'bg-amber-100 dark:bg-amber-500/[0.18]', text: 'text-amber-800 dark:text-amber-300' };
-    case 'upcoming':
-      return { box: 'bg-neutral-100 dark:bg-white/[0.05]', text: 'text-neutral-500 dark:text-neutral-400' };
-    case 'none':
-      return { box: '', text: 'text-neutral-400 dark:text-neutral-500' };
-  }
-}
+/** A done day is filled; a slipped one stays quiet and carries a dot, so colour never says it alone. */
+const LOOK: Record<PlanCalendarStatus, { box: string; edge?: string; text: string; dot?: string; says: string }> = {
+  completed: { box: 'bg-emerald-200/80 dark:bg-emerald-500/25', text: 'text-emerald-950 dark:text-emerald-200', says: 'done' },
+  partial: { box: 'bg-emerald-50 dark:bg-emerald-500/10', text: 'text-neutral-700 dark:text-neutral-300', dot: 'bg-amber-600 dark:bg-amber-400', says: 'partly done' },
+  missed: { box: 'bg-neutral-100 dark:bg-white/[0.05]', text: 'text-neutral-600 dark:text-neutral-400', dot: 'bg-rose-600 dark:bg-rose-400', says: 'missed' },
+  upcoming: { box: '', edge: 'border border-neutral-200 dark:border-white/[0.1]', text: 'text-neutral-600 dark:text-neutral-400', says: 'upcoming' },
+  none: { box: '', text: 'text-neutral-400 dark:text-neutral-500', says: 'nothing scheduled' },
+};
 
 const CELL = { width: `${100 / 7}%` as const, padding: 3 };
 
@@ -108,11 +102,13 @@ export default function AccuracyCalendar({
     );
   }
 
-  const statCell = (value: number, label: string, dot: string) => (
+  const statCell = (value: number, label: string, look: (typeof LOOK)[PlanCalendarStatus]) => (
     <View className="flex-1 items-center" accessible accessibilityLabel={`${value} ${label.toLowerCase()}`}>
-      <Text className={`text-[20px] font-extrabold leading-none tabular-nums ${value > 0 ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>{value}</Text>
+      <Text className={`readout text-[20px] font-semibold leading-none ${value > 0 ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>{value}</Text>
       <View className="mt-1.5 flex-row items-center gap-1">
-        <View className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+        <View className={`h-3 w-3 shrink-0 items-center justify-center rounded-[4px] ${look.box} ${look.edge ?? ''}`}>
+          {look.dot ? <View className={`h-1 w-1 rounded-full ${look.dot}`} /> : null}
+        </View>
         <Text className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{label}</Text>
       </View>
     </View>
@@ -159,23 +155,28 @@ export default function AccuracyCalendar({
               <View key={`blank-${i}`} style={CELL} />
             ))}
             {calDays.map(({ day, dateISO, status }) => {
-              const tone = cellStyles(status);
+              const look = LOOK[status];
               return (
                 <View key={dateISO} style={CELL}>
-                  <View accessibilityLabel={`${dateISO} ${status}`} className={`aspect-square items-center justify-center rounded-[10px] ${tone.box} ${dateISO === today ? 'border-[1.5px] border-neutral-950 dark:border-white' : ''}`}>
-                    <Text className={`text-[14px] font-semibold ${tone.text}`}>{day}</Text>
+                  <View
+                    accessible
+                    accessibilityLabel={`${MONTHS[month]} ${day}: ${look.says}`}
+                    className={`aspect-square items-center justify-center rounded-[10px] ${look.box} ${dateISO === today ? 'border-[1.5px] border-neutral-950 dark:border-white' : look.edge ?? ''}`}
+                  >
+                    <Text className={`readout text-[14px] font-medium ${look.text}`}>{day}</Text>
+                    {look.dot ? <View className={`absolute bottom-[12%] h-1 w-1 rounded-full ${look.dot}`} /> : null}
                   </View>
                 </View>
               );
             })}
           </View>
 
-          {/* Counts, each carrying its cell colour, so the row is the legend too */}
+          {/* Counts, each beside its own cell, so the row is the legend too */}
           <View className="mt-4 flex-row gap-2 border-t border-neutral-100 pt-4 dark:border-white/[0.06]">
-            {statCell(stats.completed, 'Done', 'bg-emerald-500 dark:bg-emerald-400')}
-            {statCell(stats.partial, 'Partial', 'bg-amber-500 dark:bg-amber-400')}
-            {statCell(stats.missed, 'Missed', 'bg-red-500 dark:bg-red-400')}
-            {statCell(stats.upcoming, 'Upcoming', 'bg-neutral-300 dark:bg-white/25')}
+            {statCell(stats.completed, 'Done', LOOK.completed)}
+            {statCell(stats.partial, 'Partial', LOOK.partial)}
+            {statCell(stats.missed, 'Missed', LOOK.missed)}
+            {statCell(stats.upcoming, 'Upcoming', LOOK.upcoming)}
           </View>
         </View>
       </View>

@@ -1,4 +1,4 @@
-import Svg, { Polygon, Polyline } from 'react-native-svg';
+import Svg, { Circle, Polygon, Polyline } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
 
 /**
@@ -32,16 +32,19 @@ export default function Sparkline({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = max - min || 1;
-  const inset = 1.5;
-  const stepX = width / (values.length - 1);
+  // Room for the end dot.
+  const inset = 3;
+  const stepX = (width - inset) / (values.length - 1);
+  const lastY = inset + (1 - (values[values.length - 1] - min) / range) * (height - inset * 2);
   const points = values
     .map((v, i) => `${(i * stepX).toFixed(1)},${(inset + (1 - (v - min) / range) * (height - inset * 2)).toFixed(1)}`)
     .join(' ');
 
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Polygon points={`0,${height} ${points} ${width},${height}`} fill={color} opacity={0.12} />
+      <Polygon points={`0,${height} ${points} ${width - inset},${height}`} fill={color} opacity={0.12} />
       <Polyline points={points} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx={width - inset} cy={lastY} r={2.5} fill={color} />
     </Svg>
   );
 }

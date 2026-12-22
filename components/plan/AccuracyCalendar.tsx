@@ -22,20 +22,14 @@ const MONTHS = [
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function cellStyles(status: PlanCalendarStatus): string {
-  switch (status) {
-    case "completed":
-      return "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/[0.18] dark:text-emerald-300";
-    case "missed":
-      return "bg-red-100 text-red-700 dark:bg-red-500/[0.18] dark:text-red-300";
-    case "partial":
-      return "bg-amber-100 text-amber-800 dark:bg-amber-500/[0.18] dark:text-amber-300";
-    case "upcoming":
-      return "bg-neutral-100 text-neutral-500 dark:bg-white/[0.05] dark:text-neutral-400";
-    case "none":
-      return "text-neutral-400 dark:text-neutral-500";
-  }
-}
+/** A done day is filled; a slipped one stays quiet and carries a dot, so colour never says it alone. */
+const CELL: Record<PlanCalendarStatus, { box: string; dot?: string; says: string }> = {
+  completed: { box: "bg-emerald-200/80 text-emerald-950 dark:bg-emerald-500/25 dark:text-emerald-200", says: "done" },
+  partial: { box: "bg-emerald-50 text-neutral-700 dark:bg-emerald-500/10 dark:text-neutral-300", dot: "bg-amber-600 dark:bg-amber-400", says: "partly done" },
+  missed: { box: "bg-neutral-100 text-neutral-600 dark:bg-white/[0.05] dark:text-neutral-400", dot: "bg-rose-600 dark:bg-rose-400", says: "missed" },
+  upcoming: { box: "text-neutral-600 ring-1 ring-inset ring-neutral-200 dark:text-neutral-400 dark:ring-white/[0.1]", says: "upcoming" },
+  none: { box: "text-neutral-400 dark:text-neutral-500", says: "nothing scheduled" },
+};
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -162,7 +156,7 @@ export default function AccuracyCalendar({
           </div>
 
           {/* Day grid */}
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <m.div
               key={`grid-${year}-${month}`}
               className="grid grid-cols-7 gap-1.5"
@@ -179,29 +173,34 @@ export default function AccuracyCalendar({
               {calDays.map(({ day, dateISO, status }) => (
                 <div
                   key={dateISO}
-                  className={`aspect-square rounded-[10px] flex items-center justify-center text-[13px] font-semibold select-none ${cellStyles(status)} ${dateISO === today ? "ring-[1.5px] ring-inset ring-neutral-950 dark:ring-white" : ""}`}
+                  className={`readout relative aspect-square rounded-[10px] flex items-center justify-center text-[13px] font-medium select-none ${CELL[status].box} ${dateISO === today ? "!ring-[1.5px] ring-inset !ring-neutral-950 dark:!ring-white" : ""}`}
                   aria-current={dateISO === today ? "date" : undefined}
+                  title={`${MONTHS[month]} ${day}: ${CELL[status].says}`}
                 >
                   {day}
+                  <span className="sr-only">, {CELL[status].says}</span>
+                  {CELL[status].dot && <span aria-hidden="true" className={`absolute bottom-[12%] h-1 w-1 rounded-full ${CELL[status].dot}`} />}
                 </div>
               ))}
             </m.div>
           </AnimatePresence>
 
-          {/* Counts, each carrying its cell colour, so the row is the legend too */}
+          {/* Counts, each beside its own cell, so the row is the legend too */}
           <div className="mt-4 grid grid-cols-4 gap-2 border-t border-neutral-100 pt-4 dark:border-white/[0.06]">
             {[
-              { label: "Done", value: stats.completed, cls: "bg-emerald-500 dark:bg-emerald-400" },
-              { label: "Partial", value: stats.partial, cls: "bg-amber-500 dark:bg-amber-400" },
-              { label: "Missed", value: stats.missed, cls: "bg-red-500 dark:bg-red-400" },
-              { label: "Upcoming", value: stats.upcoming, cls: "bg-neutral-300 dark:bg-white/25" },
-            ].map(({ label, value, cls }) => (
+              { label: "Done", value: stats.completed, status: "completed" as const },
+              { label: "Partial", value: stats.partial, status: "partial" as const },
+              { label: "Missed", value: stats.missed, status: "missed" as const },
+              { label: "Upcoming", value: stats.upcoming, status: "upcoming" as const },
+            ].map(({ label, value, status }) => (
               <div key={label} className="text-center">
-                <p className={`text-[20px] font-extrabold leading-none tabular-nums ${value > 0 ? "text-neutral-950 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>
+                <p className={`readout text-[20px] font-semibold leading-none ${value > 0 ? "text-neutral-950 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>
                   {value}
                 </p>
                 <p className="mt-1.5 flex items-center justify-center gap-1 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">
-                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${cls}`} />
+                  <span aria-hidden="true" className={`flex h-3 w-3 shrink-0 items-center justify-center rounded-[4px] ${CELL[status].box}`}>
+                    {CELL[status].dot && <span className={`h-1 w-1 rounded-full ${CELL[status].dot}`} />}
+                  </span>
                   {label}
                 </p>
               </div>

@@ -430,10 +430,22 @@ The colored task block on the desktop week grid (and its taller mobile list twin
 ### Signature Component — The Instruments
 Three live readouts are the system's signature, all reading on one status ramp (green ≥70%,
 amber 40–69%, rose <40%) so a glance answers "on track / at risk / behind":
-- **Week bars:** Seven thin pills, height = completion, today ringed in green.
+- **Week bars:** Seven columns, height = that day's completion, all in one green. A tick marks a day
+  that got everything, a rose foot marks one that got nothing, and today sits on a tonal column. Every
+  day prints its count, so colour is never the reading.
 - **Consistency ring:** A 44px SVG `stroke-dasharray` ring with the percentage in a punched-out
   center (tabular-nums). The fill color is the status ramp; the track is `neutral-200`.
-- **Execution trend:** The 8-week chart on the Weekly Progress card.
+- **Execution trend:** One column a week on a single 0–100% scale. This week is green, earlier weeks
+  are quiet, and their average is a dashed line. Picking a week splits it by outcome in the bar below.
+- **Accuracy calendar:** Done days are filled green. Missed and partly done days stay quiet and carry a
+  small rose or amber dot. Never a red and green checkerboard: it shouts, and it fails colour-blind readers.
+
+**Chart rules.** One scale per chart. History is quiet and the current period carries the colour. Words
+and figures are ink, never the line's colour. Gridlines are solid hairlines on round numbers; only
+references (goal, plan, average) are dashed, and each is named. Lines end in one dot. Points are placed
+by date, so a gap in logging looks like one. A chart with more points than labels can be read by
+pointing, tapping or arrow keys (`useChartCursor`; `ChartTip` on the iPhone), and the reading sits above
+the plot. Maths is shared in `packages/core/lib/chartReading.ts`.
 
 These are the instruments of Mission Control: never decorative, always reporting real state.
 

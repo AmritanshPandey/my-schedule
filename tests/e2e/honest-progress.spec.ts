@@ -146,7 +146,12 @@ test("a finished step stays done tomorrow, and a partly done day isn't a miss", 
   await expect(page.getByTestId("overview-dashboard")).not.toContainText("Missed yesterday");
   if (testInfo.project.name === "desktop-chromium") {
     await expect(page.getByTestId("completion-trend-card")).toContainText("1 partly done");
-    await expect(page.getByTestId("completion-trend-card")).not.toContainText("missed this week");
+    await expect(page.getByTestId("completion-trend-card")).not.toContainText(/\d missed/);
+    // The chart reads out by keyboard too.
+    const chart = page.getByRole("slider", { name: "Task completion by week" });
+    await chart.focus();
+    await chart.press("End");
+    await expect(chart).toHaveAttribute("aria-valuetext", /^This week: \d+%.*1 partly done/);
   }
 });
 

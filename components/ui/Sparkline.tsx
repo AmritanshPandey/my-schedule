@@ -1,7 +1,7 @@
 /**
  * Inline trend line for a dense list row — not a full chart (see the tracker
- * detail chart in ReviewView for that). Static: no dots, no axis, no
- * animation, so there's no reduced-motion concern.
+ * detail chart in ReviewView for that). Static: an end dot marks the latest
+ * value, no axis, no animation, so there's no reduced-motion concern.
  *
  * Renders nothing below 2 points; a single value can't show a trend, and an
  * empty/flat SVG box would just be noise.
@@ -26,17 +26,16 @@ export default function Sparkline({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = max - min || 1;
-  // 1.5px vertical inset so a min/max point's stroke isn't clipped by the
-  // viewBox edge.
-  const inset = 1.5;
-  const stepX = width / (values.length - 1);
+  // Room for the end dot, so it isn't clipped by the viewBox edge.
+  const inset = 3;
+  const stepX = (width - inset) / (values.length - 1);
   const points = values.map((v, i) => {
     const x = i * stepX;
     const y = inset + (1 - (v - min) / range) * (height - inset * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const linePoints = points.join(" ");
-  const areaPoints = `0,${height} ${linePoints} ${width},${height}`;
+  const areaPoints = `0,${height} ${linePoints} ${width - inset},${height}`;
 
   return (
     <svg
@@ -56,6 +55,7 @@ export default function Sparkline({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx={width - inset} cy={points[points.length - 1].split(",")[1]} r={2.5} fill="currentColor" />
     </svg>
   );
 }

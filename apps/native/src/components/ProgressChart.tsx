@@ -1,254 +1,103 @@
-import { View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
 import type { MetricEntry } from '@planr/core/lib/scheduleTypes';
-import type { AccentColor } from '@planr/core/lib/colorSystem';
+import { categoryHex, type AccentColor } from '@planr/core/lib/colorSystem';
 import { formatDateShort } from '@planr/core/lib/dateUtils';
+import { nearestPoint, progressChart } from '@planr/core/lib/chartReading';
+import { chartPath, formatFigure } from '@planr/core/lib/trackerDisplay';
+import ChartTip from './ui/ChartTip';
 
-const STROKE: Record<AccentColor, string> = {
-  red:     "#ef4444",
-  orange:  "#f97316",
-  amber:   "#f59e0b",
-  yellow:  "#eab308",
-  lime:    "#84cc16",
-  green:   "#22c55e",
-  emerald: "#10b981",
-  teal:    "#14b8a6",
-  cyan:    "#06b6d4",
-  sky:     "#0ea5e9",
-  blue:    "#3b82f6",
-  indigo:  "#6366f1",
-  violet:  "#8b5cf6",
-  purple:  "#a855f7",
-  fuchsia: "#d946ef",
-  pink:    "#ec4899",
-  rose:    "#f43f5e",
-};
+const HEIGHT = 184;
+const BOX = { height: HEIGHT, left: 44, right: 10, top: 28, bottom: 28 };
 
-const AREA: Record<AccentColor, string> = {
-  red:     "rgba(239,68,68,0.12)",
-  orange:  "rgba(249,115,22,0.12)",
-  amber:   "rgba(245,158,11,0.12)",
-  yellow:  "rgba(234,179,8,0.12)",
-  lime:    "rgba(132,204,22,0.12)",
-  green:   "rgba(34,197,94,0.12)",
-  emerald: "rgba(16,185,129,0.12)",
-  teal:    "rgba(20,184,166,0.12)",
-  cyan:    "rgba(6,182,212,0.12)",
-  sky:     "rgba(14,165,233,0.12)",
-  blue:    "rgba(59,130,246,0.12)",
-  indigo:  "rgba(99,102,241,0.12)",
-  violet:  "rgba(139,92,246,0.12)",
-  purple:  "rgba(168,85,247,0.12)",
-  fuchsia: "rgba(217,70,239,0.12)",
-  pink:    "rgba(236,72,153,0.12)",
-  rose:    "rgba(244,63,94,0.12)",
-};
-
-interface ProgressChartProps {
-  entries: MetricEntry[]; // already sorted by date asc
+/**
+ * Native port of components/ProgressChart.tsx: the log in the plan's colour, the
+ * goal dashed across it, words in ink. Tap to read the nearest entry, tap it
+ * again to let go. Geometry: lib/chartReading.
+ */
+export default function ProgressChart({ entries, color, metric, goalValue }: {
+  /** Sorted by date, oldest first. */
+  entries: MetricEntry[];
   color: AccentColor;
   metric: { name: string; unit: string };
   goalValue?: number;
-  startingValue?: number;
-  bare?: boolean;
-  /** The tracker's planned path through its milestones' figures — see the web chart. */
-  plannedPath?: ReadonlyArray<{ date: string; value: number; milestoneId?: string }>;
-}
+}) {
+  const dark = useColorScheme().colorScheme === 'dark';
+  const [width, setWidth] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const chart = progressChart(entries, goalValue, { ...BOX, width: width || 320 });
+  if (!chart) return null;
 
-function dayNum(iso: string): number {
-  return Math.round(new Date(`${iso}T00:00:00`).getTime() / 86_400_000);
-}
-
-const W = 400;
-const H = 180;
-const PAD = { top: 14, right: 14, bottom: 32, left: 44 };
-const chartW = W - PAD.left - PAD.right;
-const chartH = H - PAD.top - PAD.bottom;
-
-/** The end dates lean inward, so neither is cut off at the edge of the chart. */
-function xAnchor(i: number, count: number): 'start' | 'middle' | 'end' {
-  if (count < 2) return 'middle';
-  return i === 0 ? 'start' : i === count - 1 ? 'end' : 'middle';
-}
-
-const fmtDate = formatDateShort;
-
-function fmtVal(v: number): string {
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
-}
-
-/**
- * Native port of components/ProgressChart.tsx — the same SVG line/area chart
- * (axis labels, start→goal target line or flat goal rule, dots, date ticks),
- * drawn with react-native-svg from the same coordinate math.
- */
-export default function ProgressChart({ entries, color, metric, goalValue, startingValue, bare = false, plannedPath }: ProgressChartProps) {
-  const { colorScheme } = useColorScheme();
-  const ink = colorScheme === 'dark' ? '#FFFFFF' : '#171717';
-  const stroke = STROKE[color] ?? STROKE.cyan;
-  const area = AREA[color] ?? AREA.cyan;
-
-  // A start and a goal describe the journey with nothing logged yet, so the
-  // chart still has something true to say. Without either, an empty tracker
-  // has no axis worth drawing.
-  const path = plannedPath && plannedPath.length > 1 ? plannedPath : null;
-  const hasTargetLine = !path && startingValue !== undefined && goalValue !== undefined;
-  if (entries.length === 0 && !hasTargetLine && !path) return null;
-
-  const values = entries.map((e) => e.value);
-  const bounds = [
-    ...values,
-    ...(path ? path.map((p) => p.value) : []),
-    ...(goalValue !== undefined ? [goalValue] : []),
-    ...(startingValue !== undefined ? [startingValue] : []),
-  ];
-  const rawMin = Math.min(...bounds);
-  const rawMax = Math.max(...bounds);
-  const padding = rawMax === rawMin ? Math.max(rawMax * 0.1, 1) : 0;
-  const minVal = rawMin - padding;
-  const maxVal = rawMax + padding;
-  const valRange = maxVal - minVal || 1;
-
-  // With a planned path the x-axis is time, spanning both the plan and the log.
-  const dayNums = path ? [...entries.map((e) => dayNum(e.date)), ...path.map((p) => dayNum(p.date))] : [];
-  const firstDay = path ? Math.min(...dayNums) : 0;
-  const daySpan = path ? Math.max(...dayNums) - firstDay || 1 : 1;
-  const toX = (iso: string) => PAD.left + ((dayNum(iso) - firstDay) / daySpan) * chartW;
-  const domain = path ? [...entries.map((e) => e.date), ...path.map((p) => p.date)].sort() : [];
-
-  const pts = entries.map((e, i) => {
-    const x = path ? toX(e.date) : PAD.left + (entries.length > 1 ? (i / (entries.length - 1)) * chartW : chartW / 2);
-    const y = PAD.top + chartH - ((e.value - minVal) / valRange) * chartH;
-    return { x, y, e };
-  });
-
-  const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const baseY = PAD.top + chartH;
-  const areaPath =
-    pts.length > 0
-      ? linePath + ` L ${pts[pts.length - 1].x.toFixed(1)} ${baseY} L ${pts[0].x.toFixed(1)} ${baseY} Z`
-      : "";
-  const toY = (v: number) => PAD.top + chartH - ((v - minVal) / valRange) * chartH;
-
-  // Y-axis: 3 labels (min, mid, max)
-  const yLabels = [rawMin, (rawMin + rawMax) / 2, rawMax];
-  const xStep = Math.max(1, Math.ceil(entries.length / 4));
-  const xLabelIndices = new Set<number>();
-  xLabelIndices.add(0);
-  xLabelIndices.add(entries.length - 1);
-  for (let i = xStep; i < entries.length - 1; i += xStep) xLabelIndices.add(i);
+  const { points, ticks, goalY, baseY } = chart;
+  const active = picked !== null && picked < points.length ? picked : null;
+  const stroke = categoryHex(color);
+  const muted = dark ? '#A3A3A3' : '#666B69';
+  const grid = dark ? 'rgba(255,255,255,0.07)' : '#E5E7E6';
+  const last = points[points.length - 1];
+  const shown = active === null ? last : points[active];
+  const right = width - BOX.right;
+  const unit = metric.unit ? ` ${metric.unit}` : '';
+  const figure = (i: number) => `${formatFigure(entries[i].value)}${unit}`;
+  const reading = (i: number) => `${figure(i)} on ${formatDateShort(entries[i].date)}`;
+  // The goal's name sits at whichever end the line isn't.
+  const goalAtStart = goalY !== null && Math.abs(last.y - goalY) < 24;
+  const step = (by: number) => setPicked(Math.min(points.length - 1, Math.max(0, (active ?? points.length - 1) + by)));
 
   return (
-    <View
-      accessibilityLabel={`${metric.name} chart`}
-      className={bare ? 'overflow-hidden' : 'overflow-hidden rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.08] dark:bg-neutral-900'}
-      style={{ width: '100%', aspectRatio: W / H }}
+    <Pressable
+      accessibilityRole="adjustable"
+      accessibilityLabel={`${metric.name} chart${goalValue === undefined ? '' : `, goal ${formatFigure(goalValue)}${unit}`}`}
+      accessibilityValue={{ text: reading(active ?? points.length - 1) }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+      onPress={(e) => {
+        const next = nearestPoint(points, e.nativeEvent.locationX);
+        setPicked(next === active ? null : next);
+      }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={{ height: HEIGHT }}
     >
-      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
-        {yLabels.map((v, i) => {
-          const y = PAD.top + chartH - ((v - minVal) / valRange) * chartH;
-          return <Line key={`g${i}`} x1={PAD.left} y1={y} x2={W - PAD.right} y2={y} stroke={ink} strokeOpacity={0.07} strokeWidth={1} />;
-        })}
-
-        {yLabels.map((v, i) => {
-          const y = PAD.top + chartH - ((v - minVal) / valRange) * chartH;
-          return (
-            <SvgText key={`y${i}`} x={PAD.left - 6} y={y + 3} textAnchor="end" fontSize={12} fill={ink} fillOpacity={0.68}>
-              {fmtVal(v)}
-            </SvgText>
-          );
-        })}
-
-        {pts.length > 0 && <Path d={areaPath} fill={area} />}
-        {pts.length > 0 && <Path d={linePath} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
-
-        {hasTargetLine &&
-          (() => {
-            const y0 = toY(startingValue!);
-            const y1 = toY(goalValue!);
-            return (
-              <G>
-                <Line x1={PAD.left} y1={y0} x2={W - PAD.right} y2={y1} stroke={stroke} strokeWidth={1.5} strokeDasharray="4 3" strokeOpacity={0.55} />
-                <SvgText x={PAD.left + 2} y={y0 - 4} textAnchor="start" fontSize={12} fill={stroke} fillOpacity={0.95}>
-                  Start
-                </SvgText>
-                <SvgText x={W - PAD.right - 2} y={y1 - 4} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
-                  Goal
-                </SvgText>
+      {width > 0 && (
+        <View pointerEvents="none">
+          <Svg width={width} height={HEIGHT}>
+            <Defs>
+              <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={stroke} stopOpacity={0.18} />
+                <Stop offset="1" stopColor={stroke} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {ticks.map((tick) => (
+              <G key={tick.value}>
+                <Line x1={BOX.left} x2={right} y1={tick.y} y2={tick.y} stroke={grid} strokeWidth={1} />
+                <SvgText x={BOX.left - 8} y={tick.y + 4} textAnchor="end" fontSize={12} fontFamily="Geist Mono" fill={muted}>{formatFigure(tick.value)}</SvgText>
               </G>
-            );
-          })()}
-
-        {path && (
-          <G>
-            <Path
-              d={path.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.date).toFixed(1)} ${toY(p.value).toFixed(1)}`).join(' ')}
-              fill="none"
-              stroke={stroke}
-              strokeWidth={1.5}
-              strokeDasharray="4 3"
-              strokeOpacity={0.55}
-            />
-            {path.map((p, i) =>
-              p.milestoneId ? (
-                <Rect
-                  key={`cp${i}`}
-                  x={toX(p.date) - 3}
-                  y={toY(p.value) - 3}
-                  width={6}
-                  height={6}
-                  rotation={45}
-                  originX={toX(p.date)}
-                  originY={toY(p.value)}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={1.5}
-                  strokeOpacity={0.8}
-                />
-              ) : null,
+            ))}
+            {points.length > 1 && (
+              <>
+                <Path d={`${chartPath(points)} L ${last.x} ${baseY} L ${points[0].x} ${baseY} Z`} fill="url(#wash)" />
+                <Path d={chartPath(points)} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </>
             )}
-            <SvgText x={W - PAD.right - 2} y={toY(path[path.length - 1].value) - 6} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
-              Plan
-            </SvgText>
-          </G>
-        )}
-
-        {!hasTargetLine &&
-          !path &&
-          goalValue !== undefined &&
-          (() => {
-            const gy = PAD.top + chartH - ((goalValue - minVal) / valRange) * chartH;
-            return (
-              <G>
-                <Line x1={PAD.left} y1={gy} x2={W - PAD.right} y2={gy} stroke={stroke} strokeWidth={1.5} strokeDasharray="4 3" strokeOpacity={0.55} />
-                <SvgText x={W - PAD.right - 2} y={gy - 4} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
-                  Goal
-                </SvgText>
-              </G>
-            );
-          })()}
-
-        {pts.map((p, i) => (
-          <Circle key={`d${i}`} cx={p.x} cy={p.y} r={3.5} fill={stroke} />
-        ))}
-
-        {path &&
-          [domain[0], domain[domain.length - 1]].map((d, i) => (
-            <SvgText key={`xd${i}`} x={toX(d)} y={H - 6} textAnchor={i === 0 ? 'start' : 'end'} fontSize={12} fill={ink} fillOpacity={0.68}>
-              {fmtDate(d)}
-            </SvgText>
-          ))}
-
-        {!path && pts.map((p, i) => {
-          if (!xLabelIndices.has(i)) return null;
-          return (
-            <SvgText key={`x${i}`} x={p.x} y={H - 6} textAnchor={xAnchor(i, pts.length)} fontSize={12} fill={ink} fillOpacity={0.68}>
-              {fmtDate(p.e.date)}
-            </SvgText>
-          );
-        })}
-      </Svg>
-    </View>
+            {goalY !== null && (
+              <>
+                <Line x1={BOX.left} x2={right} y1={goalY} y2={goalY} stroke={muted} strokeWidth={1.5} strokeDasharray="6 4" />
+                {active === null && (
+                  <SvgText x={goalAtStart ? BOX.left : right} y={goalY - 8} textAnchor={goalAtStart ? 'start' : 'end'} fontSize={12} fontFamily="Geist" fill={dark ? '#D4D4D4' : '#404040'}>
+                    {`Goal ${formatFigure(goalValue!)}`}
+                  </SvgText>
+                )}
+              </>
+            )}
+            {active !== null && <Line x1={shown.x} x2={shown.x} y1={BOX.top} y2={baseY} stroke={muted} strokeWidth={1} />}
+            <Circle cx={shown.x} cy={shown.y} r={5} fill={stroke} stroke={dark ? '#111514' : '#FFFFFF'} strokeWidth={2} />
+            <SvgText x={points.length > 1 ? BOX.left : last.x} y={HEIGHT - 6} textAnchor={points.length > 1 ? 'start' : 'middle'} fontSize={12} fontFamily="Geist" fill={muted}>{formatDateShort(entries[0].date)}</SvgText>
+            {points.length > 1 && <SvgText x={right} y={HEIGHT - 6} textAnchor="end" fontSize={12} fontFamily="Geist" fill={muted}>{formatDateShort(entries[entries.length - 1].date)}</SvgText>}
+          </Svg>
+        </View>
+      )}
+      {active !== null && <ChartTip x={shown.x} top={BOX.top} width={width} value={figure(active)} note={formatDateShort(entries[active].date)} />}
+    </Pressable>
   );
 }
