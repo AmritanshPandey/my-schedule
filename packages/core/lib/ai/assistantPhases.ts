@@ -66,6 +66,28 @@ export function tallyStart(measure: MeasureDraft, levelSaid: boolean): MeasureDr
   return { ...measure, start: 0 };
 }
 
+/** The most someone with a day job gets through in a week, for things you make or finish one by one. */
+const FASTEST_A_WEEK: [RegExp, number][] = [
+  [/^words?$/, 4000],
+  [/^(videos?|episodes?|vlogs?|podcasts?)$/, 1],
+  [/^books?$/, 1],
+];
+/** A whole book to write, not a piece of one. */
+const WHOLE_BOOK = /\b(write|writing|draft|finish)\b.*\b(novel|memoir|manuscript)\b/i;
+const PIECE_OF_IT = /\b(outline|chapters?|scenes?|pages?|synopsis|edit|editing|revise|proofread)\b/i;
+const WHOLE_BOOK_WEEKS = 12;
+
+/**
+ * The shortest believable plan for the amount: 60,000 words is at least 15
+ * weeks, however short the model made it. 0 when the amount says nothing.
+ * Only for a length the model picked; a deadline they gave stands.
+ */
+export function shortestWeeks(request: string, measure: MeasureDraft | undefined): number {
+  const pace = measure && FASTEST_A_WEEK.find(([unit]) => unit.test(measure.unit.toLowerCase()))?.[1];
+  if (measure && pace && measure.goal > measure.start) return Math.min(52, Math.ceil((measure.goal - measure.start) / pace));
+  return WHOLE_BOOK.test(request) && !PIECE_OF_IT.test(request) ? WHOLE_BOOK_WEEKS : 0;
+}
+
 const UNIT_FAMILY: Record<string, string> = { kg: "weight", kgs: "weight", lb: "weight", lbs: "weight", km: "distance", kms: "distance", k: "distance", mi: "distance", miles: "distance", mile: "distance" };
 
 /** A measure in the wrong kind of unit for what they said ("lose 5 kg" counted in km) isn't worth tracking. */
