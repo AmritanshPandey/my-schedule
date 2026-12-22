@@ -77,7 +77,7 @@ test("every plan gets the checkpoint and session rules, with or without a guide"
   const ms = [{ title: "Run 5 km", week: 4 }];
   assert.match(S.milestonesPrompt(8), /Never vague ones/);
   assert.match(S.phasesPrompt(ms, 3, "morning"), /never named after a milestone/);
-  const guide = G.planGuideFor("learn to play guitar");
+  const guide = G.planGuideFor("learn to play guitar", [], { examples: false });
   assert.match(S.phasesPrompt(ms, 3, "morning", guide), /Chord changes/);
   assert.match(S.milestonesPrompt(8, undefined, guide), /Switch between G, C and D/);
   // Only its own line per stage: the phases prompt doesn't carry the checkpoint examples.
@@ -86,7 +86,7 @@ test("every plan gets the checkpoint and session rules, with or without a guide"
 
 test("the goal step is told what to count only when the kind has a measure", () => {
   const today = "2026-12-21";
-  assert.match(S.goalPrompt("Read 20 books", [], today, [], G.planGuideFor("Read 20 books")), /To measure: Books finished/);
+  assert.match(S.goalPrompt("Read 20 books", [], today, [], G.planGuideFor("Read 20 books", [], { examples: false })), /To measure: Books finished/);
   assert.doesNotMatch(S.goalPrompt("fix my sleep", [], today, [], G.planGuideFor("fix my sleep")), /To measure/);
   assert.doesNotMatch(S.goalPrompt("Read 20 books", [], today, []), /To measure/);
 });

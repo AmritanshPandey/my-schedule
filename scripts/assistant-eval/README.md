@@ -11,6 +11,8 @@ npm run eval:assistant -- --runs 1        # quicker, noisier
 npm run eval:assistant -- --kind adjust   # one kind
 npm run eval:assistant -- --case half     # cases whose id contains "half"
 npm run eval:assistant -- --kind plan --no-guides  # plans without the per-goal guides, to compare
+npm run eval:assistant -- --kind plan --split held # plan requests the examples weren't tuned to
+npm run eval:assistant -- --kind plan --split held --no-examples # the same, without the example plans
 npm run eval:assistant -- --verbose       # print each failed check as it happens
 npm run eval:assistant -- --resume        # carry on a run that was cut short
 ```
@@ -63,6 +65,19 @@ Score `held` before and after, without tuning to its failures; once you've read
 them, move those cases to `dev` and write new ones. `--no-model` answers with
 the app's own rules alone, which takes about a second. A sentence the rules
 would pass to the model then counts as "not a task".
+
+## Plans
+
+`packages/core/lib/ai/planExamples.ts` holds 86 example plans across the app's
+five categories. The first one whose `match` fits the request goes into the
+prompts, fitted to the person's length, numbers and days. With no match, the
+general guides in `planGuides.ts` apply. The model copies what it's shown almost
+word for word, so a wrong match is worse than none: when you add an example, add
+requests that should and shouldn't get it to `tests/planExamples.test.mjs`.
+
+Plan cases come in three splits: `tuned` (the guides were written against
+these), `dev` (read while writing the examples) and `held` (read once, on
+22 December 2026: write new ones before the next comparison).
 
 ## Adding cases
 
