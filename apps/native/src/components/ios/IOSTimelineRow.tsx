@@ -308,6 +308,18 @@ function IOSTimelineRow({
         <Pressable
           disabled={!hasDetail}
           accessibilityRole={hasDetail ? 'button' : undefined}
+          // VoiceOver reads the card as one item, so what's inside it is offered as actions.
+          accessibilityLabel={[task.title, stateLabel, srLabel, duration, hasItems && !missed ? `${countText} steps done` : ''].filter(Boolean).join(', ')}
+          accessibilityActions={[
+            ...(canStart ? [{ name: 'start', label: focusRunning ? 'Resume' : 'Start' }] : []),
+            ...(canMiss && !missed ? [{ name: 'markMissed', label: 'Mark missed' }] : []),
+            ...(editMode ? [{ name: 'edit', label: 'Edit task' }] : []),
+          ]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'start') onStartFocus?.();
+            if (e.nativeEvent.actionName === 'markMissed') onMissed?.(task.id, allSubtaskIds);
+            if (e.nativeEvent.actionName === 'edit') onEdit();
+          }}
           onPress={openDetail}
           className={`flex-row items-start justify-between gap-3 rounded-2xl border px-4 py-3 ${cardClass} ${hasDetail ? 'active:scale-[0.995]' : ''}`}
           style={
@@ -316,15 +328,7 @@ function IOSTimelineRow({
               : undefined
           }
         >
-          <View
-            className="min-w-0 flex-1"
-            accessible
-            accessibilityLabel={[task.title, stateLabel, srLabel, duration, metaCount ? `${metaCount} steps done` : ''].filter(Boolean).join(', ')}
-            accessibilityActions={canMiss && !missed ? [{ name: 'markMissed', label: 'Mark missed' }] : undefined}
-            onAccessibilityAction={(e) => {
-              if (e.nativeEvent.actionName === 'markMissed') onMissed?.(task.id, allSubtaskIds);
-            }}
-          >
+          <View className="min-w-0 flex-1">
             <Text
               className={`line-clamp-2 text-[16px] font-bold leading-tight ${
                 !tracked || done
