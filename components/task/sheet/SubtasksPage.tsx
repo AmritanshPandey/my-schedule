@@ -1,18 +1,18 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { IconClipboardText, IconClock, IconSparkles } from "@tabler/icons-react";
-import AddRowButton from "@/components/ui/AddRowButton";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
-import { Textarea } from "@/components/ui/Input";
+import { FORM_CONTROL_BASE, Textarea } from "@/components/ui/Input";
 import { haptic } from "@/lib/haptics";
 import { formatMinutes } from "@/lib/timeUtils";
 import { uid } from "@/lib/taskMutations";
 import type { SubtaskDraft } from "@/lib/subtaskDraft";
+import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords } from "@/lib/subtaskLine";
 import { defaultSubtaskMode, type SubtaskMode } from "@/lib/subtaskMode";
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from "@/lib/subtaskModeCopy";
 import type { TaskFieldTemplate } from "@/lib/taskFields";
@@ -58,6 +58,8 @@ interface SubtasksPageProps {
   fieldTemplate: TaskFieldTemplate | null;
   /** The task's category's subtask fields (subtaskFieldsFor). */
   categoryFields: readonly SubtaskFieldKey[];
+  /** The category's name, shown so it's clear why these fields. */
+  categoryTitle?: string;
   allottedMinutes: number | null;
   /** The title as the AI reads it; the Expand button shows only when set. */
   expand?: { contextLabel: string; stream: (goal: string, picks: string[]) => AsyncGenerator<string> };
@@ -73,13 +75,19 @@ const STEP_FIELDS: readonly SubtaskFieldKey[] = ["time"];
 
 const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The subtask / step list, drag to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, categoryFields, allottedMinutes, expand, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
+/** The subtask / step list: type a line to add, tap one to edit, drag to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, categoryTitle, allottedMinutes, expand, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
   const mode = modeChoice ?? defaultSubtaskMode(draft.schedule.mode === "once");
-  const [focusNew, setFocusNew] = useState(false);
+  const words = subtaskWords(fieldTemplate);
+  const fields = taskType === "task" ? categoryFields : STEP_FIELDS;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [lineText, setLineText] = useState("");
+  const lineRef = useRef<HTMLInputElement>(null);
+  const typed = lineText.trim() ? { id: "", ...parseSubtaskLine(lineText, fields) } : null;
+  const typedSummary = typed ? subtaskSummary(typed) : "";
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [expandOpen, setExpandOpen] = useState(false);
@@ -98,16 +106,31 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
     });
   }, []);
 
+  const fromLine = (line: string): SubtaskDraft => ({ id: uid(), ...parseSubtaskLine(line, fields) });
+  /** The list with whatever is still in the add box, so Save never drops it. */
+  const withTyped = () => (lineText.trim() ? [...subtasks, fromLine(lineText)] : subtasks);
+
   function add() {
-    setSubtasks((list) => [...list, { id: uid(), title: "", info: "", duration: "" }]);
-    setFocusNew(true);
+    if (!lineText.trim()) return;
+    haptic("light");
+    setSubtasks(withTyped());
+    setLineText("");
+    lineRef.current?.focus();
   }
+
+  // The box sits under the list, so each new line pushes it down: keep it in view.
+  const count = subtasks.length;
+  useEffect(() => {
+    if (document.activeElement === lineRef.current) lineRef.current?.scrollIntoView({ block: "nearest" });
+  }, [count]);
+
+  const toggle = useCallback((id: string) => setOpenId((open) => (open === id ? null : id)), []);
 
   function addPasted() {
     const lines = pastedLines(pasteText);
     if (lines.length === 0) return;
     // An empty row left at the end is replaced by the first pasted line, not kept beside it.
-    setSubtasks((list) => [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map((title) => ({ id: uid(), title, info: "", duration: "" }))]);
+    setSubtasks((list) => [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map(fromLine)]);
     setPasteText("");
     setPasteOpen(false);
   }
@@ -120,22 +143,25 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
     if (from !== -1 && to !== -1) onChange(arrayMove(subtasks, from, to));
   }
 
-  const noun = "subtask";
-
   return (
     <SheetPage
-      title="Subtasks"
+      title={words.heading}
       leading="back"
       onLeading={onBack}
       presentation={presentation}
       footer={
-        <Button size="lg" fullWidth onClick={() => onCommit({ ...draft, subtasks, subtaskMode: modeChoice }, !sameList(subtasks, draft.subtasks))}>
+        <Button size="lg" fullWidth onClick={() => {
+          const next = withTyped();
+          onCommit({ ...draft, subtasks: next, subtaskMode: modeChoice }, !sameList(next, draft.subtasks));
+        }}>
           Save
         </Button>
       }
     >
       <section className="space-y-3">
-        <div className="flex flex-wrap justify-end gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          {categoryTitle && <span className="min-w-0 truncate text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{categoryTitle}</span>}
+          <span className="flex-1" />
           {expand && (
             <Button variant="ghost" size="sm" onClick={() => setExpandOpen(true)} icon={<IconSparkles size={15} strokeWidth={2} />}>
               Expand
@@ -152,12 +178,12 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
               placeholder={"One per line\nBullets and numbers are dropped"}
-              aria-label={`Paste ${noun}s, one per line`}
+              aria-label={`Paste ${words.many}, one per line`}
               autoFocus
               rows={4}
             />
             <Button size="md" fullWidth variant="secondary" onClick={addPasted} disabled={pastedLines(pasteText).length === 0}>
-              Add {pastedLines(pasteText).length || ""} {noun}{pastedLines(pasteText).length === 1 ? "" : "s"}
+              Add {pastedLines(pasteText).length || ""} {pastedLines(pasteText).length === 1 ? words.one : words.many}
             </Button>
           </div>
         )}
@@ -165,7 +191,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
         {taskType === "task" && check.stepCount > 0 && (
           <div data-testid="subtask-mode">
             <SegmentedControl<SubtaskMode>
-              ariaLabel="What happens to ticked subtasks"
+              ariaLabel={`What happens to ticked ${words.many}`}
               options={[
                 { value: "checklist", label: SUBTASK_MODE_LABEL.checklist },
                 { value: "steps", label: SUBTASK_MODE_LABEL.steps },
@@ -179,13 +205,15 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
 
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            {subtasks.map((s, i) => (
+            {subtasks.map((s) => (
               <m.div key={s.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.18, ease: "easeInOut" }} style={{ overflow: "hidden" }}>
                 <SubtaskDraftRow
                   draft={s}
-                  autoFocus={focusNew && i === subtasks.length - 1}
+                  open={openId === s.id}
+                  onToggle={toggle}
+                  noun={words.one}
                   showDeadline={taskType === "task"}
-                  fields={taskType === "task" ? categoryFields : STEP_FIELDS}
+                  fields={fields}
                   onChange={update}
                   onDelete={remove}
                   onDuplicate={duplicate}
@@ -196,13 +224,39 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, all
           </SortableContext>
         </DndContext>
 
-        <AddRowButton label={fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : "Add subtask"} onClick={add} />
+        <div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={lineRef}
+              value={lineText}
+              onChange={(e) => setLineText(e.target.value)}
+              onKeyDown={(e) => {
+                // Return also confirms a word in an input method; only a plain one adds.
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                add();
+              }}
+              placeholder={subtaskLineHint(fields)}
+              aria-label={`Add ${words.one}`}
+              aria-describedby="subtask-preview"
+              autoComplete="off"
+              enterKeyHint="done"
+              spellCheck
+              className={`h-11 flex-1 scroll-mb-28 px-3.5 ${FORM_CONTROL_BASE}`}
+            />
+            <Button variant="secondary" size="md" onClick={add} disabled={!lineText.trim()}>Add</Button>
+          </div>
+          {/* What the line was read as, before it's added. */}
+          <p id="subtask-preview" data-testid="subtask-preview" aria-live="polite" className={typedSummary ? "mt-1.5 break-words px-3.5 text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400" : ""}>
+            {typed && typedSummary ? <><span className="font-semibold text-neutral-900 dark:text-white">{typed.title}</span>{` · ${typedSummary}`}</> : null}
+          </p>
+        </div>
 
         {(check.stepCount > 0 || check.combined != null) && (
           <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${check.error ? "border-rose-300/60 bg-rose-50/60 dark:border-rose-400/25 dark:bg-rose-500/[0.06]" : "border-blue-200/60 bg-blue-50/50 dark:border-blue-400/20 dark:bg-blue-500/[0.06]"}`}>
             <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
               <IconClock size={13} strokeWidth={2.2} className={check.error ? "text-rose-500 dark:text-rose-400" : "text-blue-500 dark:text-blue-400"} />
-              Total {noun} time
+              Total time
               {check.bufferTotal > 0 && ` (incl. ${formatMinutes(check.bufferTotal)} buffer)`}
             </span>
             <span className={`text-[13px] font-extrabold tabular-nums ${check.error ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`}>

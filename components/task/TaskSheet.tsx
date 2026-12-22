@@ -825,6 +825,7 @@ export function TaskSheet({
             draft={draft}
             fieldTemplate={fieldTemplate}
             categoryFields={categorySubtaskFields}
+            categoryTitle={categories.find((c) => c.id === draft.categoryId)?.title}
             allottedMinutes={allottedMinutes}
             expand={canExpand && draft.title.trim() ? { contextLabel: draft.title.trim(), stream: subtaskStream } : undefined}
             onCopyToTask={onCopySubtaskToTasks && copyCandidates.length > 0 ? (sub) => { setCopySubtask(sub); setCopyTargetIds([]); } : undefined}

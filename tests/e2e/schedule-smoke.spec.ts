@@ -317,21 +317,26 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await expect(sheet.getByRole("button", { name: /^Schedule/ })).toBeVisible();
 
   await sheet.getByRole("button", { name: /^Subtasks/ }).click();
-  await sheet.getByRole("button", { name: /^Add (subtask|step|exercise|item|ingredient)$/ }).click();
-  await page.getByLabel("Subtask name").first().fill("Prepare input states");
-  await page.getByLabel("Subtask time (minutes or hours)").first().fill("10m");
+  const addLine = sheet.getByRole("textbox", { name: /^Add (subtask|exercise|item|ingredient)$/ });
+  // Labels use the category's word: "Exercise name", "Subtask name".
+  const noun = (await addLine.getAttribute("aria-label"))!.replace("Add ", "");
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
+  await addLine.fill("Prepare input states");
+  await addLine.press("Enter");
+  await sheet.getByRole("button", { name: "Edit Prepare input states" }).click();
+  await page.getByLabel(`${Noun} time (minutes or hours)`).fill("10m");
   // A subtask row shows only its category's fields; the rest come from "+ Add field".
   const ensureField = async (name: string, label: string) => {
     if ((await page.getByLabel(label).count()) > 0) return;
     await sheet.getByRole("button", { name: "Add field" }).first().click();
     await sheet.getByRole("group", { name: "Add a field" }).first().getByRole("button", { name, exact: true }).click();
   };
-  await ensureField("Detail", "Subtask detail");
-  await page.getByLabel("Subtask detail").first().fill("3x10");
-  await ensureField("Info", "Subtask info");
-  await page.getByLabel("Subtask info").first().fill("No overflow on mobile");
-  await ensureField("Deadline", "Subtask deadline date");
-  await pickDate(page, "Subtask deadline date", 27);
+  await ensureField("Detail", `${Noun} detail`);
+  await page.getByLabel(`${Noun} detail`).first().fill("3x10");
+  await ensureField("Info", `${Noun} info`);
+  await page.getByLabel(`${Noun} info`).first().fill("No overflow on mobile");
+  await ensureField("Deadline", `${Noun} deadline date`);
+  await pickDate(page, `${Noun} deadline date`, 27);
 
   await expectNoDocumentOverflow(page);
   await expectVisibleControlsInsideViewport(page, isMobile ? undefined : page.getByRole("dialog").last());

@@ -1,9 +1,10 @@
 "use client";
 
-import { IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconGripVertical, IconTrash } from "@tabler/icons-react";
+import { IconChevronDown, IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconGripVertical, IconTrash } from "@tabler/icons-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
+import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { FORM_CONTROL_BASE } from "@/components/ui/Input";
 import type { DeadlineScope } from "@/lib/subtaskDeadline";
@@ -13,6 +14,7 @@ import ConfirmSheet from "@/components/ui/ConfirmSheet";
 import { buildDeleteConfirmationCopy } from "@/lib/deleteConfirm";
 import DateInput from "@/components/ui/DateInput";
 import type { SubtaskDraft } from "@/lib/subtaskDraft";
+import { subtaskSummary } from "@/lib/subtaskLine";
 import type { SubtaskTargets } from "@planr/core/lib/scheduleEntry";
 import { DEFAULT_PROGRESSION_THRESHOLD } from "@/lib/subtaskProgression";
 import type { SubtaskProgression } from "@planr/core/lib/scheduleEntry";
@@ -32,7 +34,11 @@ interface SubtaskDraftRowProps {
   onDuplicate?: (id: string) => void;
   /** Copy this subtask into other tasks (opens a target picker). */
   onCopyToTask?: (id: string) => void;
-  autoFocus?: boolean;
+  /** Its boxes are showing. Closed, a subtask is one line: its name and figures. */
+  open: boolean;
+  onToggle: (id: string) => void;
+  /** What the category calls one: "exercise", "ingredient". */
+  noun?: string;
   /** May a deadline be added from "+ Add field"? (A session's steps have none.) */
   showDeadline?: boolean;
   /**
@@ -47,21 +53,75 @@ const SCOPE_LABEL: Record<DeadlineScope, string> = { day: "Day", week: "Wk", mon
 const ROW_INPUT =
   `${FORM_CONTROL_BASE} bg-white px-3 text-[16px] focus:bg-white dark:bg-white/[0.04] dark:focus:bg-white/[0.07]`;
 
-function SubtaskDraftRow({
+function SubtaskDraftRow(props: SubtaskDraftRowProps) {
+  const { draft, open, onToggle, noun = "subtask" } = props;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: draft.id });
+  const lineRef = useRef<HTMLButtonElement>(null);
+  const name = draft.title.trim() || "Untitled";
+  const summary = subtaskSummary(draft);
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.7 : 1,
+      }}
+      className="scroll-mb-28 rounded-2xl border border-neutral-200 bg-neutral-50/60 px-2.5 py-1 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.02] dark:hover:border-white/[0.14]"
+    >
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${noun}`}
+          className="flex h-11 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-neutral-500 transition-colors hover:text-neutral-900 active:cursor-grabbing dark:text-neutral-400 dark:hover:text-white"
+        >
+          <IconGripVertical size={14} />
+        </button>
+        <button
+          ref={lineRef}
+          type="button"
+          aria-expanded={open}
+          aria-label={summary ? `Edit ${name}, ${summary}` : `Edit ${name}`}
+          onClick={() => { haptic("light"); onToggle(draft.id); }}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 text-left"
+        >
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            <span className={`min-w-0 break-words text-[15px] font-semibold ${draft.title.trim() ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>{name}</span>
+            {summary && <span className="min-w-0 break-words text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{summary}</span>}
+          </span>
+          <IconChevronDown
+            size={16}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={`shrink-0 text-neutral-500 transition-transform motion-reduce:transition-none dark:text-neutral-400 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
+      {open && <SubtaskForm {...props} noun={noun} onDone={() => { onToggle(draft.id); lineRef.current?.focus(); }} />}
+    </div>
+  );
+}
+
+/** The open subtask's boxes and actions. Mounted only while open, so its own text starts from the draft. */
+function SubtaskForm({
   draft,
   onChange,
   onDelete,
   onDuplicate,
   onCopyToTask,
-  autoFocus,
   showDeadline,
   fields,
-}: SubtaskDraftRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: draft.id });
+  noun,
+  onDone,
+}: SubtaskDraftRowProps & { noun: string; onDone: () => void }) {
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const deleteCopy = buildDeleteConfirmationCopy("subtask", {
+  const deleteCopy = buildDeleteConfirmationCopy(noun, {
     name: draft.title.trim() || undefined,
-    description: "This subtask will be removed from the task.",
+    description: `This ${noun} will be removed from the task.`,
   });
 
   // The dedicated time field is edited as free text (so "1h 30m" can be typed)
@@ -117,7 +177,7 @@ function SubtaskDraftRow({
         value={timeText}
         onChange={(e) => handleTimeChange(e.target.value)}
         placeholder="15min"
-        aria-label="Subtask time (minutes or hours)"
+        aria-label={`${Noun} time (minutes or hours)`}
         aria-invalid={timeInvalid}
         autoComplete="off"
         inputMode="text"
@@ -179,201 +239,179 @@ function SubtaskDraftRow({
   const hasTextFields = has("detail") || has("info") || has("deadline");
 
   return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.7 : 1,
-      }}
-      className="group rounded-2xl border border-neutral-200 bg-neutral-50/60 p-2.5 transition-colors hover:border-neutral-300 dark:border-white/[0.08] dark:bg-white/[0.02] dark:hover:border-white/[0.14]"
-    >
-      <div className="flex items-start gap-2">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label="Reorder subtask"
-          className="flex h-10 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition-colors hover:text-neutral-500 active:cursor-grabbing dark:text-white/20 dark:hover:text-white"
-        >
-          <IconGripVertical size={14} />
-        </button>
+    <div className="space-y-2 px-1.5 pb-2 pt-1">
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={draft.title ?? ""}
+          onChange={(e) => onChange(draft.id, { ...draft, title: e.target.value })}
+          placeholder="Name"
+          aria-label={`${Noun} name`}
+          autoComplete="off"
+          spellCheck
+          className={`h-10 min-w-[150px] flex-[1_1_180px] font-semibold ${ROW_INPUT}`}
+        />
+        {has("quantity") && (
+          <input
+            value={draft.quantity ?? ""}
+            onChange={(e) => onChange(draft.id, { ...draft, quantity: e.target.value })}
+            placeholder="Qty"
+            aria-label="Quantity"
+            autoComplete="off"
+            className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
+          />
+        )}
+        {has("cost") && (
+          <input
+            value={numberValue(draft.cost)}
+            onChange={(e) => onChange(draft.id, { ...draft, cost: readNumber(e.target.value) })}
+            placeholder="Cost"
+            aria-label="Cost"
+            inputMode="decimal"
+            autoComplete="off"
+            className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
+          />
+        )}
+        {has("time") && timeField}
+      </div>
 
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap gap-2">
+      {has("time") && timeError}
+
+      {figureFields}
+
+      {hasTextFields && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Free-text detail — a short note, quantity, or spec; whatever
+              this step needs (e.g. "3 pages", "2 sets", "medium heat"). */}
+          {has("detail") && (
             <input
-              autoFocus={autoFocus}
-              value={draft.title ?? ""}
-              onChange={(e) => onChange(draft.id, { ...draft, title: e.target.value })}
-              placeholder="Name"
-              aria-label="Subtask name"
+              value={draft.duration ?? ""}
+              onChange={(e) => onChange(draft.id, { ...draft, duration: e.target.value })}
+              placeholder="Detail"
+              aria-label={`${Noun} detail`}
               autoComplete="off"
               spellCheck
-              className={`h-10 min-w-[150px] flex-[1_1_180px] font-semibold ${ROW_INPUT}`}
+              className={`h-10 min-w-[120px] flex-[1_1_150px] font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
             />
-            {has("quantity") && (
-              <input
-                value={draft.quantity ?? ""}
-                onChange={(e) => onChange(draft.id, { ...draft, quantity: e.target.value })}
-                placeholder="Qty"
-                aria-label="Quantity"
-                autoComplete="off"
-                className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
+          )}
+          {has("info") && (
+            <input
+              value={draft.info ?? ""}
+              onChange={(e) => onChange(draft.id, { ...draft, info: e.target.value })}
+              placeholder="Info"
+              aria-label={`${Noun} info`}
+              autoComplete="off"
+              spellCheck
+              className={`h-10 min-w-[120px] flex-[1_1_150px] text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
+            />
+          )}
+          {has("deadline") && (
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <DateInput
+                value={draft.deadline ?? ""}
+                onChange={(v) =>
+                  onChange(draft.id, {
+                    ...draft,
+                    deadline: v || undefined,
+                    deadlineScope: v ? draft.deadlineScope ?? "day" : undefined,
+                  })}
+                ariaLabel={`${Noun} deadline date`}
+                size="sm"
+                className="w-[150px] shrink-0"
               />
-            )}
-            {has("cost") && (
-              <input
-                value={numberValue(draft.cost)}
-                onChange={(e) => onChange(draft.id, { ...draft, cost: readNumber(e.target.value) })}
-                placeholder="Cost"
-                aria-label="Cost"
-                inputMode="decimal"
-                autoComplete="off"
-                className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
-              />
-            )}
-            {has("time") && timeField}
-          </div>
-
-          {has("time") && timeError}
-
-          {figureFields}
-
-          {hasTextFields && (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Free-text detail — a short note, quantity, or spec; whatever
-                  this step needs (e.g. "3 pages", "2 sets", "medium heat"). */}
-              {has("detail") && (
-                <input
-                  value={draft.duration ?? ""}
-                  onChange={(e) => onChange(draft.id, { ...draft, duration: e.target.value })}
-                  placeholder="Detail"
-                  aria-label="Subtask detail"
-                  autoComplete="off"
-                  spellCheck
-                  className={`h-10 min-w-[120px] flex-[1_1_150px] font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-                />
-              )}
-              {has("info") && (
-                <input
-                  value={draft.info ?? ""}
-                  onChange={(e) => onChange(draft.id, { ...draft, info: e.target.value })}
-                  placeholder="Info"
-                  aria-label="Subtask info"
-                  autoComplete="off"
-                  spellCheck
-                  className={`h-10 min-w-[120px] flex-[1_1_150px] text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-                />
-              )}
-              {has("deadline") && (
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <DateInput
-                    value={draft.deadline ?? ""}
-                    onChange={(v) =>
-                      onChange(draft.id, {
-                        ...draft,
-                        deadline: v || undefined,
-                        deadlineScope: v ? draft.deadlineScope ?? "day" : undefined,
-                      })}
-                    ariaLabel="Subtask deadline date"
-                    size="sm"
-                    className="w-[150px] shrink-0"
-                  />
-                  {draft.deadline && (
-                    <div className="flex shrink-0 gap-1">
-                      {(["day", "week", "month"] as const).map((scope) => (
-                        <button
-                          key={scope}
-                          type="button"
-                          onClick={() => onChange(draft.id, { ...draft, deadlineScope: scope })}
-                          aria-pressed={(draft.deadlineScope ?? "day") === scope}
-                          className={`h-11 rounded-xl px-3 text-[14px] font-semibold transition-colors lg:h-9 lg:text-[12px] ${
-                            (draft.deadlineScope ?? "day") === scope
-                              ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                              : "border border-neutral-200 text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white"
-                          }`}
-                        >
-                          {SCOPE_LABEL[scope]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              {draft.deadline && (
+                <div className="flex shrink-0 gap-1">
+                  {(["day", "week", "month"] as const).map((scope) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      onClick={() => onChange(draft.id, { ...draft, deadlineScope: scope })}
+                      aria-pressed={(draft.deadlineScope ?? "day") === scope}
+                      className={`h-11 rounded-xl px-3 text-[14px] font-semibold transition-colors lg:h-9 lg:text-[12px] ${
+                        (draft.deadlineScope ?? "day") === scope
+                          ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                          : "border border-neutral-200 text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white"
+                      }`}
+                    >
+                      {SCOPE_LABEL[scope]}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
           )}
+        </div>
+      )}
 
-          {has("progression") && (
-            <ProgressionFields
-              value={draft.progression}
-              onChange={(progression) => onChange(draft.id, { ...draft, progression })}
-            />
-          )}
+      {has("progression") && (
+        <ProgressionFields
+          value={draft.progression}
+          onChange={(progression) => onChange(draft.id, { ...draft, progression })}
+        />
+      )}
 
-          {hiddenFields.length > 0 &&
-            (menuOpen ? (
-              <div role="group" aria-label="Add a field" className="flex flex-wrap items-center gap-1.5">
-                {hiddenFields.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => addField(f.key)}
-                    className="inline-flex h-11 items-center rounded-full border border-neutral-200 px-3 text-[14px] font-semibold text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white lg:h-9 lg:text-[13px]"
-                  >
-                    {f.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[13px]"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
+      {hiddenFields.length > 0 &&
+        (menuOpen ? (
+          <div role="group" aria-label="Add a field" className="flex flex-wrap items-center gap-1.5">
+            {hiddenFields.map((f) => (
               <button
+                key={f.key}
                 type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-expanded={false}
-                className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[13px]"
+                onClick={() => addField(f.key)}
+                className="inline-flex h-11 items-center rounded-full border border-neutral-200 px-3 text-[14px] font-semibold text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white lg:h-9 lg:text-[13px]"
               >
-                <IconPlus size={16} strokeWidth={2} aria-hidden="true" />
-                Add field
+                {f.label}
               </button>
             ))}
-        </div>
-
-        <div className="flex shrink-0 flex-col items-center gap-0.5">
-          {onDuplicate && (
-            <IconButton
-              label="Duplicate subtask"
-              variant="ghost"
-              size="sm"
-              onClick={() => { haptic("light"); onDuplicate(draft.id); }}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[13px]"
             >
-              <IconCopy size={15} />
-            </IconButton>
-          )}
-          {onCopyToTask && (
-            <IconButton
-              label="Copy subtask to another task"
-              variant="ghost"
-              size="sm"
-              onClick={() => { haptic("light"); onCopyToTask(draft.id); }}
-            >
-              <IconCornerDownRight size={15} />
-            </IconButton>
-          )}
-          <IconButton
-            label="Delete subtask"
-            variant="destructive"
-            size="sm"
-            onClick={() => { haptic("light"); setDeleteOpen(true); }}
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-expanded={false}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[13px]"
           >
-            <IconTrash size={15} />
+            <IconPlus size={16} strokeWidth={2} aria-hidden="true" />
+            Add field
+          </button>
+        ))}
+
+      <div className="flex items-center gap-1 pt-1">
+        {onDuplicate && (
+          <IconButton
+            label={`Duplicate ${noun}`}
+            variant="ghost"
+            size="sm"
+            onClick={() => { haptic("light"); onDuplicate(draft.id); }}
+          >
+            <IconCopy size={15} />
           </IconButton>
-        </div>
+        )}
+        {onCopyToTask && (
+          <IconButton
+            label={`Copy ${noun} to another task`}
+            variant="ghost"
+            size="sm"
+            onClick={() => { haptic("light"); onCopyToTask(draft.id); }}
+          >
+            <IconCornerDownRight size={15} />
+          </IconButton>
+        )}
+        <IconButton
+          label={`Delete ${noun}`}
+          variant="destructive"
+          size="sm"
+          onClick={() => { haptic("light"); setDeleteOpen(true); }}
+        >
+          <IconTrash size={15} />
+        </IconButton>
+        <Button variant="secondary" size="sm" className="ml-auto" onClick={onDone}>Done</Button>
       </div>
 
       <ConfirmSheet
