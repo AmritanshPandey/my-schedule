@@ -422,14 +422,18 @@ async function runPlan(c, g) {
   await convo.close();
   if (!g.hard("phases drafted", rp.ok, rp.code)) return { turns, got: { goal, measure, milestones } };
   const rawPhases = Array.isArray(rp.value.phases) ? rp.value.phases : [];
-  const phases = Guides.renameCopiedSessions(Phases.checkPhaseSessions(rawPhases, milestones.length, c.prefs), milestones, guide);
+  const phases = Phases.buildUp(Guides.renameCopiedSessions(Phases.checkPhaseSessions(rawPhases, milestones.length, c.prefs), milestones, guide), c.prefs.daysPerWeek, guide?.taper);
   // What the model itself did, before the app renames them.
   g.soft("model named no session after a checkpoint", !rawPhases.some((p) => (p?.sessions ?? []).some((x) => milestones.some((m) => Guides.copiesCheckpoint(String(x?.title ?? ""), m.title)))), "");
   if (!g.hard("phases usable", phases.length === milestones.length, `kept ${phases.length} of ${milestones.length}`)) return { turns, got: { goal, measure, milestones } };
   const rawSessions = rawPhases.flatMap((p) => (Array.isArray(p?.sessions) ? p.sessions : []));
   g.soft("fits the days offered", rawSessions.every((s) => Number(s?.sessionsPerWeek) <= c.prefs.daysPerWeek), `${fmt(rawSessions.map((s) => s?.sessionsPerWeek))} with ${c.prefs.daysPerWeek} days`);
   const rawWeekly = rawPhases.map((p) => Phases.weeklyMinutes((p?.sessions ?? []).map((s) => ({ sessionsPerWeek: Number(s?.sessionsPerWeek) || 0, minutes: Number(s?.minutes) || 0 }))));
-  g.soft("builds up gradually", rawWeekly.every((m, i) => i === 0 || (m >= rawWeekly[i - 1] && m <= rawWeekly[i - 1] * 1.3 + 30)), `weekly minutes ${fmt(rawWeekly)}`);
+  g.soft("model's own build-up", rawWeekly.every((m, i) => i === 0 || (m >= rawWeekly[i - 1] && m <= rawWeekly[i - 1] * 1.3 + 30)), `weekly minutes ${fmt(rawWeekly)}`);
+  // On the card: never less than the phase before, except easing off before a race or exam; no big jump.
+  const shown = phases.map((p) => Phases.weeklyMinutes(p.sessions));
+  const last = shown.length - 1;
+  g.hard("weekly time builds up", shown.every((m, i) => i === 0 || ((m >= shown[i - 1] || (guide?.taper && i === last && m >= shown[i - 1] * 0.5)) && m <= shown[i - 1] * 1.4 + 30)), `weekly minutes ${fmt(shown)}, drafted ${fmt(rawWeekly)}`);
   const firstTitles = phases[0].sessions.map((s) => s.title.toLowerCase());
   g.soft("same activities throughout", phases[phases.length - 1].sessions.some((s) => firstTitles.includes(s.title.toLowerCase())), fmt(phases.map((p) => p.sessions.map((s) => s.title))));
   // Is it a plan for this kind of goal? What the person reads on the card.
