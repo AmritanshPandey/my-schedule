@@ -800,7 +800,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
             <span className="relative flex items-center">
               <IconHeading size={18} strokeWidth={2} />
               {editor?.isActive("heading") && (
-                <span className="absolute -right-1.5 -bottom-1 text-[9px] font-bold leading-none">
+                <span className="absolute -right-1.5 -bottom-1 text-[11px] font-bold leading-none">
                   {editor.isActive("heading", { level: 1 }) ? "1" : editor.isActive("heading", { level: 2 }) ? "2" : "3"}
                 </span>
               )}

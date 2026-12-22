@@ -120,8 +120,8 @@ function dateForCurrentWeekDay(day: DayKey): string {
 }
 
 function formatDateButtonLabel(dateISO: string): string {
-  const [year, month, day] = dateISO.split('-');
-  return year && month && day ? `${day}/${month}/${year}` : dateISO;
+  const date = parseISODate(dateISO);
+  return Number.isNaN(date.getTime()) ? dateISO : date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function parseISODate(dateISO: string): Date {

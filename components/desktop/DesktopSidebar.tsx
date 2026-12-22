@@ -146,7 +146,7 @@ export default function DesktopSidebar({
     : "AI not configured — click to open Settings";
 
   return (
-    <aside className={`hidden lg:flex h-full shrink-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-[#FBFCFA] transition-[width] duration-200 dark:border-white/[0.09] dark:bg-[#111312] ${collapsed ? "w-[76px]" : "w-[236px]"}`}>
+    <aside className={`hidden lg:flex h-full shrink-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-50 transition-[width] duration-200 dark:border-white/[0.09] dark:bg-neutral-900 ${collapsed ? "w-[76px]" : "w-[236px]"}`}>
 
       {/* ── Header: brand + collapse toggle ──────────────────────────────────── */}
       <div className={`flex h-[68px] shrink-0 items-center border-b border-neutral-200/70 dark:border-white/[0.06] ${collapsed ? "justify-center px-0" : "justify-between px-[18px]"}`}>
@@ -259,7 +259,7 @@ export default function DesktopSidebar({
             type="button"
             onClick={() => { haptic("light"); onOpenNotes(); }}
             title={collapsed ? "Notes" : undefined}
-            className={`flex w-full items-center rounded-xl py-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.04] ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"} ${activeTab === 6 ? "text-neutral-900 dark:text-white" : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"}`}
+            className={`flex w-full items-center rounded-xl py-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.04] ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"} ${activeTab === 6 ? "text-neutral-900 dark:text-white" : "text-neutral-600 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"}`}
           >
             <IconPencil size={16} strokeWidth={1.8} className="shrink-0" />
             {!collapsed && <span className="text-[13px] font-medium">Notes</span>}

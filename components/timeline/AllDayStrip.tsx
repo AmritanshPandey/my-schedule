@@ -36,7 +36,7 @@ export default function AllDayStrip({ items, routines = [], onOpen, onLog, gutte
   return (
     <div role="group" aria-label="Any time" className={`flex items-start gap-0 ${className}`}>
       <span
-        className={`shrink-0 pr-2.5 pt-[15px] text-right text-[9px] font-semibold leading-none tracking-wide text-neutral-600 dark:text-neutral-400 ${
+        className={`shrink-0 pr-2.5 pt-[15px] text-right text-[11px] font-semibold leading-none tracking-wide text-neutral-600 dark:text-neutral-400 ${
           gutter ? "w-[52px]" : "w-auto pr-2"
         }`}
       >

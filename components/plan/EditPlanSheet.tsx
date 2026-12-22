@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChevronDown } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import type { Plan, Schedule } from "@/lib/useScheduleDB";
 import { type AccentColor } from "@/lib/colorSystem";
@@ -124,18 +125,21 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, sche
               <label htmlFor="edit-plan-goal" className={FORM_LABEL}>
                 Goal <span className="normal-case font-normal text-neutral-500 dark:text-neutral-400">(optional)</span>
               </label>
-              <select
-                id="edit-plan-goal"
-                aria-describedby={goalNote ? "edit-plan-goal-note" : undefined}
-                value={draft.goalId}
-                onChange={(e) => setDraft((d) => ({ ...d, goalId: e.target.value }))}
-                className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] dark:[color-scheme:dark]"
-              >
-                <option value="">No goal</option>
-                {goals.map((g) => (
-                  <option key={g.id} value={g.id}>{g.title}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id="edit-plan-goal"
+                  aria-describedby={goalNote ? "edit-plan-goal-note" : undefined}
+                  value={draft.goalId}
+                  onChange={(e) => setDraft((d) => ({ ...d, goalId: e.target.value }))}
+                  className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 appearance-none bg-neutral-50 px-3 pr-9 text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] dark:[color-scheme:dark]"
+                >
+                  <option value="">No goal</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>{g.title}</option>
+                  ))}
+                </select>
+                <IconChevronDown size={16} strokeWidth={2} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
+              </div>
               <p
                 id="edit-plan-goal-note"
                 aria-live="polite"

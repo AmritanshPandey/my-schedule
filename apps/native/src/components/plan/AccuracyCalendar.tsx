@@ -128,7 +128,7 @@ export default function AccuracyCalendar({
           </Text>
         </View>
         {scheduled > 0 ? (
-          <Text className="text-[24px] font-extrabold leading-none tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400">{stats.accuracy}%</Text>
+          <Text className="readout text-[24px] font-semibold leading-none text-neutral-950 dark:text-white">{stats.accuracy}%</Text>
         ) : null}
       </View>
 

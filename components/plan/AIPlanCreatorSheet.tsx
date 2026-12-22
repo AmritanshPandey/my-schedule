@@ -609,7 +609,7 @@ export default function AIPlanCreatorSheet({
                       : "border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/15 dark:bg-amber-500/5 dark:text-amber-300"
                   }`}
                 >
-                  <p className="mb-1 font-semibold text-[10px]">
+                  <p className="mb-1 font-semibold text-[11px]">
                     {isError ? "Needs attention" : "Worth a look"}
                   </p>
                   <ul className="space-y-0.5">

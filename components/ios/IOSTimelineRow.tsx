@@ -30,7 +30,7 @@ function TimeLabel({ value }: { value: string }) {
   return (
     <span>
       {match[1]}
-      <span className="ml-[2px] text-[10px] font-bold">{match[2].toUpperCase()}</span>
+      <span className="ml-[2px] text-[11px] font-bold">{match[2].toUpperCase()}</span>
     </span>
   );
 }

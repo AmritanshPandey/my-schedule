@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { IconArrowRight, IconPlus } from '@tabler/icons-react-native';
 import type { ProgressTracker } from '@planr/core/lib/scheduleTypes';
 import type { ActiveTrackingRow } from '@planr/core/lib/overview';
+import { figurePlaces, formatFigure } from '@planr/core/lib/trackerDisplay';
 import { haptic } from '../../lib/haptics';
 import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
@@ -10,11 +11,6 @@ import Button, { BUTTON_TEXT } from '../ui/Button';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
 import Sparkline from '../ui/Sparkline';
 import TrendChange from '../ui/TrendChange';
-
-/** "1.5" not "1.50", "500" not "500.0". */
-function fmt(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '');
-}
 
 /**
  * Native port of components/overview/ActiveTrackingCard.tsx — every tracker
@@ -103,7 +99,7 @@ export default function ActiveTrackingCard({
                   </View>
                   <View className="mt-0.5 flex-row items-center gap-1.5">
                     <Text numberOfLines={1} className="shrink text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
-                      {latestValue !== null ? `${fmt(latestValue)}${unit ? ` ${unit}` : ''}` : 'Nothing logged yet'}
+                      {latestValue !== null ? `${formatFigure(latestValue, figurePlaces(stat))}${unit ? ` ${unit}` : ''}` : 'Nothing logged yet'}
                     </Text>
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}
                   </View>

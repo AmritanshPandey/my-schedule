@@ -580,7 +580,7 @@ export default function AIAssistant({
             >
               <div className="mb-1.5 flex items-center gap-1.5">
                 <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   Consistency analysis
                 </p>
                 <button
@@ -607,7 +607,7 @@ export default function AIAssistant({
 
         {/* Action suggestions */}
         <div>
-          <p className="mb-2 text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
+          <p className="mb-2 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
             Action suggestions
           </p>
 

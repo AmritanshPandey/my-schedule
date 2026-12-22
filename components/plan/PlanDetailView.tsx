@@ -37,6 +37,7 @@ import { healthFromMilestone, planHealth } from "@/lib/health";
 import HealthBadge from "@/components/ui/HealthBadge";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
+import { typography } from "@/components/ui/Typography";
 import IconButton from "@/components/ui/IconButton";
 import Input from "@/components/ui/Input";
 import { CadencePicker } from "@/components/tracking/CadencePicker";
@@ -1309,7 +1310,7 @@ export default function PlanDetailView({
               </p>
               {running && <HealthBadge health={verdict.health} size="md" />}
             </div>
-            <p className={`text-[20px] font-extrabold tabular-nums tracking-[-0.5px] ${overallPct > 0 ? "text-green-600 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+            <p className={`readout text-[20px] font-semibold ${overallPct > 0 ? "text-neutral-950 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>
               {overallPct}%
             </p>
           </div>
@@ -1530,7 +1531,7 @@ export default function PlanDetailView({
                     {/* Milestone suggestion cards */}
                     {msg.suggestedMilestones && msg.suggestedMilestones.length > 0 && (
                       <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                        <p className="mb-2 text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
+                        <p className="mb-2 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
                           Suggested milestones
                         </p>
                         {msg.suggestedMilestones.map((m, mIdx) => {
@@ -1923,7 +1924,7 @@ export default function PlanDetailView({
           padding to keep the plan content flush under it, with no gap strip. */}
       <div className={`space-y-4 px-4 lg:px-8 lg:pt-6 ${hideHeader ? "pt-0" : "pt-3"}`}>
         <div className={`items-start justify-between gap-4 ${hideHeader ? "hidden" : "hidden lg:flex"}`}>
-          <h1 className="min-w-0 text-[32px] font-bold leading-tight text-neutral-950 dark:text-white">
+          <h1 className={`min-w-0 [text-wrap:balance] ${typography.pageTitle}`}>
             {plan.title}
           </h1>
           <div className="hidden shrink-0 items-center gap-2 lg:flex">

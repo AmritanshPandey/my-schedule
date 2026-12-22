@@ -105,10 +105,10 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       className="mt-2 w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.10] dark:bg-neutral-900"
     >
       <div className="mb-3 flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
           New plan
         </span>
-        <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Review and edit before creating</span>
+        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">Review and edit before creating</span>
       </div>
 
       {/* Icon preview + Title */}
@@ -172,7 +172,7 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
         <div className="mb-2.5">
           <div className="mb-1.5 flex items-center justify-between">
             <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{tasks.length} task{tasks.length !== 1 ? "s" : ""} generated</p>
-            <button type="button" onClick={() => setTasks([])} className="text-[10px] text-neutral-500 dark:text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400">Remove all</button>
+            <button type="button" onClick={() => setTasks([])} className="text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400">Remove all</button>
           </div>
           <div className="flex flex-col gap-1">
             {tasks.map((t, i) => {
@@ -185,7 +185,7 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 rounded bg-neutral-200 px-1 py-0.5 text-[9px] font-bold text-neutral-600 dark:bg-white/[0.10] dark:text-neutral-400">
+                      <span className="shrink-0 rounded bg-neutral-200 px-1 py-0.5 text-[11px] font-bold text-neutral-600 dark:bg-white/[0.10] dark:text-neutral-400">
                         {DAY_SHORT[t.day] ?? t.day}
                       </span>
                       {/* min-w-0 is required here: as a flex item, its default
@@ -193,10 +193,10 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
                           `truncate` and lets long titles push the row wider
                           than the card. */}
                       <span className="min-w-0 truncate text-[11px] font-semibold text-neutral-800 dark:text-neutral-200">{t.title}</span>
-                      <span className="ml-auto shrink-0 text-[10px] text-neutral-500 dark:text-neutral-400">{formatDisplayTime(t.startTime)}–{formatDisplayTime(t.endTime)}</span>
+                      <span className="ml-auto shrink-0 text-[11px] text-neutral-500 dark:text-neutral-400">{formatDisplayTime(t.startTime)}–{formatDisplayTime(t.endTime)}</span>
                     </div>
                     {t.subtasks && t.subtasks.length > 0 && (
-                      <p className="mt-0.5 text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
+                      <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
                         {t.subtasks.join(" · ")}
                       </p>
                     )}
@@ -220,11 +220,11 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       <div className="mb-3">
       <div className="flex gap-2">
         <div className="flex-1">
-          <label htmlFor={`${id}-start`} className="mb-0.5 block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">Start date</label>
+          <label htmlFor={`${id}-start`} className="mb-0.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">Start date</label>
           <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => setStart(v)} size="sm" className="w-[144px]" />
         </div>
         <div className="flex-1">
-          <label htmlFor={`${id}-end`} className="mb-0.5 block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">End date</label>
+          <label htmlFor={`${id}-end`} className="mb-0.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">End date</label>
           <DateInput
             id={`${id}-end`}
             ariaLabel="End date"
@@ -354,7 +354,7 @@ function ClarificationCard({
       transition={{ duration: 0.25, ease: "easeOut" }}
       className="mt-2 rounded-2xl border border-amber-300/60 bg-amber-50/60 p-3 dark:border-amber-400/25 dark:bg-amber-400/[0.07]"
     >
-      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
+      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
         Needs an answer
       </span>
       <p className="mt-1 text-[13px] font-semibold text-neutral-900 dark:text-white">{payload.question}</p>
@@ -413,7 +413,7 @@ function ActionCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             {ACTION_LABELS[action.type]}
           </span>
           <p className="mt-1 truncate text-[13px] font-semibold text-neutral-900 dark:text-white">{title}</p>
@@ -954,7 +954,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
             <IconSend size={13} strokeWidth={2.5} />
           </m.button>
         </m.div>
-        <p className="mt-1.5 text-[10px] text-neutral-500 dark:text-neutral-400 dark:text-white/50">
+        <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 dark:text-white/50">
           Shift+Enter for new line · Enter to send
         </p>
       </div>

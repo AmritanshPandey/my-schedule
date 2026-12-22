@@ -49,7 +49,7 @@ export default function RitualLegend({
 
   return (
     <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
+      <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
         Routines
       </span>
       {visible.map((ritual) => {

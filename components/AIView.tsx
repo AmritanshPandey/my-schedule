@@ -63,6 +63,7 @@ import { haptic } from "@/lib/haptics";
 import { CARD, SOFT_PANEL } from "@/components/ui/surfaces";
 import { SETTINGS_CONTROL_CLASS } from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import { typography } from "@/components/ui/Typography";
 import IconButton from "@/components/ui/IconButton";
 
 function providerFor(kind: ProviderKind, config: AIProviderConfig): AIProvider {
@@ -266,15 +267,15 @@ function ProviderForm({
           </p>
         </div>
         {isActive && needsDownload ? (
-          <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
+          <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
             Not downloaded
           </span>
         ) : isActive ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             Active
           </span>
         ) : (
-          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[10px] font-bold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
+          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[11px] font-bold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
             Use this
           </span>
         )}
@@ -436,10 +437,10 @@ function ProviderForm({
           <div className="px-4 py-3.5">
             <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
               {kind === "mlx" && (
-                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.08]">mlx_lm.server --model {config.model || defaults.model} --port 8080</code></>
+                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">mlx_lm.server --model {config.model || defaults.model} --port 8080</code></>
               )}
               {kind === "ollama" && (
-                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.08]">ollama serve</code>, then pull a model with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.08]">ollama pull {config.model || defaults.model}</code></>
+                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">ollama serve</code>, then pull a model with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">ollama pull {config.model || defaults.model}</code></>
               )}
               {isBrowser && (
                 <>Downloads once ({browserModelDownloadLabel(config.model || defaults.model)}) and runs entirely in this browser tab — no server, no account, nothing leaves your device.</>
@@ -564,7 +565,7 @@ function InstructionsSection() {
               className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
             />
             {isUnsavedDefault && (
-              <p className="mt-1 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
+              <p className="mt-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
                 Suggested default — not active until you save. Edit or clear it first if you'd rather start blank.
               </p>
             )}
@@ -682,7 +683,7 @@ export function AIView({ onClose }: AIViewProps) {
             <IconChevronLeft size={18} strokeWidth={2} />
           </IconButton>
           <div>
-            <h1 className="text-[26px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">AI</h1>
+            <h1 className={typography.pageTitle}>AI</h1>
             <p className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
               Provider, instructions, and how PlanR generates for you
             </p>

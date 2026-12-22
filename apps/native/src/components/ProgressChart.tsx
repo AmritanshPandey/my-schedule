@@ -148,7 +148,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
         {yLabels.map((v, i) => {
           const y = PAD.top + chartH - ((v - minVal) / valRange) * chartH;
           return (
-            <SvgText key={`y${i}`} x={PAD.left - 6} y={y + 3} textAnchor="end" fontSize={9} fill={ink} fillOpacity={0.4}>
+            <SvgText key={`y${i}`} x={PAD.left - 6} y={y + 3} textAnchor="end" fontSize={12} fill={ink} fillOpacity={0.68}>
               {fmtVal(v)}
             </SvgText>
           );
@@ -164,10 +164,10 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
             return (
               <G>
                 <Line x1={PAD.left} y1={y0} x2={W - PAD.right} y2={y1} stroke={stroke} strokeWidth={1.5} strokeDasharray="4 3" strokeOpacity={0.55} />
-                <SvgText x={PAD.left + 2} y={y0 - 4} textAnchor="start" fontSize={8} fill={stroke} fillOpacity={0.65}>
+                <SvgText x={PAD.left + 2} y={y0 - 4} textAnchor="start" fontSize={12} fill={stroke} fillOpacity={0.95}>
                   Start
                 </SvgText>
-                <SvgText x={W - PAD.right - 2} y={y1 - 4} textAnchor="end" fontSize={8} fill={stroke} fillOpacity={0.65}>
+                <SvgText x={W - PAD.right - 2} y={y1 - 4} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
                   Goal
                 </SvgText>
               </G>
@@ -202,7 +202,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
                 />
               ) : null,
             )}
-            <SvgText x={W - PAD.right - 2} y={toY(path[path.length - 1].value) - 6} textAnchor="end" fontSize={8} fill={stroke} fillOpacity={0.65}>
+            <SvgText x={W - PAD.right - 2} y={toY(path[path.length - 1].value) - 6} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
               Plan
             </SvgText>
           </G>
@@ -216,7 +216,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
             return (
               <G>
                 <Line x1={PAD.left} y1={gy} x2={W - PAD.right} y2={gy} stroke={stroke} strokeWidth={1.5} strokeDasharray="4 3" strokeOpacity={0.55} />
-                <SvgText x={W - PAD.right - 2} y={gy - 4} textAnchor="end" fontSize={8} fill={stroke} fillOpacity={0.65}>
+                <SvgText x={W - PAD.right - 2} y={gy - 4} textAnchor="end" fontSize={12} fill={stroke} fillOpacity={0.95}>
                   Goal
                 </SvgText>
               </G>
@@ -229,7 +229,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
 
         {path &&
           [domain[0], domain[domain.length - 1]].map((d, i) => (
-            <SvgText key={`xd${i}`} x={toX(d)} y={H - 6} textAnchor={i === 0 ? 'start' : 'end'} fontSize={9} fill={ink} fillOpacity={0.4}>
+            <SvgText key={`xd${i}`} x={toX(d)} y={H - 6} textAnchor={i === 0 ? 'start' : 'end'} fontSize={12} fill={ink} fillOpacity={0.68}>
               {fmtDate(d)}
             </SvgText>
           ))}
@@ -237,7 +237,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
         {!path && pts.map((p, i) => {
           if (!xLabelIndices.has(i)) return null;
           return (
-            <SvgText key={`x${i}`} x={p.x} y={H - 6} textAnchor="middle" fontSize={9} fill={ink} fillOpacity={0.4}>
+            <SvgText key={`x${i}`} x={p.x} y={H - 6} textAnchor="middle" fontSize={12} fill={ink} fillOpacity={0.68}>
               {fmtDate(p.e.date)}
             </SvgText>
           );

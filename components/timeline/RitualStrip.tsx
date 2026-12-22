@@ -86,7 +86,7 @@ export default function RitualStrip({
             group-hover/ritual:max-w-[150px] group-focus-visible/ritual:max-w-[150px]
           "
         >
-          <span className="flex items-center gap-1 whitespace-nowrap pl-2 pr-0.5 text-[10px] font-bold leading-none text-neutral-950">
+          <span className="flex items-center gap-1 whitespace-nowrap pl-2 pr-0.5 text-[11px] font-bold leading-none text-neutral-950">
             <span className={completed ? "line-through decoration-neutral-950/60" : ""}>
               {ritual.title}
             </span>

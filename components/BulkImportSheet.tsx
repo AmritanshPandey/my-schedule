@@ -313,10 +313,6 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
             <p className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
               Paste a plan — we&apos;ll turn it into scheduled tasks. One line per task, with day headers like &quot;Monday&quot;.
             </p>
-            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <IconSparkles size={14} strokeWidth={2} />
-              Parsing
-            </span>
           </div>
         </div>
       ) : (
@@ -324,10 +320,6 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
           <p className="text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
             Paste a plan — we&apos;ll turn it into scheduled tasks.
           </p>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-            <IconSparkles size={13} strokeWidth={2} />
-            Parsing
-          </span>
         </div>
       )}
 
@@ -428,7 +420,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                               <IconSparkles size={11} strokeWidth={2.5} />New plan
                             </span>
                             <span className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{p.title}</span>
@@ -575,7 +567,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                                     <span className="min-w-0 truncate font-medium text-neutral-600 dark:text-neutral-300">{s.title}</span>
                                     {s.info && <span className="shrink-0 truncate text-neutral-500 dark:text-neutral-400">· {s.info}</span>}
                                     {s.duration && (
-                                      <span className="ml-auto shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">{s.duration}</span>
+                                      <span className="ml-auto shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-bold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">{s.duration}</span>
                                     )}
                                   </div>
                                 ))}
@@ -625,7 +617,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                         className="rounded-2xl border border-amber-500/25 bg-white px-2 py-2.5 text-center transition-colors hover:border-amber-500 dark:bg-neutral-900"
                       >
                         <span className="block text-[12px] font-semibold text-neutral-800 dark:text-neutral-200">{o.label}</span>
-                        <span className="block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">{o.sub}</span>
+                        <span className="block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{o.sub}</span>
                       </button>
                     ))}
                   </div>

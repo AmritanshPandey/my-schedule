@@ -195,7 +195,7 @@ export default function BottomNav({
               aria-current={activeTab === 4 ? "page" : undefined}
             >
               <IconLayoutDashboard size={20} strokeWidth={2} />
-              <span className="text-[10.5px] font-medium leading-none">Overview</span>
+              <span className="text-[11px] font-medium leading-none">Overview</span>
             </button>
 
             <button
@@ -206,7 +206,7 @@ export default function BottomNav({
               aria-current={activeTab === 0 ? "page" : undefined}
             >
               <IconCalendarEvent size={20} strokeWidth={2} />
-              <span className="text-[10.5px] font-medium leading-none">Today</span>
+              <span className="text-[11px] font-medium leading-none">Today</span>
             </button>
 
             </div>
@@ -226,7 +226,7 @@ export default function BottomNav({
               aria-current={activeTab === 1 ? "page" : undefined}
             >
               <IconClipboardData size={20} strokeWidth={2} />
-              <span className="text-[10.5px] font-medium leading-none">Plans</span>
+              <span className="text-[11px] font-medium leading-none">Plans</span>
             </button>
 
             <button
@@ -237,7 +237,7 @@ export default function BottomNav({
               aria-current={activeTab === 2 ? "page" : undefined}
             >
               <IconRepeat size={20} strokeWidth={2} />
-              <span className="text-[10.5px] font-medium leading-none">Routine</span>
+              <span className="text-[11px] font-medium leading-none">Routine</span>
             </button>
 
             <button
@@ -248,7 +248,7 @@ export default function BottomNav({
               aria-current={activeTab === 8 ? "page" : undefined}
             >
               <IconChartLine size={20} strokeWidth={2} />
-              <span className="text-[10.5px] font-medium leading-none">Track</span>
+              <span className="text-[11px] font-medium leading-none">Track</span>
             </button>
             </div>
           </nav>

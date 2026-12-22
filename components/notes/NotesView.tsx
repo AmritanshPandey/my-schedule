@@ -193,6 +193,7 @@ function EmptyDetail({ onCreate }: { onCreate: () => void }) {
   return (
     <EmptyState
       center
+      className="mx-auto w-full max-w-[420px] px-6"
       icon={IconNotebook}
       title="Select a note"
       description="Pick a note from the list, or start a new one."
@@ -326,8 +327,7 @@ export default function NotesView({
         {isDesktop ? (
           <div className="flex shrink-0 items-center gap-2 px-3 pt-4 pb-1">
             <div className="flex items-center gap-2">
-              <IconNotebook size={20} strokeWidth={1.9} className="text-neutral-500 dark:text-neutral-400" />
-              <h1 className="text-[22px] font-bold tracking-[-0.5px] text-neutral-900 dark:text-white">Notes</h1>
+              <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-neutral-950 dark:text-white">Notes</h1>
             </div>
             <div className="flex-1" />
             <Button

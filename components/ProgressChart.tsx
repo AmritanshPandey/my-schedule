@@ -187,9 +187,9 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               y={y}
               textAnchor="end"
               dominantBaseline="middle"
-              fontSize={9}
+              fontSize={12}
               fill="currentColor"
-              fillOpacity={0.4}
+              fillOpacity={0.68}
               className="text-neutral-900 dark:text-white"
             >
               {fmtVal(v)}
@@ -226,13 +226,13 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               />
               <text
                 x={PAD.left + 2} y={y0 - 4}
-                textAnchor="start" fontSize={8}
-                fill={stroke} fillOpacity={0.65}
+                textAnchor="start" fontSize={12}
+                fill={stroke} fillOpacity={0.95}
               >Start</text>
               <text
                 x={W - PAD.right - 2} y={y1 - 4}
-                textAnchor="end" fontSize={8}
-                fill={stroke} fillOpacity={0.65}
+                textAnchor="end" fontSize={12}
+                fill={stroke} fillOpacity={0.95}
               >Goal</text>
             </g>
           );
@@ -258,8 +258,8 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
             ))}
             <text
               x={W - PAD.right - 2} y={toY(path[path.length - 1].value) - 6}
-              textAnchor="end" fontSize={8}
-              fill={stroke} fillOpacity={0.65}
+              textAnchor="end" fontSize={12}
+              fill={stroke} fillOpacity={0.95}
             >Plan</text>
           </g>
         )}
@@ -277,8 +277,8 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               />
               <text
                 x={W - PAD.right - 2} y={gy - 4}
-                textAnchor="end" fontSize={8}
-                fill={stroke} fillOpacity={0.65}
+                textAnchor="end" fontSize={12}
+                fill={stroke} fillOpacity={0.95}
               >Goal</text>
             </g>
           );
@@ -298,9 +298,9 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               x={toX(d)}
               y={H - 6}
               textAnchor={i === 0 ? "start" : "end"}
-              fontSize={9}
+              fontSize={12}
               fill="currentColor"
-              fillOpacity={0.4}
+              fillOpacity={0.68}
               className="text-neutral-900 dark:text-white"
             >
               {fmtDate(d)}
@@ -315,9 +315,9 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               x={p.x}
               y={H - 6}
               textAnchor="middle"
-              fontSize={9}
+              fontSize={12}
               fill="currentColor"
-              fillOpacity={0.4}
+              fillOpacity={0.68}
               className="text-neutral-900 dark:text-white"
             >
               {fmtDate(p.e.date)}

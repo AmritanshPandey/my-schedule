@@ -192,6 +192,13 @@ scale and weight (400 to 600; globals.css caps every heavier weight at 600), nev
 third typeface. The mono cut is reserved for readouts: numbers someone tracks (a tracker's
 value, a percentage, a streak, a day number on the calendar).
 
+**Smallest text.** 11px on the web. Only the packed blocks inside the calendar grid
+(`TaskBlockCard`, `MergedTaskBlockCard`, timeline overlays) may go smaller. Labels inside a
+scaled chart are set at 12 units so they still read once the chart shrinks to its card.
+
+**Percentages are ink, not green.** A headline percent stays neutral; the status badge and the
+bar beside it carry the colour. A green 72% next to an "Off track" badge says two things.
+
 **Readouts.** Use the `readout` class (web utility in globals.css; mapped by
 `apps/native/src/components/ui/Text.tsx` on iPhone): Geist Mono, tabular digits, slashed
 zero, -0.02em. It goes on the figure only, never on its unit label or on a sentence.

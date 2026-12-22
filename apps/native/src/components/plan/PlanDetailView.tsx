@@ -838,7 +838,7 @@ export default function PlanDetailView({
             <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
             {running && <HealthBadge health={verdict.health} size="md" />}
           </View>
-          <Text className="text-[22px] font-extrabold tabular-nums text-green-700 dark:text-green-400">{overallPct}%</Text>
+          <Text className="readout text-[22px] font-semibold text-neutral-950 dark:text-white">{overallPct}%</Text>
         </View>
         <ProgressBar pct={overallPct} height={8} fillClassName="bg-green-600" />
         {running && verdict.reason ? (
@@ -1022,7 +1022,7 @@ export default function PlanDetailView({
       <View className={`gap-4 px-4 ${hideHeader ? 'pt-0' : 'pt-3'}`}>
         {!hideHeader && (
           <View className="flex-row items-start justify-between gap-4">
-            <Text accessibilityRole="header" className="min-w-0 flex-1 text-[32px] font-bold leading-tight text-neutral-950 dark:text-white">
+            <Text accessibilityRole="header" className="min-w-0 flex-1 text-[30px] font-semibold leading-tight tracking-[-1px] text-neutral-950 dark:text-white">
               {plan.title}
             </Text>
             <View className="shrink-0 flex-row items-center gap-2">

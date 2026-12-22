@@ -123,7 +123,7 @@ export default function AccuracyCalendar({
         </div>
         {scheduled > 0 && <m.p
           key={`acc-${year}-${month}`}
-          className="text-[24px] font-extrabold leading-none tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400"
+          className="readout text-[24px] font-semibold leading-none text-neutral-950 dark:text-white"
           initial={{ opacity: 0, scale: 0.85 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.28, ease: "easeOut" }}

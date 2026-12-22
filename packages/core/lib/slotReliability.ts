@@ -261,6 +261,11 @@ export function suggestBetterBand(
   };
 }
 
+/** The band as it reads after "in the". "Late" is a label, not a phrase. */
+function bandPhrase(band: { band: TimeBandId; label: string }): string {
+  return band.band === "night" ? "late evening" : band.label.toLowerCase();
+}
+
 /**
  * A ready-to-render sentence about when this person executes, or null.
  *
@@ -275,9 +280,9 @@ export function reliabilityNarrative(model: SlotReliability): string | null {
   const worst = weakestBand(model);
 
   if (worst) {
-    return `You finish ${pct(best.rate)} of what you schedule in the ${best.label.toLowerCase()}, and ${pct(worst.rate)} of what lands in the ${worst.label.toLowerCase()}.`;
+    return `You finish ${pct(best.rate)} of what you schedule in the ${bandPhrase(best)}, and ${pct(worst.rate)} of what lands in the ${bandPhrase(worst)}.`;
   }
-  return `You finish ${pct(best.rate)} of what you schedule in the ${best.label.toLowerCase()} — your most reliable stretch.`;
+  return `You finish ${pct(best.rate)} of what you schedule in the ${bandPhrase(best)}, your most reliable stretch.`;
 }
 
 /**

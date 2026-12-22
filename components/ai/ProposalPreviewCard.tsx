@@ -82,10 +82,10 @@ export function ProposalPreviewCard({ proposal, onAccept, onReject }: ProposalPr
       className="mt-2 w-full rounded-2xl border border-emerald-200/60 bg-white p-3 dark:border-emerald-500/[0.18] dark:bg-neutral-900"
     >
       <div className="mb-2 flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
           AI Suggestion
         </span>
-        <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Review before adding</span>
+        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">Review before adding</span>
       </div>
 
       <p className="mb-2 text-[13px] font-semibold text-neutral-900 dark:text-white">{proposal.title}</p>

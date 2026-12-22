@@ -300,6 +300,13 @@ test("the narrative is an observation, quoting real rates", () => {
   assert.equal(reliabilityNarrative(modelWith({ early: 0.4 })), null);
 });
 
+test("a late-hours sentence reads as English, not as the band's label", () => {
+  const strong = reliabilityNarrative(modelWith({ night: 0.9 }));
+  assert.match(strong, /in the late evening/);
+  const weak = reliabilityNarrative(modelWith({ early: 0.9, night: 0.2 }));
+  assert.match(weak, /in the late evening\./);
+});
+
 test("band labels are human", () => {
   assert.equal(bandLabel("early"), "Early morning");
   assert.equal(bandLabel("night"), "Late");

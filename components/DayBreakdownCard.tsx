@@ -308,7 +308,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
               {/* neutral-500/400 rather than 400/500: #A1A1A1 on white is
                   2.5:1 and fails AA at this size, as does neutral-500 on the
                   dark card. This pairing clears 4.5:1 in both themes. */}
-              <span className="mt-1 max-w-full truncate text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
+              <span className="mt-1 max-w-full truncate text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
                 {hoveredSlice ? hoveredSlice.label : "Committed"}
               </span>
             </div>

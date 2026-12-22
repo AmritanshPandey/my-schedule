@@ -628,9 +628,9 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
       </View>
       {status.verdict ? (
         <View className="mt-3 flex-row items-baseline gap-2">
-        <Text className="text-[44px] font-bold leading-[48px] tracking-[-1px] tabular-nums text-neutral-950 dark:text-white">
+        <Text className="readout text-[44px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
           {status.verdictPct}
-          <Text className="text-[30px] font-bold">%</Text>
+          <Text className="readout text-[30px] font-semibold">%</Text>
         </Text>
         <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
       </View>

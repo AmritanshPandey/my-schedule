@@ -14,7 +14,7 @@ import { planEndDateError, planStartOr } from "@/lib/planDates";
 import { addTracker } from "@/lib/trackerMutations";
 import { colorFromIcon, type AccentColor } from "@/lib/colorSystem";
 import { SECTION_ICONS } from "@/components/SectionIcons";
-import { IconPlus, IconSparkles, IconX } from "@tabler/icons-react";
+import { IconChevronDown, IconPlus, IconSparkles, IconX } from "@tabler/icons-react";
 import { useAIEnabled } from "@/lib/ai/useAIEnabled";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SheetHeader from "@/components/ui/SheetHeader";
@@ -197,16 +197,19 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
             <p className={FORM_LABEL}>
               Goal <span className="normal-case font-normal text-neutral-500 dark:text-neutral-400">(optional)</span>
             </p>
-            <select
-              value={goalId}
-              onChange={(e) => setGoalId(e.target.value)}
-              className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] dark:[color-scheme:dark]"
-            >
-              <option value="">No goal</option>
-              {goals.map((g) => (
-                <option key={g.id} value={g.id}>{g.title}</option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={goalId}
+                onChange={(e) => setGoalId(e.target.value)}
+                className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 appearance-none bg-neutral-50 px-3 pr-9 text-[16px] text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20 dark:focus:bg-white/[0.07] dark:[color-scheme:dark]"
+              >
+                <option value="">No goal</option>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>{g.title}</option>
+                ))}
+              </select>
+              <IconChevronDown size={16} strokeWidth={2} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
+            </div>
           </div>
         )}
 

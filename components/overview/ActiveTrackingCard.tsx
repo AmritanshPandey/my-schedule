@@ -3,17 +3,13 @@
 import { IconArrowRight, IconChartLine, IconPlus } from "@tabler/icons-react";
 import type { ProgressTracker } from "@/lib/useScheduleDB";
 import type { ActiveTrackingRow } from "@/lib/overview";
+import { figurePlaces, formatFigure } from "@/lib/trackerDisplay";
 import { haptic } from "@/lib/haptics";
 import { CARD } from "@/components/ui/surfaces";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Sparkline from "@/components/ui/Sparkline";
 import TrendChange from "@/components/ui/TrendChange";
-
-/** "1.5" not "1.50", "500" not "500.0". */
-function fmt(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "");
-}
 
 /**
  * Every tracker at a glance: where it is, which way it's moving, and one tap
@@ -93,7 +89,7 @@ export default function ActiveTrackingCard({
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
                     <span className="truncate readout text-[13px] font-medium text-neutral-600 dark:text-neutral-300">
-                      {latestValue !== null ? `${fmt(latestValue)}${unit ? ` ${unit}` : ""}` : "Nothing logged yet"}
+                      {latestValue !== null ? `${formatFigure(latestValue, figurePlaces(stat))}${unit ? ` ${unit}` : ""}` : "Nothing logged yet"}
                     </span>
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}
                   </span>

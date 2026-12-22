@@ -1100,7 +1100,7 @@ export function WeekGrid({
                   transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-neutral-900"
                 >
-                  <p className="mb-2 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <p className="mb-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
                     Pick days · {customDays.length} selected
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1230,7 +1230,7 @@ export function WeekGrid({
         {hasUntimed && (
           <div className="grid border-b border-neutral-200 dark:border-white/[0.07]" style={{ gridTemplateColumns: gridTemplate }}>
             <div className="sticky left-0 z-20 flex items-start justify-end border-r border-neutral-200 bg-white px-2 pt-2 dark:border-white/[0.07] dark:bg-neutral-950">
-              <span className="text-[9px] font-semibold text-neutral-500 dark:text-neutral-400">Any time</span>
+              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Any time</span>
             </div>
             {days.map(({ day, tasks, dayIsToday, dateISO }) => {
               const untimed = tasks.filter((t) => t.allDay || parseTimeToMinutes(t.startTime) == null);
@@ -1281,7 +1281,7 @@ export function WeekGrid({
                   className={`absolute right-3 whitespace-nowrap tabular-nums ${isFirst ? "" : "-translate-y-1/2"} ${
                     onHour
                       ? "text-[11px] font-bold text-neutral-500 dark:text-neutral-300"
-                      : "text-[10px] font-semibold text-neutral-500 dark:text-neutral-400"
+                      : "text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"
                   }`}
                   style={{ top: isFirst ? 14 : (m - startMin) * PX_MIN }}
                 >
@@ -1678,7 +1678,7 @@ export function WeekGrid({
                     <div className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                       <span className="h-px flex-1 bg-emerald-500/70" />
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
                         {altHeld && onDuplicateRitual && <span aria-hidden>+</span>}
                         <span className="tabular-nums">
                           {fmtRail(((ritualDrag.previewMin % 1440) + 1440) % 1440)}

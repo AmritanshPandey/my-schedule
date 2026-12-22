@@ -66,7 +66,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
 
         {verdict ? (
           <>
-            <Text className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-neutral-950 dark:text-white">
+            <Text className="mt-2 readout text-[40px] font-semibold leading-none tracking-[-1px] text-neutral-950 dark:text-white">
               {verdictPct}
               <Text className="text-[22px] font-extrabold text-neutral-950 dark:text-white">%</Text>
             </Text>

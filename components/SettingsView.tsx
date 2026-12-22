@@ -42,6 +42,7 @@ import { MIN_SLEEP_HOURS, MAX_SLEEP_HOURS } from "@/lib/timeline/sleepWindow";
 import { formatDayNoteLabel, localISODate } from "@/lib/dateUtils";
 import DateInput from "@/components/ui/DateInput";
 import Button from "@/components/ui/Button";
+import { typography } from "@/components/ui/Typography";
 import IconButton from "@/components/ui/IconButton";
 import type { RestoreHandler } from "@/lib/restoreMerge";
 
@@ -233,9 +234,9 @@ export function SettingsView({
         className="mx-auto max-w-2xl px-4 pt-6 lg:px-8 lg:pt-8"
         style={{ paddingBottom: "max(48px, calc(env(safe-area-inset-bottom) + 32px))" }}
       >
-        {/* Page title */}
-        <div className="mb-6">
-          <h1 className="text-[26px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">
+        {/* Page title. Below lg the phone shell's header already says it. */}
+        <div className="mb-6 hidden lg:block">
+          <h1 className={typography.pageTitle}>
             Settings
           </h1>
         </div>
@@ -519,7 +520,7 @@ export function SettingsView({
                 </a>
               ))}
             </nav>
-            <p className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
+            <p className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
           </div>
         </div>
       </div>

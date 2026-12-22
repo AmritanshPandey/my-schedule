@@ -88,7 +88,7 @@ export const SyncStatusBadge = memo(function SyncStatusBadge() {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${className}`}
+        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${className}`}
       >
         {icon}
         {label}

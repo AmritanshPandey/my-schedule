@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { IconTrendingUp, IconTrendingDown, IconMinus, IconChartBar, IconX } from "@tabler/icons-react";
+import { IconTrendingUp, IconTrendingDown, IconMinus, IconX } from "@tabler/icons-react";
 import type { Schedule } from "@/lib/useScheduleDB";
 import { computeExecutionTrend, trendNarrative, weekComparison } from "@/lib/executionAnalytics";
 import { computeSlotReliability, reliabilityNarrative } from "@/lib/slotReliability";
@@ -71,18 +71,15 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
 
   return (
     <div data-testid="completion-trend-card" className={`${CARD} px-5 py-4`}>
-      <div className="mb-4 flex items-center gap-2">
-        <IconChartBar size={14} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-        <p className="truncate text-[13px] font-bold text-neutral-800 dark:text-neutral-200">Task completion trend</p>
-      </div>
+      <p className="mb-2 truncate text-[16px] font-semibold text-neutral-950 dark:text-white">Task completion trend</p>
 
       {/* Headline: big number + plain sentence */}
       <div>
-        <div className="flex items-baseline gap-1">
-          <span className={`text-[40px] font-bold leading-none tabular-nums ${valueColor(current.pct)}`}>
+        <div className="readout flex items-baseline">
+          <span className={`text-[40px] font-semibold leading-none ${valueColor(current.pct)}`}>
             <AnimatedNumber value={current.pct} />
           </span>
-          <span className={`text-[20px] font-extrabold ${valueColor(current.pct)}`}>%</span>
+          <span className={`text-[22px] font-semibold ${valueColor(current.pct)}`}>%</span>
         </div>
         <p className="mt-1.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
           of this week&apos;s tasks done
@@ -128,7 +125,7 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
       )}
 
       {/* Legend — bars split done vs missed, line = rate */}
-      <div className="mt-5 flex items-center justify-end gap-3 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
+      <div className="mt-5 flex items-center justify-end gap-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
         <span className="flex items-center gap-1">
           <span aria-hidden className="h-2.5 w-2 rounded-[2px] bg-emerald-500" />
           Done
@@ -204,7 +201,7 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
         ))}
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
+      <div className="mt-2 flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
         <span>{n > 1 ? `${n} weeks` : " "}</span>
         {history.length > 0 && <span>Avg {averagePct}% · Best {bestPct}%</span>}
         <span className="font-semibold text-neutral-500 dark:text-neutral-400">This week</span>

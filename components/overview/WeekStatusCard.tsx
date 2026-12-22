@@ -49,7 +49,7 @@ function WeekLineChart({ days }: { days: WeekDayStatus[] }) {
             <span className={`text-[11px] font-bold ${day.isToday ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-500 dark:text-neutral-400"}`}>
               {day.label}
             </span>
-            <span className="text-[10.5px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+            <span className="text-[11px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
               {day.done}/{day.total}
             </span>
           </span>
@@ -106,7 +106,7 @@ export default function WeekStatusCard({
 
       {verdict ? (
         <>
-          <p className="mt-2 font-extrabold leading-none tracking-[-0.03em] tabular-nums text-neutral-950 dark:text-white">
+          <p className="readout mt-2 font-semibold leading-none text-neutral-950 dark:text-white">
             <span className="text-[40px]"><AnimatedNumber value={verdictPct} /></span>
             <span className="text-[22px]">%</span>
           </p>

@@ -87,7 +87,7 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
               <span
                 key={d}
                 aria-hidden
-                className={`pb-1 text-center text-[10px] font-bold tabular-nums ${
+                className={`pb-1 text-center text-[11px] font-bold tabular-nums ${
                   d === todayIdx
                     ? "text-neutral-900 dark:text-white"
                     : "text-neutral-500 dark:text-neutral-400"
@@ -120,11 +120,11 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
 
           {/* Legend */}
           <div className="mt-3 flex items-center justify-end gap-1.5">
-            <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">Low</span>
+            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Low</span>
             {HEATMAP_RAMP.map((cls, i) => (
               <span key={i} aria-hidden className={`h-2.5 w-2.5 rounded-[3px] ${cls}`} />
             ))}
-            <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">High</span>
+            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">High</span>
           </div>
         </>
       )}
@@ -140,7 +140,7 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
 function FragmentRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <span className="flex items-center pr-1.5 text-right text-[9px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+      <span className="flex items-center pr-1.5 text-right text-[11px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
         {label}
       </span>
       {children}

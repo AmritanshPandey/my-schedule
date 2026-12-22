@@ -151,7 +151,7 @@ function MilestoneDetail({
               {milestone.title}
             </p>
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${statusBadgeClasses(tone)}`}
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${statusBadgeClasses(tone)}`}
             >
               {toneLabel(tone)}
             </span>
@@ -361,7 +361,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
             {monthMarks.map(({ label, offsetDays }) => (
               <span
                 key={label}
-                className="absolute top-0 text-[9.5px] font-semibold text-neutral-500 dark:text-neutral-400"
+                className="absolute top-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"
                 style={{ left: LABEL_W + offsetDays * PX_PER_DAY + 4 }}
               >
                 {label}
@@ -455,7 +455,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
             className="absolute bottom-0 z-10"
             style={{ left: LABEL_W + todayOffset * PX_PER_DAY - 13 }}
           >
-            <span className="text-[9px] font-bold text-emerald-500 dark:text-emerald-400">
+            <span className="text-[11px] font-bold text-emerald-500 dark:text-emerald-400">
               today
             </span>
           </div>
@@ -478,13 +478,13 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
         ).map(({ cls, label }) => (
           <div key={label} className="flex items-center gap-1.5">
             <div className={`h-2.5 w-2.5 rounded-full ${cls}`} />
-            <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{label}</span>
+            <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{label}</span>
           </div>
         ))}
-        <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
           · number = linked tasks
         </span>
-        <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
           · ring = task progress (upcoming milestones)
         </span>
       </div>
