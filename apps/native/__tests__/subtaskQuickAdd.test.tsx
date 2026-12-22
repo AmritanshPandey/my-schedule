@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { TaskCategory } from '@planr/core/lib/scheduleTypes';
@@ -174,4 +175,35 @@ test('nothing to show for all without a category', () => {
   press(root, 'Add field');
   pressText(root, 'Detail');
   expect(JSON.stringify(root.toJSON())).not.toContain('Show for all');
+});
+
+test('save adds a pasted list not yet added', () => {
+  const root = open(shop, []);
+  pressText(root, 'Paste a list');
+  type(root, 'Paste items, one per line', 'Milk 2 $4\nBread');
+  ReactTestRenderer.act(() => footer!.props.primary.onPress());
+  expect(onCommit.mock.calls[0][0].subtasks).toMatchObject([{ title: 'Milk', quantity: '2', cost: 4 }, { title: 'Bread' }]);
+});
+
+test("a time that can't be read leaves the saved one alone", () => {
+  const root = open(gym, [{ id: 'p', title: 'Plank', timeMinutes: 20 }]);
+  press(root, 'Edit Plank, 20m');
+  type(root, 'Exercise time (minutes or hours)', 'abc');
+  expect(labelled(root, 'Edit Plank, 20m').length).toBeGreaterThan(0);
+  type(root, 'Exercise time (minutes or hours)', '');
+  expect(labelled(root, 'Edit Plank').length).toBeGreaterThan(0);
+});
+
+test('VoiceOver hears what was added, and what was shown for all', () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  const root = open(gym);
+  type(root, 'Add exercise', 'Squat 3x10');
+  submit(root, 'Add exercise');
+  expect(announce).toHaveBeenLastCalledWith('Added Squat, 3 × 10');
+  press(root, 'Edit Lunge');
+  press(root, 'Add field');
+  pressText(root, 'Detail');
+  pressText(root, 'Show for all Gym exercises');
+  expect(announce).toHaveBeenLastCalledWith('Shown for all Gym exercises');
+  announce.mockRestore();
 });

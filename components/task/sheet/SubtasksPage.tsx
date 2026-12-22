@@ -109,13 +109,17 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
   }, []);
 
   const fromLine = (line: string): SubtaskDraft => ({ id: uid(), ...parseSubtaskLine(line, fields) });
-  /** The list with whatever is still in the add box, so Save never drops it. */
-  const withTyped = () => (lineText.trim() ? [...subtasks, fromLine(lineText)] : subtasks);
+  /** With one line per row pasted; an empty row left at the end is replaced, not kept beside them. */
+  const withPasted = (list: SubtaskDraft[]) => {
+    const lines = pastedLines(pasteText);
+    return lines.length > 0 ? [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map(fromLine)] : list;
+  };
+  const withTyped = (list: SubtaskDraft[]) => (lineText.trim() ? [...list, fromLine(lineText)] : list);
 
   function add() {
     if (!lineText.trim()) return;
     haptic("light");
-    setSubtasks(withTyped());
+    setSubtasks(withTyped(subtasks));
     setLineText("");
     lineRef.current?.focus();
   }
@@ -143,10 +147,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
   );
 
   function addPasted() {
-    const lines = pastedLines(pasteText);
-    if (lines.length === 0) return;
-    // An empty row left at the end is replaced by the first pasted line, not kept beside it.
-    setSubtasks((list) => [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map(fromLine)]);
+    setSubtasks(withPasted(subtasks));
     setPasteText("");
     setPasteOpen(false);
   }
@@ -167,7 +168,8 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
       presentation={presentation}
       footer={
         <Button size="lg" fullWidth onClick={() => {
-          const next = withTyped();
+          // Whatever is still in the paste or add box counts: Save never drops it.
+          const next = withTyped(pasteOpen ? withPasted(subtasks) : subtasks);
           onCommit({ ...draft, subtasks: next, subtaskMode: modeChoice }, !sameList(next, draft.subtasks));
         }}>
           Save
@@ -249,7 +251,8 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               onChange={(e) => setLineText(e.target.value)}
               onKeyDown={(e) => {
                 // Return also confirms a word in an input method; only a plain one adds.
-                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                // Safari has ended the composition by then, but marks the key 229.
+                if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 add();
               }}

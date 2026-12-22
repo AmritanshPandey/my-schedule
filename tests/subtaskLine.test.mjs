@@ -110,3 +110,41 @@ test("setting a category's subtask fields, and putting back the defaults exactly
   assert.deepEqual(setCategorySubtaskFields(set, "c", undefined), cats);
   assert.equal("subtaskFields" in setCategorySubtaskFields(set, "c", undefined)[0], false);
 });
+test("a duration and a rest side by side stay two figures", () => {
+  assert.deepEqual(read("Bike 20min 90s rest", GYM), { title: "Bike", timeMinutes: 20, restSeconds: 90 });
+  assert.deepEqual(read("Bike 45min 60s rest", GYM), { title: "Bike", timeMinutes: 45, restSeconds: 60 });
+  assert.deepEqual(read("Circuit 5 min 30s rest", GYM), { title: "Circuit", timeMinutes: 5, restSeconds: 30 });
+  assert.deepEqual(read("Squat 3x10 1min 30s", GYM), { title: "Squat", targets: { sets: 3, reps: 10 }, restSeconds: 90 });
+});
+test("a figure is never cut out of a longer one", () => {
+  for (const [line, fields] of [
+    ["Plank 3 x 1 min", GYM], ["Intervals 8 x 2 min", ["time"]], ["Coke 6 x 330ml", ["quantity", "cost"]],
+    ["Coke 6 x 330", ["quantity"]], ["Plank 2,5min", ["time"]],
+  ]) assert.deepEqual(read(line, fields), { title: line });
+  for (const line of ["Squat 3 x 10 x 60kg", "Squat 3x10x60kg"])
+    assert.deepEqual(read(line, GYM), { title: "Squat", targets: { sets: 3, reps: 10, weight: 60, weightUnit: "kg" } });
+  assert.deepEqual(read("Read 1,5h", ["time"]), { title: "Read", timeMinutes: 90 });
+});
+test("prices grouped with points", () => {
+  assert.deepEqual(read("Sofa 1.200,50€", ["quantity", "cost"]), { title: "Sofa", cost: 1200.5 });
+  assert.deepEqual(read("Sofa €1.200", ["quantity", "cost"]), { title: "Sofa", cost: 1200 });
+  assert.deepEqual(read("Tea $4.25", ["cost"]), { title: "Tea", cost: 4.25 });
+});
+test("a word that only joins the figure on goes with it", () => {
+  assert.deepEqual(read("Squat 3x10 at 60kg", GYM), { title: "Squat", targets: { sets: 3, reps: 10, weight: 60, weightUnit: "kg" } });
+  assert.deepEqual(read("Read for 20min", ["time"]), { title: "Read", timeMinutes: 20 });
+  assert.deepEqual(read("Milk 2 for $4", ["quantity", "cost"]), { title: "Milk", quantity: "2", cost: 4 });
+});
+test("units spelled out", () => {
+  for (const [line, title, quantity] of [
+    ["2 tablespoons oil", "oil", "2 tablespoons"], ["500 grams rice", "rice", "500 grams"],
+    ["1 litre water", "water", "1 litre"], ["1 ½ cups sugar", "sugar", "1 ½ cups"],
+  ]) assert.deepEqual(read(line, ["quantity"]), { title, quantity });
+});
+test("summary shows a planned increase", () => {
+  const progression = { percent: 5, cadence: "weekly", figure: "all", threshold: 80, startISO: "2026-12-01" };
+  assert.equal(subtaskSummary({ id: "a", title: "Squat", targets: { sets: 3, reps: 10 }, progression }), "3 × 10 · +5% weekly");
+});
+test("a weight that stays in the name keeps its x", () => {
+  for (const line of ["3 x 10 x 60kg dumbbell press", "Do 3x10x60kg then rest"]) assert.deepEqual(read(line, GYM), { title: line });
+});

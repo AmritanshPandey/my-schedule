@@ -119,6 +119,9 @@ test("return while composing doesn't add", async ({ page }) => {
   await box.fill("すくわっと");
   await box.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   await expect(box).toHaveValue("すくわっと");
+  // Safari ends the composition first, then sends its Return with keyCode 229.
+  await box.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await expect(box).toHaveValue("すくわっと");
   await box.dispatchEvent("keydown", { key: "Enter" });
   await expect(line(page, "Edit すくわっと")).toBeVisible();
 });
@@ -202,4 +205,28 @@ test("nothing to show for all without a category", async ({ page }) => {
   await addDetail(page);
   await expect(page.getByLabel("Subtask detail")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Show for all/ })).toHaveCount(0);
+});
+
+test("save keeps a pasted list not yet added", async ({ page }) => {
+  await openSubtasks(page, "Groceries");
+  await page.getByRole("button", { name: "Paste a list" }).click();
+  await page.getByLabel("Paste items, one per line").fill("Milk 2 $4\nBread");
+  await save(page);
+  await subtasksRow(page).click();
+  await expect(line(page, "Edit Milk, 2 · 4")).toBeVisible();
+  await expect(line(page, "Edit Bread")).toBeVisible();
+});
+
+test("a time that can't be read leaves the saved one alone", async ({ page }) => {
+  await openSubtasks(page, "Leg day");
+  await page.getByLabel("Add exercise", { exact: true }).fill("Plank 20min");
+  await page.keyboard.press("Enter");
+  await line(page, "Edit Plank, 20m").click();
+  const time = page.getByLabel("Exercise time (minutes or hours)");
+  await time.fill("abc");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await line(page, "Edit Plank, 20m").click();
+  await expect(time).toHaveValue("20m");
+  await time.fill("");
+  await expect(line(page, "Edit Plank")).toBeVisible();
 });

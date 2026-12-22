@@ -137,6 +137,8 @@ function SubtaskForm({
   function handleTimeChange(text: string) {
     setTimeText(text);
     const mins = parseDurationMinutes(text);
+    // Text that isn't a time shows its error and leaves the saved time alone.
+    if (mins == null && text.trim()) return;
     onChange(draft.id, { ...draft, timeMinutes: mins != null && mins > 0 ? mins : undefined });
   }
 

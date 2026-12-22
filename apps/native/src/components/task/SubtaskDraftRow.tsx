@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { IconArrowDown, IconArrowUp, IconChevronDown, IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconTrash } from '@tabler/icons-react-native';
 import type { DeadlineScope } from '@planr/core/lib/subtaskDeadline';
 import { parseDurationMinutes, formatMinutes } from '@planr/core/lib/timeUtils';
@@ -118,6 +118,8 @@ function SubtaskForm({
   function handleTimeChange(text: string) {
     setTimeText(text);
     const mins = parseDurationMinutes(text);
+    // Text that isn't a time shows its error and leaves the saved time alone.
+    if (mins == null && text.trim()) return;
     onChange(draft.id, { ...draft, timeMinutes: mins != null && mins > 0 ? mins : undefined });
   }
 
@@ -137,6 +139,7 @@ function SubtaskForm({
     if (!offer || !forAll) return;
     haptic('light');
     offer.undo?.();
+    if (!offer.undo) AccessibilityInfo.announceForAccessibility(`Shown for all ${forAll.what}`);
     setOffer({ key: offer.key, undo: offer.undo ? undefined : forAll.show(offer.key) });
   }
   function addField(key: SubtaskFieldKey) {
@@ -353,7 +356,7 @@ function SubtaskForm({
       {offer && forAll ? (
         <View className="flex-row flex-wrap items-center gap-x-1">
           {offer.undo ? (
-            <Text accessibilityLiveRegion="polite" className="pl-3 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{`Shown for all ${forAll.what}`}</Text>
+            <Text className="pl-3 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{`Shown for all ${forAll.what}`}</Text>
           ) : null}
           <Button variant="ghost" size="sm" onPress={toggleForAll}>{offer.undo ? 'Undo' : `Show for all ${forAll.what}`}</Button>
         </View>
