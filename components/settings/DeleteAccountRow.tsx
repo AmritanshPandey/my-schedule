@@ -5,11 +5,13 @@ import { AnimatePresence, m } from "framer-motion";
 import { IconUserX } from "@tabler/icons-react";
 import ConfirmSheet from "@/components/ui/ConfirmSheet";
 import { useAuth } from "@/contexts/AuthProvider";
+import { prepareGoogleSignIn } from "@/lib/firebase";
+import { deleteAccountErrorMessage } from "@/lib/authErrors";
 import { haptic } from "@/lib/haptics";
 
 /**
  * "Delete account" for the Data card in both settings surfaces. Signed-in
- * only. Deletes every cloud copy and the login (functions/src deleteAccount),
+ * only. Deletes every cloud copy and the login (lib/accountErase.ts),
  * then this device's copy, then signs out. Unlike "Clear all data", the
  * account itself is gone afterwards, so this is the row the App Store's
  * account-deletion rule points at.
@@ -31,10 +33,9 @@ export default function DeleteAccountRow({
     setPhase("deleting");
     setError(null);
     try {
-      await deleteAccount(onClearData);
-      onDone?.();
-    } catch {
-      setError("Couldn't delete your account. It's still here. Check your connection and try again.");
+      if (await deleteAccount(onClearData)) onDone?.();
+    } catch (err) {
+      setError(deleteAccountErrorMessage(err));
     } finally {
       setPhase("idle");
     }
@@ -55,7 +56,12 @@ export default function DeleteAccountRow({
               <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Delete account</p>
               <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</p>
             </div>
-            <button type="button" onClick={() => { haptic("light"); setConfirmOpen(true); }}
+            <button type="button" onClick={() => {
+              haptic("light");
+              // Google's window has to be ready before the confirm is tapped.
+              void prepareGoogleSignIn().catch(() => {});
+              setConfirmOpen(true);
+            }}
               className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/15">
               Delete
             </button>
@@ -74,7 +80,7 @@ export default function DeleteAccountRow({
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => void handleDelete()}
         title="Delete your account?"
-        description="Permanently deletes your plans, history, notes and backups from the cloud and from this device, and removes your sign-in. Other signed-in devices stop syncing. This can't be undone. Export a backup first if you might want your data later."
+        description="Permanently deletes your plans, history, notes and backups from the cloud and from this device, and removes your sign-in. Other signed-in devices stop syncing. This can't be undone. Export a backup first if you might want your data later. You'll sign in once more to confirm it's you."
         confirmLabel="Delete account"
       />
     </div>

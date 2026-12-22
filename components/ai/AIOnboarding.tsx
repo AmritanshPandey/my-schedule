@@ -125,7 +125,7 @@ export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: (
                   {/* Read from the provider rather than written in prose: this said
                       "460 MB" while the default model actually cost ~820 MB, because
                       the copy and the model were changed at different times. */}
-                  It downloads a model once ({ready.downloadLabel}), then caches it. On a
+                  It downloads a model once from Hugging Face ({ready.downloadLabel}), then caches it. On a
                   metered connection you may want to wait for Wi&#8209;Fi. Don&apos;t want any
                   of it? Turn AI off in Settings — every AI button disappears.
                 </p>

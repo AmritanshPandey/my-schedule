@@ -16,15 +16,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useCallback,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 import {
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
-  revokeAccessToken,
+  reauthenticateWithCredential,
   signInWithCredential,
   signOut,
   type User,
@@ -35,9 +37,14 @@ import {
   isSuccessResponse,
   isCancelledResponse,
 } from '@react-native-google-signin/google-signin';
-import { httpsCallable } from 'firebase/functions';
-import { auth, functions, isFirebaseConfigured } from '../lib/firebase';
-import { googleSignInWebClientId, googleSignInIosClientId, isGoogleSignInConfigured } from '../lib/firebaseConfig';
+import { doc, setDoc } from 'firebase/firestore';
+import { consentKey, newConsent, readConsent, type AccountConsent } from '@planr/core/lib/legal';
+import AccountConsentScreen from '../components/auth/AccountConsentScreen';
+import { eraseCloudAccount } from '../lib/accountErase';
+import { logError } from '../lib/errorLog';
+import { storage } from '../storage/mmkv';
+import { auth, db, isFirebaseConfigured } from '../lib/firebase';
+import { firebaseConfig, googleSignInWebClientId, googleSignInIosClientId, isGoogleSignInConfigured } from '../lib/firebaseConfig';
 import { AuthUnavailableError } from '@planr/core/lib/authErrors';
 import { initSync, destroySync, flushNow, getLastSchedule } from '../lib/cloudSync';
 
@@ -57,7 +64,8 @@ interface AuthContextValue {
   loginWithApple: () => Promise<void>;
   logout: () => Promise<void>;
   /** Same contract as web: delete cloud data and the login, then `wipeLocal`, then sign out. */
-  deleteAccount: (wipeLocal: () => Promise<void>) => Promise<void>;
+  /** False when the person backed out of signing in again. */
+  deleteAccount: (wipeLocal: () => Promise<void>) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -70,7 +78,7 @@ const AuthContext = createContext<AuthContextValue>({
   isAppleSignInAvailable: false,
   loginWithApple: async () => {},
   logout: async () => {},
-  deleteAccount: async () => {},
+  deleteAccount: async () => false,
 });
 
 if (isGoogleSignInConfigured) {
@@ -85,9 +93,50 @@ if (isGoogleSignInConfigured) {
   GoogleSignin.configure({ webClientId: googleSignInWebClientId, iosClientId: googleSignInIosClientId });
 }
 
+function storedConsent(uid: string): AccountConsent | null {
+  return readConsent(storage.getString(consentKey(uid)));
+}
+
+function saveConsent(uid: string): void {
+  storage.set(consentKey(uid), JSON.stringify(newConsent()));
+}
+
+/** Keep proof of the consent in the account, as EU law asks. Best effort: syncing doesn't wait for it. */
+const recorded = new Set<string>();
+async function recordConsent(uid: string): Promise<void> {
+  const consent = storedConsent(uid);
+  if (!db || !consent || recorded.has(uid)) return; // the observer re-fires on every token refresh
+  recorded.add(uid);
+  await setDoc(doc(db, 'users', uid, 'data', 'consent'), { ...consent, from: Platform.OS }).catch(() => {});
+}
+
+/**
+ * Apple requires an app to revoke Sign in with Apple when the account goes.
+ * The JS SDK's revokeAccessToken labels everything an access token, but iOS
+ * hands out a one-time authorization code, so this calls the same endpoint
+ * with the right label. Best effort: people can also remove PlanR in their
+ * Apple Account settings, and a failure here must not block the deletion.
+ */
+async function revokeAppleSignIn(user: User, code: string): Promise<void> {
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=${firebaseConfig.apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ providerId: 'apple.com', tokenType: 'CODE', token: code, idToken }),
+    });
+    if (!res.ok) logError('auth:apple-revoke', new Error(`HTTP ${res.status}`));
+  } catch (err) {
+    logError('auth:apple-revoke', err);
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  /** Signed in, but hasn't agreed to the terms and to storing health details yet. */
+  const [consentUser, setConsentUser] = useState<User | null>(null);
+  const admitRef = useRef<((u: User) => void) | null>(null);
 
   useEffect(() => {
     if (!auth) {
@@ -95,19 +144,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
-        // Authenticated: start sync engine. useScheduleDB pulls the cloud
-        // snapshot once its per-account local record and merge listener are up.
-        initSync(firebaseUser.uid);
-      } else {
-        destroySync();
-      }
+    const admit = (firebaseUser: User) => {
+      // Authenticated: start sync engine. useScheduleDB pulls the cloud
+      // snapshot once its per-account local record and merge listener are up.
+      initSync(firebaseUser.uid);
+      void recordConsent(firebaseUser.uid);
       // Same identity-preserving guard as web: onAuthStateChanged re-fires on
       // token refresh with a new User object for the same uid — keep the old
       // reference then so consumers don't re-render for nothing.
-      setUser((prev) => (prev && firebaseUser && prev.uid === firebaseUser.uid ? prev : firebaseUser));
+      setUser((prev) => (prev && prev.uid === firebaseUser.uid ? prev : firebaseUser));
+      setConsentUser(null);
       setAuthLoading(false);
+    };
+    admitRef.current = admit;
+
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!firebaseUser) {
+        destroySync();
+        setUser(null);
+        setConsentUser(null);
+        setAuthLoading(false);
+      } else if (storedConsent(firebaseUser.uid)) {
+        admit(firebaseUser);
+      } else {
+        // Nothing syncs until they agree (AccountConsentScreen).
+        setConsentUser(firebaseUser);
+      }
     });
 
     return unsubscribe;
@@ -173,31 +235,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = useCallback(async (wipeLocal: () => Promise<void>) => {
     const current = auth?.currentUser;
-    if (!auth || !current || !functions) throw new AuthUnavailableError();
-    // Apple requires an app to revoke its Sign in with Apple tokens when the
-    // account is deleted. That needs a fresh authorization code, so an Apple
-    // user confirms once more; cancelling here cancels the whole delete.
+    if (!auth || !current) throw new AuthUnavailableError();
+    // Firebase only deletes a sign-in it has just seen, so the person signs in
+    // once more. Backing out of that cancels the whole delete.
     if (current.providerData.some((p) => p.providerId === 'apple.com') && appleAuth.isSupported) {
-      const response = await appleAuth.performRequest({ requestedOperation: appleAuth.Operation.LOGIN });
-      if (!response.authorizationCode) throw new Error('Apple did not return an authorization code.');
-      await revokeAccessToken(auth, response.authorizationCode);
+      const response = await appleAuth.performRequest({ requestedOperation: appleAuth.Operation.LOGIN }).catch((err) => {
+        if ((err as { code?: string }).code === appleAuth.Error.CANCELED) return null;
+        throw err;
+      });
+      if (!response) return false;
+      if (!response.identityToken) throw new Error('Apple sign-in did not return an identity token.');
+      await reauthenticateWithCredential(
+        current,
+        new OAuthProvider('apple.com').credential({ idToken: response.identityToken, rawNonce: response.nonce }),
+      );
+      if (response.authorizationCode) await revokeAppleSignIn(current, response.authorizationCode);
+    } else {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+      if (!isSuccessResponse(response)) return false;
+      if (!response.data.idToken) throw new Error('Google sign-in did not return an ID token.');
+      await reauthenticateWithCredential(current, GoogleAuthProvider.credential(response.data.idToken));
     }
-    // Stop syncing first: a push landing after the server-side delete would
-    // recreate the account's data under a uid nobody owns.
+    // Stop syncing first: a push landing after the delete would recreate the
+    // account's data under a uid nobody owns.
     destroySync();
     try {
-      await httpsCallable(functions, 'deleteAccount')({});
+      await eraseCloudAccount(current);
     } catch (err) {
       initSync(current.uid);
       throw err;
     }
+    storage.delete(consentKey(current.uid));
     await wipeLocal();
     await signOut(auth).catch(() => {});
     try {
+      // Also takes PlanR off the person's Google account, not just this device.
+      await GoogleSignin.revokeAccess();
       await GoogleSignin.signOut();
     } catch {
       // non-fatal: not signed in with Google, or already signed out
     }
+    return true;
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -216,7 +295,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, authLoading, login, loginWithApple, logout, deleteAccount],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {consentUser && auth ? (
+        <AccountConsentScreen
+          onAgree={() => {
+            saveConsent(consentUser.uid);
+            admitRef.current?.(consentUser);
+          }}
+          onDecline={() => void logout()}
+        />
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
