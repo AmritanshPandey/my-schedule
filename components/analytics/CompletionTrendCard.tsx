@@ -3,20 +3,25 @@
 import { useMemo } from "react";
 import { IconTrendingUp, IconTrendingDown, IconMinus, IconChartBar, IconX } from "@tabler/icons-react";
 import type { Schedule } from "@/lib/useScheduleDB";
-import { computeExecutionTrend, trendNarrative } from "@/lib/executionAnalytics";
+import { computeExecutionTrend, trendNarrative, weekComparison } from "@/lib/executionAnalytics";
 import { computeSlotReliability, reliabilityNarrative } from "@/lib/slotReliability";
 import { IconClockHour4 } from "@tabler/icons-react";
 import { CARD } from "@/components/ui/surfaces";
 import AnimatedNumber from "@/components/ui/AnimatedNumber";
 
+/** The week is still running, so a low share isn't a grade: green once it's
+ *  earned, neutral until then, never red for work that isn't due yet. */
 function valueColor(pct: number): string {
-  if (pct >= 80) return "text-emerald-600 dark:text-emerald-400";
-  if (pct >= 50) return "text-amber-600 dark:text-amber-400";
-  if (pct > 0) return "text-rose-600 dark:text-rose-400";
-  return "text-neutral-900 dark:text-white";
+  return pct >= 80 ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-900 dark:text-white";
 }
 
 const PLOT_H = 76;
+
+const COMPARISON_LOOK = {
+  up: { Icon: IconTrendingUp, cls: "text-emerald-700 dark:text-emerald-400" },
+  down: { Icon: IconTrendingDown, cls: "text-rose-700 dark:text-rose-400" },
+  level: { Icon: IconMinus, cls: "text-neutral-500 dark:text-neutral-400" },
+};
 
 /**
  * "Task completion trend" — the premium combo read.
@@ -33,7 +38,7 @@ const PLOT_H = 76;
  */
 export default function CompletionTrendCard({ schedule }: { schedule: Schedule }) {
   const trend = useMemo(() => computeExecutionTrend(schedule), [schedule]);
-  const { weeks, current, deltaPct, averagePct, bestPct, currentMissed, currentPartial } = trend;
+  const { weeks, history, current, deltaPct, averagePct, bestPct, currentMissed, currentPartial } = trend;
   const narrative = useMemo(() => trendNarrative(trend), [trend]);
   // A different class of fact from the trend above it: not how this week
   // moved, but the standing pattern of WHEN this person finishes things.
@@ -60,12 +65,9 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
     [weeks, n],
   );
 
-  const comparison =
-    deltaPct > 0
-      ? { Icon: IconTrendingUp, text: `${deltaPct}% better than last week`, cls: "text-emerald-600 dark:text-emerald-400" }
-      : deltaPct < 0
-      ? { Icon: IconTrendingDown, text: `${Math.abs(deltaPct)}% lower than last week`, cls: "text-rose-500 dark:text-rose-400" }
-      : { Icon: IconMinus, text: "Same as last week", cls: "text-neutral-500 dark:text-neutral-400" };
+  // Null until there are matching days last week to compare with.
+  const comparison = weekComparison(deltaPct);
+  const comparisonLook = comparison && COMPARISON_LOOK[comparison.direction];
 
   return (
     <div data-testid="completion-trend-card" className={`${CARD} px-5 py-4`}>
@@ -75,37 +77,37 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
       </div>
 
       {/* Headline: big number + plain sentence */}
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <div className="flex items-baseline gap-1">
-            <span className={`text-[40px] font-bold leading-none tabular-nums ${valueColor(current.pct)}`}>
-              <AnimatedNumber value={current.pct} />
-            </span>
-            <span className={`text-[20px] font-extrabold ${valueColor(current.pct)}`}>%</span>
-          </div>
-          <p className="mt-1.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
-            of this week&apos;s tasks done
-          </p>
-          <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
-            {current.completed} of {current.scheduled} tasks
-          </p>
-          {currentPartial > 0 && (
-            <p className="mt-1 flex items-center gap-1 text-[12px] font-bold tabular-nums text-amber-800 dark:text-amber-300">
-              <IconMinus size={13} strokeWidth={2.5} aria-hidden />
-              {currentPartial} partly done
-            </p>
-          )}
-          {currentMissed > 0 && (
-            <p className="mt-1 flex items-center gap-1 text-[12px] font-bold tabular-nums text-rose-600 dark:text-rose-400">
-              <IconX size={13} strokeWidth={2.5} />
-              {currentMissed} missed this week
-            </p>
-          )}
+      <div>
+        <div className="flex items-baseline gap-1">
+          <span className={`text-[40px] font-bold leading-none tabular-nums ${valueColor(current.pct)}`}>
+            <AnimatedNumber value={current.pct} />
+          </span>
+          <span className={`text-[20px] font-extrabold ${valueColor(current.pct)}`}>%</span>
         </div>
-        <span className={`flex items-center gap-1 text-right text-[12px] font-bold ${comparison.cls}`}>
-          <comparison.Icon size={15} strokeWidth={2.5} />
-          {comparison.text}
-        </span>
+        <p className="mt-1.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+          of this week&apos;s tasks done
+        </p>
+        <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
+          {current.completed} of {current.scheduled} tasks
+        </p>
+        {comparison && comparisonLook && (
+          <p className={`mt-1 flex items-center gap-1 text-[12px] font-bold tabular-nums ${comparisonLook.cls}`}>
+            <comparisonLook.Icon size={15} strokeWidth={2.5} className="shrink-0" aria-hidden />
+            {comparison.text}
+          </p>
+        )}
+        {currentPartial > 0 && (
+          <p className="mt-1 flex items-center gap-1 text-[12px] font-bold tabular-nums text-amber-800 dark:text-amber-300">
+            <IconMinus size={13} strokeWidth={2.5} aria-hidden />
+            {currentPartial} partly done
+          </p>
+        )}
+        {currentMissed > 0 && (
+          <p className="mt-1 flex items-center gap-1 text-[12px] font-bold tabular-nums text-rose-600 dark:text-rose-400">
+            <IconX size={13} strokeWidth={2.5} />
+            {currentMissed} missed this week
+          </p>
+        )}
       </div>
 
       {narrative && (
@@ -204,7 +206,7 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
 
       <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
         <span>{n > 1 ? `${n} weeks` : " "}</span>
-        <span>Avg {averagePct}% · Best {bestPct}%</span>
+        {history.length > 0 && <span>Avg {averagePct}% · Best {bestPct}%</span>}
         <span className="font-semibold text-neutral-500 dark:text-neutral-400">This week</span>
       </div>
     </div>

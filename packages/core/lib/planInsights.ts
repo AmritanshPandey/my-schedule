@@ -221,3 +221,32 @@ export function derivePlanStatus(
 export function needsAttention(status: PlanStatus): boolean {
   return status === "at_risk" || status === "delayed";
 }
+
+export interface PlansSignal {
+  headline: string;
+  detail: string;
+}
+
+/**
+ * The Plans page's one-line read. It calls plans steady, or one the strongest,
+ * only from plans that have run a week and have something done: a plan made
+ * this morning is neither.
+ */
+export function plansSignal(rows: { plan: Plan; stats: PlanCardStats }[], now: Date = new Date()): PlansSignal {
+  const needsFocus = rows.filter(({ plan, stats }) =>
+    needsAttention(derivePlanStatus(stats.dayState, stats.consistency, plan, now)),
+  ).length;
+  const proven = rows
+    .filter(({ plan, stats }) => stats.consistency > 0 && (planDaysRunning(plan, now) ?? PROVING_DAYS) >= PROVING_DAYS)
+    .sort((a, b) => b.stats.consistency - a.stats.consistency);
+  const top = proven[0];
+
+  const headline =
+    needsFocus > 0 ? `${needsFocus} ${needsFocus === 1 ? "needs" : "need"} focus` : top ? "All steady" : "Too early to say";
+  const detail = top
+    ? `${top.plan.title} is ${proven.length > 1 ? "your strongest plan " : ""}at ${top.stats.consistency}% consistency.`
+    : needsFocus > 0
+    ? "Open one to see what's slipping."
+    : "A plan needs a week and a finished task before it can be judged.";
+  return { headline, detail };
+}

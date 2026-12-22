@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { IconTrendingDown, IconTrendingUp } from '@tabler/icons-react-native';
+import { weekComparison } from '@planr/core/lib/executionAnalytics';
 import { WEEK_VERDICT_LABEL, type WeekStatus, type WeekVerdict } from '@planr/core/lib/overview';
 import { haptic } from '../../lib/haptics';
 import { CARD, SOFT_PANEL } from '../ui/surfaces';
@@ -15,7 +16,7 @@ const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
 /**
  * Native port of components/overview/WeekStatusCard.tsx (the `compact`
  * variant), "Weekly progress": how much of what's been due this week got done,
- * how that compares with last week, and the week's tasks and routines as
+ * how that compares with the same days last week, and the week's tasks and routines as
  * counts. Tapping it opens the week on Today.
  */
 export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus; onOpen: () => void }) {
@@ -32,10 +33,11 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
     );
   }
 
-  const up = vsLastWeekPct >= 0;
+  const comparison = weekComparison(vsLastWeekPct);
+  const up = comparison?.direction === 'up';
   const summary = [
     verdict ? `${WEEK_VERDICT_LABEL[verdict]}, ${verdictPct}% of what's been due` : "Fresh week, nothing's due yet",
-    vsLastWeekPct !== 0 ? `${up ? 'up' : 'down'} ${Math.abs(vsLastWeekPct)}% vs last week` : null,
+    comparison?.text ?? null,
     `${tasksDone} of ${tasksTotal} tasks done`,
     `${routinesDone} of ${routinesTotal} routines done`,
   ]
@@ -69,7 +71,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
               <Text className="text-[22px] font-extrabold text-neutral-950 dark:text-white">%</Text>
             </Text>
             <Text className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">of what's been due this week</Text>
-            {vsLastWeekPct !== 0 && (
+            {comparison && comparison.direction !== 'level' && (
               <View className="mt-2 flex-row items-center gap-1">
                 <Icon
                   icon={up ? IconTrendingUp : IconTrendingDown}
@@ -78,7 +80,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
                   className={up ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}
                 />
                 <Text className={`text-[14px] font-bold tabular-nums ${up ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                  {`${Math.abs(vsLastWeekPct)}% vs last week`}
+                  {comparison.text}
                 </Text>
               </View>
             )}

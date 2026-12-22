@@ -230,7 +230,7 @@ import { toggleTaskOn, toggleSubtaskOn, toggleSlotOn, markMissedOn, finishTaskAf
 import { doneSubtaskIds, stepsLeft } from "@/lib/subtaskMode";
 import { todayISO, daysBetween as daysBetweenUtil, formatDate, formatDayNoteLabel, addDaysToISO, localISODate } from "@/lib/dateUtils";
 import { recentEntries, type TrackingPage } from "@/lib/trackerDisplay";
-import { derivePlanStatus, getPlanCardStats, needsAttention } from "@/lib/planInsights";
+import { getPlanCardStats, plansSignal } from "@/lib/planInsights";
 import { MainTitleSection, IconActionButton, CtaActionButton } from "@/components/ui/MainTitleSection";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { normalizeMilestoneTimeline, cascadeMilestoneDates, moveMilestone } from "@/lib/roadmapDates";
@@ -3628,12 +3628,8 @@ export default function ScheduleApp() {
       return { plan, uniqueTasks, trackerCount, planIconEntry, stats, dateRange, firstTracker };
     });
     // Shares derivePlanStatus with the cards, so this tally can never claim a
-    // plan needs focus while its own card stays silent. It used to count every
-    // plan under 70% consistency, which meant a plan created this morning —
-    // with no completions possible yet — was already in the "need focus" number.
-    const needsFocusCount = planRows.filter(({ plan, stats }) =>
-      needsAttention(derivePlanStatus(stats.dayState, stats.consistency, plan)),
-    ).length;
+    // plan needs focus while its own card stays silent.
+    const signal = plansSignal(planRows);
     // Headline count of tracked work across plans — commitments aren't work.
     // row.uniqueTasks itself keeps them so they still list under their plan.
     const totalPlanTasks = planRows.reduce(
@@ -3641,9 +3637,6 @@ export default function ScheduleApp() {
       0,
     );
     const totalTrackers = planRows.reduce((sum, row) => sum + row.trackerCount, 0);
-    const topPlan = planRows.length > 0
-      ? [...planRows].sort((a, b) => b.stats.consistency - a.stats.consistency)[0]
-      : null;
 
     return (
       <div className="pb-8 pt-5 lg:pb-10 lg:pt-6">
@@ -3716,12 +3709,10 @@ export default function ScheduleApp() {
                     Today&apos;s signal
                   </p>
                   <p className="mt-2 text-[24px] font-black leading-none text-neutral-950 dark:text-white">
-                    {needsFocusCount > 0 ? `${needsFocusCount} need focus` : "All steady"}
+                    {signal.headline}
                   </p>
                   <p className="mt-2 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                    {topPlan
-                      ? `${topPlan.plan.title} is your strongest plan at ${topPlan.stats.consistency}% consistency.`
-                      : "Create a plan to start tracking execution."}
+                    {signal.detail}
                   </p>
                 </div>
 
