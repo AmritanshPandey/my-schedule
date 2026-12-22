@@ -8,6 +8,8 @@
  *   npm run eval:assistant -- --kind plan        one kind
  *   npm run eval:assistant -- --case half        cases whose id contains "half"
  *   npm run eval:assistant -- --verbose          print every failed check
+ *   npm run eval:assistant -- --kind task --split dev --no-model
+ *                                                single tasks, by the app's rules alone (instant)
  *   npm run eval:assistant -- --resume           carry on a run that was cut short
  *   npm run eval:assistant -- --no-guides        plans without the per-kind guides (planGuides.ts)
  *
@@ -70,6 +72,7 @@ const Actions = await core("ai/assistantActions.ts");
 const WeekDraft = await core("weekDraft.ts");
 const { standaloneRoutines } = await core("planTasks.ts");
 const { listedPlans } = await core("goalTarget.ts");
+const { addDaysToISO } = await core("dateUtils.ts");
 
 const { ALL } = await import("./cases.mjs");
 const F = await import("./fixture.mjs");
@@ -85,6 +88,8 @@ const RUNS = Math.max(1, Number(opt("runs", 3)));
 const KIND = opt("kind");
 const ONLY = opt("case");
 const VERBOSE = argv.includes("--verbose");
+const SPLIT = opt("split"); // task cases: dev or held
+const NO_MODEL = argv.includes("--no-model");
 // Leave out the plan guides, to compare with and without (planGuides.ts).
 const NO_GUIDES = argv.includes("--no-guides");
 
@@ -157,6 +162,7 @@ let sessionCount = 0;
 
 /** One typed answer from a session of its own, like askOnce in useConversation. */
 async function askOnce(instructions, prompt, schema) {
+  if (NO_MODEL) return { ok: false, code: "no model" };
   const convo = conversation(schedule, undefined, instructions);
   const r = await convo.ask(prompt, schema, 0);
   await convo.close();
@@ -280,6 +286,38 @@ async function runSay(c, g) {
     const ok = partOk || (want instanceof RegExp ? want.test(have[field] ?? "") : want === null ? have[field] === undefined : have[field] === want);
     // Filed under no category: still the right task, at the right time.
     (field === "categoryId" ? g.soft : g.hard)(field, ok, `got ${have[field] ?? "none"}, wanted ${want ?? "none"}`);
+  }
+  return out;
+}
+
+const hhmm = (m) => (m === undefined ? undefined : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+
+/** One task typed to the Assistant (task-cases.mjs): the right card, a goal left as a goal, or a question when two were said. */
+async function runTask(c, g) {
+  const r = await routeText(c.text);
+  const e = c.expect;
+  const reading = r.reading ?? r.offer;
+  const a = reading?.kind === "action" && reading.action.kind === "add" ? reading.action : null;
+  const out = { path: r.path, turns: r.turns, got: a ?? { kind: r.kind, reading } };
+  const was = `got ${a ? fmt(a) : r.kind} (by ${r.path})`;
+  if (e.goal) return g.hard("stays a goal", r.kind === "newPlan" || (NO_MODEL && r.path === "model" && !a), was), out;
+  if (e.ask) return g.hard("asks which first", reading?.kind === "ask" && reading.options.length > 1, was), out;
+  if (!g.hard("offers the task", a, was)) return out;
+  const have = { title: a.title, dateISO: a.dateISO, startTime: hhmm(a.start), durationMinutes: a.minutes, categoryId: a.categoryId };
+  for (const field of Object.keys(have)) {
+    if (!(field in e)) continue;
+    const want = e[field];
+    g.hard(field, want instanceof RegExp ? want.test(have[field] ?? "") : (have[field] ?? null) === want, `got ${have[field] ?? "none"}, wanted ${want ?? "none"}`);
+  }
+  if (e.repeat) {
+    const { perWeek, ...rest } = e.repeat;
+    g.hard("repeats", a.repeat && Object.entries(rest).every(([k, v]) => fmt(a.repeat[k]) === fmt(v)) && (!perWeek || a.repeat.days?.length === perWeek), `got ${fmt(a.repeat ?? null)}`);
+  } else g.hard("happens once", !a.repeat, fmt(a.repeat));
+  if (e.endBy) g.hard("ends in time", a.start !== undefined && hhmm(a.start + a.minutes) <= e.endBy, `${hhmm(a.start)} for ${a.minutes} min, wanted done by ${e.endBy}`);
+  if (e.maxMinutes) g.hard("sensible length", a.minutes <= e.maxMinutes, `${a.minutes} min`);
+  if (e.free) {
+    const hits = a.start === undefined ? [] : Array.from({ length: a.repeat ? 7 : 1 }, (_, i) => Actions.findClash(schedule, addDaysToISO(a.dateISO, i), a.start, a.minutes, F.NOW)?.title).filter(Boolean);
+    g.hard("clear of their week", !hits.length, `${hhmm(a.start)} lands on ${[...new Set(hits)].join(", ")}`);
   }
   return out;
 }
@@ -499,20 +537,20 @@ async function runToday(c, g) {
   return { turns: [r], got: r.value, facts: facts.lines };
 }
 
-const RUN = { route: runRoute, intake: runIntake, plan: runPlan, adjust: runAdjust, quick: runQuick, say: runSay, steps: runSteps, today: runToday };
+const RUN = { route: runRoute, intake: runIntake, plan: runPlan, adjust: runAdjust, quick: runQuick, say: runSay, task: runTask, steps: runSteps, today: runToday };
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
-const cases = ALL.filter((c) => (!KIND || c.kind === KIND) && (!ONLY || c.id.includes(ONLY)));
+const cases = ALL.filter((c) => (!KIND || c.kind === KIND) && (!ONLY || c.id.includes(ONLY)) && (!SPLIT || c.split === SPLIT));
 if (!cases.length) {
   console.error("No cases match.");
   process.exit(1);
 }
 
-buildRunner();
+if (!NO_MODEL) buildRunner();
 // Keep the Mac awake for the run. This can't stop a closed lid on battery from sleeping.
 spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
-runner = startRunner();
+runner = NO_MODEL ? { call: async () => ({ text: "available" }), stop() {} } : startRunner();
 const avail = await runner.call({ op: "availability" });
 if (avail.text !== "available") {
   console.error(`Apple's on-device model isn't available on this Mac (${avail.text}). Turn on Apple Intelligence in System Settings.`);
@@ -573,7 +611,7 @@ const kinds = [...new Set(results.map((r) => r.kind))];
 const md = [];
 md.push(`# Assistant eval — ${new Date().toISOString().slice(0, 16).replace("T", " ")}`);
 md.push("");
-md.push(`${cases.length} cases × ${RUNS} runs, ${Math.round((Date.now() - started) / 1000)} s. Model: Apple on-device, macOS ${execFileSync("sw_vers", ["-productVersion"]).toString().trim()}.`);
+md.push(`${cases.length} cases × ${RUNS} runs, ${Math.round((Date.now() - started) / 1000)} s. Model: ${NO_MODEL ? "none, rules only" : "Apple on-device"}, macOS ${execFileSync("sw_vers", ["-productVersion"]).toString().trim()}.`);
 md.push("");
 md.push("| Kind | Cases passing | Runs passing | Median turn |");
 md.push("|---|---|---|---|");

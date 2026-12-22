@@ -57,6 +57,22 @@ after the form started using the same reader (`readTaskTitle`), and asks the
 model only when the title says no day, time or length. Both misses lack only
 the category. The rest of the table is from before that change.
 
+## Single tasks, 22 December 2026
+
+The task reader before (`7bf3d9d`) and after `feat/assistant-tasks`, on the same
+cases. By rules alone, one run each, because the rules always answer the same:
+
+| Set | Before | After |
+|---|---|---|
+| dev | 13/39 | 39/39 |
+| held | 11/32 | 32/32 |
+
+`held` was scored before and after without tuning to it, but the same author
+wrote both sets, so expect real sentences to do worse. With the model, 2 runs
+each: `say` 12/15 → 15/15, `quick` 13/15 → 15/15, `route` 27/33 both times.
+"go to the gym 3 times a week" goes to the model, which reads it as a change to
+a plan both times. This replaces the `say` and `quick` misses listed below.
+
 ## What still fails
 
 - **Fill in from title** leaves the category empty when no block of yours has a similar name.
