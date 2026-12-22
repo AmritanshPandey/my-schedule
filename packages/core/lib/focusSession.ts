@@ -24,6 +24,8 @@ export interface FocusState {
   /** Subtask ids in order; empty for a task without subtasks (one timer). */
   stepIds: string[];
   stepIndex: number;
+  /** Epoch ms the session began, for the saved time. Absent on sessions from older builds. */
+  startedAt?: number;
   /** Epoch ms the clock last started running; null while paused. */
   runningSince: number | null;
   /** Ms banked on the current step before `runningSince`. */
@@ -71,6 +73,7 @@ export function startFocus(input: { taskId: string; day: string; dateISO: string
     dateISO: input.dateISO,
     stepIds: input.stepIds,
     stepIndex: first === -1 ? 0 : first,
+    startedAt: input.now,
     runningSince: input.now,
     stepBankedMs: 0,
     totalBankedMs: 0,

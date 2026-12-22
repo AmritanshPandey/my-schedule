@@ -259,7 +259,7 @@ test("the plan coach is told how many tasks a milestone counts, not how many lin
 
 test("demo data is what the migration would make of it", () => {
   const demo = buildDemoSchedule(NOON);
-  assert.equal(demo.modelVersion, 3);
+  assert.ok(demo.modelVersion >= 3);
   assert.equal(migrateTargetsToGoals(demo), demo, "nothing left to migrate");
   assert.ok(demo.goals.length > 0);
   for (const t of demo.progressTrackers) if (t.planId && t.goalValue !== undefined) assert.ok(t.goalId, `${t.title} has no goal`);

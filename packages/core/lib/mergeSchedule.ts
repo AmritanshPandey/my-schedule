@@ -38,6 +38,7 @@ import type {
   ScheduleEvent,
   SchedulePreferences,
   SetLog,
+  FocusLog,
   Task,
   TaskCategory,
   TaskCompletionEvent,
@@ -511,6 +512,7 @@ export function mergeSchedules(a: MergeSide, b: MergeSide): Schedule {
     ),
     notes: collect(mergeKeyed<Note>(a.schedule.notes, b.schedule.notes, byId(NS.note), at, bt)),
     setLogs: collect(mergeKeyed<SetLog>(a.schedule.setLogs, b.schedule.setLogs, byId(NS.setLog), at, bt)),
+    focusLogs: collect(mergeKeyed<FocusLog>(a.schedule.focusLogs, b.schedule.focusLogs, byId(NS.focusLog), at, bt)),
     progressionSteps: collect(
       mergeKeyed<ProgressionStep>(
         a.schedule.progressionSteps,

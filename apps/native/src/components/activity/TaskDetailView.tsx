@@ -28,6 +28,7 @@ import type { ProgressionSuggestion } from '@planr/core/lib/subtaskProgression';
 import type { ProgressionStep, SetLog } from '@planr/core/lib/scheduleTypes';
 import { currentTargets, hasStrengthTargets } from '@planr/core/lib/subtaskTargets';
 import { lastSessionLabel, previousSetLog, setLogFor, setLogSummary } from '@planr/core/lib/setLogs';
+import { focusLeads, formatFocused } from '@planr/core/lib/focusLogs';
 import { formatClock, totalElapsedMs, type FocusState } from '@planr/core/lib/focusSession';
 import { useNowTick } from '../../lib/useFocusSession';
 
@@ -65,6 +66,8 @@ export interface TaskDetailViewProps {
   onStartFocus?: () => void;
   /** This occurrence's focus session, when one is running: the button says "Resume · 12:40". */
   focusSession?: FocusState | null;
+  /** Time already saved on this occurrence, in seconds: "Focused 52m". */
+  focusedSeconds?: number;
   /** End a repeating task whose steps are all done. Absent = not offered. */
   onFinishTask?: (taskId: string) => void;
   /** Carry a one-off's remaining steps to another day. Absent = not offered. */
@@ -107,6 +110,7 @@ export default function TaskDetailView({
   onSaveSetLog,
   onStartFocus,
   focusSession,
+  focusedSeconds = 0,
   onFinishTask,
   onContinue,
   suggestions,
@@ -316,6 +320,10 @@ export default function TaskDetailView({
         )}
       </View>
       )}
+
+      {focusedSeconds > 0 ? (
+        <Text className="-mt-2 text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{`Focused ${formatFocused(focusedSeconds)}`}</Text>
+      ) : null}
 
       {phases.isMultiPhase && (
         <View className="mt-1 gap-2">
@@ -532,6 +540,26 @@ export default function TaskDetailView({
     </IconButton>
   ) : null;
 
+  const canFocus = tracked && !done && !!onStartFocus;
+  // Working on it is the main action when there's a time or steps, or a session
+  // is already under way. Ink, since green is for completing.
+  const focusFirst = canFocus && (!!focusSession || focusLeads(task, items.length));
+  const startButton = (size: 'lg' | 'xl') => (
+    <Button
+      variant="primary"
+      size={size}
+      className="min-w-0 flex-1"
+      onPress={onStartFocus}
+      icon={<Icon icon={IconPlayerPlayFilled} size={16} className={BUTTON_TEXT.primary} />}
+    >
+      {focusSession ? <FocusResumeLabel state={focusSession} size={size} /> : 'Start'}
+    </Button>
+  );
+  const markDone = () => {
+    completePrimary();
+    onClose();
+  };
+
   const actions: ReactNode = readOnly ? (
     skipToggle ? (
       <View className="mt-1 flex-row">{skipToggle}</View>
@@ -541,40 +569,27 @@ export default function TaskDetailView({
       </View>
     )
   ) : (
-    // One row: Done (or Undo once done), focus, and ⋯ for the rest.
+    // One row: Start with Done beside it (or just Done, or Undo), and ⋯ for the rest.
     <View className="mt-1 flex-row items-center gap-2.5">
+      {focusFirst ? startButton('lg') : null}
       {tracked ? (
         <Button
-          variant={done ? 'secondary' : 'cta'}
-          className="min-w-0 flex-1"
-          onPress={() => {
-            completePrimary();
-            onClose();
-          }}
-          icon={<Icon icon={done ? IconArrowBackUp : IconCheck} size={18} strokeWidth={2.6} className={done ? BUTTON_TEXT.secondary : BUTTON_TEXT.cta} />}
+          variant={done || focusFirst ? 'secondary' : 'cta'}
+          className={focusFirst ? 'shrink-0' : 'min-w-0 flex-1'}
+          onPress={markDone}
+          icon={
+            <Icon icon={done ? IconArrowBackUp : IconCheck} size={18} strokeWidth={2.6} className={done || focusFirst ? BUTTON_TEXT.secondary : BUTTON_TEXT.cta} />
+          }
         >
           {done ? 'Undo done' : doneLabel}
         </Button>
       ) : (
         <View className="flex-1" />
       )}
-      {/* A focus session under way says so ("Resume · 12:34"); otherwise focus
-          is the quiet ▶ beside Done. */}
-      {tracked && !done && onStartFocus ? (
-        focusSession ? (
-          <Button
-            variant="secondary"
-            className="shrink-0"
-            onPress={onStartFocus}
-            icon={<Icon icon={IconPlayerPlay} size={18} strokeWidth={2.4} className={BUTTON_TEXT.secondary} />}
-          >
-            <FocusResumeLabel state={focusSession} />
-          </Button>
-        ) : (
-          <IconButton label="Start focus" variant="secondary" size="lg" onPress={onStartFocus}>
-            <Icon icon={IconPlayerPlay} size={20} strokeWidth={2.4} className={ICON_BUTTON_TONE.secondary} />
-          </IconButton>
-        )
+      {canFocus && !focusFirst ? (
+        <IconButton label="Start focus" variant="secondary" size="lg" onPress={onStartFocus}>
+          <Icon icon={IconPlayerPlay} size={20} strokeWidth={2.4} className={ICON_BUTTON_TONE.secondary} />
+        </IconButton>
       ) : null}
       {moreButton}
     </View>
@@ -582,7 +597,6 @@ export default function TaskDetailView({
 
   // The page's dock, iOS-toolbar style: the main action as a pill, the quieter
   // ones (focus, ⋯) together in one glass capsule beside it.
-  const canFocus = tracked && !done && !!onStartFocus;
   const dock: ReactNode = readOnly ? (
     skipToggle ? (
       <View className="min-w-0 flex-1 flex-row">{skipToggle}</View>
@@ -603,16 +617,18 @@ export default function TaskDetailView({
               onClose();
             }}
           />
+        ) : focusFirst ? (
+          <>
+            {startButton('xl')}
+            <DockPill compact label={doneLabel} icon={IconCheck} onPress={markDone} />
+          </>
         ) : (
           <View className="min-w-0 flex-1">
             <Button
               variant="cta"
               size="xl"
               fullWidth
-              onPress={() => {
-                completePrimary();
-                onClose();
-              }}
+              onPress={markDone}
               icon={<Icon icon={IconCheck} size={18} strokeWidth={2.6} className={BUTTON_TEXT.cta} />}
             >
               {doneLabel}
@@ -622,24 +638,12 @@ export default function TaskDetailView({
       ) : (
         <View className="flex-1" />
       )}
-      {canFocus || moreActions.length ? (
+      {(canFocus && !focusFirst) || moreActions.length ? (
         <DockCapsule>
-          {canFocus ? (
-            focusSession ? (
-              // A session under way says so ("Resume · 12:34").
-              <Pressable
-                accessibilityRole="button"
-                onPress={onStartFocus}
-                className="h-11 flex-row items-center gap-1.5 rounded-full px-3.5 active:bg-black/[0.06] dark:active:bg-white/[0.1]"
-              >
-                <Icon icon={IconPlayerPlayFilled} size={16} className="text-neutral-900 dark:text-white" />
-                <FocusResumeLabel state={focusSession} />
-              </Pressable>
-            ) : (
-              <DockButton label="Start focus" onPress={onStartFocus!}>
-                <Icon icon={IconPlayerPlayFilled} size={20} className="text-neutral-900 dark:text-white" />
-              </DockButton>
-            )
+          {canFocus && !focusFirst ? (
+            <DockButton label="Start focus" onPress={onStartFocus!}>
+              <Icon icon={IconPlayerPlayFilled} size={20} className="text-neutral-900 dark:text-white" />
+            </DockButton>
           ) : null}
           {moreActions.length ? (
             <DockButton label="More actions" onPress={openMore}>
@@ -732,8 +736,8 @@ export default function TaskDetailView({
 }
 
 /** "Resume · 12:40", ticking while the session runs. */
-function FocusResumeLabel({ state }: { state: FocusState }) {
+function FocusResumeLabel({ state, size }: { state: FocusState; size: 'lg' | 'xl' }) {
   const now = useNowTick(state.runningSince != null);
   // A component child isn't wrapped by Button, so it brings its own Text.
-  return <Text className={`text-[15px] font-semibold ${BUTTON_TEXT.secondary}`} style={{ fontVariant: ['tabular-nums'] }}>Resume · {formatClock(totalElapsedMs(state, now))}</Text>;
+  return <Text numberOfLines={1} className={`${size === 'xl' ? 'text-[17px]' : 'text-[16px]'} font-semibold ${BUTTON_TEXT.primary}`} style={{ fontVariant: ['tabular-nums'] }}>Resume · {formatClock(totalElapsedMs(state, now))}</Text>;
 }

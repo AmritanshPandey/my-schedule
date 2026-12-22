@@ -74,9 +74,10 @@ export function DockButton({ label, disabled, onPress, children }: { label: stri
 }
 
 /** A labelled glass pill — the dock's main action when it isn't completing work (Undo done). */
-export function DockPill({ label, icon, onPress }: { label: string; icon?: TablerIcon; onPress: () => void }) {
+/** `compact` is the second action beside a wide main button: only as wide as its label. */
+export function DockPill({ label, icon, compact = false, onPress }: { label: string; icon?: TablerIcon; compact?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} className="min-w-0 flex-1 active:scale-[0.97]">
+    <Pressable accessibilityRole="button" onPress={onPress} className={`${compact ? 'shrink-0' : 'min-w-0 flex-1'} active:scale-[0.97]`}>
       <Glass interactive className="h-[52px] flex-row items-center justify-center gap-1.5 rounded-full px-5">
         {icon ? <Icon icon={icon} size={18} strokeWidth={2.4} className="text-neutral-900 dark:text-white" /> : null}
         <Text className="text-[17px] font-semibold text-neutral-900 dark:text-white">{label}</Text>

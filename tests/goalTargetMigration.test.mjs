@@ -241,8 +241,8 @@ test("stored v2 data loads as v3 through migrate()", () => {
   const raw = clone(v2({ plans: [plan()], progressTrackers: [tracker()] }));
   assert.equal(migrate(raw).goals[0].id, "goal_p1");
   const loaded = safeMigrate(raw);
-  assert.equal(MODEL_VERSION, 3);
-  assert.equal(loaded.modelVersion, 3);
+  assert.ok(MODEL_VERSION >= 3);
+  assert.equal(loaded.modelVersion, MODEL_VERSION);
   assert.deepEqual(loaded.goals[0].target, target70);
   assert.equal(loaded.plans[0].goalId, "goal_p1");
   assert.equal(loaded.progressTrackers[0].goalId, "goal_p1");

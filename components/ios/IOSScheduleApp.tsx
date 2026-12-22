@@ -159,6 +159,7 @@ import { setMilestoneLink } from "@/lib/milestoneAutoLinks";
 import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
+import { focusedSecondsOn } from "@/lib/focusLogs";
 import { decideProgression, pendingProgressionsForTask } from "@/lib/subtaskProgression";
 import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/FocusHost";
 import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
@@ -550,6 +551,16 @@ export default function IOSScheduleApp() {
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
   // Focus mode: device-local, restored on load if a session from today is open.
   const focus = useFocusSession();
+  /** Start focus on a task's occurrence, or go back to it when it's the one running. */
+  function startFocusOn(task: Task, day: DayKey, dateISO: string) {
+    focus.start({
+      taskId: task.id,
+      day,
+      dateISO,
+      stepIds: focusItems(task, plansById).map((item) => item.id),
+      alreadyDone: doneSubtaskIds(task),
+    });
+  }
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
   const openTracker =
     activeTab === 8 && trackingPage?.kind === "tracker" ? schedule.progressTrackers.find((t) => t.id === trackingPage.id) : undefined;
@@ -1556,6 +1567,8 @@ export default function IOSScheduleApp() {
                     dateISO,
                   })
                 }
+                onStartFocus={() => startFocusOn(task, day, dateISO)}
+                focusRunning={focus.state?.taskId === task.id && focus.state.dateISO === dateISO}
               />
             );
           })
@@ -1615,13 +1628,8 @@ export default function IOSScheduleApp() {
               suggestions={subtasksTask && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksTask, todayISO()) : undefined}
               onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
               focusSession={focus.state && subtasksTask && subtasksRef && focus.state.taskId === subtasksTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
-              onStartFocus={subtasksTask && subtasksRef.dateISO === todayISO() ? () => focus.start({
-                taskId: subtasksTask.id,
-                day: subtasksRef.day,
-                dateISO: subtasksRef.dateISO,
-                stepIds: focusItems(subtasksTask, plansById).map((item) => item.id),
-                alreadyDone: doneSubtaskIds(subtasksTask),
-              }) : undefined}
+              onStartFocus={subtasksTask && subtasksRef.dateISO === todayISO() ? () => startFocusOn(subtasksTask, subtasksRef.day, subtasksRef.dateISO) : undefined}
+              focusedSeconds={subtasksTask ? focusedSecondsOn(schedule.focusLogs, subtasksTask.id, subtasksRef.dateISO) : 0}
             />
           </ErrorBoundary>
         </IOSMotionBoundary>
