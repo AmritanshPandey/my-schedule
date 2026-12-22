@@ -19,7 +19,7 @@ const BG = {
   sheet: { light: '247,247,245', dark: '28,28,30' },
   card: { light: '255,255,255', dark: '23,23,23' },
 };
-const BODY = 'pr-6 text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
+const BODY = 'pr-6 text-[16px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
 /** A word for the kind of thinking, changing every couple of seconds, with a glint sweeping across it. */
 function ShimmerWord({ topic, on, className }: { topic: ThinkingTopic; on: keyof typeof BG; className: string }) {
@@ -86,13 +86,13 @@ export default function ThinkingLine({ topic, preview, streamingText }: { topic:
         <View style={{ width: AVATAR_GUTTER }}>
           <AssistantAvatar thinking />
         </View>
-        <ShimmerWord topic={topic} on="sheet" className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300" />
+        <ShimmerWord topic={topic} on="sheet" className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300" />
       </View>
       {streamingText || preview.length ? (
         <View className="gap-1.5" style={{ paddingLeft: AVATAR_GUTTER }}>
           {streamingText ? <StreamingText text={streamingText} className={BODY} /> : null}
           {preview.map((t, k) => (
-            <Text key={`${t}-${k}`} className="text-[13.5px] font-medium text-neutral-400 dark:text-neutral-500">{`· ${t}`}</Text>
+            <Text key={`${t}-${k}`} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{`· ${t}`}</Text>
           ))}
         </View>
       ) : null}

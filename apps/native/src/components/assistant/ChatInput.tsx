@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
-import { useColorScheme } from 'nativewind';
+import { Pressable, View } from 'react-native';
 import { IconArrowUp } from '@tabler/icons-react-native';
 import { Icon } from '../ui/Icon';
+import { TextInput } from '../ui/Text';
 
 /**
  * The Assistant's message box. A multiline TextInput on iOS carries its own
@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon';
  * the row centres it beside the send button until the text wraps, when the
  * button drops to the bottom like Messages.
  */
-const LINE = 20;
+const LINE = 22;
 
 export default function ChatInput({
   value,
@@ -27,7 +27,6 @@ export default function ChatInput({
   placeholder: string;
   disabled?: boolean;
 }) {
-  const { colorScheme } = useColorScheme();
   const [lines, setLines] = useState(1);
   const canSend = !!value.trim() && !disabled;
   return (
@@ -41,7 +40,6 @@ export default function ChatInput({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={colorScheme === 'dark' ? '#8a8a8a' : '#8f8f8f'}
         multiline
         scrollEnabled={lines > 5}
         editable={!disabled}
@@ -51,17 +49,17 @@ export default function ChatInput({
         returnKeyType="send"
         onContentSizeChange={(e) => setLines(Math.max(1, Math.round(e.nativeEvent.contentSize.height / LINE)))}
         textAlignVertical="center"
-        style={{ paddingTop: 0, paddingBottom: 0, lineHeight: LINE, fontSize: 15, maxHeight: LINE * 5 + 8 }}
-        className="flex-1 text-neutral-950 dark:text-white"
+        style={{ paddingTop: 0, paddingBottom: 0, lineHeight: LINE, fontSize: 16, maxHeight: LINE * 5 + 8 }}
+        className="flex-1 font-medium text-neutral-950 dark:text-white"
       />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Send"
         disabled={!canSend}
         onPress={() => onSend(value)}
-        className={`h-11 w-11 items-center justify-center rounded-full ${canSend ? 'bg-neutral-950 dark:bg-white' : 'bg-neutral-200 dark:bg-white/[0.08]'}`}
+        className={`h-11 w-11 items-center justify-center rounded-full ${canSend ? 'bg-neutral-950 active:bg-neutral-800 dark:bg-white dark:active:bg-neutral-200' : 'bg-neutral-200 dark:bg-white/[0.08]'}`}
       >
-        <Icon icon={IconArrowUp} size={20} strokeWidth={2.4} className={canSend ? 'text-white dark:text-neutral-950' : 'text-neutral-400'} />
+        <Icon icon={IconArrowUp} size={20} strokeWidth={2.4} className={canSend ? 'text-white dark:text-neutral-950' : 'text-neutral-500 dark:text-neutral-400'} />
       </Pressable>
     </View>
   );

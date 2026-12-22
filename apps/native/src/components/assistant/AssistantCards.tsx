@@ -45,8 +45,8 @@ export function Row({ title, detail, last, editable, open, onPress, children }: 
   const body = (
     <View className="flex-row items-center gap-3 py-2.5">
       <View className="min-w-0 flex-1">
-        <Text className="text-[14.5px] font-semibold text-neutral-950 dark:text-white">{title}</Text>
-        {detail ? <Text className="mt-0.5 text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
+        <Text className="text-[15px] font-semibold text-neutral-950 dark:text-white">{title}</Text>
+        {detail ? <Text className="mt-0.5 text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
       </View>
       {editable ? <Icon icon={open ? IconCheck : IconPencil} size={16} strokeWidth={2} className="text-neutral-400 dark:text-neutral-500" /> : null}
     </View>
@@ -98,7 +98,7 @@ export function Stepper({ label, value, onDec, onInc, canDec = true, canInc = tr
   );
   return (
     <View className="flex-row items-center gap-3" accessibilityLabel={`${label}: ${value}`}>
-      <Text className="flex-1 text-[13.5px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
+      <Text className="flex-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
       {btn(IconMinus, onDec, canDec, `Less ${label.toLowerCase()}`)}
       <Text className="min-w-[72px] text-center text-[15px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
       {btn(IconPlus, onInc, canInc, `More ${label.toLowerCase()}`)}
@@ -110,7 +110,7 @@ export function Field({ label, value, onChange }: { label: string; value: string
   const { colorScheme } = useColorScheme();
   return (
     <View className="gap-1">
-      <Text className="text-[12.5px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -154,7 +154,7 @@ function Check({ on, label, detail, disabled, onPress }: { on: boolean; label: s
       <Icon icon={on ? IconSquareCheckFilled : IconSquare} size={20} strokeWidth={2} className={on ? 'text-neutral-950 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'} />
       <View className="min-w-0 flex-1">
         <Text className="text-[14px] font-medium text-neutral-900 dark:text-neutral-100">{label}</Text>
-        {detail ? <Text className="text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
+        {detail ? <Text className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
       </View>
     </Pressable>
   );
@@ -196,7 +196,7 @@ export function GoalCard({ goal, measure, startISO, categoryTitle, editable, onC
           <Stepper label="Goal" value={`${fmt(measure.goal)} ${measure.unit}`} canDec={measure.goal - step >= 0} onDec={() => onChange(goal, { ...measure, goal: measure.goal - step })} onInc={() => onChange(goal, { ...measure, goal: measure.goal + step })} />
         </Row>
       ) : null}
-      {goal.summary ? <Text className="py-2.5 text-[13.5px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">{goal.summary}</Text> : null}
+      {goal.summary ? <Text className="py-2.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">{goal.summary}</Text> : null}
     </View>
   );
 }
@@ -332,7 +332,7 @@ export function PhasesCard({ phases, milestones, startISO, schedule, editable, o
         const fromWeek = i === 0 ? 1 : milestones[i - 1].week + 1;
         return (
           <View key={i} className={i ? 'border-t border-neutral-200/70 pt-2 dark:border-white/[0.06]' : ''}>
-            <Text className="pt-1 text-[12px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            <Text className="pt-1 text-[13px] font-bold text-neutral-800 dark:text-neutral-200">
               {`Weeks ${fromWeek}–${milestones[i]?.week} · ${Math.round(weeklyMinutes(p.sessions) / 6) / 10} h a week`}
             </Text>
             {p.sessions.map((s, j) => {
@@ -365,7 +365,7 @@ export function StepsCard({ stepsByTitle, picked, editable, onToggle }: {
       {Object.entries(stepsByTitle).map(([title, steps]) =>
         steps.length ? (
           <View key={title}>
-            <Text className="mb-1 text-[14.5px] font-bold text-neutral-950 dark:text-white">{title}</Text>
+            <Text className="mb-1 text-[15px] font-bold text-neutral-950 dark:text-white">{title}</Text>
             {steps.map((s, j) => (
               <Check key={`${s.title}-${j}`} on={picked[title]?.[j] ?? true} label={s.title} detail={stepDetail(s)} disabled={!editable} onPress={() => onToggle(title, j)} />
             ))}
@@ -380,7 +380,7 @@ export function StepsCard({ stepsByTitle, picked, editable, onToggle }: {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-1.5">
-      <Text className="px-1 text-[12px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{title}</Text>
+      <Text className="px-1 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{title}</Text>
       {children}
     </View>
   );
@@ -465,9 +465,9 @@ export function AdjustCard({ adjustments }: { adjustments: TaskAdjustment[] }) {
     <View className={`${CARD} px-4 py-1`}>
       {adjustments.map((a, i) => (
         <View key={a.taskId} className={`py-2.5 ${i === adjustments.length - 1 ? '' : 'border-b border-neutral-200/70 dark:border-white/[0.06]'}`}>
-          <Text className="text-[14.5px] font-semibold text-neutral-950 dark:text-white">{a.title}</Text>
-          <Text className="mt-0.5 text-[12.5px] font-medium tabular-nums text-neutral-400 line-through dark:text-neutral-500">{describeSlot(a.before)}</Text>
-          <Text className="text-[12.5px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">{describeSlot(a.after)}</Text>
+          <Text className="text-[15px] font-semibold text-neutral-950 dark:text-white">{a.title}</Text>
+          <Text className="mt-0.5 text-[13px] font-medium tabular-nums text-neutral-500 line-through dark:text-neutral-400">{describeSlot(a.before)}</Text>
+          <Text className="text-[13px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">{describeSlot(a.after)}</Text>
         </View>
       ))}
     </View>
