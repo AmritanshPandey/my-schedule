@@ -55,6 +55,8 @@ export default function RoutineRow({
   const done = progress.complete;
   const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStartOf(trackingStart));
   const missed = selectedDateISO < todayISO() && scheduled && !done;
+  // A mark already on a day ahead can still be taken back.
+  const ahead = selectedDateISO > todayISO() && !done;
   const { streak, timesDone } = calculateRitualStats(ritual, ritualCompletions, selectedDateISO, trackingStart);
 
   const iconStyle = getIconPickerStyle(ritual.icon ?? '');
@@ -163,7 +165,7 @@ export default function RoutineRow({
           </Pressable>
         )}
 
-        <RoutineCompletionControl title={ritual.title} done={done} missed={missed} onPress={press} />
+        <RoutineCompletionControl title={ritual.title} done={done} missed={missed} ahead={ahead} onPress={press} />
 
         {/* Affordance only — the title already opens the routine. */}
         <Pressable

@@ -861,7 +861,8 @@ export function completionForDate(
     completed = !multiSlot && subIds.length > 0;
     partial = false;
   } else {
-    completed = allSubIds.length > 0 && subIds.length >= allSubIds.length;
+    // A routine's day that closed as missed stays so if its list gets shorter.
+    completed = allSubIds.length > 0 && subIds.length >= allSubIds.length && !(task.routineId && wholeTaskMissedEvent);
     partial = !completed && (subIds.length > 0 || onDate.some((e) => e.completionType === "missed" && (e.credit?.done ?? 0) > 0));
   }
   if (multiSlot && !completed && slotIndices.length > 0) partial = true;

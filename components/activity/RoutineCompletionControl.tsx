@@ -17,18 +17,23 @@ interface RoutineCompletionControlProps {
   title: string;
   done: boolean;
   missed: boolean;
+  /** The day hasn't come yet, so it can't be done. */
+  ahead?: boolean;
+  /** Replaces the spoken label when a tap does something else. */
+  label?: string;
   onPress: () => void;
 }
 
-export default function RoutineCompletionControl({ title, done, missed, onPress }: RoutineCompletionControlProps) {
+export default function RoutineCompletionControl({ title, done, missed, ahead = false, label, onPress }: RoutineCompletionControlProps) {
   return (
     <m.button
       type="button"
+      disabled={ahead}
       whileTap={{ scale: 0.86 }}
       onClick={() => { haptic(done ? "light" : "medium"); onPress(); }}
-      aria-label={done ? `Mark ${title} not done` : missed ? `Mark ${title} done for that day` : `Mark ${title} done`}
+      aria-label={label ?? (ahead ? `${title} can be marked done on the day` : done ? `Mark ${title} not done` : missed ? `Mark ${title} done for that day` : `Mark ${title} done`)}
       aria-pressed={done}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[2.5px] transition-colors ${
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[2.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         done
           ? "border-transparent bg-green-500"
           : missed
