@@ -24,6 +24,26 @@ since `9025ebf`. Run 6 times each, its cases passed 36 of 48 runs (75%), so 7/8
 was a lucky run. One of the 12 misses was the check's fault ("How much do you
 currently weigh?"), since corrected in `cases.mjs`.
 
+## Plans for each kind of goal (22 December 2026)
+
+The plan cases grew from 11 to 19 (guitar, chess, a novel, YouTube, cooking,
+sleep, 5k, drawing), with three new hard checks: checkpoints you can tell you
+reached, sessions that aren't named after a checkpoint, and sessions that fit
+the goal. So the `plan` row above can't be compared with these. 19 cases x 2 runs:
+
+| | Runs passing | Cases passing |
+|---|---|---|
+| Before (main `7bf3d9d`) | 6/38 | 1/19 |
+| With the guides (`planGuides.ts`) | 28/38 | 10/19 |
+| Plus their own numbers and renamed sessions | 33/38 | 14/19 |
+
+The app now renames a session that copies a checkpoint, so that hard check
+always passes when there's a name to use; "model named no session after a
+checkpoint" (76%) is the model on its own.
+
+Still weak: weekly time often dips between phases ("builds up gradually", 47%),
+and some checkpoints are vague ("Improve Verbal skills").
+
 ## One sentence to one change
 
 The Assistant now reads a sentence with its own rules first

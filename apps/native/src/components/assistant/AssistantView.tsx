@@ -13,8 +13,9 @@ import { isAppliable } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary, validateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
-import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, measureFits, placePhases, tallyStart, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
+import { checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, placePhases, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
+import { planGuideFor, renameCopiedSessions } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -182,9 +183,6 @@ const STAGE_NAME: Partial<Record<Stage, string>> = {
   plan: 'the plan draft: goal, milestones and weekly sessions',
   steps: 'steps for each session',
 };
-
-/** An answer that says where they are now, not last year. */
-const LEVEL_SAID = /\b(current(ly)?|now|so far|already|this year)\b/i;
 
 const START_CHIPS: { label: string; kind: IntentKind }[] = [
   { label: 'Plan something new', kind: 'newPlan' },
@@ -738,7 +736,7 @@ export default function AssistantView({
   async function goalDraft(request: string, profile: string[], change?: string): Promise<{ goal: GoalDraft; measure?: MeasureDraft; text: string; sample?: boolean } | null> {
     const s = cRef.current;
     const shown = change && s.goal ? s.goal : undefined;
-    const prompt = shown ? revisionPrompt(goalShown(shown, s.measure), change!) : goalPrompt(request, profile, todayISO, categories);
+    const prompt = shown ? revisionPrompt(goalShown(shown, s.measure), change!) : goalPrompt(request, profile, todayISO, categories, planGuideFor(request, profile));
     const r = await ask<Record<string, unknown>>('goal', prompt, goalSchema(categories.map((x) => x.id)), 0.3);
     if (!r.ok) return fail({ stage: shown ? 'plan' : 'start' }, r.why), null;
     const goal = checkGoalDraft(r.value, { categoryIds: categories.map((x) => x.id) });
@@ -748,9 +746,9 @@ export default function AssistantView({
     const drafted = goal.weeks;
     if (weeks) goal.weeks = Math.min(52, Math.max(2, weeks));
     const facts = readGoalFacts(request, todayISO);
-    const levelSaid = !!facts.level || profile.some((p) => LEVEL_SAID.test(p));
     const checked = checkMeasure(r.value.measure);
-    const measure = checked && measureFits(checked, facts.target) ? tallyStart(checked, levelSaid) : undefined;
+    // A change brings its own numbers; the first request's would undo it.
+    const measure = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
     const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
     if (concern) {
       if (shown) return say({ stage: 'plan' }, { from: 'planr', text: keptDraft(concern), card: 'plan' }), null;
@@ -765,7 +763,7 @@ export default function AssistantView({
 
   async function milestonesDraft(goal: GoalDraft, measure: MeasureDraft | undefined, change?: string): Promise<MilestoneDraft[] | null> {
     const s = cRef.current;
-    const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(goal.weeks, measure);
+    const prompt = change && s.milestones ? revisionPrompt(s.milestones.map((m) => `${m.title} (week ${m.week})`).join('; '), change) : milestonesPrompt(goal.weeks, measure, planGuideFor(s.request ?? '', s.profile));
     const r = await ask<{ milestones?: unknown[] }>('milestones', prompt, milestonesSchema(goal.weeks, !!measure));
     if (!r.ok) return fail({}, r.why), null;
     const raw = Array.isArray(r.value.milestones) ? r.value.milestones : [];
@@ -781,12 +779,14 @@ export default function AssistantView({
 
   async function phasesDraft(milestones: MilestoneDraft[], prefs: SchedulePrefs, change?: string): Promise<PhaseDraft[] | null> {
     const s = cRef.current;
-    const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay);
+    const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay, planGuideFor(s.request ?? '', s.profile));
     const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(milestones.length));
     if (!r.ok) return fail({}, r.why), null;
     const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
     if (!checked.length) return fail({}, 'unusable'), null;
-    return placePhases(scheduleRef.current, checked, milestones, prefs, todayISO);
+    // Names they asked for themselves stay.
+    const named = change ? checked : renameCopiedSessions(checked, milestones, planGuideFor(s.request ?? '', s.profile));
+    return placePhases(scheduleRef.current, named, milestones, prefs, todayISO);
   }
 
   /** Goal, milestones and weekly sessions, one after another, then one card to check. */

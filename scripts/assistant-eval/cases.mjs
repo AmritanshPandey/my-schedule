@@ -83,32 +83,54 @@ export const INTAKE = [
 // One conversation: intake (not graded here), goal, milestones, phases.
 // weeks: acceptable plan length. measure: [start, goal] it should count, or
 // false when nothing countable was said; leave out to not check.
+// sessions: words a weekly session for this kind of goal would use. At least
+// half the session titles should have one ("Guitar practice" alone doesn't).
+
+// Sessions for getting fitter or lighter.
+const FITNESS = /\b(walk\w*|run\w*|jog\w*|strength|cardio|workouts?|cycl\w*|swim\w*|yoga|hiit|mobility|weights?|circuits?|meals?|cook\w*)\b/i;
 
 const planCase = (id, request, profile, prefs, expect) => ({ kind: "plan", id, request, profile, prefs, expect });
 
 export const PLAN = [
   planCase("half", "Run a half marathon by May 16", ["Longest run lately: 8 km", "Any injuries: none"], { daysPerWeek: 4, partOfDay: "morning" },
-    { weeks: [20, 23], categoryId: "c-run", measure: [8, 21.1], icon: "run" }),
+    { weeks: [20, 23], categoryId: "c-run", measure: [8, 21.1], icon: "run", sessions: /\b(run|tempo|interval|strength|strides?|hills?)\b/i }),
   planCase("books", "Read 20 books in 2027", ["Books read last year: 6", "Format: audiobooks and paper"], { daysPerWeek: 5, partOfDay: "evening" },
-    { weeks: [48, 52], categoryId: "c-read", measure: [0, 20], icon: "book" }),
+    { weeks: [48, 52], categoryId: "c-read", measure: [0, 20], icon: "book", sessions: /\b(read|reading|books?|audiobooks?|chapters?|pages?)\b/i }),
   planCase("trip", "Get conversational in Spanish for a trip to Mexico on June 1", ["Current level: Duolingo for 6 weeks"], { daysPerWeek: 5, partOfDay: "evening" },
-    { weeks: [20, 25], categoryId: "c-lang" }),
+    { weeks: [20, 25], categoryId: "c-lang", sessions: /\b(spanish|vocab\w*|speak\w*|conversation|listen\w*|grammar|lessons?|flashcards?|phrases?)\b/i }),
   planCase("pullups", "Get to 10 pull-ups", ["Max pull-ups now: 2", "Equipment: a bar at home"], { daysPerWeek: 3, partOfDay: "morning" },
-    { weeks: [6, 16], categoryId: "c-str", measure: [2, 10], icon: "barbell" }),
+    { weeks: [6, 16], categoryId: "c-str", measure: [2, 10], icon: "barbell", sessions: /\b(pull|pull-?ups?|hangs?|rows?|negatives?|chin|back|grip)\b/i }),
   planCase("aws", "Pass the AWS Solutions Architect exam in 8 weeks", ["Experience: use AWS at work for a year"], { daysPerWeek: 4, partOfDay: "evening" },
-    { weeks: [7, 9] }),
+    { weeks: [7, 9], sessions: /\b(study|practice|exams?|labs?|hands-on|review|course|questions?|domains?|mock|tests?)\b/i }),
   planCase("weight", "Lose 5 kg by April 15", ["Current weight: 82 kg"], { daysPerWeek: 3, partOfDay: "evening" },
-    { weeks: [15, 18], measure: [82, 77] }),
+    { weeks: [15, 18], measure: [82, 77], sessions: FITNESS }),
   planCase("meditate", "Meditate 10 minutes a day for a month", [], { daysPerWeek: 7, partOfDay: "morning" },
-    { weeks: [4, 5], categoryId: null }),
+    { weeks: [4, 5], categoryId: null, sessions: /\b(meditat\w*|breath\w*|mindful\w*|sit)\b/i }),
   planCase("app", "Ship my habit tracker app in 6 weeks", ["What's built: login and the database", "Stack: React Native"], { daysPerWeek: 4, partOfDay: "evening" },
-    { weeks: [6, 6], categoryId: "c-work", icon: "code" }),
+    { weeks: [6, 6], categoryId: "c-work", icon: "code", sessions: /\b(build|code|coding|features?|tests?|testing|ship|fix\w*|design|release|deploy|bugs?|polish)\b/i }),
   planCase("wedding", "Lose 5 kg before my wedding in April, 3 mornings a week", ["Current weight: 80 kg"], { daysPerWeek: 3, partOfDay: "morning" },
-    { weeks: [18, 19], measure: [80, 75] }),
+    { weeks: [18, 19], measure: [80, 75], sessions: FITNESS }),
   planCase("diwali", "Get fit by Diwali", ["Exercise now: none"], { daysPerWeek: 4, partOfDay: "morning" },
-    { weeks: [44, 45] }),
+    { weeks: [44, 45], sessions: FITNESS }),
   planCase("cat", "Prepare for the CAT in 6 months", ["Mock test score now: 60 percentile"], { daysPerWeek: 6, partOfDay: "evening" },
-    { weeks: [25, 27] }),
+    { weeks: [25, 27], sessions: /\b(quant\w*|verbal|varc|dilr|lrdi|mocks?|sectionals?|logical|reading comprehension|data interpretation|arithmetic|algebra|analysis)\b/i }),
+  // Kinds of goal with their own way of getting better.
+  planCase("guitar", "learn to play guitar", ["Experience: complete beginner", "Guitar: acoustic, at home"], { daysPerWeek: 4, partOfDay: "evening" },
+    { weeks: [8, 26], sessions: /\b(chords?|strum\w*|scales?|songs?|finger\w*|rhythm|technique|riffs?)\b/i }),
+  planCase("chess", "get my chess rating to 1200", ["Rating now: 900 on chess.com"], { daysPerWeek: 4, partOfDay: "evening" },
+    { weeks: [8, 40], measure: [900, 1200], sessions: /\b(tactics?|puzzles?|openings?|endgames?|games?|review\w*|analy\w*)\b/i }),
+  planCase("novel", "write the first draft of my novel, about 60,000 words", ["Written so far: an outline"], { daysPerWeek: 5, partOfDay: "morning" },
+    { weeks: [12, 52], measure: [0, 60000], sessions: /\b(writ\w*|draft\w*|outlin\w*|edit\w*|revis\w*|plot\w*|chapters?|scenes?)\b/i }),
+  planCase("youtube", "start a youtube channel and post 12 videos", ["Videos made so far: none", "Topic: cooking"], { daysPerWeek: 3, partOfDay: "evening" },
+    { weeks: [8, 30], measure: [0, 12], sessions: /\b(script\w*|film\w*|shoot\w*|record\w*|edit\w*|upload\w*|thumbnails?|videos?|ideas?)\b/i }),
+  planCase("cook", "cook dinner at home more often instead of ordering", ["Can cook: dal, rice, eggs"], { daysPerWeek: 5, partOfDay: "evening" },
+    { weeks: [3, 16], sessions: /\b(cook\w*|meals?|prep|recipes?|grocer\w*|dinners?|menu)\b/i }),
+  planCase("sleep", "fix my sleep, I want to be in bed by 11", ["Bedtime now: around 1 am"], { daysPerWeek: 7, partOfDay: "evening" },
+    { weeks: [2, 12], sessions: /\b(wind\w*|bed\w*|sleep|screens?|phone|routine|lights?|reading|stretch\w*|journal\w*)\b/i }),
+  planCase("5k", "run 5k without stopping", ["Longest run now: 1 km", "Any injuries: none"], { daysPerWeek: 3, partOfDay: "morning" },
+    { weeks: [6, 12], categoryId: "c-run", measure: [1, 5], icon: "run", sessions: /\b(run\w*|walk\w*|jog\w*|intervals?)\b/i }),
+  planCase("drawing", "learn to draw portraits", ["Experience: doodles only", "Materials: pencils and a sketchbook"], { daysPerWeek: 4, partOfDay: "evening" },
+    { weeks: [8, 26], sessions: /\b(draw\w*|sketch\w*|shad\w*|proportions?|portraits?|lines?|faces?|features?|studies|study|eyes?)\b/i }),
 ];
 
 // ── Changing a plan ──────────────────────────────────────────────────────────
