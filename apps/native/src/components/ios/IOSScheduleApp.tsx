@@ -41,6 +41,7 @@ import { quickAmountsForUnit } from '@planr/core/lib/quickAmounts';
 import { valueForDate } from '@planr/core/lib/metricEntries';
 import { upsertSetLog } from '@planr/core/lib/setLogs';
 import { useFocusSession } from '../../lib/useFocusSession';
+import { focusedSecondsOn } from '@planr/core/lib/focusLogs';
 import { decideProgression, pendingProgressionsForTask } from '@planr/core/lib/subtaskProgression';
 import FocusHost, { focusItems, runningFocusTitle } from '../focus/FocusHost';
 import FocusResumeBar from '../focus/FocusResumeBar';
@@ -617,6 +618,16 @@ export default function IOSScheduleApp() {
     },
   );
   const focusShowing = focus.open && !!focus.state;
+  /** Start focus on a task's occurrence, or go back to it when it's the one running. */
+  function startFocusOn(task: Task, day: DayKey, dateISO: string) {
+    focus.start({
+      taskId: task.id,
+      day,
+      dateISO,
+      stepIds: focusItems(task, plansById).map((item) => item.id),
+      alreadyDone: doneSubtaskIds(task),
+    });
+  }
 
   // Taps on the home-screen / Lock Screen widget: planr://task/<id>?date=…
   // opens that task's detail, planr://today opens Today.
@@ -1679,6 +1690,8 @@ export default function IOSScheduleApp() {
                     dateISO,
                   })
                 }
+                onStartFocus={() => startFocusOn(task, day, dateISO)}
+                focusRunning={focus.state?.taskId === task.id && focus.state.dateISO === dateISO}
               />
             );
           })
@@ -1754,17 +1767,9 @@ export default function IOSScheduleApp() {
               focus.state && subtasksTask && focus.state.taskId === subtasksTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null
             }
             onStartFocus={
-              subtasksTask && subtasksRef.dateISO === todayISO()
-                ? () =>
-                    focus.start({
-                      taskId: subtasksTask.id,
-                      day: subtasksRef.day,
-                      dateISO: subtasksRef.dateISO,
-                      stepIds: focusItems(subtasksTask, plansById).map((item) => item.id),
-                      alreadyDone: doneSubtaskIds(subtasksTask),
-                    })
-                : undefined
+              subtasksTask && subtasksRef.dateISO === todayISO() ? () => startFocusOn(subtasksTask, subtasksRef.day, subtasksRef.dateISO) : undefined
             }
+            focusedSeconds={subtasksTask ? focusedSecondsOn(schedule.focusLogs, subtasksTask.id, subtasksRef.dateISO) : 0}
           />
         </ErrorBoundary>
       );

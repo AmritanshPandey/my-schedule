@@ -1,6 +1,6 @@
 "use client";
 
-import { IconArrowBackUp, IconCheck, IconEdit, IconListCheck, IconMinus, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconCheck, IconEdit, IconListCheck, IconMinus, IconPlayerPlayFilled, IconX } from "@tabler/icons-react";
 import CheckDraw from "@/components/ui/CheckDraw";
 import { subtaskModeOf } from "@/lib/subtaskMode";
 import { partlyDoneLabel } from "@/lib/subtaskModeCopy";
@@ -20,6 +20,7 @@ import { formatSlotsDuration, formatDisplayTime } from "@/lib/timeUtils";
 import { useLongPress } from "@/lib/useLongPress";
 import SwipeActions from "@/components/ui/SwipeActions";
 import { haptic } from "@/lib/haptics";
+import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 
 /** "10:30 AM" → digits at full size, the period a step smaller beside them. */
@@ -63,6 +64,10 @@ interface IOSTimelineRowProps {
    *  single-slot task (see QuickRetimeSheet) — absent = the time label is
    *  plain text. */
   onQuickRetime?: () => void;
+  /** Start (or go back to) focus on this row's task. Offered on the task under way now. */
+  onStartFocus?: () => void;
+  /** This task's session is already running: the button says Resume. */
+  focusRunning?: boolean;
 }
 
 export default function IOSTimelineRow({
@@ -83,6 +88,8 @@ export default function IOSTimelineRow({
   onEdit,
   onOpenSubtasks,
   onQuickRetime,
+  onStartFocus,
+  focusRunning = false,
 }: IOSTimelineRowProps) {
   const summary = getTaskSubtaskSummary(task, linkedPlan);
   const itemCount = summary.totalCount;
@@ -118,9 +125,14 @@ export default function IOSTimelineRow({
   const srLabel = linkedPlan?.title || (tracked ? category?.title : "") || "";
   // A one-task routine shares its task's name; saying it twice adds nothing.
   const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : "";
-  const hasMeta = !!(dotColor || duration || visibleLabel || routineLabel);
-
   const hasItems = itemCount > 0;
+  // One tap can't say which block of a split task, so those start from the task page.
+  const canStart = !!onStartFocus && isCurrent && tracked && !readOnly && !done && !missed && slots.length <= 1;
+  const countText = mode === "steps" ? `${completedCount} of ${totalCount}` : `${completedCount}/${totalCount || itemCount}`;
+  // Start takes the count's place, so the count joins the line under the title.
+  const metaCount = canStart && hasItems ? countText : "";
+  const hasMeta = !!(dotColor || duration || visibleLabel || routineLabel || metaCount);
+
   // Any tracked task opens its detail — that's where focus mode starts, and a
   // task with no subtasks or description still has a timer to run.
   const hasDetail = hasItems || !!task.description?.trim() || tracked;
@@ -226,11 +238,23 @@ export default function IOSTimelineRow({
         {completedCount}/{totalCount}
       </span>
     );
+  } else if (canStart) {
+    trailing = (
+      <Button
+        size="sm"
+        aria-label={`${focusRunning ? "Resume" : "Start"} ${task.title}`}
+        onClick={(e) => { e.stopPropagation(); haptic("medium"); onStartFocus?.(); }}
+        onKeyDown={(e) => e.stopPropagation()}
+        icon={<IconPlayerPlayFilled size={13} aria-hidden="true" />}
+      >
+        {focusRunning ? "Resume" : "Start"}
+      </Button>
+    );
   } else if (hasItems) {
     trailing = (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[12px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.10] dark:bg-white/[0.04] dark:text-neutral-400">
         <IconListCheck size={13} strokeWidth={2} />
-        {mode === "steps" ? `${completedCount} of ${totalCount}` : `${completedCount}/${totalCount || itemCount}`}
+        {countText}
       </span>
     );
   }
@@ -311,6 +335,8 @@ export default function IOSTimelineRow({
                 {visibleLabel && <span className="truncate">{visibleLabel}</span>}
                 {visibleLabel && duration && <span aria-hidden="true">·</span>}
                 {duration && <span>{duration}</span>}
+                {metaCount && (routineLabel || visibleLabel || duration) && <span aria-hidden="true">·</span>}
+                {metaCount && <span>{metaCount}<span className="sr-only"> steps done</span></span>}
                 {srLabel && <span className="sr-only">, {srLabel}</span>}
               </p>
             )}

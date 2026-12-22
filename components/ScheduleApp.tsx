@@ -259,6 +259,7 @@ import { milestonesByTask, setMilestoneLink } from "@/lib/milestoneAutoLinks";
 import { useMilestoneAutoComplete } from "@/lib/useMilestoneAutoComplete";
 import { upsertSetLog } from "@/lib/setLogs";
 import { useFocusSession } from "@/lib/useFocusSession";
+import { focusedSecondsOn } from "@/lib/focusLogs";
 import { decideProgression, pendingProgressionsForTask } from "@/lib/subtaskProgression";
 import FocusHost, { focusItems, runningFocusTitle } from "@/components/focus/FocusHost";
 import { FocusResumeDock } from "@/components/focus/FocusResumeBar";
@@ -1011,6 +1012,16 @@ export default function ScheduleApp() {
   const [subtasksRef, setSubtasksRef] = useState<{ id: string; day: DayKey; dateISO: string } | null>(null);
   // Focus mode: device-local, restored on load if a session from today is open.
   const focus = useFocusSession();
+  /** Start focus on a task's occurrence, or go back to it when it's the one running. */
+  function startFocusOn(task: Task, day: DayKey, dateISO: string) {
+    focus.start({
+      taskId: task.id,
+      day,
+      dateISO,
+      stepIds: focusItems(task, plansById).map((item) => item.id),
+      alreadyDone: doneSubtaskIds(task),
+    });
+  }
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<AIActionResult | null>(null);
   // trackingType-aware: a quantity routine is "done" only once its logs reach
@@ -3924,13 +3935,8 @@ export default function ScheduleApp() {
             suggestions={subtasksRawTask && !!subtasksRef && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksRawTask, todayISO()) : undefined}
             onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
             focusSession={focus.state && subtasksRawTask && subtasksRef && focus.state.taskId === subtasksRawTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
-            onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => focus.start({
-              taskId: subtasksRawTask.id,
-              day: subtasksRef.day,
-              dateISO: subtasksRef.dateISO,
-              stepIds: focusItems(subtasksRawTask, plansById).map((item) => item.id),
-              alreadyDone: doneSubtaskIds(subtasksRawTask),
-            }) : undefined}
+            onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => startFocusOn(subtasksRawTask, subtasksRef.day, subtasksRef.dateISO) : undefined}
+            focusedSeconds={subtasksRawTask && subtasksRef ? focusedSecondsOn(schedule.focusLogs, subtasksRawTask.id, subtasksRef.dateISO) : 0}
           />
         </div>
       ) : activeTab === 6 ? (
@@ -5104,13 +5110,8 @@ export default function ScheduleApp() {
           suggestions={subtasksRawTask && !!subtasksRef && subtasksRef.dateISO === todayISO() ? pendingProgressionsForTask(schedule, subtasksRawTask, todayISO()) : undefined}
           onDecideProgression={(suggestion, decision) => setSchedule((prev) => decideProgression(prev, suggestion, decision))}
           focusSession={focus.state && subtasksRawTask && subtasksRef && focus.state.taskId === subtasksRawTask.id && focus.state.dateISO === subtasksRef.dateISO ? focus.state : null}
-          onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => focus.start({
-            taskId: subtasksRawTask.id,
-            day: subtasksRef.day,
-            dateISO: subtasksRef.dateISO,
-            stepIds: focusItems(subtasksRawTask, plansById).map((item) => item.id),
-            alreadyDone: doneSubtaskIds(subtasksRawTask),
-          }) : undefined}
+          onStartFocus={subtasksRawTask && subtasksRef && subtasksRef.dateISO === todayISO() ? () => startFocusOn(subtasksRawTask, subtasksRef.day, subtasksRef.dateISO) : undefined}
+            focusedSeconds={subtasksRawTask && subtasksRef ? focusedSecondsOn(schedule.focusLogs, subtasksRawTask.id, subtasksRef.dateISO) : 0}
         />
       )}
 

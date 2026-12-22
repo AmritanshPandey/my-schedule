@@ -38,7 +38,7 @@ async function startFocus(page: Page, desktop: boolean) {
     await page.getByRole("button", { name: "Overview" }).first().click();
     await page.getByRole("button", { name: /^Open subtasks/ }).first().click();
   }
-  await page.getByRole("button", { name: "Start focus" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(focus(page)).toBeVisible();
 }
 

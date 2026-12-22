@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { sameRowProps } from '../../lib/sameRowProps';
 import type { ReactNode } from 'react';
 import { Pressable, View, type TextStyle } from 'react-native';
-import { IconArrowBackUp, IconCheck, IconMinus, IconEdit, IconListCheck, IconX } from '@tabler/icons-react-native';
+import { IconArrowBackUp, IconCheck, IconMinus, IconEdit, IconListCheck, IconPlayerPlayFilled, IconX } from '@tabler/icons-react-native';
 import type { Plan, Task, TaskCategory } from '@planr/core/lib/scheduleTypes';
 import {
   calculateTaskProgress,
@@ -21,6 +21,7 @@ import CheckDraw from '../ui/CheckDraw';
 import Pill from '../ui/Pill';
 import { categoryHex } from '@planr/core/lib/colorSystem';
 import Pulse from '../ui/Pulse';
+import Button, { BUTTON_TEXT } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import SwipeActions from '../ui/SwipeActions';
@@ -59,6 +60,10 @@ interface IOSTimelineRowProps {
   onEdit: () => void;
   onOpenSubtasks?: () => void;
   onQuickRetime?: () => void;
+  /** Start (or go back to) focus on this row's task. Offered on the task under way now. */
+  onStartFocus?: () => void;
+  /** This task's session is already running: the button says Resume. */
+  focusRunning?: boolean;
 }
 
 /**
@@ -85,6 +90,8 @@ function IOSTimelineRow({
   onEdit,
   onOpenSubtasks,
   onQuickRetime,
+  onStartFocus,
+  focusRunning = false,
 }: IOSTimelineRowProps) {
   const summary = getTaskSubtaskSummary(task, linkedPlan);
   const itemCount = summary.totalCount;
@@ -113,9 +120,13 @@ function IOSTimelineRow({
   const srLabel = linkedPlan?.title || (tracked ? category?.title : '') || '';
   // A one-task routine shares its task's name; saying it twice adds nothing.
   const routineLabel = routineTitle && routineTitle !== task.title ? routineTitle : '';
-  const metaText = [routineLabel, visibleLabel, duration].filter(Boolean).join(' · ');
-
   const hasItems = itemCount > 0;
+  // One tap can't say which block of a split task, so those start from the task page.
+  const canStart = !!onStartFocus && isCurrent && tracked && !readOnly && !done && !missed && slots.length <= 1;
+  const countText = mode === 'steps' ? `${completedCount} of ${totalCount}` : `${completedCount}/${totalCount || itemCount}`;
+  // Start takes the count's place, so the count joins the line under the title.
+  const metaCount = canStart && hasItems ? countText : '';
+  const metaText = [routineLabel, visibleLabel, duration, metaCount].filter(Boolean).join(' · ');
   // Any tracked task opens its detail — that's where focus mode starts, and a
   // task with no subtasks or description still has a timer to run.
   const hasDetail = hasItems || !!task.description?.trim() || tracked;
@@ -225,12 +236,27 @@ function IOSTimelineRow({
         <Text className="text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
       </View>
     );
+  } else if (canStart) {
+    trailing = (
+      <Button
+        size="sm"
+        hitSlop={8}
+        accessibilityLabel={`${focusRunning ? 'Resume' : 'Start'} ${task.title}`}
+        onPress={() => {
+          haptic('medium');
+          onStartFocus?.();
+        }}
+        icon={<Icon icon={IconPlayerPlayFilled} size={13} className={BUTTON_TEXT.primary} />}
+      >
+        {focusRunning ? 'Resume' : 'Start'}
+      </Button>
+    );
   } else if (hasItems) {
     trailing = (
       <View className="shrink-0 flex-row items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 dark:border-white/[0.10] dark:bg-white/[0.04]">
         <Icon icon={IconListCheck} size={13} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
         <Text className="text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
-          {mode === 'steps' ? `${completedCount} of ${totalCount}` : `${completedCount}/${totalCount || itemCount}`}
+          {countText}
         </Text>
       </View>
     );
@@ -293,7 +319,7 @@ function IOSTimelineRow({
           <View
             className="min-w-0 flex-1"
             accessible
-            accessibilityLabel={[task.title, stateLabel, srLabel, duration].filter(Boolean).join(', ')}
+            accessibilityLabel={[task.title, stateLabel, srLabel, duration, metaCount ? `${metaCount} steps done` : ''].filter(Boolean).join(', ')}
             accessibilityActions={canMiss && !missed ? [{ name: 'markMissed', label: 'Mark missed' }] : undefined}
             onAccessibilityAction={(e) => {
               if (e.nativeEvent.actionName === 'markMissed') onMissed?.(task.id, allSubtaskIds);

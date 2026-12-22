@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconTrophy } from '@tabler/icons-react-native';
-import { formatClock, formatVolume, type FocusRecap } from '@planr/core/lib/focusSession';
+import { formatVolume, type FocusRecap } from '@planr/core/lib/focusSession';
+import { MIN_FOCUS_SECONDS, formatFocused, longSessionChoices, type FocusTime } from '@planr/core/lib/focusLogs';
+import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import Button from '../ui/Button';
 import CheckDraw from '../ui/CheckDraw';
@@ -89,7 +91,7 @@ function Seal({ complete }: { complete: boolean }) {
 function Stat({ label, value, first }: { label: string; value: string; first: boolean }) {
   return (
     <View className={`flex-1 items-center py-4 ${first ? '' : 'border-l border-neutral-200 dark:border-white/[0.08]'}`}>
-      <Text className="text-[26px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+      <Text className="text-[26px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
       <Text className="mt-0.5 text-[12px] font-bold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400">{label}</Text>
@@ -100,13 +102,41 @@ function Stat({ label, value, first }: { label: string; value: string; first: bo
 /**
  * Native port of components/focus/FocusRecapView.tsx: what the session added
  * up to, after Finish. Centred around the seal, the figures large; no
- * confetti. Completion was applied on Finish, so closing loses nothing.
+ * confetti. Completion was applied on Finish, so closing loses nothing. A
+ * clock left running far past the plan is the one thing it asks about; closing
+ * without answering saves the planned length.
  */
-export default function FocusRecapView({ title, recap, onClose }: { title: string; recap: FocusRecap; onClose: () => void }) {
+export default function FocusRecapView({
+  title,
+  recap,
+  time,
+  onSaveTime,
+  onClose,
+}: {
+  title: string;
+  recap: FocusRecap;
+  time: FocusTime;
+  onSaveTime: (seconds: number) => void;
+  onClose: () => void;
+}) {
+  /** Seconds chosen for an over-long session; null until it's answered. */
+  const [answer, setAnswer] = useState<number | null>(null);
+  const asking = time.ask && answer == null;
+  const choices = longSessionChoices(time);
+  const seconds = answer ?? time.seconds;
+  const choose = (value: number) => {
+    setAnswer(value);
+    if (value > 0) onSaveTime(value);
+  };
+  const close = () => {
+    if (asking && time.save > 0) onSaveTime(time.save);
+    onClose();
+  };
   const insets = useSafeAreaInsets();
   const complete = recap.stepsTotal === 0 || recap.stepsDone >= recap.stepsTotal;
   const stats = [
-    { label: 'Time', value: formatClock(recap.totalMs) },
+    { label: 'Time', value: answer === 0 ? 'Not saved' : seconds < MIN_FOCUS_SECONDS ? '<1m' : formatFocused(seconds) },
+    time.planned != null ? { label: 'Planned', value: formatMinutes(time.planned) } : null,
     recap.stepsTotal > 0 ? { label: 'Steps', value: `${recap.stepsDone}/${recap.stepsTotal}` } : null,
     recap.volume > 0 ? { label: 'Volume', value: formatVolume(recap.volume, recap.weightUnit) } : null,
   ].filter((x): x is { label: string; value: string } => !!x);
@@ -132,6 +162,21 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
             <Stat key={st.label} label={st.label} value={st.value} first={i === 0} />
           ))}
         </View>
+        {asking ? (
+          <View className="gap-3 rounded-2xl border border-neutral-200 p-4 dark:border-white/[0.08]">
+            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">
+              {choices.planned ? `That's longer than planned. Save ${choices.all}, or ${choices.planned}?` : `That's a long session. Save ${choices.all}?`}
+            </Text>
+            <View className="flex-row gap-2.5">
+              <Button variant="secondary" className="min-w-0 flex-1" onPress={() => choose(time.save)}>
+                {choices.planned ? `Save ${choices.planned}` : "Don't save"}
+              </Button>
+              <Button variant="secondary" className="min-w-0 flex-1" onPress={() => choose(time.seconds)}>
+                {`Save ${choices.all}`}
+              </Button>
+            </View>
+          </View>
+        ) : null}
         {recap.lifts.length > 0 ? (
           <View className="rounded-2xl border border-neutral-200 dark:border-white/[0.08]">
             {recap.lifts.map((lift, i) => {
@@ -163,7 +208,7 @@ export default function FocusRecapView({ title, recap, onClose }: { title: strin
         ) : null}
       </ScrollView>
       <View className="px-5 pt-3" style={{ paddingBottom: Math.max(12, insets.bottom) }}>
-        <Button variant="primary" size="xl" fullWidth onPress={onClose}>
+        <Button variant="primary" size="xl" fullWidth onPress={close}>
           Done
         </Button>
       </View>
