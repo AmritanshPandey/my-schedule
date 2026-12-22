@@ -90,7 +90,7 @@ function Seal({ complete }: { complete: boolean }) {
 /** One big figure with its label under it, for the stats row. */
 function Stat({ label, value, first }: { label: string; value: string; first: boolean }) {
   return (
-    <View className={`flex-1 items-center py-4 ${first ? '' : 'border-l border-neutral-200 dark:border-white/[0.08]'}`}>
+    <View className={`min-w-0 flex-1 items-center px-2 py-4 ${first ? '' : 'border-l border-neutral-200 dark:border-white/[0.08]'}`}>
       <Text className="text-[26px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
