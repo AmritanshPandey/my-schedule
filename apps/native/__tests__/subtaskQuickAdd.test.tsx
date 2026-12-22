@@ -12,6 +12,7 @@ import { emptyDraft } from '@planr/core/lib/taskDraft/index';
 import { setCategorySubtaskFields } from '@planr/core/lib/subtaskLine';
 import { subtaskFieldsFor, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import SubtasksPage from '../src/components/task/sheet/SubtasksPage';
+import { SheetScrollContext } from '../src/components/ui/BottomSheet';
 import { SheetFooterContext } from '../src/components/task/sheet/SheetSlots';
 
 // Subtasks are typed as one line and read by the task's category, and each is
@@ -40,6 +41,7 @@ afterEach(() => {
 const footers = { set: (_: symbol, node: React.ReactNode) => { if (node) footer = node as typeof footer; } } as unknown as React.ContextType<typeof SheetFooterContext>;
 
 const onSetFields = jest.fn();
+const scrollToEnd = jest.fn();
 
 /** The page with a live category, as the app gives it: a change comes back in. */
 function Page({ category: initial, subtasks }: { category: TaskCategory | undefined; subtasks: SubtaskDraft[] }) {
@@ -68,7 +70,9 @@ function open(category: TaskCategory | undefined, subtasks: SubtaskDraft[] = [lu
     root = ReactTestRenderer.create(
       <SafeAreaProvider initialMetrics={metrics}>
         <SheetFooterContext.Provider value={footers}>
-          <Page category={category} subtasks={subtasks} />
+          <SheetScrollContext.Provider value={scrollToEnd}>
+            <Page category={category} subtasks={subtasks} />
+          </SheetScrollContext.Provider>
         </SheetFooterContext.Provider>
       </SafeAreaProvider>,
     );
@@ -94,7 +98,7 @@ const pressText = (root: Root, text: string) =>
     node.props.onPress();
   });
 const type = (root: Root, label: string, text: string) => ReactTestRenderer.act(() => input(root, label).props.onChangeText(text));
-const submit = (root: Root, label: string) => ReactTestRenderer.act(() => input(root, label).props.onSubmitEditing({ nativeEvent: {} }));
+const submit = (root: Root, label: string) => ReactTestRenderer.act(() => input(root, label).props.onSubmitEditing({ nativeEvent: { text: input(root, label).props.value } }));
 
 test('typed line becomes an item', () => {
   const root = open(gym);
@@ -206,4 +210,50 @@ test('VoiceOver hears what was added, and what was shown for all', () => {
   pressText(root, 'Show for all Gym exercises');
   expect(announce).toHaveBeenLastCalledWith('Shown for all Gym exercises');
   announce.mockRestore();
+});
+
+// Typed faster than the screen redraws: Return carries the whole line, though the page last drew half of it.
+test('return adds what the field holds, not what was last drawn', () => {
+  const root = open(gym, []);
+  type(root, 'Add exercise', 'Warm up ');
+  const stale = input(root, 'Add exercise').props.onSubmitEditing;
+  ReactTestRenderer.act(() => {
+    stale({ nativeEvent: { text: 'Warm up 10min' } });
+    stale({ nativeEvent: { text: 'Swim 400m' } });
+  });
+  ReactTestRenderer.act(() => footer!.props.primary.onPress());
+  expect(onCommit.mock.calls[0][0].subtasks).toMatchObject([{ title: 'Warm up', timeMinutes: 10 }, { title: 'Swim 400m' }]);
+  expect(onCommit.mock.calls[0][0].subtasks).toHaveLength(2);
+});
+
+test('the add box stays in view as the list grows', () => {
+  const root = open(gym);
+  const moved = () => ReactTestRenderer.act(() => root.root.findAll((n) => n.props.testID === 'subtask-add')[0].props.onLayout());
+  scrollToEnd.mockClear();
+  moved();
+  expect(scrollToEnd).not.toHaveBeenCalled();
+  type(root, 'Add exercise', 'Squat 3x10');
+  submit(root, 'Add exercise');
+  moved();
+  moved();
+  expect(scrollToEnd).toHaveBeenCalledTimes(1);
+});
+
+// iOS drops a clear that arrives after the next letter, so the field still holds the line just added.
+test('a line already added is not added again with the next', () => {
+  const root = open(gym, []);
+  const enter = (text: string) => ReactTestRenderer.act(() => input(root, 'Add exercise').props.onSubmitEditing({ nativeEvent: { text } }));
+  type(root, 'Add exercise', 'Warm up 10min');
+  enter('Warm up 10min');
+  type(root, 'Add exercise', 'Warm up 10minS');
+  expect(input(root, 'Add exercise').props.value).toBe('S');
+  enter('Warm up 10minSwim 400m');
+  type(root, 'Add exercise', 'Warm up 10minSwim 400mRow');
+  expect(input(root, 'Add exercise').props.value).toBe('Row');
+  expect(labelled(root, 'Edit Swim 400m').length).toBeGreaterThan(0);
+  enter('Row');
+  // The same line again, typed afresh, is a new one.
+  jest.advanceTimersByTime(2000);
+  type(root, 'Add exercise', 'Rowing 8min');
+  expect(input(root, 'Add exercise').props.value).toBe('Rowing 8min');
 });

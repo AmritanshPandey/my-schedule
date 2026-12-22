@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, View } from 'react-native';
 import { IconClipboardText, IconClock, IconSparkles, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
 import { uid } from '@planr/core/lib/id';
@@ -17,6 +17,7 @@ import { haptic } from '../../../lib/haptics';
 import { cancelAI, suggestSteps, useOnDeviceAI } from '../../../lib/ai/onDeviceAI';
 import Button from '../../ui/Button';
 import ActionBar from '../../ui/ActionBar';
+import { SheetScrollContext } from '../../ui/BottomSheet';
 import { Icon } from '../../ui/Icon';
 import { FORM_CONTROL_BASE, Textarea } from '../../ui/Input';
 import SegmentedControl from '../../ui/SegmentedControl';
@@ -90,6 +91,9 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
   const [openId, setOpenId] = useState<string | null>(null);
   const [lineText, setLineText] = useState('');
   const lineRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollToEnd = useContext(SheetScrollContext);
+  const justAdded = useRef(false);
+  const lastAdded = useRef<{ held: string; at: number } | null>(null);
   const typed = lineText.trim() ? { id: '', ...parseSubtaskLine(lineText, fields) } : null;
   const typedSummary = typed ? subtaskSummary(typed) : '';
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -168,11 +172,31 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
   };
   const withTyped = (list: SubtaskDraft[]) => (lineText.trim() ? [...list, fromLine(lineText)] : list);
 
-  function add() {
-    if (!lineText.trim()) return;
+  /**
+   * What the field holds, less any line just added from it: iOS drops a clear
+   * that arrives after the next letter, so the old line is still in front.
+   */
+  function unadded(held: string) {
+    const last = lastAdded.current;
+    if (!last || Date.now() - last.at > 500 || held.length <= last.held.length || !held.startsWith(last.held)) {
+      lastAdded.current = null;
+      return held;
+    }
+    last.at = Date.now();
+    return held.slice(last.held.length);
+  }
+
+  /** `held` is what the field holds, which fast typing can put ahead of `lineText`. */
+  function add(held: string) {
+    const text = unadded(held);
+    if (!text.trim()) return;
     haptic('light');
-    if (typed) AccessibilityInfo.announceForAccessibility(`Added ${typed.title}${typedSummary ? `, ${typedSummary}` : ''}`);
-    setSubtasks(withTyped(subtasks));
+    const item = fromLine(text);
+    const summary = subtaskSummary(item);
+    AccessibilityInfo.announceForAccessibility(`Added ${item.title}${summary ? `, ${summary}` : ''}`);
+    setSubtasks((list) => [...list, item]);
+    justAdded.current = true;
+    lastAdded.current = { held, at: Date.now() };
     setLineText('');
     lineRef.current?.focus();
   }
@@ -337,13 +361,21 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           />
         ))}
 
-        <View className="gap-1.5">
+        <View
+          testID="subtask-add"
+          className="gap-1.5"
+          // Each new item pushes this down; follow it, or it ends up under the keyboard.
+          onLayout={() => {
+            if (justAdded.current) scrollToEnd?.();
+            justAdded.current = false;
+          }}
+        >
           <View className="flex-row items-center gap-2">
             <TextInput
               ref={lineRef}
               value={lineText}
-              onChangeText={setLineText}
-              onSubmitEditing={add}
+              onChangeText={(held) => setLineText(unadded(held))}
+              onSubmitEditing={(e) => add(e.nativeEvent.text)}
               submitBehavior="submit"
               returnKeyType="done"
               placeholder={subtaskLineHint(fields)}
@@ -351,7 +383,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               autoComplete="off"
               className={`h-12 flex-1 px-3.5 text-[17px] ${FORM_CONTROL_BASE}`}
             />
-            <Button variant="secondary" size="md" onPress={add} disabled={!lineText.trim()}>
+            <Button variant="secondary" size="md" onPress={() => add(lineText)} disabled={!lineText.trim()}>
               Add
             </Button>
           </View>
