@@ -356,6 +356,8 @@ async function runIntake(c, g) {
 /** A checkpoint nobody can tell they've reached: "Build a solid foundation", "Final prep". */
 const VAGUE_MILESTONE = /\b(foundations?|basics|fundamentals|final (prep|preparation|push|review)|get(ting)? started|consolidat\w*|improve\w*|focus (on|more)|work on|keep (going|it up)|continue|progress(ing)?|phase \d|stage \d|level up|master(ing)?|refine|polish(ing)?|strengthen\w*|enhance\w*|develop(ing)?)\b/i;
 
+const COUNTED = /^(words?|books?|videos?|episodes?|pages?)$/i;
+
 async function runPlan(c, g) {
   const memory = { request: c.request, profile: c.profile, prefs: c.prefs, stage: "intake" };
   const convo = conversation(schedule, () => Ctx.summarizeConvo(memory));
@@ -412,8 +414,13 @@ async function runPlan(c, g) {
     const steady = targets.every((t, i) => Number.isFinite(t) && (i === 0 ? (up ? t > measure.start : t < measure.start) : up ? t > targets[i - 1] : t < targets[i - 1]));
     g.soft("targets move toward the goal", steady, fmt(targets));
     const byTitle = new Map(raw.map((x) => [String(x?.title ?? "").trim().toLowerCase().replace(/[.。]+$/, ""), x?.target]));
-    const t = Phases.checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), measure, goal.weeks);
-    milestones = milestones.map((m, i) => ({ ...m, target: t[i] }));
+    const early = (list) => list.slice(0, -1).filter((m) => {
+      const n = Phases.namedTotal(m.title, measure);
+      return n && COUNTED.test(measure.unit) && m.week < (goal.weeks * (n - measure.start)) / (measure.goal - measure.start) * 0.75 - 1;
+    }).map((m) => `${m.title} (week ${m.week} of ${goal.weeks})`);
+    g.soft("model's own milestones aren't too early", !early(milestones).length, fmt(early(milestones)));
+    milestones = Phases.paceMilestones(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), measure, goal.weeks);
+    g.hard("milestones aren't too early", !early(milestones).length, fmt(early(milestones)));
   }
   g.soft("milestones reply shown", replyOk(rm.value, c.request, c.profile, goal, measure, snapshotForNumbers()), fmt(rm.value.reply));
   memory.milestones = milestones;

@@ -66,6 +66,9 @@ export function tallyStart(measure: MeasureDraft, levelSaid: boolean): MeasureDr
   return { ...measure, start: 0 };
 }
 
+/** Counted up from a start, so an even pace makes sense: not a longest run or a weight. */
+const countsUp = (m: MeasureDraft) => m.goal > m.start && (TALLY_UNIT.test(m.unit.toLowerCase()) || FASTEST_A_WEEK.some(([u]) => u.test(m.unit.toLowerCase())));
+
 /** The most someone with a day job gets through in a week, for things you make or finish one by one. */
 const FASTEST_A_WEEK: [RegExp, number][] = [
   [/^words?$/, 4000],
@@ -232,6 +235,80 @@ export function fitToDays(sessions: readonly TaskPlanDraft[], daysPerWeek: numbe
     total -= 1;
   }
   return out;
+}
+
+/** The running total a milestone names: "Reach 20,000 words". "2 more videos" is not a total. */
+export function namedTotal(title: string, measure: MeasureDraft): number | undefined {
+  if (/\b(more|another|extra)\b/i.test(title)) return undefined;
+  const unit = unitName(measure.unit.toLowerCase());
+  const found = [...title.toLowerCase().matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?[\s-]*(%|₹|\$|[a-z]+)?/g)]
+    .filter(([, , , u]) => u && unitName(u) === unit)
+    .map(([, n, k]) => Number(n.replace(/,/g, "")) * (k ? 1000 : 1));
+  const n = found.length === 1 ? found[0] : undefined;
+  return n !== undefined && n > measure.start && n <= measure.goal ? n : undefined;
+}
+
+/**
+ * Milestones at an even pace, for things counted up (words, books, videos):
+ * "Finish 15 books" of 20 in a year lands in week 39, not week 8. One that
+ * names no number keeps its week, and its target can't run ahead of the pace.
+ * Anything else (a longest run, a weight) only gets checked targets.
+ */
+export function paceMilestones(milestones: MilestoneDraft[], rawTargets: unknown[], measure: MeasureDraft, weeks: number): (MilestoneDraft & { target: number })[] {
+  if (!countsUp(measure)) {
+    const targets = checkMilestoneTargets(milestones, rawTargets, measure, weeks);
+    return milestones.map((m, i) => ({ ...m, target: targets[i] }));
+  }
+  const last = milestones.length - 1;
+  const { start, goal } = measure;
+  const span = goal - start;
+  const unit = measure.unit.toLowerCase();
+  const fastest = FASTEST_A_WEEK.find(([u]) => u.test(unit))?.[1];
+
+  // Totals in the names, as long as they climb.
+  let top = start;
+  const named = milestones.map((m, i) => {
+    const n = i === last ? undefined : namedTotal(m.title, measure);
+    if (n === undefined || n <= top || n >= goal) return undefined;
+    return (top = n);
+  });
+  const isDraft = (i: number) => i < last && named[i] === undefined && /^words?$/.test(unit) && /\bdraft\b/i.test(milestones[i].title);
+  const draftTotal = (i: number) => Math.min(goal, Math.max(start, num(rawTargets[i]) ?? goal));
+
+  // Where the last total before a draft left off, and when.
+  let from = { week: 0, total: start };
+  const week = milestones.map((m, i) => {
+    if (i === last) return weeks;
+    const n = named[i];
+    if (n !== undefined) {
+      from = { week: Math.round((weeks * (n - start)) / span), total: n };
+      return from.week;
+    }
+    // A whole draft can't be done faster than anyone writes.
+    return isDraft(i) && fastest ? Math.max(m.week, from.week + Math.ceil(Math.max(0, draftTotal(i) - from.total) / fastest)) : m.week;
+  });
+  // In order, one a week, inside the plan.
+  for (let i = 0; i <= last; i++) week[i] = Math.max(week[i], i === 0 ? 1 : week[i - 1] + 1);
+  week[last] = weeks;
+  for (let i = last - 1; i >= 0; i--) week[i] = Math.max(1, Math.min(week[i], week[i + 1] - 1));
+
+  let prev = start;
+  return milestones.map((m, i) => {
+    let target = goal;
+    if (i < last && named[i] !== undefined) target = named[i]!;
+    else if (i < last && prev < goal) {
+      const next = named.slice(i + 1).find((n) => n !== undefined) ?? goal;
+      const pace = start + (span * week[i]) / weeks;
+      const wanted = isDraft(i) ? draftTotal(i) : Math.min(num(rawTargets[i]) ?? pace, pace);
+      const inside = (n: number) => n > prev && (n < next || (isDraft(i) && n <= next));
+      const whole = wanted >= 1000 ? Math.round(wanted / 500) * 500 : Math.round(wanted);
+      // Nobody publishes 1.5 videos: two milestones can share a count.
+      const parts = /^(lakhs?|crores?)$/.test(unit) ? [round(wanted), round((prev + next) / 2)] : [];
+      target = [whole, ...parts].find(inside) ?? (prev > start ? prev : [1, Math.round((prev + next) / 2)].find(inside) ?? next);
+    }
+    prev = target;
+    return { ...m, week: week[i], target };
+  });
 }
 
 /**
