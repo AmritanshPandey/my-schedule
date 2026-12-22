@@ -27,10 +27,11 @@ import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isMult
 import { applyTaskDelete, createTask, createTaskDeleteSnapshot, getSlots, getTaskActiveDays, setTaskException, sortTasksByTime } from "../taskMutations";
 import { isTaskScheduledOn, resolveOccurrence } from "../taskOccurrence";
 import { resolveWakingWindow } from "../timeline/sleepWindow";
-import { displayTime } from "./assistantBuild";
+import { displayTime, firstFreeStart, spreadDays } from "./assistantBuild";
 import { GOAL, cleanInput } from "./assistantTriage";
 import type { TaskDraft } from "./onDeviceChecks";
 import { findMatchingBlock, guessTaskDefaults } from "../taskGuess";
+import { categoryForTitle } from "./taskCategory";
 import { dateOnDay, dayOfISO, readWhen, type When } from "./whenText";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -90,6 +91,11 @@ type Updater = (prev: Schedule) => Schedule;
 const MAX_OPTIONS = 4;
 const DEFAULT_MINUTES = 60;
 const PART_START = { morning: 9 * 60, afternoon: 14 * 60, evening: 19 * 60 } as const;
+const PART_WINDOW = { morning: [6 * 60, 12 * 60], afternoon: [12 * 60, 17 * 60], evening: [17 * 60, 22 * 60] } as const;
+
+/** How long, when they didn't say: an hour, less for things that never take one. */
+const FEW_MINUTES = /^(?:call|email|text|message|pay|send|renew|water the|meditat\w*|journal\w*|stretch\w*|pranayam\w*)\b/i;
+const usualMinutes = (title: string) => (FEW_MINUTES.test(title) ? 15 : /^(?:walk|stroll)\b/i.test(title) ? 30 : DEFAULT_MINUTES);
 
 // ── Words ────────────────────────────────────────────────────────────────────
 
@@ -400,11 +406,35 @@ function aboutTask(c: Ctx, said: string, when: string | undefined, tasks: Task[]
   return ask(on.length === 1 ? "Did you mean this one?" : "Which one?", options);
 }
 
+/**
+ * "In the morning": 9:00, or the free time nearest to it that morning when
+ * something is already on then. A task that repeats takes the time that's free
+ * on the most of its days. With nothing better, 9:00, and the card says what it
+ * overlaps.
+ */
+function partStart(c: Ctx, w: When, minutes: number): number {
+  const part = w.part!;
+  const usual = PART_START[part];
+  const [from, to] = PART_WINDOW[part];
+  const date = w.dateISO ?? c.today;
+  const days = w.every ? (w.days?.length ? w.days : w.unit === "day" ? DAYS : [dayOfISO(date)]) : [dayOfISO(date)];
+  const first = date === c.today && !w.every ? Math.max(from, c.minute + 1) : from;
+  const busyDays = (at: number) => days.filter((d) => firstFreeStart(c.schedule, [d], minutes, [at, at + minutes], date) !== at).length;
+  let best = { at: usual, busy: usual >= first && usual + minutes <= to ? busyDays(usual) : days.length };
+  for (let gap = 15; gap <= to - from && best.busy > 0; gap += 15)
+    for (const at of [usual + gap, usual - gap]) {
+      if (at < first || at + minutes > to) continue;
+      const busy = busyDays(at);
+      if (busy < best.busy) best = { at, busy };
+    }
+  return best.at;
+}
+
 function addFrom(c: Ctx, title: string, w: When, { done = false, byWeekday = false } = {}): AssistantAction {
   let start = w.start;
   let date = w.dateISO;
-  const minutes = w.minutes ?? DEFAULT_MINUTES;
-  if (start === undefined && w.part && !done) start = PART_START[w.part];
+  const minutes = w.minutes ?? usualMinutes(title);
+  if (start === undefined && w.part && !done) start = partStart(c, w, minutes);
   const passed = (iso: string) => start !== undefined && iso === c.today && start <= c.minute;
   let repeat: Repeat | undefined;
   if (w.every) {
@@ -424,7 +454,8 @@ function addFrom(c: Ctx, title: string, w: When, { done = false, byWeekday = fal
     date = addDaysToISO(date, 7); // "sunday at 9", said on Sunday at noon
   }
   const same = DAYS.flatMap((d) => c.schedule.activities[d] ?? []).find((t) => t.categoryId && norm(t.title) === norm(title));
-  return { kind: "add", title, dateISO: date, ...(repeat ? { repeat } : {}), ...(start !== undefined && !done ? { start } : {}), minutes, ...(done ? { done: true } : {}), ...(same?.categoryId ? { categoryId: same.categoryId } : {}) };
+  const categoryId = same?.categoryId ?? categoryForTitle(c.schedule, title);
+  return { kind: "add", title, dateISO: date, ...(repeat ? { repeat } : {}), ...(start !== undefined && !done ? { start } : {}), minutes, ...(done ? { done: true } : {}), ...(categoryId ? { categoryId } : {}) };
 }
 
 // ── Amounts ("500 ml", "20 pages") ──
@@ -689,6 +720,66 @@ function moveTo(c: Ctx, task: Task, fromISO: string, toISO: string, start: numbe
   return { kind: "move", taskId: task.id, title: task.title, fromISO, toISO, ...(at !== undefined ? { start: at, minutes: len } : {}) };
 }
 
+/** "3 sessions of swimming a week", "call mum twice a week": how many times, and the sentence without it. */
+function timesAWeek(text: string): { n: number; rest: string } | null {
+  const count = "\\d|two|three|four|five|six|seven";
+  const week = "(?:a|per|each|every) week\\b";
+  const m =
+    text.match(new RegExp(`\\b(${count}) sessions? of (.+?) ${week}`, "i")) ??
+    text.match(new RegExp(`\\b(twice|thrice|(?:${count}) ?(?:times|x|days|sessions?))() ${week}`, "i")) ??
+    text.match(new RegExp(`\\b(${count}) (.+? sessions?) ${week}`, "i"));
+  if (!m) return null;
+  const word = m[1].toLowerCase().split(/ |(?<=\d)x/)[0];
+  const n = { twice: 2, thrice: 3, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[word] ?? Number(word);
+  return n >= 2 && n <= 7 ? { n, rest: `${text.slice(0, m.index)} ${m[2].replace(/ sessions?$/i, "")} ${text.slice(m.index! + m[0].length)}`.replace(/\s+/g, " ").trim() } : null;
+}
+
+/** "Before 6pm", "by 5:30": when it has to be finished. */
+const FINISH_BY = /\b(?:before|by) (?=(?:\d{1,2}(?:[:.]\d{2})? ?(?:am|pm)|\d{1,2}:\d{2}|noon)\b)/i;
+const BEDTIME = /\b(?:bed|asleep|sleep|wake|waking|get up)\b/i;
+
+/**
+ * What a new task's words say about when. "Finish the slides before 6pm" ends
+ * at 6 rather than starting then, and starts now if that's all the time left.
+ */
+function readTaskWhen(c: Ctx, body: string): When {
+  const plain = readWhen(body, c.now);
+  if (!FINISH_BY.test(body) || BEDTIME.test(body) || plain.every) return plain;
+  const w = readWhen(body.replace(FINISH_BY, "at "), c.now);
+  if (w.start === undefined || w.end !== undefined || (!w.dates.length && GOAL.test(norm(w.rest).replace(/^(?:finish|write|read|complete|prepare)\b/, "")))) return plain;
+  const due = w.start;
+  let start = due - (w.minutes ?? usualMinutes(titleOf(w.rest)));
+  if (w.minutes === undefined && (w.dateISO ?? c.today) === c.today && start < c.minute && due - c.minute >= 5) start = Math.ceil(c.minute / 5) * 5;
+  return start < 0 ? w : { ...w, start, minutes: due - start };
+}
+
+/** "Dentist at 3 and groceries at 6": each has its own time, so they're two tasks. */
+function twoTasks(c: Ctx, body: string): Reading | null {
+  for (const m of body.matchAll(/(?:,|;| and| then| also)+ /gi)) {
+    const [a, b] = [body.slice(0, m.index), body.slice(m.index + m[0].length)].map((x) => readTaskWhen(c, x));
+    if (a.start === undefined || b.start === undefined) continue;
+    const both = [a, { ...b, ...(b.dates.length || b.every ? {} : { dateISO: a.dateISO, dates: a.dates }) }].map((w) => ({ w, title: titleOf(w.rest) }));
+    if (both.some((x) => !words(x.title).length)) continue;
+    return ask("I do one at a time. Which first?", both.map(({ w, title }) => {
+      const action = addFrom(c, title, w) as Extract<AssistantAction, { kind: "add" }>;
+      return { label: `${title}, ${inSentence(sayDate(action.dateISO, c.today))}, ${clock(action.start!)}`, action };
+    }));
+  }
+  return null;
+}
+
+const KEEP_UP = /\b(?:a|per|each|every) (?:day|night|week|month|morning|evening)\b|\b(?:daily|weekly|nightly|times|able|without|straight|in a row|under|within|hold|learn|want|become|goal|less|more|reach|(?:get|up|build) to|train(?:ing)? for)\b/i;
+/** "Run 5k in 25 minutes": how fast, not when. */
+const PACE = /\b\d+(?:\.\d+)? ?(?:k|km|kms|m|mi|miles?|metres?|meters?)\b.*\b(?:in|under|within) \S+ ?(?:minutes?|mins?|hours?|hrs?)\b/i;
+
+/** "Read 20 pages", "45 minute easy run": enough for one sitting, so something to do rather than build up to. */
+function oneSitting(text: string, w: When): boolean {
+  if (w.deadline || w.every || KEEP_UP.test(text)) return false;
+  const pages = text.match(/\b(\d+) (pages?|chapters?)\b/i);
+  if (pages) return Number(pages[1]) <= (/^p/i.test(pages[2]) ? 60 : 5);
+  return w.minutes !== undefined && w.minutes <= 240;
+}
+
 function readAdd(c: Ctx, text: string, polite: boolean, raw: string, asked: boolean): Reading | null {
   const remind = REMIND.test(text);
   const lead = remind || ADD.test(text);
@@ -699,10 +790,16 @@ function readAdd(c: Ctx, text: string, polite: boolean, raw: string, asked: bool
     if (/^add (?:more|another)\b|^(?:add|put) .+ to (?:my |the )?\S.*$/i.test(text) && !/ to (?:my |the )?(?:schedule|calendar|planner|planr|list|to-?do(?: list)?|today|tomorrow)\b/i.test(text) && readWhen(text, c.now).dates.length === 0 && readWhen(text, c.now).start === undefined) return null;
     body = text.replace(ADD, "");
   }
-  const w = readWhen(body, c.now);
+  if (!lead && PACE.test(text)) return null;
+  // "Swim twice a week" is a goal; with a time, or "add", it's a slot.
+  const often = lead || errand || readWhen(body, c.now).start !== undefined ? timesAWeek(body) : null;
+  if (often) body = often.rest;
+  let w = readTaskWhen(c, body);
+  if (often && !w.every && !w.dates.length) w = { ...w, every: true, unit: "week", interval: 1, days: spreadDays(often.n) };
   if (/\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*$/i.test(w.rest)) return { kind: "say", text: "I can't find that date. Say it again with a day that exists." };
   const concrete = w.dates.length > 0 || w.start !== undefined || !!w.days?.length;
-  if (!lead && !errand && !concrete && !w.every) return null;
+  const sitting = !polite && oneSitting(text, w);
+  if (!lead && !errand && !concrete && !w.every && !sitting) return null;
   // "Submit the report by Friday" is a task with a day; "run 10k by March" is a goal.
   const dueSoon = w.deadline && !!w.dateISO && w.dateISO <= addDaysToISO(c.today, 7) && !/\d/.test(w.rest) && !GOAL.test(norm(text).replace(/^(?:finish|write|read|complete|prepare)\b/, ""));
   if (w.deadline && !remind && !dueSoon && !(errand && w.dates.length)) return null;
@@ -711,13 +808,15 @@ function readAdd(c: Ctx, text: string, polite: boolean, raw: string, asked: bool
   if (!lead && !errand) {
     const opens = polite ? text : raw;
     if (QUESTION.test(opens) || NOT_A_TASK.test(text) || (asked && !polite)) return null;
-    if (GOAL.test(norm(text)) && /\bin \S+ days?\b/i.test(text)) return null;
+    if (GOAL.test(norm(text)) && /\bin \S+ days?\b/i.test(text) && !(sitting && w.dateISO)) return null;
     // "Meditate every day" is something to build up to; "meditate every day at 9" is a slot.
     if (w.every && !w.days?.length && w.start === undefined && GOAL.test(norm(text))) return null;
     if (GOAL.test(norm(text)) && w.start === undefined && w.dateISO && w.dateISO > addDaysToISO(c.today, 14)) return null;
   }
   if (lead && !remind && !saysWhen && (GOAL.test(norm(body)) || /^(?:set up|create|i have|i've got|i got|we have|there'?s)\b/i.test(text))) return null;
-  let rest = w.rest.replace(/\bby$/i, "");
+  const two = twoTasks(c, body);
+  if (two) return two;
+  let rest = w.rest.replace(/\b(?:by|before)$/i, "");
   // "Book the dentist tuesday at 3" holds the time; "book a flight" is the job itself.
   if (/^book\b/i.test(rest) && w.start !== undefined) rest = rest.replace(/^book\b/i, "");
   const title = titleOf(rest);
@@ -769,14 +868,14 @@ export interface TitleReading extends TaskDraft {
 export function readTaskTitle(rawText: string, schedule: Schedule, formDateISO: string, now: Date = new Date()): TitleReading | null {
   const text = cleanInput(rawText);
   const body = text.replace(REMIND, "");
-  const w = readWhen(body, now);
+  const c: Ctx = { schedule, now, today: localISODate(now), minute: now.getHours() * 60 + now.getMinutes() };
+  const w = readTaskWhen(c, body);
   // "Tuesday or Wednesday" names no one day.
   if (w.dates.length > 1) return null;
-  const c: Ctx = { schedule, now, today: localISODate(now), minute: now.getHours() * 60 + now.getMinutes() };
   if (w.dateISO && w.dateISO < c.today) return null;
   const saysDay = w.dates.length > 0 || !!w.every;
   if (!saysDay && w.start === undefined && w.minutes === undefined) return null;
-  const title = titleOf(w.rest.replace(/\bby$/i, ""));
+  const title = titleOf(w.rest.replace(/\b(?:by|before)$/i, ""));
   if (!title) return null;
   const a = addFrom(c, title, w, { byWeekday: namesWeekday(body) });
   if (a.kind !== "add") return null;
