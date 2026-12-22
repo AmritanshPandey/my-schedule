@@ -1,3 +1,6 @@
+// Makes this file a module, so the names below stay local to it and don't clash with Node's types.
+export {};
+
 type Entry = { name: string; isDirectory(): boolean };
 declare const __dirname: string;
 // The app's types don't include Node's, so the three calls used here are typed by hand.
