@@ -148,12 +148,17 @@ export function completedMinutesOn(task: Task, dateISO: string): number {
   return 0;
 }
 
-/** Every task in the schedule, deduped across the weekday buckets it recurs in. */
-function uniqueTasks(schedule: Pick<Schedule, "activities">): Task[] {
-  const byId = new Map<string, Task>();
+/**
+ * Each task's copies, one per weekday it repeats on. Every copy keeps only its
+ * own day's history, so what was done can only be read from all of them.
+ */
+function copiesOfEachTask(schedule: Pick<Schedule, "activities">): Task[][] {
+  const byId = new Map<string, Task[]>();
   for (const day of DAYS) {
     for (const task of schedule.activities[day] ?? []) {
-      if (!byId.has(task.id)) byId.set(task.id, task);
+      const copies = byId.get(task.id);
+      if (copies) copies.push(task);
+      else byId.set(task.id, [task]);
     }
   }
   return [...byId.values()];
@@ -194,11 +199,11 @@ export function computeCapacityModel(
   now: Date = new Date(),
   weeksCount: number = CAPACITY_WEEKS,
 ): CapacityModel {
-  const tasks = uniqueTasks(schedule);
+  const tasks = copiesOfEachTask(schedule);
   // The later of the two floors: an explicit tracking start, and the first day
   // this user recorded anything. Either alone leaves a hole — the setting is
   // usually unset, and a user who sets it later still has older events.
-  const recorded = firstRecordedDate(tasks);
+  const recorded = firstRecordedDate(tasks.flat());
   const explicit = schedule.preferences?.startDate;
   const trackingStart =
     explicit && recorded ? (explicit > recorded ? explicit : recorded) : explicit ?? recorded ?? undefined;
@@ -224,7 +229,8 @@ export function computeCapacityModel(
       const dateISO = addDaysToISO(start, offset);
       if (trackingStart && dateISO < trackingStart) continue;
       let dayTotal = 0;
-      for (const task of tasks) dayTotal += completedMinutesOn(task, dateISO);
+      // The most any copy records, not their sum: older data repeats an event on each.
+      for (const copies of tasks) dayTotal += Math.max(...copies.map((task) => completedMinutesOn(task, dateISO)));
       weekTotal += dayTotal;
       perWeekday[DAYS[offset] as DayKey].push(dayTotal);
     }

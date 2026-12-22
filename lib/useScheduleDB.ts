@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { categoryFromIcon } from "@/lib/colorSystem";
 import { mergeCloudIfNewer, queueSync, noteLatestSchedule, type CloudSnapshot } from "@/lib/cloudSync";
 import { isAppOutdated, noteModelVersion, onAppOutdatedChange, premigrationBackupKey } from "@/lib/modelVersion";
+import { onPageLeave } from "@/lib/onPageLeave";
+import { dropUnsaved, keepUnsaved, readUnsaved } from "@/lib/unsavedChange";
 import { getLocalLastUpdated, writeLocalLastUpdated } from "@/lib/localMeta";
 import { logError } from "@/lib/errorLog";
 import { useAuth } from "@/contexts/AuthProvider";
@@ -248,6 +250,34 @@ function backupBeforeMigration(db: IDBDatabase, key: string, raw: unknown): Prom
   });
 }
 
+/**
+ * Save a change the last page left behind (lib/unsavedChange.ts), and return
+ * the record as it then stands. It goes in as that page would have saved it, on
+ * top of the revision it had read, so anything written since is merged with it.
+ */
+async function saveUnsaved(db: IDBDatabase, key: string, uid: string | null, stored: Schedule | null): Promise<Schedule | null> {
+  const unsaved = readUnsaved(key);
+  if (!unsaved) return stored;
+  // Written by a newer build than this one: leave both for that build.
+  noteModelVersion(stored);
+  noteModelVersion(unsaved.schedule);
+  if (isAppOutdated()) return stored;
+  const schedule = safeMigrate(unsaved.schedule);
+  if (!schedule) return stored;
+  try {
+    if (stored) await backupBeforeMigration(db, key, stored);
+    if (unsaved.rev === undefined) _seenLocalRev.delete(key);
+    else _seenLocalRev.set(key, unsaved.rev);
+    await writeDB(db, key, schedule, uid);
+    writeLocalLastUpdated(unsaved.at, uid);
+    dropUnsaved(key);
+    return await readDB(db, key);
+  } catch (error) {
+    logWriteError(error);
+    return stored;
+  }
+}
+
 function deleteDBKey(db: IDBDatabase, key: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -311,9 +341,10 @@ export function useScheduleDB() {
   // identity can never be written under another's key (or while auth is still
   // resolving). This replaces the order-dependent isFirstRender guard.
   const loadedKeyRef = useRef<string | null>(null);
-  // The schedule just hydrated from disk/cloud, so the write effect doesn't
-  // re-persist it with a new timestamp. It names that exact schedule: an edit
-  // landing before the same render makes a different one, which must be saved.
+  // The schedule storage already holds: just hydrated from disk/cloud, or last
+  // written. The write effect doesn't re-persist it with a new timestamp. It
+  // names that exact schedule: an edit landing before the same render makes a
+  // different one, which must be saved.
   const alreadySavedRef = useRef<Schedule | null>(null);
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -322,6 +353,21 @@ export function useScheduleDB() {
     scheduleRef.current = next;
     if (options?.alreadySaved) alreadySavedRef.current = next;
     setScheduleState(next);
+  }, []);
+
+  const persist = useCallback((db: IDBDatabase, key: string, snap: Schedule, uid: string | null) => {
+    const now = Date.now();
+    alreadySavedRef.current = snap;
+    writeDB(db, key, snap, uid)
+      .then(() => {
+        writeLocalLastUpdated(now, uid); // update local timestamp for cloud comparison
+        queueSync(snap);                 // queue cloud backup (no-op for guests)
+        if (alreadySavedRef.current === snap) dropUnsaved(key);
+      })
+      .catch((error) => {
+        if (alreadySavedRef.current === snap) alreadySavedRef.current = null;
+        logWriteError(error);
+      });
   }, []);
 
   useEffect(() => {
@@ -359,7 +405,7 @@ export function useScheduleDB() {
 
     getDB()
       .then(async (db) => {
-        const stored = await readDB(db, activeStorageKey);
+        const stored = await saveUnsaved(db, activeStorageKey, activeUid, await readDB(db, activeStorageKey));
         const legacyGuestStored =
           !stored && activeStorageKey === GUEST_RECORD_KEY
             ? await readDB(db, LEGACY_RECORD_KEY)
@@ -574,32 +620,38 @@ export function useScheduleDB() {
     // than the one currently selected (covers auth switches and the resolving
     // window). loadedKeyRef is only advanced once hydration for a key completes.
     if (loadedKeyRef.current !== storageKey) return;
-    // Skip the one echo-write that immediately follows hydration.
-    const alreadySaved = alreadySavedRef.current === schedule;
-    alreadySavedRef.current = null;
-    if (alreadySaved) return;
+    // Skip the echo-write that follows hydration, or a save made on leaving.
+    if (alreadySavedRef.current === schedule) return;
     if (writeTimer.current) clearTimeout(writeTimer.current);
     const db = dbRef.current;
     // Keep the sync singleton's latest-snapshot fresh on every edit so a
     // logout/app-close flush never loses the last debounce window of changes.
     if (storageUid) noteLatestSchedule(schedule);
     writeTimer.current = setTimeout(() => {
-      const now = Date.now();
       // Not the schedule this timer was set for: a merge may have landed since,
       // and the record's revision is already marked as seen, so writeDB would
       // put the older copy back without noticing.
-      const snap = scheduleRef.current;
-      writeDB(db, storageKey, snap, storageUid)
-        .then(() => {
-          writeLocalLastUpdated(now, storageUid); // update local timestamp for cloud comparison
-          queueSync(snap);            // queue cloud backup (no-op for guests)
-        })
-        .catch(logWriteError);
+      persist(db, storageKey, scheduleRef.current, storageUid);
     }, 500);
     return () => {
       if (writeTimer.current) clearTimeout(writeTimer.current);
     };
-  }, [schedule, ready, storageKey, storageUid, outdated]);
+  }, [schedule, ready, storageKey, storageUid, outdated, persist]);
+
+  // Leaving inside those 500 ms, or before the last change was drawn.
+  useEffect(() => {
+    if (!ready || !storageKey || outdated) return;
+    return onPageLeave(() => {
+      const db = dbRef.current;
+      const snap = scheduleRef.current;
+      if (!db || loadedKeyRef.current !== storageKey || alreadySavedRef.current === snap) return;
+      if (writeTimer.current) clearTimeout(writeTimer.current);
+      if (storageUid) noteLatestSchedule(snap);
+      // The save below may not outlive the page; the next start picks this up.
+      keepUnsaved(storageKey, { schedule: snap, at: Date.now(), rev: _seenLocalRev.get(storageKey) });
+      persist(db, storageKey, snap, storageUid);
+    });
+  }, [ready, storageKey, storageUid, outdated, persist]);
 
   // Stable identity (replaceSchedule is stable) so downstream effects and
   // useCallback hooks that depend on it don't re-run/recreate every render.

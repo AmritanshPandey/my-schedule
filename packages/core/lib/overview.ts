@@ -447,7 +447,7 @@ export function selectGoalPace(
             trackers: schedule.progressTrackers ?? [],
             metricEntries: schedule.metricEntries ?? [],
             now,
-            trackingStart: schedule.preferences?.startDate,
+            trackingStart: trackingScope(schedule.preferences),
             milestones: allMilestones,
             rituals: routinesOf(schedule).rituals,
             ritualCompletions: routinesOf(schedule).ritualCompletions,
@@ -457,7 +457,7 @@ export function selectGoalPace(
         plan,
         schedule.activities,
         todayKey,
-        schedule.preferences?.startDate,
+        trackingScope(schedule.preferences),
         schedule.milestones,
       );
       // A milestone that has already hit its target needs closing, not re-planning.

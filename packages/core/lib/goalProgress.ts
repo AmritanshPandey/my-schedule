@@ -28,6 +28,7 @@ import { calculateMilestoneState, type MilestoneHealth } from "./milestoneHealth
 import { resolveMilestoneStatus } from "./roadmapDates";
 import { localISODate, formatDateShort } from "./dateUtils";
 import { routinesOf } from "./routines";
+import { trackingScope } from "./vacation";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -262,7 +263,7 @@ export function calculateGoalProgress(
       trackers: schedule.progressTrackers ?? [],
       metricEntries: schedule.metricEntries ?? [],
       now,
-      trackingStart: schedule.preferences?.startDate,
+      trackingStart: trackingScope(schedule.preferences),
       milestones: schedule.milestones,
       rituals: routinesOf(schedule).rituals,
       ritualCompletions: routinesOf(schedule).ritualCompletions,

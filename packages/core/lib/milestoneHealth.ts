@@ -24,6 +24,7 @@ import { calculateMilestoneProgress } from "./planProgress";
 import { addDaysToISO, localISODate, formatDateShort } from "./dateUtils";
 import { trackerPace, milestonePace, type PaceGap } from "./paceModel";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
+import { isOffTracking, offTrackingDays, trackingStartOf, type TrackingScope } from "./vacation";
 import { ritualDayProgress } from "./consistency/ritualDayStatus";
 import { trackerDirection } from "./goalTarget";
 import { milestoneSpan, type MilestoneSpan } from "./milestoneTargets";
@@ -93,8 +94,8 @@ export interface ProgressSource {
 export interface RoutineInputs {
   rituals: readonly Ritual[];
   completions: readonly RitualCompletion[];
-  /** `preferences.startDate` — due days before it are not expected. */
-  trackingStart?: string;
+  /** Tracking start and time off (vacation.ts) — nothing was due on those days. */
+  trackingStart?: TrackingScope;
 }
 
 // ── Thresholds — centralized here, nothing hardcoded inline in the UI ──────────
@@ -175,7 +176,7 @@ function completedDatesFor(copies: Task[]): Set<string> {
 export interface OccurrenceCounts { expected: number; completed: number; }
 
 /** Expected-vs-completed occurrences for one linked task within [fromISO, toISO]. */
-function occurrenceCounts(taskId: string, activities: Record<string, Task[]>, fromISO: string, toISO: string): OccurrenceCounts {
+function occurrenceCounts(taskId: string, activities: Record<string, Task[]>, fromISO: string, toISO: string, tracking?: TrackingScope): OccurrenceCounts {
   const copies = copiesById(taskId, activities);
   if (copies.length === 0 || !isTrackedTask(copies[0])) return { expected: 0, completed: 0 };
   const completedDates = completedDatesFor(copies);
@@ -186,7 +187,7 @@ function occurrenceCounts(taskId: string, activities: Record<string, Task[]>, fr
   while (cursor <= toISO) {
     const dayKey = dayKeyFor(cursor);
     const bucketCopy = (activities[dayKey] ?? []).find((t) => t.id === taskId);
-    if (bucketCopy && isTaskScheduledOn(bucketCopy, cursor, true)) {
+    if (bucketCopy && isTaskScheduledOn(bucketCopy, cursor, true, tracking)) {
       expected++;
       if (completedDates.has(cursor)) completed++;
     }
@@ -209,11 +210,13 @@ export function aggregateOccurrences(
   activities: Record<string, Task[]>,
   toISO: string,
   routines?: RoutineInputs,
+  /** Tracking start and time off, for the linked tasks. Routines carry their own. */
+  tracking?: TrackingScope,
 ): OccurrenceCounts {
   let expected = 0;
   let completed = 0;
   for (const taskId of milestone.linkedActivities ?? []) {
-    const c = occurrenceCounts(taskId, activities, milestone.startDate, toISO);
+    const c = occurrenceCounts(taskId, activities, milestone.startDate, toISO, tracking);
     expected += c.expected;
     completed += c.completed;
   }
@@ -298,6 +301,7 @@ export function calculateConsistency(
   activities: Record<string, Task[]>,
   now: Date = new Date(),
   routines?: RoutineInputs,
+  tracking?: TrackingScope,
 ): number | null {
   const todayStr = localISODate(now);
   if (todayStr < milestone.startDate) return null;
@@ -307,7 +311,7 @@ export function calculateConsistency(
   const elapsedDays = daysBetweenInclusive(milestone.startDate, toISO);
   if (elapsedDays < CONSISTENCY_MIN_WINDOW_DAYS) return null;
 
-  const { expected, completed } = aggregateOccurrences(milestone, activities, toISO, routines);
+  const { expected, completed } = aggregateOccurrences(milestone, activities, toISO, routines, tracking);
   if (expected === 0) return null;
   return Math.round((completed / expected) * 100);
 }
@@ -326,15 +330,16 @@ export function calculateExpectedProgress(
   activities: Record<string, Task[]>,
   now: Date = new Date(),
   routines?: RoutineInputs,
+  tracking?: TrackingScope,
 ): number | null {
   const todayStr = localISODate(now);
   if (todayStr < milestone.startDate) return 0;
   const toISO = clampISO(todayStr, milestone.startDate, milestone.plannedEndDate);
 
   if (hasActivityLinks(milestone, routines)) {
-    const total = aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines);
+    const total = aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines, tracking);
     if (total.expected === 0) return null;
-    const elapsed = aggregateOccurrences(milestone, activities, toISO, routines);
+    const elapsed = aggregateOccurrences(milestone, activities, toISO, routines, tracking);
     return Math.round(Math.min(100, (elapsed.expected / total.expected) * 100));
   }
 
@@ -492,12 +497,12 @@ function forecastMetricDate(
   return addDaysToISO(nowStr, Math.ceil(weeksNeeded * 7));
 }
 
-function forecastTaskDate(milestone: Milestone, activities: Record<string, Task[]>, now: Date, routines?: RoutineInputs): string | null {
+function forecastTaskDate(milestone: Milestone, activities: Record<string, Task[]>, now: Date, routines?: RoutineInputs, tracking?: TrackingScope): string | null {
   const nowStr = localISODate(now);
   if (nowStr < milestone.startDate) return null;
 
-  const total = aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines);
-  const elapsedToNow = aggregateOccurrences(milestone, activities, clampISO(nowStr, milestone.startDate, milestone.plannedEndDate), routines);
+  const total = aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines, tracking);
+  const elapsedToNow = aggregateOccurrences(milestone, activities, clampISO(nowStr, milestone.startDate, milestone.plannedEndDate), routines, tracking);
   const remaining = total.expected - elapsedToNow.completed;
   if (remaining <= 0) return nowStr;
 
@@ -506,13 +511,15 @@ function forecastTaskDate(milestone: Milestone, activities: Record<string, Task[
   // a fortnight (which forecast a one-week milestone months late).
   const windowStart = addDaysToISO(nowStr, -(TASK_RATE_WINDOW_DAYS - 1));
   const rateFrom = windowStart > milestone.startDate ? windowStart : milestone.startDate;
-  const windowDays = daysBetweenInclusive(rateFrom, nowStr);
+  // Time off says nothing about the pace, so it isn't part of the window either.
+  const windowDays = daysBetweenInclusive(rateFrom, nowStr) - offTrackingDays(tracking, rateFrom, nowStr);
+  if (windowDays <= 0) return null;
   let recentCompleted = 0;
   for (const taskId of milestone.linkedActivities ?? []) {
     const copies = copiesById(taskId, activities);
     if (copies.length === 0) continue;
     for (const d of completedDatesFor(copies)) {
-      if (d >= rateFrom && d <= nowStr) recentCompleted++;
+      if (d >= rateFrom && d <= nowStr && !isOffTracking(tracking, d)) recentCompleted++;
     }
   }
   if (routines) {
@@ -537,15 +544,15 @@ export function calculateForecastDate(
   goals: readonly Goal[],
   metricEntries: MetricEntry[],
   now: Date = new Date(),
-  trackingStart?: string,
+  tracking?: TrackingScope,
   routines?: RoutineInputs,
   milestones?: readonly Milestone[],
 ): string | null {
   if ((milestone.linkedTrackers?.length ?? 0) > 0) {
-    return forecastMetricDate(milestone, trackers, goals, metricEntries, now, trackingStart, milestones);
+    return forecastMetricDate(milestone, trackers, goals, metricEntries, now, trackingStartOf(tracking), milestones);
   }
   if (hasActivityLinks(milestone, routines)) {
-    return forecastTaskDate(milestone, activities, now, routines);
+    return forecastTaskDate(milestone, activities, now, routines, tracking);
   }
   return null;
 }
@@ -729,8 +736,8 @@ export function calculateMilestoneState(params: {
   goals: readonly Goal[];
   metricEntries: MetricEntry[];
   now?: Date;
-  /** `preferences.startDate` — entries before it are not counted. */
-  trackingStart?: string;
+  /** `trackingScope(preferences)` — entries before the start aren't counted, and time off expects nothing. */
+  trackingStart?: TrackingScope;
   /** Every milestone (or at least this one's siblings on its tracker), so the
    *  metric is measured over this milestone's own stretch of the planned path.
    *  Absent = the tracker's overall goal, as before. */
@@ -739,7 +746,8 @@ export function calculateMilestoneState(params: {
   rituals?: readonly Ritual[];
   ritualCompletions?: readonly RitualCompletion[];
 }): MilestoneState {
-  const { plan, activities, trackers, goals, metricEntries, trackingStart } = params;
+  const { plan, activities, trackers, goals, metricEntries, trackingStart: tracking } = params;
+  const trackingStart = trackingStartOf(tracking);
   // Hand-made links where there are any, the plan's own work where there
   // aren't — every number below reads the milestone this way.
   const milestone = withAutoLinks(params.milestone, activities, trackers);
@@ -753,7 +761,7 @@ export function calculateMilestoneState(params: {
   const milestones = params.milestones?.map((m) => withAutoLinks(m, undefined, trackers));
   const now = params.now ?? new Date();
   const routines: RoutineInputs | undefined = params.rituals
-    ? { rituals: params.rituals, completions: params.ritualCompletions ?? [], trackingStart }
+    ? { rituals: params.rituals, completions: params.ritualCompletions ?? [], trackingStart: tracking }
     : undefined;
 
   const hasTasks = (milestone.linkedActivities?.length ?? 0) > 0;
@@ -766,12 +774,12 @@ export function calculateMilestoneState(params: {
   const taskProgress = taskProgressResult.hasLinkedTasks ? taskProgressResult.pct : null;
   const routineProgress = calculateRoutineProgress(milestone, routines);
 
-  const consistency = calculateConsistency(milestone, activities, now, routines);
-  const expectedProgress = calculateExpectedProgress(milestone, activities, now, routines);
+  const consistency = calculateConsistency(milestone, activities, now, routines, tracking);
+  const expectedProgress = calculateExpectedProgress(milestone, activities, now, routines, tracking);
   const metric = calculateMetricProgress(milestone, trackers, goals, metricEntries, now, trackingStart, milestones);
   const primaryTracker = resolvePrimaryTracker(milestone, trackers);
   const primarySpan = primaryTracker ? milestoneSpan(milestone, primaryTracker, goals, milestones, metricEntries, trackingStart) : null;
-  const forecastDate = calculateForecastDate(milestone, activities, trackers, goals, metricEntries, now, trackingStart, routines, milestones);
+  const forecastDate = calculateForecastDate(milestone, activities, trackers, goals, metricEntries, now, tracking, routines, milestones);
   const daysAheadBehind = forecastDate !== null ? daysBetweenSigned(forecastDate, milestone.plannedEndDate) : null;
 
   // The headline blends every linked source with equal weight: the metric
@@ -812,14 +820,15 @@ export function calculateMilestoneState(params: {
     : hasActivity
     ? milestonePace({
         milestone,
-        expectedTotal: aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines).expected,
-        completedSoFar: aggregateOccurrences(milestone, activities, localISODate(now), routines).completed,
+        expectedTotal: aggregateOccurrences(milestone, activities, milestone.plannedEndDate, routines, tracking).expected,
+        completedSoFar: aggregateOccurrences(milestone, activities, localISODate(now), routines, tracking).completed,
+        tracking,
         now,
       })
     : null;
 
   const hasLoggedActivity =
-    (hasActivity && aggregateOccurrences(milestone, activities, localISODate(now), routines).completed > 0) ||
+    (hasActivity && aggregateOccurrences(milestone, activities, localISODate(now), routines, tracking).completed > 0) ||
     metric.current !== null;
 
   const health = calculateMilestoneHealth({

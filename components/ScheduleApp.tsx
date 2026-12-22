@@ -2179,7 +2179,7 @@ export default function ScheduleApp() {
           goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
-          trackingStart: schedule.preferences?.startDate,
+          trackingStart: trackingScope(schedule.preferences),
           milestones: schedule.milestones,
           rituals: routineData.rituals,
           ritualCompletions: routineData.ritualCompletions,
@@ -2187,7 +2187,7 @@ export default function ScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, schedule.plans, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences, routineData]);
 
   const handleOpenLinkedTask = useCallback((taskId: string) => {
     const task = DAYS.flatMap((d) => scheduleRef.current.activities[d] ?? []).find((t) => t.id === taskId);
@@ -3628,7 +3628,7 @@ export default function ScheduleApp() {
       const uniqueTasks = getUniquePlanTasks(plan.id);
       const trackerCount = schedule.progressTrackers.filter((t) => t.planId === plan.id).length;
       const planIconEntry = SECTION_ICONS.find((e) => e.name === plan.emoji) ?? SECTION_ICONS[0];
-      const stats = getPlanCardStats(plan, schedule.activities, todayKey, schedule.preferences?.startDate, schedule.milestones);
+      const stats = getPlanCardStats(plan, schedule.activities, todayKey, trackingScope(schedule.preferences), schedule.milestones);
       const dateRange = plan.startDate || plan.endDate ? formatPlanRange(plan) : null;
       const firstTracker = schedule.progressTrackers.find((t) => t.planId === plan.id);
       return { plan, uniqueTasks, trackerCount, planIconEntry, stats, dateRange, firstTracker };
@@ -4809,7 +4809,7 @@ export default function ScheduleApp() {
                   goals: schedule.goals,
                   trackers: schedule.progressTrackers,
                   metricEntries: schedule.metricEntries,
-                  trackingStart: schedule.preferences?.startDate,
+                  trackingStart: trackingScope(schedule.preferences),
                   milestones: schedule.milestones,
                   rituals: routineData.rituals,
                   ritualCompletions: routineData.ritualCompletions,

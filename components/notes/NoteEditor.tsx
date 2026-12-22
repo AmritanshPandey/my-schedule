@@ -38,6 +38,7 @@ import TaskLinkPicker from "@/components/notes/TaskLinkPicker";
 import { SECTION_ICONS } from "@/components/SectionIcons";
 import type { Editor } from "@tiptap/core";
 import { haptic } from "@/lib/haptics";
+import { onPageLeave } from "@/lib/onPageLeave";
 import { AccentBadge, cycleAccentColor } from "@/components/ui/Badge";
 import IconButton from "@/components/ui/IconButton";
 import ConfirmSheet from "@/components/ui/ConfirmSheet";
@@ -300,19 +301,25 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
   }, [displayTags, displayTagsKey, draftBody, note.id, onUpdate, title]);
 
   useEffect(() => {
-    return () => {
+    const saveDraft = () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      if (taskCreateTimer.current) clearTimeout(taskCreateTimer.current);
       const draft = latestDraft.current;
       const saved = lastSavedDraft.current;
-      if (draft.title !== saved.title || draft.body !== saved.body || draft.tagsKey !== saved.tagsKey) {
-        onUpdate(note.id, {
-          title: draft.title,
-          body: draft.body,
-          tags: displayTagsRef.current,
-        });
-      }
+      if (draft.title === saved.title && draft.body === saved.body && draft.tagsKey === saved.tagsKey) return;
+      onUpdate(note.id, {
+        title: draft.title,
+        body: draft.body,
+        tags: displayTagsRef.current,
+      });
+      lastSavedDraft.current = draft;
+      setSaveState("idle");
+    };
+    const stop = onPageLeave(saveDraft, { first: true });
+    return () => {
+      stop();
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      if (taskCreateTimer.current) clearTimeout(taskCreateTimer.current);
+      saveDraft();
     };
   }, [note.id, onUpdate]);
 

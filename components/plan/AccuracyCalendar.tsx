@@ -9,6 +9,7 @@ import { isPlanTask } from "@/lib/planTasks";
 import { completedOnDate } from "@/lib/consistency/calculateDailyStats";
 import { completionForDate, isTrackedTask } from "@/lib/taskCompletion";
 import { isTaskScheduledOn } from "@/lib/taskOccurrence";
+import { isOffTracking, type TrackingScope } from "@/lib/vacation";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { SectionTitle } from "@/components/ui/Typography";
@@ -44,8 +45,8 @@ function buildCalendarDays(
   today: string,
   planStart?: string,
   planEnd?: string,
-  /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string,
+  /** Tracking start and time off (trackingScope(preferences)): those days stay blank. */
+  trackingStart?: TrackingScope,
 ): CalDay[] {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const result: CalDay[] = [];
@@ -55,7 +56,7 @@ function buildCalendarDays(
     const iso = localISODate(date);
     const dayKey = JS_DOW_KEY[date.getDay()];
 
-    if ((planStart && iso < planStart) || (planEnd && iso > planEnd) || (trackingStart && iso < trackingStart)) {
+    if ((planStart && iso < planStart) || (planEnd && iso > planEnd) || isOffTracking(trackingStart, iso)) {
       result.push({ day: d, dateISO: iso, status: "none" });
       continue;
     }
@@ -110,8 +111,8 @@ interface AccuracyCalendarProps {
   activities: Record<DayKey, Task[]>;
   planStartDate?: string;
   planEndDate?: string;
-  /** Settings → Tracking → "Tracking starts" (schedule.preferences?.startDate). */
-  trackingStart?: string;
+  /** Tracking start and time off (trackingScope(preferences)): those days stay blank. */
+  trackingStart?: TrackingScope;
   onAddTask: () => void;
 }
 

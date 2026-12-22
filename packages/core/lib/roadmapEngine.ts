@@ -10,6 +10,8 @@ import { localISODate } from "./dateUtils";
 import { planEffectiveEndDate } from "./roadmapDates";
 import { calculatePlanProgress } from "./planProgress";
 import { isPlanTask } from "./planTasks";
+import { calculateConsistency } from "./planInsights";
+import type { TrackingScope } from "./vacation";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -199,7 +201,9 @@ export function computeRoadmapStats(
   planId: string,
   activities: Record<string, Task[]>,
   milestones: Milestone[],
-  plan: Plan
+  plan: Plan,
+  /** Tracking start and time off (vacation.ts) — those days are never measured. */
+  tracking?: TrackingScope,
 ): RoadmapStats {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -250,13 +254,8 @@ export function computeRoadmapStats(
     barCursor.setDate(barCursor.getDate() + 1);
   }
 
-  // ── Consistency % (only days within plan range, not future) ──────────────
-  const planCells = dailyCells.filter((c) => !c.isOutsidePlan && !c.isFuture);
-  const activeDays = planCells.filter((c) => c.count > 0).length;
-  const consistencyPct =
-    planCells.length > 0
-      ? Math.round((activeDays / planCells.length) * 100)
-      : 0;
+  // ── Consistency % — the plan card's own figure, so the two always agree ──
+  const consistencyPct = calculateConsistency(planId, activities, plan, tracking, planMilestones);
 
   // ── Streak (consecutive days from today going backwards) ─────────────────
   let streakDays = 0;

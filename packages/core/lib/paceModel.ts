@@ -33,6 +33,7 @@
 
 import type { GoalDirection, Milestone, MetricEntry, ProgressTracker, Task } from "./scheduleTypes";
 import { localISODate, addDaysToISO } from "./dateUtils";
+import { offTrackingDays, type TrackingScope } from "./vacation";
 
 // ── Tuning ───────────────────────────────────────────────────────────────────
 
@@ -260,17 +261,21 @@ export function milestonePace(params: {
   expectedTotal: number;
   /** Occurrences completed so far. */
   completedSoFar: number;
+  /** Tracking start and time off (vacation.ts): days that count toward neither pace. */
+  tracking?: TrackingScope;
   now?: Date;
 }): PaceGap | null {
-  const { milestone, expectedTotal, completedSoFar } = params;
+  const { milestone, expectedTotal, completedSoFar, tracking } = params;
   const now = params.now ?? new Date();
   const todayISO = localISODate(now);
   if (expectedTotal <= 0) return null;
   if (todayISO < milestone.startDate) return null;
 
   const remaining = Math.max(0, expectedTotal - completedSoFar);
-  const weeksElapsed = Math.max(daysBetween(milestone.startDate, todayISO), 1) / 7;
-  const weeksLeft = daysBetween(todayISO, milestone.plannedEndDate) / 7;
+  const elapsedOff = offTrackingDays(tracking, milestone.startDate, addDaysToISO(todayISO, -1));
+  const leftOff = offTrackingDays(tracking, addDaysToISO(todayISO, 1), milestone.plannedEndDate);
+  const weeksElapsed = Math.max(daysBetween(milestone.startDate, todayISO) - elapsedOff, 1) / 7;
+  const weeksLeft = (daysBetween(todayISO, milestone.plannedEndDate) - leftOff) / 7;
 
   const actualPerWeek = completedSoFar / weeksElapsed;
   const unit = "sessions";

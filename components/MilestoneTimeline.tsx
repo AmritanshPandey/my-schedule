@@ -13,6 +13,7 @@ import {
 } from "@tabler/icons-react";
 import type { Schedule, Milestone, Plan, Task } from "@/lib/useScheduleDB";
 import { addDaysToISO, localISODate, todayISO as getTodayISO } from "@/lib/dateUtils";
+import { trackingScope } from "@/lib/vacation";
 import { calculateMilestoneProgress, type MilestoneProgress } from "@/lib/planProgress";
 import { calculateMilestoneState, type MilestoneHealth } from "@/lib/milestoneHealth";
 
@@ -287,7 +288,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
           activities: schedule.activities as unknown as Record<string, Task[]>,
           goals: schedule.goals,
           trackers: schedule.progressTrackers, metricEntries: schedule.metricEntries,
-          trackingStart: schedule.preferences?.startDate,
+          trackingStart: trackingScope(schedule.preferences),
           milestones: schedule.milestones,
           rituals: routinesOf(schedule).rituals,
           ritualCompletions: routinesOf(schedule).ritualCompletions,
@@ -295,7 +296,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       }
     }
     return map;
-  }, [planRows, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans]);
+  }, [planRows, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences, schedule.milestones, schedule.routines, schedule.plans]);
 
   // Scroll so today is roughly 1/3 from the left on mount
   useEffect(() => {

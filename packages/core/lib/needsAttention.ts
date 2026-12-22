@@ -211,7 +211,7 @@ export function selectNeedsAttention(
         goals: schedule.goals ?? [],
         trackers: schedule.progressTrackers,
         metricEntries: schedule.metricEntries,
-        trackingStart: schedule.preferences?.startDate,
+        trackingStart,
         milestones: schedule.milestones,
         rituals: routineData.rituals,
         ritualCompletions: routineData.ritualCompletions,
