@@ -1,10 +1,11 @@
 import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconTrash } from '@tabler/icons-react-native';
+import { IconArrowDown, IconArrowUp, IconChevronDown, IconPlus, IconTrendingUp, IconClock, IconCopy, IconCornerDownRight, IconTrash } from '@tabler/icons-react-native';
 import type { DeadlineScope } from '@planr/core/lib/subtaskDeadline';
 import { parseDurationMinutes, formatMinutes } from '@planr/core/lib/timeUtils';
 import { buildDeleteConfirmationCopy } from '@planr/core/lib/deleteConfirm';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
+import { subtaskSummary } from '@planr/core/lib/subtaskLine';
 import type { SubtaskTargets } from '@planr/core/lib/scheduleEntry';
 import { SUBTASK_FIELDS, filledSubtaskFields, visibleSubtaskFields } from '@planr/core/lib/taskFields';
 import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
@@ -13,6 +14,7 @@ import type { SubtaskProgression } from '@planr/core/lib/scheduleEntry';
 import { todayISO } from '@planr/core/lib/dateUtils';
 import { ChoiceChip } from '../ui/FormChips';
 import { haptic } from '../../lib/haptics';
+import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import { FORM_CONTROL_BASE } from '../ui/Input';
 import ConfirmSheet from '../ui/ConfirmSheet';
@@ -28,23 +30,42 @@ const ROW_INPUT = `${FORM_CONTROL_BASE} bg-white px-3 text-[17px] focus:bg-white
 
 /**
  * Native port of components/task/SubtaskDraftRow.tsx — one editable subtask
- * (name plus the blocks its category brings, and "Add field" for the rest). The web reorders by
+ * (one line until it's opened: then its name, the blocks its category brings, and
+ * "Add field" for the rest). The web reorders by
  * dragging a grip; here the same reorder is two move buttons, since the web's
  * drag library has no native counterpart in this app.
  */
-function SubtaskDraftRow({
-  draft,
-  onChange,
-  onDelete,
-  onDuplicate,
-  onCopyToTask,
-  onMove,
-  canMoveUp = false,
-  canMoveDown = false,
-  autoFocus,
-  showDeadline,
-  fields,
-}: {
+function SubtaskDraftRow(props: SubtaskDraftRowProps) {
+  const { draft, open, onToggle, noun = 'subtask' } = props;
+  const name = draft.title.trim() || 'Untitled';
+  const summary = subtaskSummary(draft);
+
+  return (
+    <View className="rounded-2xl border border-neutral-200 bg-neutral-50/60 px-2.5 py-1 dark:border-white/[0.08] dark:bg-white/[0.02]">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={summary ? `Edit ${name}, ${summary}` : `Edit ${name}`}
+        onPress={() => {
+          haptic('light');
+          onToggle(draft.id);
+        }}
+        className="min-h-[48px] flex-row items-center gap-3 rounded-lg px-1.5 py-1.5"
+      >
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-3">
+          <Text className={`text-[16px] font-semibold ${draft.title.trim() ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>{name}</Text>
+          {summary ? <Text className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{summary}</Text> : null}
+        </View>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon icon={IconChevronDown} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
+        </View>
+      </Pressable>
+      {open ? <SubtaskForm {...props} noun={noun} onDone={() => onToggle(draft.id)} /> : null}
+    </View>
+  );
+}
+
+interface SubtaskDraftRowProps {
   draft: SubtaskDraft;
   onChange: (id: string, updated: SubtaskDraft) => void;
   onDelete: (id: string) => void;
@@ -53,7 +74,11 @@ function SubtaskDraftRow({
   onMove?: (id: string, direction: 'up' | 'down') => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
-  autoFocus?: boolean;
+  /** Its boxes are showing. Closed, a subtask is one line: its name and figures. */
+  open: boolean;
+  onToggle: (id: string) => void;
+  /** What the category calls one: "exercise", "ingredient". */
+  noun?: string;
   /** May a deadline be added from "Add field"? (A session's steps have none.) */
   showDeadline?: boolean;
   /**
@@ -61,11 +86,28 @@ function SubtaskDraftRow({
    * shows any block this subtask already holds a value for, and any added by hand.
    */
   fields: readonly SubtaskFieldKey[];
-}) {
+}
+
+/** The open subtask's boxes and actions. Mounted only while open, so its own text starts from the draft. */
+function SubtaskForm({
+  draft,
+  onChange,
+  onDelete,
+  onDuplicate,
+  onCopyToTask,
+  onMove,
+  canMoveUp = false,
+  canMoveDown = false,
+  showDeadline,
+  fields,
+  noun,
+  onDone,
+}: SubtaskDraftRowProps & { noun: string; onDone: () => void }) {
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const deleteCopy = buildDeleteConfirmationCopy('subtask', {
+  const deleteCopy = buildDeleteConfirmationCopy(noun, {
     name: draft.title.trim() || undefined,
-    description: 'This subtask will be removed from the task.',
+    description: `This ${noun} will be removed from the task.`,
   });
 
   const [timeText, setTimeText] = useState(() => (draft.timeMinutes != null ? formatMinutes(draft.timeMinutes) : ''));
@@ -113,7 +155,7 @@ function SubtaskDraftRow({
         value={timeText}
         onChangeText={handleTimeChange}
         placeholder="15min"
-        accessibilityLabel="Subtask time (minutes or hours)"
+        accessibilityLabel={`${Noun} time (minutes or hours)`}
         autoComplete="off"
         className={`h-10 w-full text-center font-bold ${ROW_INPUT} pl-6 ${
           timeInvalid ? 'border-rose-400 text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'
@@ -165,191 +207,187 @@ function SubtaskDraftRow({
   const hasTextFields = has('detail') || has('info');
 
   return (
-    <View className="rounded-2xl border border-neutral-200 bg-neutral-50/60 p-2.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
-      <View className="flex-row items-start gap-2">
-        {onMove && (
-          <View className="shrink-0 items-center gap-0.5">
-            <IconButton label="Move subtask up" variant="ghost" size="sm" disabled={!canMoveUp} onPress={() => onMove(draft.id, 'up')}>
-              <Icon icon={IconArrowUp} size={14} className="text-neutral-500 dark:text-neutral-400" />
-            </IconButton>
-            <IconButton label="Move subtask down" variant="ghost" size="sm" disabled={!canMoveDown} onPress={() => onMove(draft.id, 'down')}>
-              <Icon icon={IconArrowDown} size={14} className="text-neutral-500 dark:text-neutral-400" />
-            </IconButton>
-          </View>
+    <View className="gap-2 px-1.5 pb-2 pt-1">
+      <View className="flex-row flex-wrap gap-2">
+        <TextInput
+          value={draft.title ?? ''}
+          onChangeText={(v) => onChange(draft.id, { ...draft, title: v })}
+          placeholder="Name"
+          accessibilityLabel={`${Noun} name`}
+          autoComplete="off"
+          className={`h-10 min-w-[150px] flex-1 font-semibold ${ROW_INPUT}`}
+        />
+        {has('quantity') && (
+          <TextInput
+            value={draft.quantity ?? ''}
+            onChangeText={(v) => onChange(draft.id, { ...draft, quantity: v })}
+            placeholder="Qty"
+            accessibilityLabel="Quantity"
+            autoComplete="off"
+            className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
+          />
         )}
+        {has('cost') && (
+          <TextInput
+            value={costText}
+            onChangeText={handleCostChange}
+            placeholder="Cost"
+            accessibilityLabel="Cost"
+            keyboardType="decimal-pad"
+            autoComplete="off"
+            className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
+            style={{ fontVariant: ['tabular-nums'] }}
+          />
+        )}
+        {has('time') && timeField}
+      </View>
 
-        <View className="min-w-0 flex-1 gap-2">
-          <View className="flex-row flex-wrap gap-2">
+      {has('time') && timeError}
+
+      {figureFields}
+
+      {hasTextFields && (
+        <View className="flex-row flex-wrap items-center gap-2">
+          {has('detail') && (
             <TextInput
-              autoFocus={autoFocus}
-              value={draft.title ?? ''}
-              onChangeText={(v) => onChange(draft.id, { ...draft, title: v })}
-              placeholder="Name"
-              accessibilityLabel="Subtask name"
+              value={draft.duration ?? ''}
+              onChangeText={(v) => onChange(draft.id, { ...draft, duration: v })}
+              placeholder="Detail"
+              accessibilityLabel={`${Noun} detail`}
               autoComplete="off"
-              className={`h-10 min-w-[150px] flex-1 font-semibold ${ROW_INPUT}`}
+              className={`h-10 min-w-[120px] flex-1 font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
             />
-            {has('quantity') && (
-              <TextInput
-                value={draft.quantity ?? ''}
-                onChangeText={(v) => onChange(draft.id, { ...draft, quantity: v })}
-                placeholder="Qty"
-                accessibilityLabel="Quantity"
-                autoComplete="off"
-                className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
-              />
-            )}
-            {has('cost') && (
-              <TextInput
-                value={costText}
-                onChangeText={handleCostChange}
-                placeholder="Cost"
-                accessibilityLabel="Cost"
-                keyboardType="decimal-pad"
-                autoComplete="off"
-                className={`h-10 w-[88px] shrink-0 text-center ${ROW_INPUT}`}
-                style={{ fontVariant: ['tabular-nums'] }}
-              />
-            )}
-            {has('time') && timeField}
-          </View>
-
-          {has('time') && timeError}
-
-          {figureFields}
-
-          {hasTextFields && (
-            <View className="flex-row flex-wrap items-center gap-2">
-              {has('detail') && (
-                <TextInput
-                  value={draft.duration ?? ''}
-                  onChangeText={(v) => onChange(draft.id, { ...draft, duration: v })}
-                  placeholder="Detail"
-                  accessibilityLabel="Subtask detail"
-                  autoComplete="off"
-                  className={`h-10 min-w-[120px] flex-1 font-semibold text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-                />
-              )}
-              {has('info') && (
-                <TextInput
-                  value={draft.info ?? ''}
-                  onChangeText={(v) => onChange(draft.id, { ...draft, info: v })}
-                  placeholder="Info"
-                  accessibilityLabel="Subtask info"
-                  autoComplete="off"
-                  className={`h-10 min-w-[120px] flex-1 text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
-                />
-              )}
-            </View>
           )}
-          {has('deadline') && (
-            <View className="gap-1.5">
-              <DateInput
-                value={draft.deadline ?? ''}
-                placeholder="Deadline"
-                clearable
-                onChange={(v) =>
-                  onChange(draft.id, {
-                    ...draft,
-                    deadline: v || undefined,
-                    deadlineScope: v ? draft.deadlineScope ?? 'day' : undefined,
-                  })
-                }
-              />
-              {draft.deadline ? (
-                <View className="flex-row gap-1">
-                  {(['day', 'week', 'month'] as const).map((scope) => {
-                    const on = (draft.deadlineScope ?? 'day') === scope;
-                    return (
-                      <Pressable
-                        key={scope}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => onChange(draft.id, { ...draft, deadlineScope: scope })}
-                        className={`h-11 justify-center rounded-xl px-3 ${on ? 'bg-neutral-900 dark:bg-white' : 'border border-neutral-200 dark:border-white/10'}`}
-                      >
-                        <Text className={`text-[15px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{SCOPE_LABEL[scope]}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
+          {has('info') && (
+            <TextInput
+              value={draft.info ?? ''}
+              onChangeText={(v) => onChange(draft.id, { ...draft, info: v })}
+              placeholder="Info"
+              accessibilityLabel={`${Noun} info`}
+              autoComplete="off"
+              className={`h-10 min-w-[120px] flex-1 text-neutral-600 dark:text-neutral-300 ${ROW_INPUT}`}
+            />
           )}
-
-          {has('progression') && (
-            <ProgressionFields value={draft.progression} onChange={(progression) => onChange(draft.id, { ...draft, progression })} />
-          )}
-
-          {hiddenFields.length > 0 &&
-            (menuOpen ? (
-              <View accessibilityLabel="Add a field" className="flex-row flex-wrap items-center gap-1.5">
-                {hiddenFields.map((f) => (
+        </View>
+      )}
+      {has('deadline') && (
+        <View className="gap-1.5">
+          <DateInput
+            value={draft.deadline ?? ''}
+            placeholder="Deadline"
+            clearable
+            onChange={(v) =>
+              onChange(draft.id, {
+                ...draft,
+                deadline: v || undefined,
+                deadlineScope: v ? draft.deadlineScope ?? 'day' : undefined,
+              })
+            }
+          />
+          {draft.deadline ? (
+            <View className="flex-row gap-1">
+              {(['day', 'week', 'month'] as const).map((scope) => {
+                const on = (draft.deadlineScope ?? 'day') === scope;
+                return (
                   <Pressable
-                    key={f.key}
+                    key={scope}
                     accessibilityRole="button"
-                    onPress={() => addField(f.key)}
-                    className="h-11 justify-center rounded-full border border-neutral-200 px-3 active:bg-neutral-100 dark:border-white/10 dark:active:bg-white/[0.06]"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => onChange(draft.id, { ...draft, deadlineScope: scope })}
+                    className={`h-11 justify-center rounded-xl px-3 ${on ? 'bg-neutral-900 dark:bg-white' : 'border border-neutral-200 dark:border-white/10'}`}
                   >
-                    <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-200">{f.label}</Text>
+                    <Text className={`text-[15px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{SCOPE_LABEL[scope]}</Text>
                   </Pressable>
-                ))}
-                <Pressable accessibilityRole="button" onPress={() => setMenuOpen(false)} className="h-11 justify-center rounded-full px-3">
-                  <Text className="text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">Cancel</Text>
-                </Pressable>
-              </View>
-            ) : (
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+      )}
+
+      {has('progression') && (
+        <ProgressionFields value={draft.progression} onChange={(progression) => onChange(draft.id, { ...draft, progression })} />
+      )}
+
+      {hiddenFields.length > 0 &&
+        (menuOpen ? (
+          <View accessibilityLabel="Add a field" className="flex-row flex-wrap items-center gap-1.5">
+            {hiddenFields.map((f) => (
               <Pressable
+                key={f.key}
                 accessibilityRole="button"
-                accessibilityLabel="Add field"
-                onPress={() => setMenuOpen(true)}
-                className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
+                onPress={() => addField(f.key)}
+                className="h-11 justify-center rounded-full border border-neutral-200 px-3 active:bg-neutral-100 dark:border-white/10 dark:active:bg-white/[0.06]"
               >
-                <Icon icon={IconPlus} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-                <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
+                <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-200">{f.label}</Text>
               </Pressable>
             ))}
-        </View>
+            <Pressable accessibilityRole="button" onPress={() => setMenuOpen(false)} className="h-11 justify-center rounded-full px-3">
+              <Text className="text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add field"
+            onPress={() => setMenuOpen(true)}
+            className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
+          >
+            <Icon icon={IconPlus} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
+            <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
+          </Pressable>
+        ))}
 
-        <View className="shrink-0 items-center gap-0.5">
-          {onDuplicate && (
-            <IconButton
-              label="Duplicate subtask"
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                haptic('light');
-                onDuplicate(draft.id);
-              }}
-            >
-              <Icon icon={IconCopy} size={15} className="text-neutral-500 dark:text-neutral-400" />
+      <View className="flex-row items-center gap-1 pt-1">
+        {onMove && (
+          <>
+            <IconButton label={`Move ${noun} up`} variant="ghost" size="sm" disabled={!canMoveUp} onPress={() => onMove(draft.id, 'up')}>
+              <Icon icon={IconArrowUp} size={14} className="text-neutral-500 dark:text-neutral-400" />
             </IconButton>
-          )}
-          {onCopyToTask && (
-            <IconButton
-              label="Copy subtask to another task"
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                haptic('light');
-                onCopyToTask(draft.id);
-              }}
-            >
-              <Icon icon={IconCornerDownRight} size={15} className="text-neutral-500 dark:text-neutral-400" />
+            <IconButton label={`Move ${noun} down`} variant="ghost" size="sm" disabled={!canMoveDown} onPress={() => onMove(draft.id, 'down')}>
+              <Icon icon={IconArrowDown} size={14} className="text-neutral-500 dark:text-neutral-400" />
             </IconButton>
-          )}
+          </>
+        )}
+        {onDuplicate && (
           <IconButton
-            label="Delete subtask"
-            variant="destructive"
+            label={`Duplicate ${noun}`}
+            variant="ghost"
             size="sm"
             onPress={() => {
               haptic('light');
-              setDeleteOpen(true);
+              onDuplicate(draft.id);
             }}
           >
-            <Icon icon={IconTrash} size={15} className="text-neutral-500 dark:text-neutral-400" />
+            <Icon icon={IconCopy} size={15} className="text-neutral-500 dark:text-neutral-400" />
           </IconButton>
-        </View>
+        )}
+        {onCopyToTask && (
+          <IconButton
+            label={`Copy ${noun} to another task`}
+            variant="ghost"
+            size="sm"
+            onPress={() => {
+              haptic('light');
+              onCopyToTask(draft.id);
+            }}
+          >
+            <Icon icon={IconCornerDownRight} size={15} className="text-neutral-500 dark:text-neutral-400" />
+          </IconButton>
+        )}
+        <IconButton
+          label={`Delete ${noun}`}
+          variant="destructive"
+          size="sm"
+          onPress={() => {
+            haptic('light');
+            setDeleteOpen(true);
+          }}
+        >
+          <Icon icon={IconTrash} size={15} className="text-neutral-500 dark:text-neutral-400" />
+        </IconButton>
+        <View className="flex-1" />
+        <Button variant="secondary" size="sm" onPress={onDone}>Done</Button>
       </View>
 
       <ConfirmSheet

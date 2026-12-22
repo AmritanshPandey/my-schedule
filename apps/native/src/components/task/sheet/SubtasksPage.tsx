@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { IconClipboardText, IconClock, IconSparkles, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
 import { uid } from '@planr/core/lib/id';
 import { formatMinutes } from '@planr/core/lib/timeUtils';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
+import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords } from '@planr/core/lib/subtaskLine';
 import { defaultSubtaskMode, type SubtaskMode } from '@planr/core/lib/subtaskMode';
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from '@planr/core/lib/subtaskModeCopy';
 import type { TaskFieldTemplate } from '@planr/core/lib/taskFields';
@@ -14,13 +15,12 @@ import type { TaskTypeValue } from '@planr/core/lib/scheduleTypes';
 import type { TaskDraft } from '@planr/core/lib/taskDraft/index';
 import { haptic } from '../../../lib/haptics';
 import { cancelAI, suggestSteps, useOnDeviceAI } from '../../../lib/ai/onDeviceAI';
-import AddRowButton from '../../ui/AddRowButton';
 import Button from '../../ui/Button';
 import ActionBar from '../../ui/ActionBar';
 import { Icon } from '../../ui/Icon';
-import { Textarea } from '../../ui/Input';
+import { FORM_CONTROL_BASE, Textarea } from '../../ui/Input';
 import SegmentedControl from '../../ui/SegmentedControl';
-import { Text } from '../../ui/Text';
+import { Text, TextInput } from '../../ui/Text';
 import SubtaskDraftRow from '../SubtaskDraftRow';
 import { SheetPage } from './SheetPager';
 import { pastedLines } from './pasteList';
@@ -63,7 +63,7 @@ interface SubtasksPageProps {
   fieldTemplate: TaskFieldTemplate | null;
   /** The task's category's subtask fields (subtaskFieldsFor). */
   categoryFields: readonly SubtaskFieldKey[];
-  /** The task's category, for what kind of steps to suggest. */
+  /** The task's category: its name, and what kind of steps to suggest. */
   category?: TaskCategory;
   allottedMinutes: number | null;
   /** Copy a subtask into other existing tasks; it acts at once, outside Save. */
@@ -77,13 +77,19 @@ const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) ===
 
 const STEP_FIELDS: readonly SubtaskFieldKey[] = ['time'];
 
-/** The subtask / step list, move up/down to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
+/** The subtask / step list: type a line to add, tap one to edit, move up/down to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
 export default function SubtasksPage({ draft, fieldTemplate, categoryFields, category, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
   const mode = modeChoice ?? defaultSubtaskMode(draft.schedule.mode === 'once');
-  const [focusNew, setFocusNew] = useState(false);
+  const words = subtaskWords(fieldTemplate);
+  const fields = taskType === 'task' ? categoryFields : STEP_FIELDS;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [lineText, setLineText] = useState('');
+  const lineRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const typed = lineText.trim() ? { id: '', ...parseSubtaskLine(lineText, fields) } : null;
+  const typedSummary = typed ? subtaskSummary(typed) : '';
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const check = subtaskTimeCheck(subtasks, taskType, stepBuffer, allottedMinutes);
@@ -152,34 +158,48 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
     });
   }, []);
 
+  const fromLine = (line: string): SubtaskDraft => ({ id: uid(), ...parseSubtaskLine(line, fields) });
+  /** The list with whatever is still in the add box, so Save never drops it. */
+  const withTyped = () => (lineText.trim() ? [...subtasks, fromLine(lineText)] : subtasks);
+
   function add() {
-    setSubtasks((list) => [...list, { id: uid(), title: '', info: '', duration: '' }]);
-    setFocusNew(true);
+    if (!lineText.trim()) return;
+    haptic('light');
+    setSubtasks(withTyped());
+    setLineText('');
+    lineRef.current?.focus();
+  }
+
+  const toggle = useCallback((id: string) => setOpenId((open) => (open === id ? null : id)), []);
+
+  function save() {
+    const next = withTyped();
+    onCommit({ ...draft, subtasks: next, subtaskMode: modeChoice }, !sameList(next, draft.subtasks));
   }
 
   function addPasted() {
     const lines = pastedLines(pasteText);
     if (lines.length === 0) return;
     // An empty row left at the end is replaced by the first pasted line, not kept beside it.
-    setSubtasks((list) => [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map((title) => ({ id: uid(), title, info: '', duration: '' }))]);
+    setSubtasks((list) => [...list.filter((s, i) => s.title.trim() || i < list.length - 1), ...lines.map(fromLine)]);
     setPasteText('');
     setPasteOpen(false);
   }
 
-  const noun = 'subtask';
   const pasted = pastedLines(pasteText).length;
 
   return (
     <SheetPage
-      title="Subtasks"
+      title={words.heading}
       leading="back"
       onLeading={onBack}
       footer={
-        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: () => onCommit({ ...draft, subtasks, subtaskMode: modeChoice }, !sameList(subtasks, draft.subtasks)) }} />
+        <ActionBar primary={{ label: 'Save', testID: 'page-save', onPress: save }} />
       }
     >
       <View className="gap-3">
-        <View className="flex-row justify-end gap-1">
+        <View className="flex-row items-center gap-1">
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{category?.title ?? ''}</Text>
           {ai.ready && draft.title.trim() ? (
             <Button
               variant="ghost"
@@ -189,7 +209,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               onPress={() => void suggest()}
               icon={thinking ? <ActivityIndicator size="small" /> : <Icon icon={IconSparkles} size={15} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />}
             >
-              {thinking ? 'Thinking…' : `Suggest ${noun}s`}
+              {thinking ? 'Thinking…' : `Suggest ${words.many}`}
             </Button>
           ) : null}
           <Button
@@ -206,7 +226,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
         {ideas ? (
           <View testID="step-ideas" className="gap-1 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.04]">
             {ideas.length === 0 ? (
-              <Text className="py-1 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">No {noun}s to suggest for this one. Try a more specific title.</Text>
+              <Text className="py-1 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">No {words.many} to suggest for this one. Try a more specific title.</Text>
             ) : (
               ideas.map((st, i) => {
                 const detail = [
@@ -244,7 +264,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                   <Button size="md" fullWidth onPress={addIdeas} disabled={!picked.some(Boolean)}>
                     {(() => {
                       const n = picked.filter(Boolean).length;
-                      return `Add ${n} ${noun}${n === 1 ? '' : 's'}`;
+                      return `Add ${n} ${n === 1 ? words.one : words.many}`;
                     })()}
                   </Button>
                 </View>
@@ -256,9 +276,9 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
 
         {pasteOpen ? (
           <View className="gap-2">
-            <Textarea value={pasteText} onChangeText={setPasteText} placeholder={'One per line\nBullets and numbers are dropped'} accessibilityLabel={`Paste ${noun}s, one per line`} autoFocus />
+            <Textarea value={pasteText} onChangeText={setPasteText} placeholder={'One per line\nBullets and numbers are dropped'} accessibilityLabel={`Paste ${words.many}, one per line`} autoFocus />
             <Button size="md" fullWidth variant="secondary" onPress={addPasted} disabled={pasted === 0}>
-              {`Add ${pasted || ''} ${noun}${pasted === 1 ? '' : 's'}`}
+              {`Add ${pasted || ''} ${pasted === 1 ? words.one : words.many}`}
             </Button>
           </View>
         ) : null}
@@ -266,7 +286,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
         {taskType === 'task' && check.stepCount > 0 ? (
           <View testID="subtask-mode">
             <SegmentedControl<SubtaskMode>
-              ariaLabel="What happens to ticked subtasks"
+              ariaLabel={`What happens to ticked ${words.many}`}
               options={MODE_OPTIONS}
               value={mode}
               onChange={(next) => {
@@ -282,9 +302,11 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           <SubtaskDraftRow
             key={s.id}
             draft={s}
-            autoFocus={focusNew && i === subtasks.length - 1}
+            open={openId === s.id}
+            onToggle={toggle}
+            noun={words.one}
             showDeadline={taskType === 'task'}
-            fields={taskType === 'task' ? categoryFields : STEP_FIELDS}
+            fields={fields}
             onChange={update}
             onDelete={remove}
             onDuplicate={duplicate}
@@ -295,7 +317,32 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           />
         ))}
 
-        <AddRowButton label={fieldTemplate ? `Add ${fieldTemplate.itemLabel}` : 'Add subtask'} onClick={add} />
+        <View className="gap-1.5">
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              ref={lineRef}
+              value={lineText}
+              onChangeText={setLineText}
+              onSubmitEditing={add}
+              submitBehavior="submit"
+              returnKeyType="done"
+              placeholder={subtaskLineHint(fields)}
+              accessibilityLabel={`Add ${words.one}`}
+              autoComplete="off"
+              className={`h-12 flex-1 px-3.5 text-[17px] ${FORM_CONTROL_BASE}`}
+            />
+            <Button variant="secondary" size="md" onPress={add} disabled={!lineText.trim()}>
+              Add
+            </Button>
+          </View>
+          {/* What the line was read as, before it's added. */}
+          {typed && typedSummary ? (
+            <Text testID="subtask-preview" accessibilityLiveRegion="polite" className="px-3.5 text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
+              <Text className="font-semibold text-neutral-900 dark:text-white">{typed.title}</Text>
+              {` · ${typedSummary}`}
+            </Text>
+          ) : null}
+        </View>
 
         {check.stepCount > 0 || check.combined != null ? (
           <View
@@ -306,7 +353,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
             <View className="flex-1 flex-row items-center gap-1.5">
               <Icon icon={IconClock} size={13} strokeWidth={2.2} className={check.error ? 'text-rose-500 dark:text-rose-400' : 'text-blue-500 dark:text-blue-400'} />
               <Text className="flex-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">
-                Total {noun} time
+                Total time
                 {check.bufferTotal > 0 ? ` (incl. ${formatMinutes(check.bufferTotal)} buffer)` : ''}
               </Text>
             </View>
