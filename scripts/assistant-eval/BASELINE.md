@@ -24,6 +24,32 @@ since `9025ebf`. Run 6 times each, its cases passed 36 of 48 runs (75%), so 7/8
 was a lucky run. One of the 12 misses was the check's fault ("How much do you
 currently weigh?"), since corrected in `cases.mjs`.
 
+## Example plans (22 December 2026)
+
+18 plan requests, committed before the examples were written, with and without
+them on the same code:
+
+| Requests | Without examples | With examples |
+|---|---|---|
+| `held`, 2 runs each | 10/36 | 30/36 |
+| `held`, after merging `bc66d6e`, 1 run each | not run | 15/18 |
+| `dev`, already read, 1 run each | not run | 18/18 |
+| `tuned`, 2 runs each | not run (33/38 before the examples) | 35/38 |
+| Intake, 2 runs each | not run | 22/22 |
+
+The same person wrote the requests and the examples, so expect less on real
+goals. Of 150 goals Apple's model wrote itself, after the matching rules were
+last tuned, 104 matched an example and about 8 of those matched a poor one.
+
+Of the 9 `held` misses, 3 were the bank exam example saying "basics" and 3 were
+the nail-biting case's word check, which doesn't know "swap action". The rest
+were vague checkpoints from the model ("Excel basics"). The exam wording was
+fixed, drawing and thesis examples added, and the matching rules tightened after
+these scores.
+
+After those edits, and a minimum length when the person gives none, the `tuned`
+set passed 19/19 in 1 run. `held` was not rerun in full on the final code.
+
 ## Plans for each kind of goal (22 December 2026)
 
 The plan cases grew from 11 to 19 (guitar, chess, a novel, YouTube, cooking,

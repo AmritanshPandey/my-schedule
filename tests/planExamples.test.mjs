@@ -128,6 +128,9 @@ test("only what they'd want counted gets a tracker", () => {
   assert.equal(ok("do 50 swim classes", "classes", 50), true);
   assert.equal(ok("score 95 percentile in the CAT", "percentile", 95), true);
   assert.equal(ok("save 1,00,000 rupees", "rupees", 100000), true);
+  // A weight the model made up still reaches the safety checks.
+  assert.equal(ok("get fit in 6 weeks", "kg", 70), true);
+  assert.equal(ok("wake up at 6 every day", "kg", 70), true);
   // No example: as before.
   assert.equal(ok("learn to juggle", "balls", 3), true);
 });
@@ -154,4 +157,40 @@ test("an example alone makes a full set of phases the app accepts", () => {
 test("a milestone title doesn't repeat its week", () => {
   const got = B.checkMilestones([{ title: "Week 4: Weigh 76 kg", week: 4 }, { title: "Week 7 - weigh 74 kg", week: 7 }, { title: "Weekly review done", week: 12 }], 12);
   assert.deepEqual(got.map((m) => m.title), ["Weigh 76 kg", "Weigh 74 kg", "Weekly review done"]);
+});
+
+test("a passing word doesn't pick the example", () => {
+  for (const [request, id] of [
+    ["complete 100 push-ups weekly by end of semester", "push-ups"],
+    ["clear my semester exams", "school-exam"],
+    ["complete a 10k marathon with a running club", "10k"],
+    ["run the Mumbai marathon", "marathon"],
+    ["join a boxing gym for strength training", "martial-art"],
+    ["practice yoga daily to improve flexibility", "yoga"],
+    ["finish my ph.d. thesis by summer", "thesis"],
+    ["write my dissertation", "thesis"],
+    ["finish my novel", "book-writing"],
+    ["update linkedin profile and resume", "job-search"],
+    ["aim to run a mile within 10 minutes", "faster-run"],
+    ["learn to draw portraits", "drawing"],
+    ["learn watercolour painting", "art"],
+    ["start investing in mutual funds", "money-skills"],
+    ["walk 10 km every weekend", "steps"],
+    ["cycle a 10 km route", "cycling"],
+    ["run 10 km", "10k"],
+    ["learn italian cooking techniques", "cooking"],
+    ["learn italian", "language"],
+    ["study c++, aim for fluency", "coding-skill"],
+    ["focus on walking every day after lunch", "steps"],
+    ["stay focused at work", "focus"],
+    ["learn to cook a 3-course meal", "cooking"],
+    ["join a community fitness class", "stamina"],
+    ["spend more time with my family", "relationships"],
+  ]) assert.equal(E.planExampleFor(request)?.id, id, request);
+  assert.notEqual(E.planExampleFor("revamp marketing strategy to improve return on investment")?.id, "money-skills");
+});
+
+test("a length the model picks isn't far too short for the goal", () => {
+  assert.equal(G.shortestForGuide(G.planGuideFor("fix my sleep")), 3);
+  assert.equal(G.shortestForGuide(G.planGuideFor("learn to juggle")), 0);
 });

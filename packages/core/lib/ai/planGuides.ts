@@ -240,13 +240,18 @@ export function goalGuideLines(guide: PlanGuide | null, hasDeadline = false): st
   ].filter(Boolean);
 }
 
+/** With no length given, never under half of what a plan like this takes: two weeks can't hold a sleep plan's checkpoints. */
+export const shortestForGuide = (guide: PlanGuide | null): number => Math.ceil((guide?.example?.weeks ?? 0) / 2);
+
 /**
  * Is what the model wants to count worth a tracker? Asked to wake up at 6, it
  * counts kilometres. Where the example counts nothing, or only a number they
- * gave, it has to be in what they said: "50 classes".
+ * gave, it has to be in what they said: "50 classes". Body weight always stays:
+ * the safety checks read it, on this draft and on every edit after it.
  */
 export function worthCounting(guide: PlanGuide | null, measure: CountedFrom, request: string): boolean {
   const e = guide?.example;
+  if (/^(kgs?|kilos?|kilograms?|lbs?|pounds?|stones?)$/i.test(measure.unit.trim())) return true;
   if (!e || (e.measure && !/\bonly if\b|\bif they gave\b/.test(e.measure))) return true;
   if (e.count?.unit.test(measure.unit.trim()) && /\d/.test(request)) return true;
   const unit = measure.unit.trim().toLowerCase().replace(/s$/, "").replace(/[^a-z₹]/g, "");

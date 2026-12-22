@@ -57,7 +57,7 @@ const RUPEES = /^(₹|rs\.?|inr|rupees?)$/i;
 const FITNESS: PlanExample[] = [
   {
     id: "marathon", category: "fitness", weeks: 20, taper: true,
-    match: /\b(?<!half[- ])(marathon|42 ?k)\b/i,
+    match: /\b(?<!half[- ])(?<!\d ?km? )(marathon|42 ?k)\b/i,
     measure: "Longest run in km, from their longest run now to 42.2.",
     count: { unit: KM, from: 12, to: 42.2 },
     checkpoints: ["Long run of 16 km", "Long run of 22 km", "Long run of 28 km", "Long run of 32 km", "Finish the marathon"],
@@ -75,7 +75,7 @@ const FITNESS: PlanExample[] = [
   },
   {
     id: "10k", category: "fitness", weeks: 10, taper: true,
-    match: /\b(10 ?k|10 ?kms?)\b(?!.*\b(cycl|bike|ride|steps|walk))/i,
+    match: /^(?!.*\b(cycl|bik|rid|steps|walk|swim)\w*).*\b10 ?(k|kms?)\b/i,
     measure: "Longest run in km, from their longest run now to 10.",
     count: { unit: KM, from: 4, to: 10 },
     checkpoints: ["Run {n} km without stopping", "Run {n} km without stopping", "Run {n} km without stopping", "Run {n} km without stopping"],
@@ -93,7 +93,7 @@ const FITNESS: PlanExample[] = [
   },
   {
     id: "faster-run", category: "fitness", weeks: 8, taper: true,
-    match: /\b(run|5 ?k|10 ?k|mile|marathon)\b.*\b(faster|under \d|(in|to) \d+ min\w*|personal best|pb)\b/i,
+    match: /\b(run|5 ?k|10 ?k|mile|marathon)\b.*\b(faster|under \d|(in|to|within) \d+ min\w*|personal best|pb)\b|\b(mile|5 ?k|10 ?k|running) (time|pace)\b/i,
     measure: "Finish time in minutes for the distance, going down.",
     checkpoints: ["Run 4 x 1 km at goal pace", "Run half the distance at goal pace", "Run three quarters of it at goal pace", "Run the distance in the goal time"],
     sessions: [["Easy run", 2, 35, 45], ["Interval run", 1, 30, 40], ["Tempo run", 1, 25, 40]],
@@ -154,7 +154,7 @@ const FITNESS: PlanExample[] = [
   },
   {
     id: "body-skill", category: "fitness", weeks: 16,
-    match: /\b(handstand|headstand|splits|flexib\w*|touch my toes|backbend|calisthenics|planche|l-sit|cartwheel)\b/i,
+    match: /\b(handstand|headstand|splits|flexib\w*|stretching|touch my toes|backbend|calisthenics|planche|l-sit|cartwheel)\b/i,
     checkpoints: ["Hold the easiest version for 30 seconds", "Hold it with light support for 30 seconds", "Hold it for 5 seconds without support", "Hold it for 15 seconds, 3 times in a row"],
     sessions: [["Mobility and stretching", 2, 15, 20], ["Skill practice at the wall", 2, 15, 30], ["Core and shoulder strength", 1, 25, 35]],
     build: "Short, frequent practice when fresh. Warm up wrists, shoulders and hips first, and never force a stretch.",
@@ -179,7 +179,7 @@ const FITNESS: PlanExample[] = [
   },
   {
     id: "sport", category: "fitness", weeks: 10,
-    match: /\b(badminton|tennis|cricket|football|soccer|basketball|volleyball|squash|table tennis|ping pong|pickleball|hockey|kabaddi|bowling|batting|golf|skating|serve)\b/i,
+    match: /\b(sports? (league|team|club)|badminton|tennis|cricket|football|soccer|basketball|volleyball|squash|table tennis|ping pong|pickleball|hockey|kabaddi|bowling|batting|golf|skating|serve)\b/i,
     checkpoints: ["Rally 20 shots without a miss", "Land 8 of 10 serves where aimed", "Win a practice game", "Win a match against someone better"],
     sessions: [["Skill drills", 1, 40, 60], ["Footwork and agility", 1, 20, 30], ["Practice match", 1, 45, 75]],
     build: "Work on one weakness at a time: drill it early in the week, use it in a match at the end. Warm up shoulders, knees and ankles.",
@@ -222,7 +222,7 @@ const FITNESS: PlanExample[] = [
   },
   {
     id: "stamina", category: "fitness", weeks: 10,
-    match: /\b(stamina|endurance|cardio|get (fit|fitter|in shape|active)|fitness|exercise|work ?out|working out)\b/i,
+    match: /\b(stamina|endurance|cardio|get (fit|fitter|in shape|active)|fitness|exercis(e|ing)|work ?out|working out)\b/i,
     checkpoints: ["Exercise 3 times a week for 2 weeks", "Walk 5 km in under 55 minutes", "Do 15 push-ups and a 45-second plank", "Move for 150 minutes a week, 4 weeks in a row"],
     sessions: [["Brisk walk", 2, 25, 45], ["Full body strength", 2, 20, 40], ["Cardio workout", 1, 0, 35]],
     build: "Start shorter than feels necessary. Work up to 150 minutes a week with strength on 2 days.",
@@ -280,7 +280,7 @@ const HEALTH: PlanExample[] = [
   },
   {
     id: "eat-better", category: "health", weeks: 8,
-    match: /\b(eat(ing)? (healthy|healthier|better|clean|less|more)|diet|sugar|junk( food)?|protein|vegetables|veggies|fruits?|vegan|vegetarian|calories|snack\w*|sweets|fried|gut health)\b/i,
+    match: /\b(eat(ing)? (healthy|healthier|better|clean|less|more)|diet|sugar|junk( food)?|protein|vegetables|veggies|fruits?|healthy weight|vegan|vegetarian|calories|snack\w*|sweets|fried|gut health)\b/i,
     checkpoints: ["Eat a home-cooked lunch 4 days in a week", "Have vegetables at 2 meals a day for a week", "Go 10 days without the food they're cutting", "Eat as planned 6 days a week for 3 weeks"],
     sessions: [["Weekly meal plan and groceries", 1, 45, 45], ["Meal prep", 2, 40, 60], ["Log the day's meals", 2, 10, 10]],
     build: "Change one meal at a time and swap foods, don't just remove them. No fasting or skipped meals. With diabetes or another condition, follow the doctor's advice.",
@@ -369,7 +369,7 @@ const LEARNING: PlanExample[] = [
     match: /\b(ssc|cgl|chsl|bank(ing)? (po|clerk|exam)|ibps|sbi po|rrb|railway|nda|cds|ctet|ugc net|rbi)\b/i,
     measure: "Mock test marks, from now to the goal, if they gave a score.",
     count: { unit: /^(marks?|points?|%|percent)$/i, from: 90, to: 150 },
-    checkpoints: ["Finish maths and reasoning basics with tests", "Finish English and general awareness once", "Score the cut-off in a full mock", "Beat the cut-off in 5 mocks in a row"],
+    checkpoints: ["Finish maths and reasoning topics once", "Finish English and general awareness once", "Score the cut-off in a full mock", "Beat the cut-off in 5 mocks in a row"],
     sessions: [["Maths and reasoning practice", 2, 60, 75], ["English practice", 1, 40, 45], ["General awareness revision", 1, 30, 45], ["Timed mock test and review", 1, 60, 120]],
     build: "Speed decides these exams: time every practice set. A mock every two weeks at first, then two a week near the end.",
   },
@@ -384,7 +384,7 @@ const LEARNING: PlanExample[] = [
   },
   {
     id: "school-exam", category: "learning", weeks: 14, taper: true,
-    match: /\b(boards|board exams?|class (9|10|11|12)|10th|12th|semester|finals|midterms?|school exams?|college exams?)\b/i,
+    match: /\b(boards|board exams?|class (9|10|11|12)|10th|12th|semester (exams?|finals?|papers?|results?|grades?)|(pass|clear|ace|top) (this |the |my )?(\w+ )?semester|finals|midterms?|school exams?|college exams?)\b/i,
     measure: "Marks in %, if they gave a score.",
     count: { unit: /^(%|percent|marks?)$/i, from: 60, to: 85 },
     checkpoints: ["Finish the weakest subject's chapters", "Finish every subject once", "Solve 5 past papers in each subject", "Score the target in a full timed paper"],
@@ -401,8 +401,15 @@ const LEARNING: PlanExample[] = [
     build: "Topics first, then questions on each within a day. The last third is practice exams and going back over wrong answers.",
   },
   {
+    id: "thesis", category: "learning", weeks: 24,
+    match: /\b(thesis|dissertation|research paper|ph\.?d)\b/i,
+    checkpoints: ["Agree the outline with the supervisor", "Finish the reading and data for every chapter", "Send a full first draft to the supervisor", "Submit the final version"],
+    sessions: [["Write the next section", 2, 60, 75], ["Read and take notes", 1, 45, 45], ["Edit and fix references", 1, 0, 60]],
+    build: "Write from the first week, even rough pages. Reading shrinks as drafting grows, and the last weeks are for edits and references.",
+  },
+  {
     id: "exam", category: "learning", weeks: 12, taper: true,
-    match: /\b(exams?|test prep|mock tests?|syllabus|viva)\b(?! hall)/i,
+    match: /\b(exams?|test prep|sat (test|prep)|the sat|mock tests?|syllabus|viva)\b(?! hall)/i,
     measure: "Practice test score, if they gave one.",
     checkpoints: ["Finish half the syllabus", "Finish the whole syllabus once", "Solve 5 past papers", "Score the target in 2 timed papers"],
     sessions: [["Study a new topic", 2, 50, 50], ["Practice questions", 2, 40, 60], ["Timed paper and review", 1, 45, 120]],
@@ -417,7 +424,7 @@ const LEARNING: PlanExample[] = [
   },
   {
     id: "language", category: "learning", weeks: 20,
-    match: /\b(spanish|french|german|japanese|korean|mandarin|chinese|italian|portuguese|arabic|russian|hindi|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|urdu|sanskrit|(spoken|speak\w*|fluent|better|improve my) english|english speaking|(new|foreign|second|another) language|fluen\w*|conversational)\b/i,
+    match: /^(?!.*\b(programming|coding|kotlin|cook\w*|cuisine|recipes?)\b)(?!.*c\+\+).*\b(spanish|french|german|japanese|korean|mandarin|chinese|italian|portuguese|arabic|russian|hindi|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|urdu|sanskrit|(spoken|speak\w*|fluent|better|improve my) english|english speaking|(new|foreign|second|another) language|fluen\w*|conversational)\b/i,
     checkpoints: ["Introduce themselves and greet people", "Order food and ask prices", "Hold a 5-minute conversation", "Hold a 15-minute conversation with a native speaker"],
     sessions: [["Vocabulary practice", 2, 15, 20], ["Listening practice", 1, 15, 30], ["Speaking practice", 2, 15, 40]],
     build: "A little on most days beats one long session. Speak from week 1. Everyday basics take about 100 hours, simple conversation about 200.",
@@ -461,6 +468,13 @@ const LEARNING: PlanExample[] = [
     build: "Tactics on most days, slower games over blitz, and a look at every loss. Endgames before opening theory.",
   },
   {
+    id: "drawing", category: "learning", weeks: 14,
+    match: /\b(draw(ing)?|sketch\w*|portraits?|illustrat\w*)\b(?! (up|down)\b)/i,
+    checkpoints: ["Fill 5 pages with lines, shapes and shading", "Copy 3 simple drawings from a reference", "Finish a drawing from a photo", "Finish 3 drawings worth showing"],
+    sessions: [["Drawing drills", 2, 15, 20], ["Draw from a reference", 1, 30, 45], ["Work on a full drawing", 1, 0, 60]],
+    build: "Lines and shapes first, then shading and proportions, then whole drawings. Date everything and compare each month.",
+  },
+  {
     id: "art", category: "learning", weeks: 14,
     match: /\b(draw(ing)?|sketch\w*|paint(ing)?(?! (the|my) (house|room|wall|fence))|portraits?|illustrat\w*|calligraph\w*|watercolou?r|acrylics?|digital art|mandala|rangoli|pottery|ceramics|origami)\b/i,
     checkpoints: ["Fill 5 pages with basic drills", "Copy 3 simple pieces from a reference", "Finish a piece from a photo", "Finish 3 pieces worth showing"],
@@ -483,7 +497,7 @@ const LEARNING: PlanExample[] = [
   },
   {
     id: "coding-skill", category: "learning", weeks: 14,
-    match: /\b(learn|study|practi[cs]e|master|better at|get into|understand)\b.*\b(python|javascript|java|sql|coding|to code|programming|react|web dev\w*|machine learning|ml|data science|ai|dsa|leetcode|algorithms|html|excel vba|c\+\+)\b/i,
+    match: /\b(learn|study|practi[cs]e|master|better at|get into|understand)\b.*\b(python|javascript|java|sql|coding|to code|programming|react|web dev\w*|machine learning|ml|data science|ai|dsa|leetcode|algorithms|html|excel vba|kotlin|kubernetes|object-oriented)\b|\b(cod(e|ing) (skills?|problems?|course|bootcamp|writing|practi[cs]e)|typescript|kotlin|kubernetes|react skills|leetcode|hackerrank|c\+\+)/i,
     checkpoints: ["Write small programs without looking things up", "Finish 30 practice problems", "Get one project of their own running", "Show a finished project to someone"],
     sessions: [["Follow a lesson and type it out", 2, 45, 45], ["Practice problems", 1, 40, 50], ["Build a small project", 1, 0, 75]],
     build: "Write code in every session, not only videos. Start a project of their own by the halfway point.",
@@ -520,7 +534,7 @@ const LEARNING: PlanExample[] = [
   },
   {
     id: "study-subject", category: "learning", weeks: 12,
-    match: /\b(calculus|maths?|mathematics|physics|chemistry|biology|statistics|economics|history|philosophy|geography|accounting|astronomy|psychology|online course|course|study habit|study (more|regularly|every))\b/i,
+    match: /\b(calculus|maths?|mathematics|physics|chemistry|biology|statistics|economics|history|philosophy|geography|accounting|astronomy|psychology|online course|(?<!-)(?<!\d ?k )course|homework|study habit|study (more|regularly|every))\b/i,
     checkpoints: ["Finish the first quarter with exercises", "Explain 5 key ideas without notes", "Finish the exercises for every chapter", "Score 80% on a test of the whole subject"],
     sessions: [["Study a new topic", 2, 45, 50], ["Solve exercises", 1, 40, 60], ["Recall from memory", 1, 20, 30]],
     build: "Close the book and write what they remember. Come back to each topic after a day, a week and a month.",
@@ -539,7 +553,7 @@ const LEARNING: PlanExample[] = [
 const WORK: PlanExample[] = [
   {
     id: "job-search", category: "work", weeks: 14,
-    match: /\b((new|better|another|first|get a|find a|land a|dream|switch|change) (my )?(jobs?|careers?|internship|role)|job (search|hunt|switch|interviews?)|interviews?|placements?|resume|cv|get hired|internship)\b/i,
+    match: /\b((new|better|another|first|get a|find a|land a|dream|switch|change) (my )?(jobs?|careers?|internship|role)|job (search|hunt|switch|interviews?)|interviews?|placements?|resume|cv|linkedin profile|get hired|internship)\b/i,
     measure: "Applications sent, only if they want to count them.",
     checkpoints: ["Finish the CV and online profile", "Finish 2 projects or stories that show the skill", "Send 20 tailored applications", "Do 5 interviews", "Accept an offer"],
     sessions: [["Skill or portfolio work", 2, 60, 45], ["Tailored applications", 2, 45, 60], ["Mock interview practice", 1, 0, 45], ["Message people in the field", 1, 20, 30]],
@@ -561,7 +575,7 @@ const WORK: PlanExample[] = [
   },
   {
     id: "app-project", category: "work", weeks: 10,
-    match: /\b(apps?|ship|side[- ]?project|saas|mvp|software|game dev\w*|(make|build|create|finish|launch) (a|an|my|the) (\w+ )?(game|bot|tool|product|prototype))\b/i,
+    match: /\b(apps?|ship|side[- ]?project|saas|mvp|software(?! (engineering|skills?|develop\w*))|game dev\w*|(make|build|create|finish|launch) (a|an|my|the) (\w+ )?(game|bot|tool|product|prototype))\b/i,
     checkpoints: ["Have one main feature working", "Have all the planned features working", "Let 5 people test it", "Release it"],
     sessions: [["Build features", 2, 75, 90], ["Fix bugs and test", 1, 45, 75], ["Release prep", 1, 0, 60]],
     build: "One small working part at a time. Cut features before moving the date, and keep the last fifth for testing and release.",
@@ -576,7 +590,7 @@ const WORK: PlanExample[] = [
   },
   {
     id: "podcast", category: "work", weeks: 14,
-    match: /\bpodcasts?\b/i,
+    match: /^(?!.*\blisten).*\bpodcasts?\b/i,
     measure: "Episodes published, starting from 0.",
     count: { unit: /^episodes?$/i, from: 0, to: 8 },
     checkpoints: ["Publish {n} episodes", "Publish {n} episodes", "Publish {n} episodes", "Publish {n} episodes"],
@@ -594,7 +608,7 @@ const WORK: PlanExample[] = [
   },
   {
     id: "book-writing", category: "work", weeks: 26,
-    match: /\b(write|writing|finish|draft)\b.*\b(novel|book|memoir|manuscript|screenplay|thesis|dissertation|first draft)\b/i,
+    match: /\b(write|writing|draft)\b(?!.*\b(thesis|dissertation)\b).*\b(novel|book|memoir|manuscript|screenplay|first draft)\b|\bfinish (my|the) (\w+ )?(novel|book|memoir|manuscript|screenplay|first draft)\b(?!.*\bread)/i,
     measure: "Words written, starting from what they have. Plan on 2,000-4,000 words a week.",
     count: { unit: /^words?$/i, from: 0, to: 60000 },
     checkpoints: ["Reach {n} words", "Reach {n} words", "Reach {n} words", "Finish the full draft"],
@@ -603,7 +617,7 @@ const WORK: PlanExample[] = [
   },
   {
     id: "blog", category: "work", weeks: 12,
-    match: /\b(blog\w*|newsletter|articles?|essays?|substack|medium|linkedin|write (more|regularly|daily|every)|poems?|poetry|short stor(y|ies)|writing)\b/i,
+    match: /\b(blog\w*|newsletter|articles?|essays?|substack|medium|linkedin posts?|post\w* on linkedin|write (more|regularly|daily|every)|poems?|poetry|short stor(y|ies)|writing)\b/i,
     measure: "Posts published, only if they gave a number.",
     count: { unit: /^(posts?|articles?|essays?|poems?|stories)$/i, from: 0, to: 12 },
     checkpoints: ["List 15 topics and publish the first piece", "Publish 3 weeks in a row", "Publish 6 pieces in all", "Publish 10 weeks in a row"],
@@ -612,7 +626,7 @@ const WORK: PlanExample[] = [
   },
   {
     id: "focus", category: "work", weeks: 8,
-    match: /\b(focus(ed)?|productiv\w*|deep work|concentrat\w*|procrastinat\w*|time management|organi[sz]ed at work|work[- ]life|inbox)\b/i,
+    match: /\b((?<!with )focus(ed)?\b(?! on (?!(my )?(work|stud)))|productiv\w*|deep work|concentrat\w*|procrastinat\w*|time management|organi[sz]ed at work|work[- ]life|inbox)\b/i,
     checkpoints: ["Do one phone-free hour 4 days in a week", "Plan the next day every evening for a week", "Do 5 focus blocks a week for 3 weeks", "Finish the week's top 3 tasks, 4 weeks in a row"],
     sessions: [["Deep work block", 3, 45, 90], ["Plan tomorrow", 2, 10, 10], ["Weekly review", 1, 25, 30]],
     build: "Hardest task first, phone in another room. Lengthen the block by 10-15 minutes a phase.",
@@ -640,7 +654,7 @@ const HOME: PlanExample[] = [
   },
   {
     id: "money-skills", category: "learning", weeks: 10,
-    match: /\b(invest\w*|personal finance|financial (literacy|planning)|mutual funds?|stock market|stocks|taxes|tax filing|itr)\b/i,
+    match: /\b((?<!return on )invest(ing|ments?|or)?(?! \d+ (min|hour))|personal finance|financial (literacy|planning)|mutual funds?|stock market|stocks|taxes|tax filing|itr)\b/i,
     checkpoints: ["List all income, costs, savings and debts", "Explain the main options in their own words", "Write a one-page money plan", "Review the plan with a qualified adviser"],
     sessions: [["Study one money topic", 2, 30, 30], ["Update my money sheet", 1, 25, 35]],
     build: "Learn before putting money in. No tips or promised returns, and see a registered adviser before big decisions.",
@@ -661,7 +675,7 @@ const HOME: PlanExample[] = [
   },
   {
     id: "declutter", category: "routine", weeks: 8,
-    match: /\b(declutter\w*|tidy\w*|clean (up |out )?(my |the )?(house|home|flat|room|garage|kitchen|wardrobe)|organi[sz]e (my |the )?(\w+ )?(house|home|flat|room|garage|kitchen|wardrobe|cupboards?)|minimalis\w*|spring clean\w*|messy)\b/i,
+    match: /\b(declutter\w*|tidy\w*|(house|home) cleaning|clean (up |out )?(my |the )?(house|home|flat|apartment|room|garage|kitchen|wardrobe|closet)|organi[sz]e (my |the )?(\w+ )?(house|home|flat|apartment|room|garage|kitchen|wardrobe|closet|cupboards?)|minimalis\w*|spring clean\w*|messy)\b/i,
     checkpoints: ["Finish the wardrobe and give away 2 bags", "Finish the kitchen", "Finish the bedrooms", "Finish every room and set a weekly reset"],
     sessions: [["Sort one area", 2, 45, 75], ["Take out donations and scrap", 1, 30, 30], ["Weekly reset", 1, 0, 30]],
     build: "One drawer or shelf at a time: keep, give away, throw. Easy rooms first, papers and keepsakes last. Take bags out the same week.",
@@ -689,14 +703,14 @@ const HOME: PlanExample[] = [
   },
   {
     id: "relationships", category: "routine", weeks: 10,
-    match: /\b(friends?|family|parents|partner|wife|husband|kids?|children|relationship|dating|social(i[sz]e|ising)?|network(ing)?|lonely|keep in touch|quality time|better (dad|mum|mom|parent|father|mother|listener))\b/i,
+    match: /\b(friends?|(with|for|call|visit|see|closer to) (my |the )?family|parents|partner|wife|husband|kids?|children|relationship|dating|more social|social life|sociali[sz](e|ing)|network(ing)?|lonely|keep in touch|quality time|better (dad|mum|mom|parent|father|mother|listener))\b/i,
     checkpoints: ["Reach out to 3 people", "Spend 4 unhurried evenings together", "Start one regular plan with someone", "Keep the regular plan for 6 weeks"],
     sessions: [["Call or message someone", 2, 15, 20], ["Time together, phones away", 1, 60, 90], ["Plan the next meet-up", 1, 10, 10]],
     build: "Small and regular beats grand. Fix a day, and do something together rather than only talking.",
   },
   {
     id: "volunteer", category: "routine", weeks: 12,
-    match: /\b(volunteer\w*|ngo|charity|give back|donate|community|environment\w*|plastic|sustainab\w*|zero waste)\b/i,
+    match: /\b(volunteer\w*|ngo|charity|give back|donat\w* (blood|money|to)|community (service|work|clean\w*)|the environment|environmental|plastic|sustainab\w*|zero waste)\b/i,
     checkpoints: ["Choose one cause and contact 2 groups", "Do the first session", "Do 4 sessions", "Take on one regular duty"],
     sessions: [["Volunteer session", 1, 90, 120], ["Prepare and follow up", 1, 20, 30]],
     build: "One cause, a time that always suits. Ask what they need before offering ideas.",
@@ -730,7 +744,7 @@ const HOME: PlanExample[] = [
  * or a race comes first of all.
  */
 const first = (list: readonly PlanExample[], ids: readonly string[]) => list.filter((e) => ids.includes(e.id));
-const EARLY = ["weight-loss", "after-baby", "book-writing", "podcast", "quit-smoking", "screen-time", "break-habit", "debt", "faster-run", "app-project", "event"];
+const EARLY = ["weight-loss", "after-baby", "thesis", "book-writing", "podcast", "quit-smoking", "screen-time", "break-habit", "debt", "faster-run", "app-project", "event", "push-ups", "martial-art", "yoga"];
 const EVERY = [...HEALTH, ...FITNESS, ...LEARNING, ...WORK, ...HOME];
 export const PLAN_EXAMPLES: readonly PlanExample[] = [
   ...EARLY.flatMap((id) => first(EVERY, [id])),

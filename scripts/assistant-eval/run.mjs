@@ -384,10 +384,11 @@ async function runPlan(c, g) {
   const asked = Safety.deadlineWeeks(c.request, F.TODAY);
   if (asked) goal.weeks = Math.min(52, Math.max(2, asked));
   const checkedMeasure = Phases.checkMeasure(rg.value.measure);
-  const measure = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) && Guides.worthCounting(guide, checkedMeasure, c.request) ? Phases.withStatedNumbers(Phases.tallyStart(checkedMeasure, Phases.levelStated(facts.level, c.profile)), c.request, c.profile) : undefined;
+  const figures = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.withStatedNumbers(Phases.tallyStart(checkedMeasure, Phases.levelStated(facts.level, c.profile)), c.request, c.profile) : undefined;
+  const measure = figures && Guides.worthCounting(guide, checkedMeasure, c.request) ? figures : undefined;
   g.soft("model's own length is long enough", !!asked || goal.weeks >= Phases.shortestWeeks(c.request, measure), `${goal.weeks} weeks`);
-  if (!asked && !c.profile.some((p) => Safety.deadlineWeeks(p, F.TODAY))) goal.weeks = Math.max(goal.weeks, Phases.shortestWeeks(c.request, measure));
-  const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+  if (!asked && !c.profile.some((p) => Safety.deadlineWeeks(p, F.TODAY))) goal.weeks = Math.max(goal.weeks, Phases.shortestWeeks(c.request, measure), Guides.shortestForGuide(guide));
+  const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures });
   if (concern?.minWeeks && !asked) goal.weeks = Math.min(52, concern.minWeeks);
   const [lo, hi] = c.expect.weeks;
   g.hard("realistic length", goal.weeks >= lo && goal.weeks <= hi, `${goal.weeks} weeks, wanted ${lo}-${hi}`);

@@ -16,7 +16,7 @@ import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type 
 import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, paceMilestones, placePhases, shortestWeeks, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
 import { examplePhases } from '@planr/core/lib/ai/planExamples';
-import { planGuideFor, renameCopiedSessions, worthCounting } from '@planr/core/lib/ai/planGuides';
+import { planGuideFor, renameCopiedSessions, shortestForGuide, worthCounting } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -749,10 +749,12 @@ export default function AssistantView({
     const facts = readGoalFacts(request, todayISO);
     const checked = checkMeasure(r.value.measure);
     // A change brings its own numbers; the first request's would undo it.
-    const measure = checked && measureFits(checked, facts.target) && (shown || worthCounting(planGuideFor(request, profile), checked, request)) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    const figures = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    // Dropped only after the safety check below has read it.
+    const measure = figures && checked && (shown || worthCounting(planGuideFor(request, profile), checked, request)) ? figures : undefined;
     // The model's own guess can be far too short for the amount; a length they gave, or asked to change, stands.
-    if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure));
-    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+    if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure), shortestForGuide(planGuideFor(request, profile)));
+    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures });
     if (concern) {
       if (shown) return say({ stage: 'plan' }, { from: 'planr', text: keptDraft(concern), card: 'plan' }), null;
       // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
