@@ -54,8 +54,13 @@ when they gave no deadline. Fresh runs: novel 5/5, youtube 2/2. The model's own
 length was long enough in all 7, so the minimum was also checked with the model
 told to draft 2 weeks: 4/4 became 15-week plans that pass.
 
-Still weak: some checkpoints are vague ("Improve Verbal skills"), and early word
-counts can be steep (20,000 words by week 4 of 15).
+Milestones for things counted up (words, books, videos) came too early: 15 of 20
+books by week 20 of 52. The app now spaces them evenly (`paceMilestones`), with a
+hard check, "milestones aren't too early". On 43 saved plans, early ones went
+from 10 to 0; 8 fresh plans (novel, books, youtube) all passed.
+
+Still weak: some checkpoints are vague ("Improve Verbal skills"). The guides were
+tuned on these 19 cases, so the scores above flatter them on other goals.
 
 ## One sentence to one change
 
