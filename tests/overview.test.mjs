@@ -209,6 +209,7 @@ test("commitments never become next up", () => {
 test("open work today is not late yet — a fresh Monday has no verdict", () => {
   const status = selectWeekStatus(schedule({ activities: daily([task("a")]) }), "2026-09-14");
   assert.equal(status.verdict, null);
+  assert.equal(status.verdictNote, "Fresh week. Nothing is due yet.");
   assert.equal(status.days[0].isToday, true);
   assert.equal(status.days[1].isFuture, true);
   assert.equal(status.hasData, true);
@@ -217,6 +218,14 @@ test("open work today is not late yet — a fresh Monday has no verdict", () => 
 function missedEvent(taskId, dateISO) {
   return { id: `${taskId}-${dateISO}-missed`, taskId, completedAt: new Date(`${dateISO}T23:00:00`).toISOString(), completionType: "missed" };
 }
+
+test("ticks from today alone are too early for a verdict", () => {
+  const only = task("t1", { completed: true, completionHistory: [doneEvent("t1", SATURDAY)] });
+  const status = selectWeekStatus(schedule({ activities: { ...emptyActivities(), saturday: [only] } }), SATURDAY);
+  assert.equal(status.tasksDone, 1);
+  assert.equal(status.verdict, null);
+  assert.equal(status.verdictNote, "Too early to say. A verdict comes once a day is finished.");
+});
 
 test("the verdict judges recorded outcomes: done against missed", () => {
   const WEEKDAYS = ["2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"];
@@ -261,8 +270,11 @@ test("a completion beats a missed mark on the same day, and today's misses count
   assert.equal(status.verdictPct, 100);
 
   const activities = emptyActivities();
+  activities.friday = [task("y", { completionHistory: [doneEvent("y", "2026-09-18")] })];
   activities.saturday = [task("x", { missed: true })];
-  assert.equal(selectWeekStatus(schedule({ activities }), SATURDAY).verdict, "behind");
+  const status2 = selectWeekStatus(schedule({ activities }), SATURDAY);
+  assert.equal(status2.verdictPct, 50);
+  assert.equal(status2.verdict, "at-risk");
 });
 
 test("days before the tracking start are left out of the week", () => {

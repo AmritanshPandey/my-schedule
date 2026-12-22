@@ -266,9 +266,12 @@ export interface WeekStatus {
    * outcomes only. Work still open today isn't late yet, and a past day with
    * nothing recorded proves nothing either way — the weekday buckets carry no
    * creation date, so a task added this morning would otherwise read as five
-   * days missed. Null until something has been done or missed.
+   * days missed. Null until a day before today has something done or missed:
+   * today's ticks alone would read as 100%.
    */
   verdict: WeekVerdict | null;
+  /** Why there is no verdict yet; null when there is one. */
+  verdictNote: string | null;
   verdictPct: number;
   /** False when the week has no tasks and no routines at all. */
   hasData: boolean;
@@ -359,10 +362,11 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     judgedDue += day.done + day.partial + day.missed;
   }
   const verdictPct = ratioPct(judgedDone, judgedDue);
+  const dayFinished = days.some((day) => day.dateISO < todayISO && day.done + day.partial + day.missed > 0);
   const tone = statusTone(verdictPct);
   const trend = computeExecutionTrend(schedule, 8, new Date(`${todayISO}T12:00:00`));
   const verdict: WeekVerdict | null =
-    judgedDue === 0 ? null : tone === "good" ? "on-track" : tone === "warn" ? "at-risk" : "behind";
+    !dayFinished ? null : tone === "good" ? "on-track" : tone === "warn" ? "at-risk" : "behind";
 
   return {
     days,
@@ -377,6 +381,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     partial: trend.currentPartial,
     streak: calculateExecutionStreak(schedule, todayISO),
     verdict,
+    verdictNote: verdict ? null : judgedDue > 0 ? "Too early to say. A verdict comes once a day is finished." : "Fresh week. Nothing is due yet.",
     verdictPct,
     hasData: tasksTotal > 0 || routinesDue > 0,
   };

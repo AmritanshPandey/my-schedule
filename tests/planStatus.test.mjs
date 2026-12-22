@@ -91,11 +91,15 @@ test("the grace window closes exactly at PROVING_DAYS", () => {
   assert.equal(derivePlanStatus("incomplete", 0, plan(daysAgo(PROVING_DAYS)), NOW), "delayed");
 });
 
-test("grace only covers a total absence of data, never a real low score", () => {
-  // 12% is a measurement, not a blank. A young plan that has been executed
-  // badly should say so.
-  assert.equal(derivePlanStatus("incomplete", 12, plan(daysAgo(2)), NOW), "delayed");
-  assert.equal(derivePlanStatus("incomplete", 40, plan(daysAgo(2)), NOW), "at_risk");
+test("a plan in its first week gets no verdict, good or bad", () => {
+  assert.equal(derivePlanStatus("complete", 100, plan(daysAgo(0)), NOW), "unproven");
+  assert.equal(derivePlanStatus("incomplete", 100, plan(daysAgo(2)), NOW), "unproven");
+  assert.equal(derivePlanStatus("incomplete", 12, plan(daysAgo(PROVING_DAYS - 1)), NOW), "unproven");
+  assert.equal(derivePlanStatus("incomplete", 12, plan(daysAgo(PROVING_DAYS)), NOW), "delayed");
+});
+
+test("an undated plan with a record is still judged on it", () => {
+  assert.equal(derivePlanStatus("incomplete", 80, plan(null), NOW), "on_track");
 });
 
 // ── The ordinary ramp is unchanged ─────────────────────────────────────────

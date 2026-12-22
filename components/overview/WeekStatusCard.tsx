@@ -77,7 +77,7 @@ export default function WeekStatusCard({
   onOpen?: () => void;
   children?: ReactNode;
 }) {
-  const { days, verdict, verdictPct, tasksDone, tasksTotal, partial, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
+  const { days, verdict, verdictNote, verdictPct, tasksDone, tasksTotal, partial, routinesDone, routinesTotal, vsLastWeekPct, hasData } = status;
 
   if (!hasData) {
     return (
@@ -123,7 +123,7 @@ export default function WeekStatusCard({
           )}
         </>
       ) : (
-        <p className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Fresh week. Nothing is due yet.</p>
+        <p className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{verdictNote}</p>
       )}
 
       {!compact && verdict && <WeekLineChart days={days} />}

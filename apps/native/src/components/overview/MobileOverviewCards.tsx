@@ -626,13 +626,17 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
           </View>
         )}
       </View>
-      <View className="mt-3 flex-row items-baseline gap-2">
+      {status.verdict ? (
+        <View className="mt-3 flex-row items-baseline gap-2">
         <Text className="text-[44px] font-bold leading-[48px] tracking-[-1px] tabular-nums text-neutral-950 dark:text-white">
           {status.verdictPct}
           <Text className="text-[30px] font-bold">%</Text>
         </Text>
         <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
       </View>
+      ) : (
+        <Text className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</Text>
+      )}
       <View className="mt-5 flex-row gap-2">
         {status.days.map((day) => {
           const fill = day.isFuture || day.total === 0 ? 0 : Math.max(day.pct, day.missed > 0 && day.credit === 0 ? 100 : 0);

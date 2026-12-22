@@ -207,12 +207,13 @@ export function derivePlanStatus(
   plan: Plan,
   now: Date = new Date(),
 ): PlanStatus {
-  if (dayState === "complete" || consistency >= 70) return "on_track";
-  // No completions AND no fair run at it yet: report nothing rather than a grade
-  // the user had no chance to earn. An undated plan counts as unproven too,
-  // because nothing on it says when it was meant to start.
+  // A plan's first week gets no grade, good or bad: one tick on day one reads
+  // as 100%. An undated plan has no first week to wait out, so it is judged as
+  // soon as it has any record.
   const elapsed = planDaysRunning(plan, now);
-  if (consistency === 0 && (elapsed === null || elapsed < PROVING_DAYS)) return "unproven";
+  if (elapsed !== null && elapsed < PROVING_DAYS) return "unproven";
+  if (dayState === "complete" || consistency >= 70) return "on_track";
+  if (elapsed === null && consistency === 0) return "unproven";
   if (consistency >= 35) return "at_risk";
   return "delayed";
 }
