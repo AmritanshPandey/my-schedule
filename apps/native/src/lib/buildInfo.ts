@@ -10,7 +10,7 @@ import nativePackage from '../../package.json';
 export const APP_VERSION: string = nativePackage.version;
 export const BUILD_ID = `native-${Platform.OS}`;
 
-/** "Version 0.0.1 · iOS" — shown in the Settings footer, like the web's versionLabel(). */
+/** "Version 1.0.0 · iOS" — shown in the Settings footer, like the web's versionLabel(). */
 export function versionLabel(): string {
   return `Version ${APP_VERSION} · ${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS}`;
 }

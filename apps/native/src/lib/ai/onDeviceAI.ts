@@ -55,7 +55,7 @@ const native: PlanRAIModule | undefined = Platform.OS === 'ios' ? NativeModules.
 /** Plain words for why it's off. Null when it's available. */
 export const AVAILABILITY_MESSAGE: Record<AIAvailability, string | null> = {
   available: null,
-  notEligible: "This iPhone doesn't support Apple Intelligence.",
+  notEligible: "This device doesn't support Apple Intelligence.",
   notEnabled: 'Turn on Apple Intelligence in the Settings app to use it.',
   notReady: 'Apple Intelligence is still downloading. Try again later.',
   unsupportedOS: 'Needs iOS 26 or later.',

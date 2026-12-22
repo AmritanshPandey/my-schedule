@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { IconClock, IconCloud, IconMoon, IconSun, IconTrash, IconUserX, IconX } from '@tabler/icons-react-native';
 import type { Schedule, SchedulePreferences } from '@planr/core/lib/scheduleTypes';
@@ -8,6 +8,7 @@ import { buildDeleteConfirmationCopy } from '@planr/core/lib/deleteConfirm';
 import { normalizeDayStartTime } from '@planr/core/lib/timeline/displayWindow';
 import { MAX_SLEEP_HOURS, MIN_SLEEP_HOURS } from '@planr/core/lib/timeline/sleepWindow';
 import { localISODate } from '@planr/core/lib/dateUtils';
+import { PRIVACY_POLICY_URL } from '@planr/core/lib/legal';
 import { useAuth } from '../contexts/AuthProvider';
 import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useAppleSignIn } from './auth/useAppleSignIn';
@@ -461,7 +462,16 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
             </Card>
           </View>
 
-          <Text className="text-center text-[12px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
+          <View className="items-center">
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+              className="min-h-[44px] justify-center px-4 active:opacity-60"
+            >
+              <Text className="text-[14px] font-semibold text-neutral-700 underline dark:text-neutral-200">Privacy policy</Text>
+            </Pressable>
+            <Text className="text-center text-[12px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
+          </View>
         </View>
       </View>
 

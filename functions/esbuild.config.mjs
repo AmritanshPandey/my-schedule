@@ -13,7 +13,7 @@ const options = {
   outfile: "lib/index.js",
   bundle: true,
   platform: "node",
-  target: "node20",
+  target: "node22",
   format: "esm",
   // firebase-admin/firebase-functions are present in the deployed runtime's
   // node_modules (this package's own dependencies) — bundling them in would
