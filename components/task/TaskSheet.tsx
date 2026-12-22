@@ -28,6 +28,7 @@ import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeTo
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from "@/lib/taskTiming";
 import { findMatchingBlock, guessTaskDefaults } from "@/lib/taskGuess";
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from "@/lib/taskFields";
+import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import { resolveOccurrence } from "@/lib/taskOccurrence";
 import { subtaskDraftToEntry, type SubtaskDraft } from "@/lib/subtaskDraft";
 import { withoutMark } from "@/lib/subtaskMode";
@@ -80,6 +81,8 @@ export interface TaskSheetProps {
   trackers?: ProgressTracker[];
   /** Persist a category created from inside this sheet, returning its id. */
   onCreateCategory: (draft: CategoryDraft) => string;
+  /** Change which fields the category's subtasks show; it acts at once, outside Save. */
+  onSetCategorySubtaskFields?: (categoryId: string, fields: SubtaskFieldKey[] | undefined) => void;
   activeDay: DayKey;
   activeDays?: DayKey[];
   /** All weekday task lists — lets edit mode load each day's own slots (per-day times). */
@@ -175,6 +178,7 @@ export function TaskSheet({
   categories,
   trackers = [],
   onCreateCategory,
+  onSetCategorySubtaskFields,
   activeDay,
   activeDays,
   activities,
@@ -825,6 +829,8 @@ export function TaskSheet({
             draft={draft}
             fieldTemplate={fieldTemplate}
             categoryFields={categorySubtaskFields}
+            category={categories.find((c) => c.id === draft.categoryId)}
+            onSetCategorySubtaskFields={onSetCategorySubtaskFields}
             allottedMinutes={allottedMinutes}
             expand={canExpand && draft.title.trim() ? { contextLabel: draft.title.trim(), stream: subtaskStream } : undefined}
             onCopyToTask={onCopySubtaskToTasks && copyCandidates.length > 0 ? (sub) => { setCopySubtask(sub); setCopyTargetIds([]); } : undefined}

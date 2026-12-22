@@ -35,6 +35,8 @@ import { useCoachTour } from "@/lib/onboarding/useCoachTour";
 import { TOUR_STEPS, type TourId } from "@/lib/onboarding/tours";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
+import { setCategorySubtaskFields } from "@/lib/subtaskLine";
+import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import { useAuth } from "@/contexts/AuthProvider";
 import SignInPrompt from "@/components/auth/SignInPrompt";
 import VacationBanner from "@/components/vacation/VacationBanner";
@@ -3286,6 +3288,10 @@ export default function ScheduleApp() {
     return id;
   }, [setSchedule]);
 
+  const handleSetCategorySubtaskFields = useCallback((id: string, fields: SubtaskFieldKey[] | undefined) => {
+    setSchedule((prev) => ({ ...prev, categories: setCategorySubtaskFields(prev.categories, id, fields) }));
+  }, [setSchedule]);
+
   function getTaskPresentation(task: Task) {
     const linkedPlan = task.planId ? plansById.get(task.planId) ?? null : null;
     // Identity belongs to the task's category. Held time and uncategorised
@@ -4890,6 +4896,7 @@ export default function ScheduleApp() {
           categories={schedule.categories}
           trackers={schedule.progressTrackers}
           onCreateCategory={handleCreateCategory}
+          onSetCategorySubtaskFields={handleSetCategorySubtaskFields}
           activeDay={activeDay}
           activeDays={taskSheetActiveDays}
           activities={schedule.activities}

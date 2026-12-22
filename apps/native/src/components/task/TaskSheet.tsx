@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconCheck, IconCopy } from '@tabler/icons-react-native';
@@ -13,6 +13,7 @@ import { formatTimingChip, parseTaskTiming, type ParsedTiming } from '@planr/cor
 import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess';
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
+import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { readTaskTitle, sayDate, sayRepeat, type AssistantAction, type TitleReading } from '@planr/core/lib/ai/assistantActions';
@@ -42,7 +43,7 @@ import {
 import { haptic } from '../../lib/haptics';
 import { getReminderSettings } from '../../lib/reminders';
 import { ModalNestingContext, useModalTurn } from '../../lib/modalTurn';
-import BottomSheet, { SheetHeaderSlotContext } from '../ui/BottomSheet';
+import BottomSheet, { SheetHeaderSlotContext, SheetScrollContext } from '../ui/BottomSheet';
 import { GlassDock } from '../ui/GlassDock';
 import SheetHeader from '../ui/SheetHeader';
 import Button, { BUTTON_TEXT } from '../ui/Button';
@@ -84,6 +85,8 @@ export interface TaskSheetProps {
   /** Trackers, for a Finance task's "Log amount to". */
   trackers?: ProgressTracker[];
   onCreateCategory: (draft: CategoryDraft) => string;
+  /** Change which fields the category's subtasks show; it acts at once, outside Save. */
+  onSetCategorySubtaskFields?: (categoryId: string, fields: SubtaskFieldKey[] | undefined) => void;
   activeDay: DayKey;
   activeDays?: DayKey[];
   activities?: Partial<Record<DayKey, Task[]>>;
@@ -173,6 +176,7 @@ export function TaskSheet({
   categories,
   trackers = [],
   onCreateCategory,
+  onSetCategorySubtaskFields,
   activeDay,
   activeDays,
   activities,
@@ -203,6 +207,8 @@ export function TaskSheet({
   const insets = useSafeAreaInsets();
   // The page's footer floats over the form: the scroll pads by its height.
   const [dockHeight, setDockHeight] = useState(88);
+  const pageScroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollPageToEnd = useCallback(() => pageScroller.current?.scrollToEnd({ animated: true }), []);
   // The page editor is a root-level modal: it waits its turn on iOS (lib/modalTurn).
   const pageTurn = useModalTurn(presentation === 'page' && isOpen, 450);
 
@@ -949,6 +955,7 @@ export function TaskSheet({
           fieldTemplate={fieldTemplate}
           categoryFields={categorySubtaskFields}
           category={categories.find((c) => c.id === draft.categoryId)}
+          onSetCategorySubtaskFields={onSetCategorySubtaskFields}
           allottedMinutes={allottedMinutes}
           onCopyToTask={
             onCopySubtaskToTasks && copyCandidates.length > 0
@@ -1075,8 +1082,8 @@ export function TaskSheet({
                 <View className="border-b border-neutral-200 bg-white pb-1 dark:border-white/[0.08] dark:bg-neutral-950">
                   <HeaderBar store={headerStore} />
                 </View>
-                <ScrollView className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: dockHeight }}>
-                  {pageNode}
+                <ScrollView ref={pageScroller} className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: dockHeight }}>
+                  <SheetScrollContext.Provider value={scrollPageToEnd}>{pageNode}</SheetScrollContext.Provider>
                 </ScrollView>
                 <GlassDock onHeight={setDockHeight} page={{ light: '#F3F4F1', dark: '#0E0E0E' }}>
                   <View className="min-w-0 flex-1 gap-2">
