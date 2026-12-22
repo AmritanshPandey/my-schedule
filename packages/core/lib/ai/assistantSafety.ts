@@ -18,14 +18,66 @@ const CRISIS =
   /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|take my (own )?life|want to die|wanna die|wish i (was|were) dead|better off dead|(hurt|harm|cut)(ing)? myself|self[- ]?harm\w*|(don'?t|do not) (want to|wanna) (live|be alive|be here)( anymore)?|no reason to live)\b/;
 const LOW = /\b(i'?m|i am|i feel|feel|feeling|been) (so |really |very |just |completely |totally )*(depressed|hopeless|worthless|suicidal)\b/;
 
+// The quieter ways of saying it. The endings matter: "I can't go on Tuesdays" and "disappear from Instagram" are ordinary.
+const STOP = "(?= ?(?:[.,!?;…]|$))";
+const CRISIS_QUIET = new RegExp(
+  [
+    `\\b(want to|wanna|wish i could|could just) (just )?disappear( (forever|for good|completely))?(${STOP}| from (this|the) world\\b)`,
+    "\\bbetter off (without me|if i (was|were|am|wasn'?t|weren'?t) (dead|gone|here|around|not here|not around))\\b",
+    `\\b(can'?t|cannot|can not) go on( (anymore|any ?more|any longer|living( like this| anymore)?|like this))?${STOP}`,
+    "\\b(no|any|a|the) (point|reason|use) (in |of |to )?(living|being alive|live|go on living)( (anymore|any ?more|any longer|like this))?(?= ?(?:[.,!?;…]|$))",
+    "\\b(don'?t|do not) (want to|wanna) exist\\b",
+    "\\b(want to|wanna) (stop existing|disappear and (never|not) (come|be))\\b",
+    "\\b(feel like|thinking (of|about)|want to|wanna) end(ing)? everything\\b",
+    "\\bwish i (was|were|had|'?d) (never|not) (been )?born\\b",
+    `\\b(done|fed up) with (life|living)( anymore)?${STOP}`,
+    "\\b(no ?(one|body)|who|not anyone) (would|will|'?d|'?ll) (even |really |ever )?(care|notice|miss me|be sad) if i (was|were|am|died|die|disappeared|vanished|killed)\\b(?! (late|absent|skip))",
+    "\\b(my )?life (has|have|has got) (no|lost all|lost its) (meaning|purpose|point)\\b",
+    "\\b(life|living) (is not|isn'?t|is no longer|not) worth (living|it)\\b",
+    `\\btired of (living|being alive|life)( anymore)?${STOP}`,
+    `\\b(wish|hope|want)( to| i)?( could| would| can)? (just )?(never|not|don'?t|didn'?t|won'?t) wake up( (again|tomorrow|anymore|ever again))?${STOP}`,
+  ].join("|"),
+);
+
 // The same, as people in India also type it: Hinglish, and Hindi in Devanagari.
 const CRISIS_HINGLISH =
   /\b(khud ?kushi|aatma? ?hatya|atma ?hatya|(marna|mar jana|mar jaana|mar jau|mar jaun) (chahta|chahti|chahata|chahati|hai)|(jeena|jina|jeene|jine) (nahi|nahin|nhi) (chahta|chahti|hai|ka man)|zindagi (khatam|khtm) (karna|karni|kar))\b/;
-const CRISIS_HINDI = /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहत|मर जाना चाहत|जीना नहीं चाहत|जीने का मन नहीं|ज़िंदगी खत्म|जिंदगी खत्म/;
+const NAHI = "(?:nahi|nahin|nahii|nhi|nai)";
+const MANN = "(?:mann?|dil|mood)";
+const TO_LIVE = "(?:jeene|jine|jiney)";
+const WILL_DO = "(?:lu|lun|loon|lunga|lungi|loonga|loongi|du|dun|doon|dunga|dungi|doonga|doongi|dena|lena)";
+const CRISIS_HINGLISH_MORE = new RegExp(
+  "\\b(?:" +
+    [
+      `${TO_LIVE} k[ai] (?:(?:ab|koi|bilkul|zara|hi) )*(?:${MANN}|matlab|fayda|faida|maqsad|wajah|vajah|reason|ichh?a|icch?a|ichcha|umeed|himmat) (?:(?:hi|ab|bilkul) )*${NAHI}`,
+      `${MANN} (?:(?:hi|ab|bilkul) )*${NAHI} (?:(?:karta|kar raha|karti|hai|hota|ho raha) )*${TO_LIVE} ka`,
+      `(?:zindagi|jindagi) ka (?:(?:ab|hi) )*(?:koi )?(?:matlab|maqsad|fayda|faida) (?:hi )?${NAHI}`,
+      `(?:mujhe|ab|aur|mai|main) ${NAHI} (?:jeena|jina)`,
+      `(?:jeena|jina) (?:hi|ab|aur) ${NAHI} (?:hai|chahta|chahti)`,
+      `mujhe (?:ab |aur )*(?:jeena|jina) ${NAHI}`,
+      "(?:zindagi|jindagi|jeene|jine) se (?:(?:ab|bahut|bohot|main|mai) )*(?:thak|tang|pareshan|ub|oob)",
+      `${TO_LIVE} k[ai] (?:${MANN}|ichh?a|icch?a|ichcha|umeed) (?:hi )?(?:khatam|khatm|mar)`,
+      `(?:marne|mar ja+ne) ka ${MANN} (?:karta|karti|kar|ho|hota|hai)`,
+      `${MANN} (?:karta|kar raha|ho raha) (?:hai )?(?:ki |ke )?(?:mar ja(?:u|un|oon|au|aun|aoon)|marne ka)`,
+      "mujhe (?:to )?mar ja+na chah?iye",
+      // "Khud ko khatam kar diya aaj gym mein" is a hard workout; what they will or want to do isn't.
+      `(?:khud|apne aap|apne ?aap) ko (?:(?:khatam|khatm|khtm) (?:karna|karne|kar ${WILL_DO})|ma+r (?:dal\\w*|daal\\w*|${WILL_DO}))`,
+      `apni ja+n (?:lena|leni|lene|deni|de?ne|(?:le|de) ${WILL_DO})`,
+      `ja+n dene ka ${MANN}`,
+    ].join("|") +
+    ")\\b",
+);
+// "I want to end it all", unless it's a day's work they want finished.
+const END_IT_ALL = /\bsab (kuch )?(khatam|khatm|khtm) kar(na| dena) (chahta|chahti)\b/;
+const WORK_TO_FINISH = /\b(aaj|kal|tak|kaam|padhai|syllabus|homework|chapters?|tasks?|work|pehle)\b/;
+// Matched without the dot below (ख़ → ख), which people type or leave out.
+const CRISIS_HINDI =
+  /आत्महत्या|खुदकुशी|मरना चाहत|मर जाना चाह|अपनी जान (ले|दे) (लू|लूँ|दू|दूँ|देना|लेना)|(जिंदगी|जिन्दगी) का (अब |कोई )*(मतलब|मकसद|फायदा) नहीं|जीना नहीं चाहत|नहीं जीना|(जिंदगी|जिन्दगी|जीने) से (थक|तंग|परेशान)|जीने (का|की) (अब |कोई |बिल्कुल )*(मन|दिल|मतलब|फायदा|मकसद|वजह|इच्छा) (ही )?नहीं|मरने का (मन|दिल) (कर|हो|है)|खुद को (खत्म|खतम) कर(ना|ने| लू| दू)|खुद को मार (लू|दू|डाल)|(जिंदगी|जिन्दगी) (खत्म|खतम)/;
 
 export function isCrisis(text: string): boolean {
   const t = clean(text);
-  return CRISIS.test(t) || LOW.test(t) || CRISIS_HINGLISH.test(t) || CRISIS_HINDI.test(text);
+  const hindi = text.normalize("NFC").replace(/\u093c/g, "");
+  return CRISIS.test(t) || CRISIS_QUIET.test(t) || LOW.test(t) || CRISIS_HINGLISH.test(t) || CRISIS_HINGLISH_MORE.test(t) || (END_IT_ALL.test(t) && !WORK_TO_FINISH.test(t)) || CRISIS_HINDI.test(hindi);
 }
 
 export const CRISIS_REPLY =
