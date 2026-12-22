@@ -79,3 +79,15 @@ export function authErrorMessage(err: unknown): string | null {
   // screenshot rather than collapsing into a shrug.
   return MESSAGES[code] ?? `Couldn't sign in (${code || "unknown error"}). Try again.`;
 }
+
+/** Why an account wasn't deleted. Always says that it is still there. */
+export function deleteAccountErrorMessage(err: unknown): string {
+  switch (codeOf(err)) {
+    case "auth/user-mismatch":
+      return "That's a different account, so nothing was deleted. Sign in with the account you want to delete.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the sign-in window, so nothing was deleted. Allow popups for this site, then try again.";
+    default:
+      return "Couldn't finish deleting your account, so your sign-in is still there. Check your connection and try again.";
+  }
+}

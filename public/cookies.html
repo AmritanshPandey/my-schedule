@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PlanR: Cookies and storage</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #f0f3f2; --card: #ffffff; --ink: #060807; --muted: #525252; --link: #008236; --line: #d9dfdc; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #060807; --card: #111513; --ink: #f5f5f5; --muted: #a3a3a3; --link: #2fd46e; --line: #2a302d; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, main { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+  header { padding-top: 1.25rem; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  nav a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
+  nav a[aria-current] { color: var(--ink); text-decoration: none; }
+  main { padding-top: 1.5rem; padding-bottom: 4rem; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; line-height: 1.3; margin: 2.25rem 0 .5rem; }
+  p, ul { margin: 0 0 1rem; }
+  ul { padding-left: 1.25rem; }
+  li { margin-bottom: .4rem; }
+  a { color: var(--link); }
+  a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  .muted { color: var(--muted); }
+  .note { background: var(--card); border-radius: 18px; padding: 1rem 1.25rem; margin: 1.25rem 0; }
+  .note > :last-child { margin-bottom: 0; }
+  .scroll { overflow-x: auto; background: var(--card); border-radius: 18px; padding: .25rem 1rem; margin-bottom: 1rem; }
+  table { width: 100%; min-width: 32rem; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: .7rem .75rem .7rem 0; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+</style>
+</head>
+<body>
+<header><nav aria-label="PlanR legal pages"><a href="/">PlanR</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="/cookies.html" aria-current="page">Cookies and storage</a></nav></header>
+<main>
+<h1>Cookies and storage</h1>
+<p class="muted">Last updated: 22 December 2026</p>
+<div class="note">
+<p><strong>PlanR sets no cookies of its own and uses no tracking, advertising or analytics.</strong> It keeps a few things in your browser so the app can work. EU and UK rules don't ask for a cookie banner for this, so you won't see one. If that ever changes, PlanR will ask you first.</p>
+</div>
+
+<h2>What PlanR keeps in your browser</h2>
+<div class="scroll"><table>
+<tr><th>Where</th><th>What for</th><th>Kept until</th></tr>
+<tr><td>IndexedDB</td><td>Your plans, tasks, notes and history, so PlanR opens at once and works offline</td><td>You clear your data in PlanR or in your browser</td></tr>
+<tr><td>IndexedDB (Firebase)</td><td>Keeps you signed in. A small technical record is also made when you're signed out.</td><td>You sign out or clear your browser</td></tr>
+<tr><td>Local storage</td><td>Your settings, such as theme, reminders and AI choices (including an API key, if you add one), notices you've closed, what you agreed to, sync markers and a short start-up log for fixing faults</td><td>You clear your browser</td></tr>
+<tr><td>Session storage</td><td>Helps PlanR recover if part of the page fails to load</td><td>You close the tab</td></tr>
+<tr><td>Cache storage</td><td>The app's own files, so it works offline, and the AI model if you download it</td><td>PlanR updates, you remove the model, or you clear your browser</td></tr>
+</table></div>
+
+<h2>Other companies</h2>
+<p>These are only contacted when you ask for something that needs them:</p>
+<ul>
+  <li><strong>Google:</strong> when you choose to sign in or delete your account, Google's sign-in window opens and may set Google's own cookies. See <a href="https://policies.google.com/technologies/cookies">how Google uses cookies</a>. While you're signed in, PlanR also connects to Google to sync.</li>
+  <li><strong>Hugging Face and jsDelivr:</strong> when you download or run the AI model in your browser.</li>
+  <li><strong>An AI company you connect:</strong> when you use AI features with it.</li>
+</ul>
+
+<h2>How to clear it</h2>
+<p>Use Clear all data in PlanR's Settings, or clear the site data for PlanR in your browser. Without an account this deletes your only copy, so use Export backup first.</p>
+
+<h2>In the iPhone and iPad app</h2>
+<p>The app uses no cookies and no advertising ID. It keeps your plans and settings in the app's own storage, and deleting the app removes them.</p>
+
+<h2>Contact</h2>
+<p>Questions: <a href="mailto:amritansh.pandey6@gmail.com">amritansh.pandey6@gmail.com</a>. See also the <a href="/privacy.html">Privacy policy</a>.</p>
+</main>
+</body>
+</html>

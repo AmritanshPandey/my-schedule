@@ -11,15 +11,18 @@ import {
   type ReactNode,
 } from "react";
 import {
-  GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
+  reauthenticateWithCredential,
+  signInWithCredential,
   signOut,
   type User,
 } from "firebase/auth";
-import { httpsCallable } from "firebase/functions";
-import { auth, functions, isFirebaseConfigured } from "@/lib/firebase";
-import { AuthUnavailableError } from "@/lib/authErrors";
+import { doc, setDoc } from "firebase/firestore";
+import { consentKey, newConsent, readConsent, type AccountConsent } from "@planr/core/lib/legal";
+import AccountConsentDialog, { type ConsentMode } from "@/components/auth/AccountConsentDialog";
+import { auth, db, googlePopupCredential, isFirebaseConfigured, prepareGoogleSignIn } from "@/lib/firebase";
+import { eraseCloudAccount } from "@/lib/accountErase";
+import { AuthUnavailableError, isUserDismissal } from "@/lib/authErrors";
 import {
   initSync,
   destroySync,
@@ -45,11 +48,12 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   /**
    * Permanently delete the signed-in account: its cloud data and the login.
-   * `wipeLocal` runs after the server delete succeeds and before sign-out, so
+   * Asks for a fresh sign-in first. `wipeLocal` runs after the cloud delete succeeds and before sign-out, so
    * the caller can erase this device's copy while it is still addressable.
    * Throws (and keeps syncing) when the delete fails.
    */
-  deleteAccount: (wipeLocal: () => Promise<void>) => Promise<void>;
+  /** False when the person backed out of signing in again. */
+  deleteAccount: (wipeLocal: () => Promise<void>) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -59,8 +63,40 @@ const AuthContext = createContext<AuthContextValue>({
   isAuthAvailable: false,
   login: async () => {},
   logout: async () => {},
-  deleteAccount: async () => {},
+  deleteAccount: async () => false,
 });
+
+// ── Consent ───────────────────────────────────────────────────────────────────
+
+// Storage can be off (private browsing). The answer then lasts for this visit.
+const consentThisVisit = new Map<string, AccountConsent>();
+
+function storedConsent(uid: string): AccountConsent | null {
+  try {
+    return readConsent(localStorage.getItem(consentKey(uid))) ?? consentThisVisit.get(uid) ?? null;
+  } catch {
+    return consentThisVisit.get(uid) ?? null;
+  }
+}
+
+function saveConsent(uid: string): void {
+  const consent = newConsent();
+  consentThisVisit.set(uid, consent);
+  try {
+    localStorage.setItem(consentKey(uid), JSON.stringify(consent));
+  } catch {
+    /* kept in memory */
+  }
+}
+
+/** Keep proof of the consent in the account, as EU law asks. Best effort: syncing doesn't wait for it. */
+const recorded = new Set<string>();
+async function recordConsent(uid: string): Promise<void> {
+  const consent = storedConsent(uid);
+  if (!db || !consent || recorded.has(uid)) return; // the observer re-fires on every token refresh
+  recorded.add(uid);
+  await setDoc(doc(db, "users", uid, "data", "consent"), { ...consent, from: "web" }).catch(() => {});
+}
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 
@@ -68,8 +104,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  // Stable GoogleAuthProvider instance — never recreated.
-  const provider = useRef(new GoogleAuthProvider());
+  // The step where people agree before anything syncs, while it's open.
+  const [consentStep, setConsentStep] = useState<{ mode: ConsentMode; answer: (agreed: boolean) => void } | null>(null);
+  const [googleReady, setGoogleReady] = useState(false);
+
+  const askConsent = useCallback(
+    (mode: ConsentMode) =>
+      new Promise<boolean>((resolve) => {
+        setConsentStep({ mode, answer: (agreed) => { setConsentStep(null); resolve(agreed); } });
+      }),
+    [],
+  );
+
+  const asking = useRef<string | null>(null);
 
   useEffect(() => {
     if (!auth) {
@@ -83,11 +130,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ONE auth observer for the entire app lifetime.
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser && !storedConsent(firebaseUser.uid)) {
+        // Signed in before this step existed, or the wording changed. Nothing
+        // syncs, and the app keeps waiting, until they answer.
+        if (asking.current === firebaseUser.uid) return;
+        asking.current = firebaseUser.uid;
+        const agreed = await askConsent("existing");
+        asking.current = null;
+        // Signed out or switched account elsewhere while this was open.
+        if (auth?.currentUser?.uid !== firebaseUser.uid) return;
+        if (!agreed) {
+          await signOut(auth);
+          return;
+        }
+        saveConsent(firebaseUser.uid);
+      }
       if (firebaseUser) {
         // Authenticated: start sync engine. useScheduleDB pulls cloud after
         // its local, per-user IndexedDB record and merge listener are ready.
         initSync(firebaseUser.uid);
+        void recordConsent(firebaseUser.uid);
       } else {
+        if (asking.current) {
+          // Signed out in another tab while being asked.
+          asking.current = null;
+          setConsentStep(null);
+        }
         // Signed out or guest: stop sync.
         destroySync();
       }
@@ -105,15 +173,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return unsubscribe; // cleans up on unmount (app tear-down)
-  }, []);
+  }, [askConsent]);
 
   const login = useCallback(async () => {
     // Throw rather than resolve: a silent success here is indistinguishable
     // from actually signing in, which is exactly how this failed invisibly.
     if (!auth) throw new AuthUnavailableError();
-    await signInWithPopup(auth, provider.current);
+    // Google's code loads now, not when the page opens (lib/firebase.ts).
+    setGoogleReady(false);
+    void prepareGoogleSignIn().catch(() => {}).finally(() => setGoogleReady(true));
+    if (!(await askConsent("signIn"))) return;
+    // Straight from the tap on "Continue with Google", so the browser allows the window.
+    const { user: chosen, credential } = await googlePopupCredential();
+    // Saved first: the observer looks for it as soon as the sign-in lands.
+    saveConsent(chosen.uid);
+    await signInWithCredential(auth, credential);
     // onAuthStateChanged fires automatically after login.
-  }, []);
+  }, [askConsent]);
 
   const logout = useCallback(async () => {
     if (!auth) return;
@@ -130,19 +206,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = useCallback(async (wipeLocal: () => Promise<void>) => {
     const current = auth?.currentUser;
-    if (!auth || !current || !functions) throw new AuthUnavailableError();
-    // Stop syncing first: a debounced push that lands after the server-side
-    // delete would recreate the account's data under a uid nobody owns.
+    if (!auth || !current) throw new AuthUnavailableError();
+    // Firebase only deletes a sign-in it has just seen. This also stops someone
+    // else at an unlocked screen from deleting the account.
+    try {
+      const { credential } = await googlePopupCredential();
+      await reauthenticateWithCredential(current, credential);
+    } catch (err) {
+      if (isUserDismissal(err)) return false;
+      throw err;
+    }
+    // Stop syncing first: a debounced push that lands after the delete would
+    // recreate the account's data under a uid nobody owns.
     destroySync();
     try {
-      await httpsCallable(functions, "deleteAccount")({});
+      await eraseCloudAccount(current);
     } catch (err) {
       initSync(current.uid);
       throw err;
     }
+    try { localStorage.removeItem(consentKey(current.uid)); } catch { /* storage off */ }
     await wipeLocal();
-    // The Auth user is gone server-side; this just drops the cached session.
     await signOut(auth).catch(() => {});
+    return true;
   }, []);
 
   // Memoized so consumers only re-render when user/authLoading actually change,
@@ -160,7 +246,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, authLoading, login, logout, deleteAccount],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {consentStep && (
+        <AccountConsentDialog
+          key={consentStep.mode}
+          mode={consentStep.mode}
+          ready={consentStep.mode === "existing" || googleReady}
+          onAgree={() => consentStep.answer(true)}
+          onDecline={() => consentStep.answer(false)}
+        />
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
