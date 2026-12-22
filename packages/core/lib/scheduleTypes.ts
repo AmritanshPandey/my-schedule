@@ -576,6 +576,23 @@ export interface SetLog {
   completedAt: string;
 }
 
+/**
+ * The time one focus session put into a task (lib/focusLogs.ts). A row per
+ * session, so a task focused on twice in a day has two, and a session that
+ * ended with steps left still counts. The id `taskId~startedAt` makes saving
+ * the same session twice an overwrite. Never decides whether a task is done.
+ */
+export interface FocusLog {
+  id: string;
+  taskId: string;
+  /** The day of the occurrence that was worked. */
+  dateISO: string;
+  /** ISO datetime the session started. */
+  startedAt: string;
+  /** Time on the clock, pauses left out. */
+  seconds: number;
+}
+
 export interface Milestone {
   id: string;
   planId: string;
@@ -983,6 +1000,8 @@ export interface Schedule {
   preferences: SchedulePreferences;
   /** One row per subtask per day's session of logged sets (focus mode / Log sets). */
   setLogs?: SetLog[];
+  /** Time spent in focus, one row per session. Absent = none saved yet. */
+  focusLogs?: FocusLog[];
   /** The user's accept/hold answers to suggested progression steps. */
   progressionSteps?: ProgressionStep[];
   /**

@@ -40,6 +40,7 @@ import {
 } from "@/lib/localMeta";
 import { localISODate } from "@/lib/dateUtils";
 import { trimSetLogsForSync } from "@/lib/setLogs";
+import { trimFocusLogsForSync } from "@/lib/focusLogs";
 import { schedulePayloadBytes, validateSchedule } from "@/lib/scheduleSchema";
 import { baseRevAfterHandoff, pushIsSafe, type SnapshotDoc } from "@/lib/syncRevision";
 import { PLACEHOLDER_STAMP } from "@/lib/mergeSchedule";
@@ -498,6 +499,7 @@ function trimForSync(schedule: Schedule): Schedule {
       ])
     ) as Schedule["activities"],
     ...(schedule.setLogs ? { setLogs: trimSetLogsForSync(schedule.setLogs, localISODate(cutoff)) } : {}),
+    ...(schedule.focusLogs ? { focusLogs: trimFocusLogsForSync(schedule.focusLogs, localISODate(cutoff)) } : {}),
   };
 }
 

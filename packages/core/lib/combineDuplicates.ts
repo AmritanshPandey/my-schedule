@@ -263,6 +263,7 @@ export function undoCombine(current: Schedule, before: Schedule, after: Schedule
     activities,
     milestones: restoreLinks(current.milestones, before.milestones, after.milestones),
     notes: restoreLinks(current.notes, before.notes, after.notes),
+    ...(current.focusLogs ? { focusLogs: restoreLinks(current.focusLogs, before.focusLogs, after.focusLogs) } : {}),
     progressionSteps: restoreLinks(current.progressionSteps, before.progressionSteps, after.progressionSteps),
     ...(setLogs ? { setLogs } : {}),
     preferences: { ...prefs, combineDeclined: [...new Set([...(prefs.combineDeclined ?? []), ...keys])] },

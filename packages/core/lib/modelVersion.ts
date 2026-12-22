@@ -17,7 +17,7 @@
  */
 
 /** The model this build reads and writes. */
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;
 
 /** The stored version; 0 for anything written before versions existed. */
 export function modelVersionOf(raw: unknown): number {
