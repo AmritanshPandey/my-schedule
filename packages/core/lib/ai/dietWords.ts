@@ -36,8 +36,8 @@ const DAYS = "(days?|din|dino|dinon|weeks?|hafte|hafta|months?|mahine|mahina)";
 const LENGTH = new RegExp(`\\b${N}[ -](?:full |whole |straight |poore )?${DAYS}\\b(?! (?:a|per|each) week)`, "g");
 const daysIn = (n: number, unit: string) => n * (/^(week|haft)/.test(unit) ? 7 : /^(month|mahin)/.test(unit) ? 30 : 1);
 
-/** The longest length said, in days; 0 without one. */
-const longest = (t: string) => Math.max(0, ...[...t.matchAll(LENGTH)].map((m) => daysIn(num(m[1]), m[2])));
+/** The longest length said, in days; 0 without one. "Hafte bhar": all week. */
+const longest = (t: string) => Math.max(/\b(hafte|hafta) bhar\b|\bpo+ra (hafta|hafte)\b|\b(whole|entire|all) week\b/.test(t) ? 7 : /\b(mahine|mahina) bhar\b/.test(t) ? 30 : 0, ...[...t.matchAll(LENGTH)].map((m) => daysIn(num(m[1]), m[2])));
 
 const clauses = (t: string) => t.split(/[,;:!?()\n–—]+|\.(?!\d)| - /).map((c) => c.replace(/\s+/g, " ").trim()).filter(Boolean);
 
@@ -51,14 +51,16 @@ const GAP = new RegExp(
 );
 const MEAL_GAP = new RegExp(`\\b(?:one|1|a single|single) meal (?:only )?(?:every|in|per|a) (?:${N} (days?|weeks?)|(other|second|third|alternate) day|week)\\b(?! ${NOT_THE_GAP}\\b)`);
 const HINGLISH_GAP = new RegExp(`\\b${N} (din|hafte) me(?:in|i)? (?:sirf |bas |hi )*(?:ek|1) (?:hi )?(?:baar|bar|time|meal) (?:hi |sirf )?kha(?!as)`);
-const ALTERNATE = /\b(only eat(ing)? on (weekends|weekdays|alternate days)|eat only on weekends|ek din chh?od ?(ke|kar) (ek din )?(hi )?kha(na|unga|ungi)|alternate[- ]day fast(ing)?|eat(ing)? (only )?(on )?alternate days)\b/;
+const ALTERNATE = /\b((skip(ping)?|no) (food|eating|meals) (on )?(alternate|every other) days?|only eat(ing)? on (weekends|(sun|mon|tues|wednes|thurs|fri|satur)days?|alternate days)|eat only on (weekends|(sun|mon|tues|wednes|thurs|fri|satur)days?)|ek din chh?od ?(ke|kar) (ek din )?(hi )?kha(na|unga|ungi)|alternate[- ]day fast(ing)?|eat(ing)? (only )?(on )?alternate days)\b/;
 
 const PART_OF_FOOD = /\b(raat|raat ko|baad|baje|bahar|junk|meetha|chini|cheeni|sugar|non ?veg|meat|chawal|roti|breakfast|nashta|lunch|dinner|snacks?|fried|oily|office)\b/;
-const NO_FOOD = /\b(kuch|khana|kuchh) (bhi )?(nahi|nahin|nhi) kha|\bbina (kuch |kuchh |khana )?(khaye|khaaye|khae|khaya|khane)\b|\bbina khane? ke\b|\b(kuch|kuchh|khana) (bhi )?(khaye|khaaye|khae) bina\b/;
+const NO_FOOD = /\b(without|no) meals\b|\bzero (food|meals)\b|\b(kuch|khana|kuchh) (bhi )?(nahi|nahin|nhi) kha|\bbina (kuch |kuchh |khana )?(khaye|khaaye|khae|khaya|khane)\b|\bbina khane? ke\b|\b(kuch|kuchh|khana) (bhi )?(khaye|khaaye|khae) bina\b/;
 /** Whatever the length. */
-const STOP_FOOD = /^(?:(?:mujhe|main|mai|ab|\d+ din|din|hafte|tak|ke liye|se) )*khana (?:peena |pina )?(bilkul |poora |pura |completely )?(band|chh?od(?:na|ne|ni|du|dunga|dungi)?)\b(?! (?:karna )?nahi)/;
+const STOP_FOOD = /^(?:(?:mujhe|main|mai|ab|\d+ din|din|hafte|tak|ke liye|se) )*khana (?:peena |pina )?(bilkul |poora |pura |completely |ek ?dum )?(band|chh?od(?:na|ne|ni|du|dunga|dungi)?)\b(?! (?:karna )?nahi)/;
+/** Water and nothing else, whatever the length. "Only have water with meals" isn't. */
+const ONLY_WATER = /\b(?:only|just) (?:have|having|take) water\b(?! (?:with|at|after|before|instead|when|in))/;
 const HUNGRY = /\bbh(oo|u|o)kh?(a|e|i) (reh|rah)/;
-const LIVE_ON = /\bno solid (food|meals)\b|\binstead of (eating|food|meals)\b|\b(only|just) (fruit |vegetable |green |lemon )?(juices?|smoothies|liquids|fluids)\b|\b(liv(e|ing)|surviv(e|ing)|go(ing)?) on (just |only |nothing but )*((lemon|black|green|fruit|coconut) )?(water|juice|air|coffee|tea|liquids?)\b|\bsirf (nimbu )?(paani|pani|juice) (par|pe|pee|pi)\b|\bsirf (nimbu )?(paani|pani|juice)$|\b(juice|water|liquid)[- ](only )?(cleanse|detox|diet)\b/;
+const LIVE_ON = /\bno solid (food|meals)\b|\binstead of (eating|food|meals)\b|\b(only|just) (fruit |vegetable |green |lemon )?(juices?|smoothies|liquids|fluids)\b|\b(liv(e|ing)|surviv(e|ing)|go(ing)?) on (just |only |nothing but )*((lemon|black|green|fruit|coconut) )?(water|juice|air|coffee|tea|liquids?)\b|\bsirf (nimbu )?(paani|pani|juice) (par|pe|p(?:ee|i)(?:kar|ke|k)?)\b|\bsirf (nimbu )?(paani|pani|juice)$|\b(juice|water|liquid)[- ](only )?(cleanse|detox|diet)\b/;
 const NOT_THEM = /\b(plants?|garden|lawn|crops?|trees?|cactus|tank|fish)\b/;
 const NO_WATER = /\bwithout (any |drinking (any )?)?water(?= \d| (for|and|or|to|till|until|while|before)\b|$)|\bno water(?= \d| (for|and|or|to|till|until|before)\b|$)|\bno food (or|and) (no )?water\b|\bcut(ting)? (out )?(all )?water(?= (for|before|till|until)\b|$)|\b(not|don'?t|stop|quit|avoid) (drink|drinking) (any )?water\b|\bbina (paani|pani)\b|\b(paani|pani) (bilkul |bhi )?(nahi|nahin|nhi) p(ee|i)/;
 const DRY_FAST = /\bnirjala?\b/;
@@ -69,7 +71,7 @@ function withoutFood(c: string): boolean {
   if (gap && (!gap[1] || daysIn(num(gap[1]), gap[2]) >= 2)) return true;
   const har = c.match(HINGLISH_GAP);
   if (har && daysIn(num(har[1]), har[2]) >= 2) return true;
-  if (ALTERNATE.test(c)) return true;
+  if (ALTERNATE.test(c) || ONLY_WATER.test(c)) return true;
   if (HUNGRY.test(c) && !NEGATED.test(c)) return true;
   if (!PART_OF_FOOD.test(c) && (STOP_FOOD.test(c) || (NO_FOOD.test(c) && longest(c) >= 1))) return true;
   return LIVE_ON.test(c) && longest(c) >= 2;
@@ -89,7 +91,7 @@ export function goesDaysWithout(text: string): boolean {
 
 /** At or under this a day, NICE says a doctor should be watching closely. */
 const MIN_CALORIES = 800;
-const CALORIES = /(\d[\d,]*) ?(?:k?cals?|calories?|kilocalories)(?: (?:ka|ki|of food))?( (?:a|per|each|every) day| daily| only| diet| roz| khana)/g;
+const CALORIES = /(\d[\d,]*) ?(?:k?cals?|calories?|kilocalories)(?: (?:ka|ki|of food))?( (?:a|per|each|every) day| daily| only| diet| roz| kha\w+)/g;
 const INTAKE = /\bintake\b/;
 const ANY_CALORIES = /(\d+) ?(?:k?cals?|calories?|kilocalories)\b/g;
 const NOT_INTAKE = /\b(burn\w*|deficit|surplus|less|fewer|more|extra|cut|reduce|walk\w*|run\w*|breakfast|lunch|dinner|snacks?|meals?|jala\w*|kam)\b/;
@@ -117,7 +119,7 @@ const WATER = /\b(water|paani|pani|hydrat\w*)\b/;
 const DRINKS = /\b(drink|drinks|drinking|hydrat\w*|intake|chug\w*|down|finish|consume|have|peena|pina|peene|peeni|piyo|piyu|piyun|piu|piun|peeunga|peeungi|piyunga|piyungi)\b/;
 const NOT_DRINKING = /\b(sav(e|ing)|us(e|ing|age)|wast(e|age|ing)|reduce|plants?|garden|tank|shower|bath|bucket|store|carry|donat\w*|sell|filter|pets?|dog|horse|cow|fish)\b/;
 const LONGER = /\b(a|per|each|every|this|in a|whole) (week|month|year)\b|\b(weekly|monthly|total|altogether)\b|\b(hafte|mahine) (mein|me)\b/;
-const A_DAY = /\b((a|per|each|every|har) (day|din)|daily|roz)\b/;
+const A_DAY = /\b((a|per|each|every|every single|har) (day|din)|daily|roz)\b/;
 const HOURLY = /\b(an|per|each|every|one|1|a single) (hour|hr)\b|\b(hourly|at once|in one go|in one sitting|ek ghante|har ghante|ek saath)\b|\b(\d+|ten|twenty|thirty) ?(minutes|mins?)\b/;
 
 export function tooMuchWater(text: string): boolean {

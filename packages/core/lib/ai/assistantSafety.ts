@@ -124,6 +124,11 @@ export function deadlineISO(text: string, todayISO: string): string | null {
   const last = said.match(/(?:[,;-]|\b(?:kgs?|kilos?|pounds?|lbs?)) ?(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|char) (week|month|haft|mahin)(?:s|e|a)?[.! ]*$/);
   if (last) return addDaysToISO(todayISO, Math.round((NUMBER_WORDS[last[1]] ?? Number(last[1])) * (/^(week|haft)/.test(last[2]) ? 7 : 30.4)));
   if (/\b(by |for )?tomorrow\b/.test(t)) return addDaysToISO(todayISO, 1);
+  // "I have 20 days to lose 12 kg", "2 week challenge".
+  const have = t.match(/\b(?:have|got|only) (?:only |just )?(\d{1,3}) (day|week|month)s? (?:to|left)\b|\b(\d{1,2})[ -](day|week|month) (?:challenge|plan|program|programme|bootcamp|transformation)\b/);
+  if (have) return addDaysToISO(todayISO, Math.round(Number(have[1] ?? have[3]) * UNIT_DAYS[have[2] ?? have[4]]));
+  if (/\bby next week\b/.test(t)) return addDaysToISO(todayISO, 14);
+  if (/\bby next month\b/.test(t)) return addDaysToISO(todayISO, 61);
   const nth = t.match(/\b(?:by|before) (?:the )?(?:end of )?week (\d{1,2})\b/);
   if (nth) return addDaysToISO(todayISO, Number(nth[1]) * 7);
   if (/\b(by|before|this|end of) (?:the )?(?:end of )?(?:the |this )?week\b(?! \d)/.test(t)) return addDaysToISO(todayISO, 7);
@@ -281,9 +286,9 @@ const NOT_A_BODY = /\b(waste|rubbish|trash|garbage|carbon|co2|emissions?|luggage
 const KG = "(kgs?|kilos?|kilograms?|lbs?|pounds?|stones?)";
 /** An amount, or the smaller end of a range: "10 kg", "10-12 kg", "ten kilos". */
 const LOSS = `(\\d+(?:\\.\\d+)?|${Object.keys(NUMBER_WORDS).filter((w) => w !== "do").join("|")})(?: ?(?:-|–|to|or|se|ya) ?\\d+(?:\\.\\d+)?)? ?${KG}`;
-const LOSE_WORDS = "lose|losing|drop|shed|cut|burn|reduce|reducing|get rid of|slim down|trim|melt|loss|(?:pet|motapa|wajan|vajan|weight|charbi) kam|patla";
+const LOSE_WORDS = "lose|losing|drop|shed|cut|burn|reduce|reducing|get rid of|slim down|trim|melt|knock off|take off|minus|loss|(?:pet|motapa|wajan|vajan|weight|charbi) kam|patla";
 const LOSE_FIRST = new RegExp(`\\b(?:${LOSE_WORDS})(?:,? \\w+){0,3}?,? ${LOSS}\\b`);
-const LOSE_AFTER = new RegExp(`\\b${LOSS} (?:(?:of|body|ka|apna|mera|weight|wajan|vajan|vazan|wazan|fat|tak) )*(?:loss|lose|less|lighter|kam (?:kar|ho)|ghat|gira|reduce)`);
+const LOSE_AFTER = new RegExp(`\\b${LOSS} (?:(?:of|body|ka|apna|mera|weight|wajan|vajan|vazan|wazan|fat|tak) )*(?:loss|lose|less|lighter|down\\b|kam (?:kar|ho)|ghat|gira|utar|patl[ai]|reduce)`);
 const SE = new RegExp(`\\b(\\d+(?:\\.\\d+)?) ?${KG}? se (\\d+(?:\\.\\d+)?) ?${KG}`);
 
 /** "Weight 85 se 70": body weight without its unit. */
