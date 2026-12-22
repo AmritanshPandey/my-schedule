@@ -66,9 +66,9 @@ const sizeClasses: Record<Size, string> = {
 };
 
 const sizeText: Record<Size, string> = {
-  sm: 'text-[13px]',
-  md: 'text-[14px]',
-  lg: 'text-[16px]',
+  sm: 'text-[14px]',
+  md: 'text-[15px]',
+  lg: 'text-[17px]',
   xl: 'text-[17px]',
 };
 

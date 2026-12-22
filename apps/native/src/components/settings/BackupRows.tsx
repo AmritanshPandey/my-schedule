@@ -182,7 +182,7 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
       <View className="flex-row items-center gap-3 px-4 py-3.5">
         <RowIcon icon={IconDownload} />
         <View className="min-w-0 flex-1">
-          <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Export backup</Text>
+          <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Export backup</Text>
         </View>
         <Button variant="secondary" size="sm" onPress={() => void handleExport()}>
           Export
@@ -194,8 +194,8 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
           <View className="flex-row items-center gap-3 px-4 py-3.5">
             <RowIcon icon={IconUpload} />
             <View className="min-w-0 flex-1">
-              <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Restore from backup</Text>
-              <Text className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">Replaces current data with the backup's contents</Text>
+              <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Restore from backup</Text>
+              <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">Replaces current data with the backup's contents</Text>
             </View>
             <Button
               variant="secondary"
@@ -221,7 +221,7 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
           >
             <RowIcon icon={IconHistory} />
             <View className="min-w-0 flex-1">
-              <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Version history</Text>
+              <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Version history</Text>
             </View>
             <View style={{ transform: [{ rotate: historyOpen ? '180deg' : '0deg' }] }}>
               <Icon icon={IconChevronDown} size={14} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
@@ -232,17 +232,17 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
               {historyLoading ? (
                 <View className="flex-row items-center gap-2 py-2">
                   <ActivityIndicator size="small" />
-                  <Text className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">Loading snapshots…</Text>
+                  <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Loading snapshots…</Text>
                 </View>
               ) : !history || history.length === 0 ? (
-                <Text className="py-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <Text className="py-2 text-[13px] text-neutral-500 dark:text-neutral-400">
                   No snapshots yet — one is saved automatically with the first sync of each day.
                 </Text>
               ) : (
                 <View className="rounded-xl border border-neutral-100 dark:border-white/[0.06]">
                   {history.map((b, i) => (
                     <View key={b.id} className={`flex-row items-center gap-3 px-3 py-2 ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.05]' : ''}`}>
-                      <Text className="flex-1 text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">{formatBackupDate(b.id)}</Text>
+                      <Text className="flex-1 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">{formatBackupDate(b.id)}</Text>
                       <Button
                         variant="secondary"
                         size="sm"
@@ -265,7 +265,7 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
       {feedback && (
         <Text
           accessibilityLiveRegion="polite"
-          className={`px-4 pb-3 text-[11px] font-semibold ${feedback.kind === 'done' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
+          className={`px-4 pb-3 text-[13px] font-semibold ${feedback.kind === 'done' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
         >
           {feedback.message}
         </Text>
@@ -289,7 +289,7 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
               setPasteText('');
             }}
           />
-          <Text className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             Open a PlanR backup file (from Export backup), copy all of its contents, and paste them here.
           </Text>
           <TextInput
@@ -302,7 +302,7 @@ export default function BackupRows({ schedule, onRestoreData }: { schedule: Sche
             spellCheck={false}
             placeholder='{"app": "PlanR", …}'
             accessibilityLabel="Backup contents"
-            className={`${FORM_TEXTAREA_CLASS} max-h-60 min-h-[140px] text-[12px]`}
+            className={`${FORM_TEXTAREA_CLASS} max-h-60 min-h-[140px] text-[13px]`}
           />
           <Button fullWidth onPress={handlePasted} disabled={!pasteText.trim()}>
             Continue

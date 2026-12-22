@@ -38,7 +38,7 @@ export default function EndRepeat({ value, startISO, onChange }: { value: Repeat
                 active ? 'border-neutral-900 bg-neutral-900 dark:border-white dark:bg-white' : 'border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.04]'
               }`}
             >
-              <Text className={`text-[14px] font-semibold ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
+              <Text className={`text-[15px] font-semibold ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
             </Pressable>
           );
         })}
@@ -53,7 +53,7 @@ export default function EndRepeat({ value, startISO, onChange }: { value: Repeat
           <IconButton label="Fewer times" size="lg" onPress={() => onChange({ kind: 'after', count: Math.max(1, value.count - 1) })} disabled={value.count <= 1}>
             <Icon icon={IconMinus} size={18} strokeWidth={2.5} className={ICON_BUTTON_TONE.secondary} />
           </IconButton>
-          <Text accessibilityLiveRegion="polite" className="min-w-[88px] text-center text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">
+          <Text accessibilityLiveRegion="polite" className="min-w-[88px] text-center text-[16px] font-semibold tabular-nums text-neutral-900 dark:text-white">
             {value.count} {value.count === 1 ? 'time' : 'times'}
           </Text>
           <IconButton label="More times" size="lg" onPress={() => onChange({ kind: 'after', count: Math.min(365, value.count + 1) })}>

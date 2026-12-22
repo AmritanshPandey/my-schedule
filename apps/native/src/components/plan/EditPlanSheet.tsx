@@ -120,7 +120,7 @@ export default function EditPlanSheet({
               maxLength={PLAN_TITLE_MAX}
               accessibilityLabel="Plan title"
             />
-            <Text className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-1 text-right text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {draft.title.length}/{PLAN_TITLE_MAX}
             </Text>
           </View>
@@ -138,7 +138,7 @@ export default function EditPlanSheet({
                 Goal <Text className="font-normal normal-case text-neutral-500 dark:text-neutral-400">(optional)</Text>
               </Text>
               <GoalChips goals={goals} value={draft.goalId} onChange={(id) => setDraft((d) => ({ ...d, goalId: id }))} />
-              {goalNote ? <Text className="mt-2 text-[13px] font-medium leading-snug text-amber-700 dark:text-amber-400">{goalNote}</Text> : null}
+              {goalNote ? <Text className="mt-2 text-[14px] font-medium leading-snug text-amber-700 dark:text-amber-400">{goalNote}</Text> : null}
             </View>
           )}
 
@@ -157,7 +157,7 @@ export default function EditPlanSheet({
                     className={`${cls.box} min-h-[64px] w-[23%]`}
                   >
                     <Icon icon={glyph} size={22} strokeWidth={1.6} className={cls.icon} />
-                    <Text numberOfLines={1} className={`text-[11px] font-semibold leading-tight ${cls.icon}`}>
+                    <Text numberOfLines={1} className={`text-[13px] font-semibold leading-tight ${cls.icon}`}>
                       {label}
                     </Text>
                   </Pressable>

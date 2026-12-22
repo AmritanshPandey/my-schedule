@@ -55,6 +55,8 @@ export default function RoutineRow({
   const done = progress.complete;
   const scheduled = ritualScheduledOnDate(ritual, selectedDateISO, trackingStartOf(trackingStart));
   const missed = selectedDateISO < todayISO() && scheduled && !done;
+  // A mark already on a day ahead can still be taken back.
+  const ahead = selectedDateISO > todayISO() && !done;
   const { streak, timesDone } = calculateRitualStats(ritual, ritualCompletions, selectedDateISO, trackingStart);
 
   const iconStyle = getIconPickerStyle(ritual.icon ?? '');
@@ -105,7 +107,7 @@ export default function RoutineRow({
           {ritual.icon ? (
             <Icon icon={Glyph} size={18} strokeWidth={1.9} className={iconStyle.text} />
           ) : (
-            <Text className="text-[15px] font-bold text-neutral-600 dark:text-neutral-400">{ritual.title.charAt(0).toUpperCase()}</Text>
+            <Text className="text-[16px] font-bold text-neutral-600 dark:text-neutral-400">{ritual.title.charAt(0).toUpperCase()}</Text>
           )}
         </Pressable>
 
@@ -113,13 +115,13 @@ export default function RoutineRow({
         <Pressable accessibilityRole="button" onPress={open} className="min-w-0 flex-1">
           <Text
             numberOfLines={1}
-            className={`text-[15px] font-bold leading-tight ${done || missed ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}
+            className={`text-[16px] font-bold leading-tight ${done || missed ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}
           >
             {ritual.title}
           </Text>
           {/* One inline run, truncated at the end: when it happens and how
               often stay visible, the record trails off first on a narrow row. */}
-          <Text numberOfLines={1} className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
             <Text className="tabular-nums">{meta}</Text>
             {streak >= 2 && (
               <>
@@ -133,7 +135,7 @@ export default function RoutineRow({
             {timesDone > 0 && <Text className="tabular-nums">{` · ${timesDone}× in 30 days`}</Text>}
           </Text>
           {(logged || detail) && (
-            <Text numberOfLines={1} className="mt-0.5 text-[12px] text-neutral-500 dark:text-neutral-400">
+            <Text numberOfLines={1} className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
               {[logged, detail].filter(Boolean).join(' · ')}
             </Text>
           )}
@@ -156,14 +158,14 @@ export default function RoutineRow({
             }`}
           >
             <Text
-              className={`text-[12px] font-extrabold tabular-nums ${rating ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}
+              className={`text-[13px] font-extrabold tabular-nums ${rating ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}
             >
               {progress.followed}%
             </Text>
           </Pressable>
         )}
 
-        <RoutineCompletionControl title={ritual.title} done={done} missed={missed} onPress={press} />
+        <RoutineCompletionControl title={ritual.title} done={done} missed={missed} ahead={ahead} onPress={press} />
 
         {/* Affordance only — the title already opens the routine. */}
         <Pressable

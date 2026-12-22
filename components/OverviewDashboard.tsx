@@ -57,6 +57,7 @@ interface OverviewDashboardProps {
   /** Today's routine ring: mark done (fully followed) or take the mark back. */
   onMarkRitualDone?: (ritualId: string) => void;
   onUnmarkRitualDone?: (ritualId: string) => void;
+  onOpenRitual?: (ritualId: string) => void;
   /** Hold a task's checkbox to mark it missed. */
   onMissedTask?: (taskId: string, subtaskIds: string[]) => void;
   /** The empty day's "Add a task". */
@@ -313,6 +314,7 @@ export default function OverviewDashboard({
   onLogTracker,
   onMarkRitualDone,
   onUnmarkRitualDone,
+  onOpenRitual,
   onMissedTask,
   onAddTask,
   onOpenSession,
@@ -422,6 +424,7 @@ export default function OverviewDashboard({
                 total={todayRoutines.total}
                 atRiskIds={atRiskRitualIds}
                 onToggle={(id, done) => (done ? onUnmarkRitualDone?.(id) : onMarkRitualDone?.(id))}
+                onOpenRitual={(id) => onOpenRitual?.(id)}
                 onOpenRoutine={() => onNavigate(2)}
               />
               <ActiveTrackingCard

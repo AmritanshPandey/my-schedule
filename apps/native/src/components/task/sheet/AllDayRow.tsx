@@ -25,8 +25,8 @@ export default function AllDayRow({ on, onChange, readOnly }: AllDayRowProps) {
       className="min-h-11 flex-row items-center justify-between gap-3"
     >
       <View className="min-w-0 flex-1">
-        <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">All day</Text>
-        <Text className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">{readOnly ? 'This day stays all day.' : 'The task lasts the whole day.'}</Text>
+        <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">All day</Text>
+        <Text className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">{readOnly ? 'This day stays all day.' : 'The task lasts the whole day.'}</Text>
       </View>
       <View className={`relative h-[26px] w-[44px] shrink-0 rounded-full ${on ? 'bg-[#00A63E]' : 'bg-neutral-200 dark:bg-white/[0.12]'}`}>
         <View className={`absolute top-[3px] h-5 w-5 rounded-full bg-white ${on ? 'left-[21px]' : 'left-[3px]'}`} />

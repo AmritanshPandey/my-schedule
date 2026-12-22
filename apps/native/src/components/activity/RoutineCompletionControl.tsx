@@ -6,6 +6,8 @@ interface RoutineCompletionControlProps {
   title: string;
   done: boolean;
   missed: boolean;
+  /** The day hasn't come yet, so it can't be done. */
+  ahead?: boolean;
   onPress: () => void;
 }
 
@@ -19,17 +21,18 @@ interface RoutineCompletionControlProps {
  * The caller decides what a tap means (mark, open the rating, take the mark
  * back) — see RoutineRow.
  */
-export default function RoutineCompletionControl({ title, done, missed, onPress }: RoutineCompletionControlProps) {
+export default function RoutineCompletionControl({ title, done, missed, ahead = false, onPress }: RoutineCompletionControlProps) {
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={done ? `Mark ${title} not done` : missed ? `Mark ${title} done for that day` : `Mark ${title} done`}
-      accessibilityState={{ checked: done }}
+      accessibilityLabel={ahead ? `${title} can be marked done on the day` : done ? `Mark ${title} not done` : missed ? `Mark ${title} done for that day` : `Mark ${title} done`}
+      accessibilityState={{ checked: done, disabled: ahead }}
+      disabled={ahead}
       onPress={() => {
         haptic(done ? 'light' : 'medium');
         onPress();
       }}
-      className={`h-11 w-11 shrink-0 items-center justify-center rounded-full border-[2.5px] active:scale-[0.86] ${
+      className={`h-11 w-11 shrink-0 items-center justify-center rounded-full border-[2.5px] active:scale-[0.86] ${ahead ? 'opacity-40' : ''} ${
         done
           ? 'border-transparent bg-green-500'
           : missed

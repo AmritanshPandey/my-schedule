@@ -172,8 +172,8 @@ export default function AccuracyCalendar({
         <View className="mb-3 h-10 w-10 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06]">
           <Icon icon={IconLayoutGrid} size={24} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
         </View>
-        <Text className="mb-1 text-[14px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
-        <Text className="mb-4 max-w-[200px] text-center text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+        <Text className="mb-1 text-[15px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
+        <Text className="mb-4 max-w-[200px] text-center text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
           Link activities to this plan to start tracking accuracy.
         </Text>
         <Button
@@ -193,7 +193,7 @@ export default function AccuracyCalendar({
       <Text className={`text-[20px] font-extrabold leading-none tabular-nums ${value > 0 ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>{value}</Text>
       <View className="mt-1.5 flex-row items-center gap-1">
         <View className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-        <Text className="text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{label}</Text>
+        <Text className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{label}</Text>
       </View>
     </View>
   );
@@ -203,7 +203,7 @@ export default function AccuracyCalendar({
       <View className="mb-3 flex-row items-start justify-between">
         <View>
           <SectionTitle>Accuracy</SectionTitle>
-          <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {MONTHS[month]} · {scheduled === 0 ? (stats.upcoming > 0 ? 'nothing due yet' : 'nothing scheduled') : `${scheduled} scheduled day${scheduled === 1 ? '' : 's'}`}
           </Text>
         </View>
@@ -218,7 +218,7 @@ export default function AccuracyCalendar({
             <IconButton label="Previous month" variant="ghost" size="lg" className="-ml-2" onPress={prevMonth}>
               <Icon icon={IconChevronLeft} size={20} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
             </IconButton>
-            <Text className="text-[16px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
+            <Text className="text-[17px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
               {MONTHS[month]} {year}
             </Text>
             <IconButton label="Next month" variant="ghost" size="lg" className="-mr-2" onPress={nextMonth}>
@@ -229,7 +229,7 @@ export default function AccuracyCalendar({
           <View className="mb-2 flex-row">
             {DOW_LABELS.map((label) => (
               <View key={label} style={CELL}>
-                <Text className="py-1 text-center text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
+                <Text className="py-1 text-center text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
               </View>
             ))}
           </View>
@@ -243,7 +243,7 @@ export default function AccuracyCalendar({
               return (
                 <View key={dateISO} style={CELL}>
                   <View accessibilityLabel={`${dateISO} ${status}`} className={`aspect-square items-center justify-center rounded-[10px] ${tone.box} ${dateISO === today ? 'border-[1.5px] border-neutral-950 dark:border-white' : ''}`}>
-                    <Text className={`text-[13px] font-semibold ${tone.text}`}>{day}</Text>
+                    <Text className={`text-[14px] font-semibold ${tone.text}`}>{day}</Text>
                   </View>
                 </View>
               );

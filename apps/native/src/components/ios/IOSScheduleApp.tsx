@@ -303,7 +303,7 @@ function PageHeading({ title, subtitle, actions }: { title: string; subtitle?: s
         <Text accessibilityRole="header" numberOfLines={1} className="text-[26px] font-bold leading-[32px] tracking-[-0.5px] text-neutral-950 dark:text-white">
           {title}
         </Text>
-        {subtitle ? <Text className="mt-0.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
+        {subtitle ? <Text className="mt-0.5 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
       </View>
       {buttons?.length ? <Glass className="shrink-0 flex-row items-center rounded-full px-1">{buttons}</Glass> : null}
     </View>
@@ -330,7 +330,7 @@ function IOSHeader({
   // the controls float on liquid glass, the way the system's own navigation
   // bars do. Older systems keep the solid bar.
   const glass = isLiquidGlassSupported;
-  const titleClass = 'truncate text-[16px] font-semibold leading-none text-neutral-950 dark:text-white';
+  const titleClass = 'truncate text-[17px] font-semibold leading-none text-neutral-950 dark:text-white';
   // On glass the icons sit on a moving backdrop, so they take full ink.
   const iconClass = glass ? 'text-neutral-800 dark:text-neutral-100' : ICON_BUTTON_TONE.ghost;
   const page = colorScheme === 'dark' ? '#0E0E0E' : '#F3F4F1';
@@ -450,7 +450,7 @@ function ConfirmOverlay({ state, onClose }: { state: ConfirmState; onClose: () =
               <Text accessibilityRole="header" className="text-[17px] font-black text-neutral-950 dark:text-white">
                 {state.title}
               </Text>
-              <Text className="mt-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</Text>
+              <Text className="mt-1 text-[15px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</Text>
             </View>
           </View>
           {state.options?.length ? (
@@ -1893,7 +1893,7 @@ export default function IOSScheduleApp() {
                       className={`flex-1 items-center gap-1 rounded-[14px] py-2.5 ${isActive ? 'bg-neutral-950 dark:bg-white' : ''}`}
                     >
                       <Text
-                        className={`text-[11px] font-semibold leading-[14px] ${
+                        className={`text-[13px] font-semibold leading-[14px] ${
                           isActive ? 'text-white opacity-60 dark:text-neutral-950' : isToday ? 'text-rose-500' : 'text-neutral-500 dark:text-neutral-400'
                         }`}
                       >
@@ -2062,12 +2062,12 @@ export default function IOSScheduleApp() {
                         <Icon icon={planGlyph} size={24} strokeWidth={1.5} color={planHex} />
                       </View>
                       <View className="min-w-0 flex-1">
-                        <Text className="truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{plan.title}</Text>
-                        <Text className="mt-1 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{range}</Text>
+                        <Text className="truncate text-[17px] font-semibold text-neutral-950 dark:text-white">{plan.title}</Text>
+                        <Text className="mt-1 truncate text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{range}</Text>
                       </View>
                       <View className="shrink-0 flex-row items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-white/[0.07]">
                         <Icon icon={IconListCheck} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-300" />
-                        <Text className="text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-300">{taskCount}</Text>
+                        <Text className="text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-300">{taskCount}</Text>
                       </View>
                     </View>
                   </Pressable>
@@ -2184,7 +2184,7 @@ export default function IOSScheduleApp() {
         accessibilityLiveRegion="polite"
         className="flex-row items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 dark:border-white/[0.10] dark:bg-white"
       >
-        <Text className="shrink text-[14px] font-semibold text-white dark:text-neutral-900">{toastState.message}</Text>
+        <Text className="shrink text-[15px] font-semibold text-white dark:text-neutral-900">{toastState.message}</Text>
         {!!toastState.actionLabel && !!toastState.onAction && (
           <Pressable
             accessibilityRole="button"
@@ -2192,7 +2192,7 @@ export default function IOSScheduleApp() {
             hitSlop={10}
             className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 active:bg-white/20 dark:bg-neutral-900/10 dark:active:bg-neutral-900/20"
           >
-            <Text className="text-[13px] font-bold text-white dark:text-neutral-900">{toastState.actionLabel}</Text>
+            <Text className="text-[14px] font-bold text-white dark:text-neutral-900">{toastState.actionLabel}</Text>
           </Pressable>
         )}
       </View>

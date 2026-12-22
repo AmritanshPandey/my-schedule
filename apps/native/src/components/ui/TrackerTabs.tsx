@@ -20,7 +20,7 @@ function TrackerTabsInner({ tabs, activeId, onChange }: { tabs: { id: string; la
             }`}
           >
             <Text
-              className={`text-[14px] font-semibold tracking-[-0.15px] ${
+              className={`text-[15px] font-semibold tracking-[-0.15px] ${
                 isActive ? 'text-white dark:text-neutral-950' : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >

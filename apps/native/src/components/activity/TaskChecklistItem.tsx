@@ -81,14 +81,14 @@ export default function TaskChecklistItem({
       />
       <View className="min-w-0 flex-1">
         <Text
-          className={`text-[16px] font-semibold ${
+          className={`text-[17px] font-semibold ${
             isDone || state === 'missed' ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-200'
           }`}
         >
           {item.task}
         </Text>
         {logSummary ? (
-          <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
             {logSummary}
           </Text>
         ) : null}
@@ -96,12 +96,12 @@ export default function TaskChecklistItem({
       {deadline && deadlineTone && (
         <View className={`shrink-0 flex-row items-center gap-1 rounded-full border px-2.5 py-1 ${deadlineTone.box}`}>
           <Icon icon={IconCalendarDue} size={12} strokeWidth={2.2} className={deadlineTone.text} />
-          <Text className={`text-[12px] font-bold ${deadlineTone.text}`}>{deadline.label}</Text>
+          <Text className={`text-[13px] font-bold ${deadlineTone.text}`}>{deadline.label}</Text>
         </View>
       )}
       {detailSegments && (
         <View className="max-w-[45%] shrink flex-row items-center rounded-full border border-neutral-200 bg-white px-3 py-1 dark:border-white/[0.12] dark:bg-transparent">
-          <Text numberOfLines={1} className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
             {detailSegments.map((seg, i) => (
               <Text key={i}>
                 {i > 0 && <Text className="text-neutral-400 dark:text-neutral-500"> · </Text>}

@@ -16,8 +16,8 @@ const variantClasses: Record<Variant, { box: string; text: string }> = {
 };
 
 const sizeClasses: Record<Size, { box: string; text: string }> = {
-  sm: { box: 'gap-1 px-2.5 py-1', text: 'text-[12px]' },
-  md: { box: 'gap-1.5 px-3 py-1', text: 'text-[13px]' },
+  sm: { box: 'gap-1 px-2.5 py-1', text: 'text-[13px]' },
+  md: { box: 'gap-1.5 px-3 py-1', text: 'text-[14px]' },
 };
 
 export const PILL_TEXT = (variant: Variant) => variantClasses[variant].text;

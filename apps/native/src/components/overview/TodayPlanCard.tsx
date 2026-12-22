@@ -60,14 +60,14 @@ function TaskRow({
       <View className="min-w-0 flex-1">
         <Text
           numberOfLines={1}
-          className={`text-[16px] font-bold leading-tight ${
+          className={`text-[17px] font-bold leading-tight ${
             done || missed ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'
           }`}
         >
           {task.title}
         </Text>
         {meta ? (
-          <Text numberOfLines={1} className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
             {meta}
           </Text>
         ) : null}
@@ -75,7 +75,7 @@ function TaskRow({
       {subtasks && (
         <View className="h-8 shrink-0 flex-row items-center gap-1 rounded-full bg-black/[0.05] px-2.5 dark:bg-white/[0.08]">
           <Icon icon={IconListCheck} size={14} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-          <Text className="text-[12px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
+          <Text className="text-[13px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
             {subtasks.done}/{subtasks.total}
           </Text>
         </View>
@@ -114,10 +114,10 @@ function SessionPlanRow({ row, onOpen, onToggle }: { row: TodayPlanSessionRow; o
       >
         <Icon icon={IconRun} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className={`text-[15px] font-bold ${missed ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
+          <Text numberOfLines={1} className={`text-[16px] font-bold ${missed ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
             {row.session.title}
           </Text>
-          <Text numberOfLines={1} className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {[row.timeLabel || 'Any time', row.headline].join(' · ')}
           </Text>
         </View>
@@ -150,7 +150,7 @@ export default function TodayPlanCard({
   return (
     <View testID="overview-today-plan" className={`${CARD} px-4 pb-1 pt-4`}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Today's plan</Text>
+        <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Today's plan</Text>
         {streak && streak.streak > 0 && (
           <View
             className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
@@ -163,7 +163,7 @@ export default function TodayPlanCard({
               strokeWidth={2.2}
               className={streak.atRisk ? 'text-amber-800 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}
             />
-            <Text className={`text-[12px] font-bold tabular-nums ${streak.atRisk ? 'text-amber-800 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}`}>
+            <Text className={`text-[13px] font-bold tabular-nums ${streak.atRisk ? 'text-amber-800 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}`}>
               {`${streak.streak}-day streak`}
             </Text>
           </View>
@@ -179,7 +179,7 @@ export default function TodayPlanCard({
 
       {total === 0 ? (
         <View className="mb-4 mt-1">
-          <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</Text>
+          <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</Text>
           <Button
             fullWidth
             onPress={() => {
@@ -194,12 +194,12 @@ export default function TodayPlanCard({
         </View>
       ) : (
         <>
-          <Text className="mt-1 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {left === 0 ? 'All done. Nice work.' : `${left} left · focus on what matters most`}
           </Text>
           <View className="mt-3 flex-row items-center gap-3">
             <ProgressBar pct={pct} height={6} className="flex-1" />
-            <Text className="w-10 shrink-0 text-right text-[12px] font-bold tabular-nums text-neutral-600 dark:text-neutral-300">{pct}%</Text>
+            <Text className="w-10 shrink-0 text-right text-[13px] font-bold tabular-nums text-neutral-600 dark:text-neutral-300">{pct}%</Text>
           </View>
           {plan.sessions.length > 0 ? (
             <View className="mt-1" testID="overview-today-sessions">

@@ -39,7 +39,7 @@ import type { RestoreHandler } from '@planr/core/lib/restoreMerge';
 // ── Primitives ────────────────────────────────────────────────────────────────
 
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <Text className="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.10em] text-neutral-500 dark:text-neutral-400">{children}</Text>;
+  return <Text className="mb-2 px-1 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{children}</Text>;
 }
 
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -84,8 +84,8 @@ function SyncRow() {
     <Row>
       <RowIcon icon={IconCloud} tone="text-neutral-500" />
       <View className="min-w-0 flex-1">
-        <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Cloud sync</Text>
-        <Text className={`text-[11px] font-medium ${color}`}>{lastResult || label}</Text>
+        <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Cloud sync</Text>
+        <Text className={`text-[13px] font-medium ${color}`}>{lastResult || label}</Text>
       </View>
       <Button
         variant="secondary"
@@ -197,7 +197,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
     [onUpdatePreferences],
   );
 
-  const settingTitle = 'text-[13px] font-semibold text-neutral-800 dark:text-white';
+  const settingTitle = 'text-[14px] font-semibold text-neutral-800 dark:text-white';
 
   return (
     <View className="min-h-full bg-[#F5F5F5] dark:bg-[#111111]">
@@ -217,7 +217,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               {isGuest ? (
                 <Card>
                   <View className="px-4 py-4">
-                    <Text className="mb-3 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
+                    <Text className="mb-3 text-[15px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
                     {apple.isAppleSignInAvailable && (
                       <View className={`mb-2.5 ${apple.signingIn ? 'opacity-60' : ''}`} pointerEvents={apple.signingIn ? 'none' : 'auto'}>
                         <AppleSignInButton onPress={() => void apple.signIn()} />
@@ -244,8 +244,8 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                       <View className="h-10 w-10 shrink-0 rounded-full bg-neutral-200 dark:bg-neutral-700" />
                     )}
                     <View className="min-w-0 flex-1">
-                      <Text className="truncate text-[14px] font-bold text-neutral-900 dark:text-white">{user?.displayName ?? 'User'}</Text>
-                      <Text className="truncate text-[12px] text-neutral-500 dark:text-neutral-400">{user?.email}</Text>
+                      <Text className="truncate text-[15px] font-bold text-neutral-900 dark:text-white">{user?.displayName ?? 'User'}</Text>
+                      <Text className="truncate text-[13px] text-neutral-500 dark:text-neutral-400">{user?.email}</Text>
                     </View>
                     <Button variant="ghost" size="sm" onPress={() => void handleLogout()} loading={busy}>
                       Sign out
@@ -264,7 +264,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
             <Card>
               <Row>
                 <RowIcon icon={theme === 'dark' ? IconMoon : IconSun} tone="text-neutral-500" />
-                <Text className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Theme</Text>
+                <Text className="flex-1 text-[14px] font-semibold text-neutral-800 dark:text-white">Theme</Text>
                 <View className="flex-row rounded-xl border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                   {(['light', 'dark'] as ThemeMode[]).map((t) => (
                     <Pressable
@@ -280,7 +280,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                         strokeWidth={2}
                         className={theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}
                       />
-                      <Text className={`text-[11px] font-semibold capitalize ${theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{t}</Text>
+                      <Text className={`text-[13px] font-semibold capitalize ${theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{t}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -401,7 +401,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                 {clearPhase === 'idle' && (
                   <View className="flex-row items-center gap-3">
                     <RowIcon icon={IconTrash} tone="text-rose-500" box="border-rose-100 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10" />
-                    <Text className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Clear all data</Text>
+                    <Text className="flex-1 text-[14px] font-semibold text-neutral-800 dark:text-white">Clear all data</Text>
                     <Button
                       variant="destructiveSecondary"
                       size="sm"
@@ -417,7 +417,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                 {clearPhase === 'clearing' && (
                   <View className="flex-row items-center gap-3">
                     <ActivityIndicator size="small" />
-                    <Text className="text-[13px] font-medium text-neutral-500">Clearing…</Text>
+                    <Text className="text-[14px] font-medium text-neutral-500">Clearing…</Text>
                   </View>
                 )}
               </View>
@@ -429,8 +429,8 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                       <View className="flex-row items-center gap-3">
                         <RowIcon icon={IconUserX} tone="text-rose-500" box="border-rose-100 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10" />
                         <View className="min-w-0 flex-1">
-                          <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">Delete account</Text>
-                          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</Text>
+                          <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Delete account</Text>
+                          <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</Text>
                         </View>
                         <Button
                           variant="destructiveSecondary"
@@ -447,11 +447,11 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                     {deletePhase === 'deleting' && (
                       <View className="flex-row items-center gap-3">
                         <ActivityIndicator size="small" />
-                        <Text className="text-[13px] font-medium text-neutral-500">Deleting account…</Text>
+                        <Text className="text-[14px] font-medium text-neutral-500">Deleting account…</Text>
                       </View>
                     )}
                     {deleteError && (
-                      <Text accessibilityRole="alert" className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <Text accessibilityRole="alert" className="mt-2 text-[13px] font-medium text-rose-600 dark:text-rose-400">
                         {deleteError}
                       </Text>
                     )}
@@ -461,7 +461,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
             </Card>
           </View>
 
-          <Text className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
+          <Text className="text-center text-[12px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
         </View>
       </View>
 

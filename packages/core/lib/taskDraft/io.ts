@@ -240,6 +240,11 @@ export function draftToSave(draft: TaskDraft, ctx: SaveContext): TaskSaveData {
   }
 
   if (activeUntil === "") activeUntil = NEVER_EXPECTED;
+  // A routine's stats count every day it was due, so a task new to one has to
+  // say when it starts, or the weeks before it was made read as missed.
+  if (!ctx.taskId && draft.routineId && ctx.todayISO && s.mode !== "once" && !activeFrom) {
+    activeFrom = s.mode === "repeat" && s.dateISO < ctx.todayISO ? s.dateISO : ctx.todayISO;
+  }
 
   const primary = baseSlots[0] ?? { startTime: "", endTime: "" };
   const taskWindow = selectedPlan

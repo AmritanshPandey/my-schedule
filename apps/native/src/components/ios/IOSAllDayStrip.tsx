@@ -33,12 +33,12 @@ export default function IOSAllDayStrip({ items, routines, onOpen, onLog }: IOSAl
   const grouped = groups.some((g) => g.routineId !== null);
   return (
     <View accessibilityLabel="Any time" className="pb-3">
-      <Text className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-400">Any time</Text>
+      <Text className="mb-1.5 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">Any time</Text>
       <View className="gap-2.5">
         {groups.map((group) => (
           <View key={group.routineId ?? 'loose'}>
             {grouped ? (
-              <Text className="mb-1 text-[12px] font-semibold text-neutral-700 dark:text-neutral-300">{group.title ?? 'Other'}</Text>
+              <Text className="mb-1 text-[13px] font-semibold text-neutral-700 dark:text-neutral-300">{group.title ?? 'Other'}</Text>
             ) : null}
             <View className="flex-row flex-wrap gap-2">
               {group.items.map((item) => (
@@ -87,12 +87,12 @@ function Chip({ item, onOpen, onLog }: { item: AllDayItem; onOpen: (task: Task) 
       {missed ? <Icon icon={IconX} size={15} strokeWidth={3} className="text-rose-600 dark:text-rose-400" /> : null}
       <Text
         numberOfLines={1}
-        className={`shrink text-[14px] font-bold text-neutral-900 dark:text-white ${done || missed ? 'line-through' : ''}`}
+        className={`shrink text-[15px] font-bold text-neutral-900 dark:text-white ${done || missed ? 'line-through' : ''}`}
       >
         {task.title}
       </Text>
       {progress ? (
-        <Text className="text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">{progress}</Text>
+        <Text className="text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">{progress}</Text>
       ) : null}
     </Pressable>
   );

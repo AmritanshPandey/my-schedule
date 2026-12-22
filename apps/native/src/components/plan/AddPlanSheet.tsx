@@ -162,7 +162,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
               }}
               accessibilityLabel="Plan title"
             />
-            <Text className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-1 text-right text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {title.length}/{PLAN_TITLE_MAX}
             </Text>
           </View>
@@ -203,7 +203,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
                   className={`${cls.box} min-h-[64px] w-[23%]`}
                 >
                   <Icon icon={glyph} size={22} strokeWidth={1.6} className={cls.icon} />
-                  <Text numberOfLines={1} className={`text-[11px] font-semibold leading-tight ${cls.icon}`}>
+                  <Text numberOfLines={1} className={`text-[13px] font-semibold leading-tight ${cls.icon}`}>
                     {label}
                   </Text>
                 </Pressable>
@@ -231,7 +231,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
                   key={field}
                   className="h-11 flex-row items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 pl-4 pr-1 dark:border-white/10 dark:bg-white/[0.04]"
                 >
-                  <Text className="text-[14px] font-medium text-neutral-700 dark:text-neutral-200">{field}</Text>
+                  <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-200">{field}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${field}`}

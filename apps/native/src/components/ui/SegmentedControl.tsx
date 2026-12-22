@@ -46,7 +46,7 @@ export default function SegmentedControl<T extends string>({
             }`}
           >
             <Text
-              className={`truncate text-[13px] font-semibold ${
+              className={`truncate text-[14px] font-semibold ${
                 active ? 'text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'
               }`}
             >

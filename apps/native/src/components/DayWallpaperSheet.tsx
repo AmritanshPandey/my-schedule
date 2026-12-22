@@ -317,7 +317,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
       footer={
         <ActionBar
           primary={{ label: saving ? 'Exporting…' : 'Save wallpaper', onPress: handleSave, disabled: saving }}
-          note={feedback ? <Text className="text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text> : null}
+          note={feedback ? <Text className="text-center text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{feedback}</Text> : null}
         />
       }
     >
@@ -339,7 +339,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
         {allItems.length > 0 && (
           <View className="mt-4">
             <View className="mb-2 flex-row items-center justify-between px-0.5">
-              <Text className="text-[11px] font-bold uppercase tracking-[0.10em] text-neutral-500 dark:text-neutral-400">
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
                 Include ({items.length}/{allItems.length})
               </Text>
               <View className="flex-row items-center gap-3">
@@ -351,7 +351,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
                     setSelectedIds(new Set(allItems.map((i) => i.id)));
                   }}
                 >
-                  <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">All</Text>
+                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">All</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -361,7 +361,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
                     setSelectedIds(new Set());
                   }}
                 >
-                  <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">None</Text>
+                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">None</Text>
                 </Pressable>
               </View>
             </View>
@@ -380,8 +380,8 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
                     } ${checked ? '' : 'opacity-45'}`}
                   >
                     <Icon icon={iconFor(item.iconName)} size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <Text className="w-[70px] shrink-0 text-[11px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{item.time}</Text>
-                    <Text className="min-w-0 flex-1 truncate text-[13px] font-semibold text-neutral-800 dark:text-neutral-200">{item.title}</Text>
+                    <Text className="w-[70px] shrink-0 text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{item.time}</Text>
+                    <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{item.title}</Text>
                     <View
                       className={`h-5 w-5 shrink-0 items-center justify-center rounded-pr-sm border-2 ${
                         checked ? 'border-transparent bg-[#00A63E] dark:bg-[#2FD46E]' : 'border-neutral-300 dark:border-white/20'
@@ -438,7 +438,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
           </Pressable>
         </View>
 
-        <Text className="mt-3 text-center text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+        <Text className="mt-3 text-center text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
           The top stays clear for the clock. Save the image, then set it as your Lock Screen from Photos.
         </Text>
       </View>

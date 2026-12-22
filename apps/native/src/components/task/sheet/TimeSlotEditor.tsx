@@ -32,7 +32,7 @@ interface TimeSlotEditorProps {
 function Chips({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text className="mb-2 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</Text>
+      <Text className="mb-2 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</Text>
       <View className="flex-row flex-wrap gap-2">{children}</View>
     </View>
   );
@@ -51,7 +51,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
 
   return (
     <View accessibilityLabel={initial ? 'Edit time slot' : 'New time slot'} className="gap-4 border-t border-dashed border-neutral-300 pt-4 dark:border-white/15">
-      <Text accessibilityRole="header" className="text-[15px] font-semibold text-neutral-900 dark:text-white">
+      <Text accessibilityRole="header" className="text-[16px] font-semibold text-neutral-900 dark:text-white">
         {initial ? 'Edit time slot' : 'New time slot'}
       </Text>
 
@@ -72,7 +72,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
       </Chips>
       {custom ? (
         <View className="flex-row items-center gap-2">
-          <Text className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">Minutes</Text>
+          <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">Minutes</Text>
           <TextInput
             accessibilityLabel="Custom minutes"
             keyboardType="number-pad"
@@ -94,14 +94,14 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
       ) : null}
 
       <View className="gap-2">
-        <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Start at</Text>
+        <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Start at</Text>
         <TimeInput value={start} onChange={setStart} ariaLabel="Start at" />
       </View>
 
       {preview ? (
         <View accessibilityLiveRegion="polite" className="h-11 flex-row items-center gap-2.5 rounded-full border border-neutral-200 px-4 dark:border-white/10">
           <Icon icon={IconClock} size={18} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-          <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
+          <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
             {slotRange(preview)} <Text className="font-medium text-neutral-600 dark:text-neutral-400">({lengthLabel(minutes)})</Text>
           </Text>
         </View>

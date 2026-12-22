@@ -13,9 +13,10 @@ import { isAppliable } from '@planr/core/lib/intelligence/types';
 import { PROGRESS_SUMMARY_PROMPT, buildProgressFacts, buildSummaryUserMessage, templateSummary, validateSummary } from '@planr/core/lib/intelligence/progressFacts';
 import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
-import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, placePhases, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
+import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, paceMilestones, placePhases, shortestWeeks, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
-import { planGuideFor, renameCopiedSessions } from '@planr/core/lib/ai/planGuides';
+import { examplePhases } from '@planr/core/lib/ai/planExamples';
+import { planGuideFor, renameCopiedSessions, shortestForGuide, worthCounting } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -216,7 +217,7 @@ function Chip({ label, onPress, primary = false, destructive = false }: { label:
         destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:bg-neutral-800 dark:bg-white dark:active:bg-neutral-200' : 'border border-neutral-200 bg-white active:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.06] dark:active:bg-white/[0.12]'
       }`}
     >
-      <Text className={`text-[14px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
+      <Text className={`text-[15px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -257,7 +258,7 @@ function AssistantMessage({
         </RiseIn>
       ) : null}
       {msg.sample ? (
-        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[12px] font-semibold text-amber-700 dark:text-amber-400">
+        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
           Sample answer: the model doesn't run on the simulator.
         </Text>
       ) : null}
@@ -748,8 +749,12 @@ export default function AssistantView({
     const facts = readGoalFacts(request, todayISO);
     const checked = checkMeasure(r.value.measure);
     // A change brings its own numbers; the first request's would undo it.
-    const measure = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
-    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+    const figures = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    // Dropped only after the safety check below has read it.
+    const measure = figures && checked && (shown || worthCounting(planGuideFor(request, profile), checked, request)) ? figures : undefined;
+    // The model's own guess can be far too short for the amount; a length they gave, or asked to change, stands.
+    if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure), shortestForGuide(planGuideFor(request, profile)));
+    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures });
     if (concern) {
       if (shown) return say({ stage: 'plan' }, { from: 'planr', text: keptDraft(concern), card: 'plan' }), null;
       // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
@@ -771,8 +776,12 @@ export default function AssistantView({
     if (!milestones.length) return fail({}, 'unusable'), null;
     if (measure) {
       const byTitle = new Map(raw.map((x) => [String((x as { title?: string }).title ?? '').trim().toLowerCase().replace(/[.。]+$/, ''), (x as { target?: number }).target]));
-      const targets = checkMilestoneTargets(milestones, milestones.map((m) => byTitle.get(m.title.toLowerCase())), measure, goal.weeks);
-      milestones = milestones.map((m, i) => ({ ...m, target: targets[i] }));
+      const targets = milestones.map((m) => byTitle.get(m.title.toLowerCase()));
+      if (change) {
+        // Weeks they asked for themselves stay.
+        const checked = checkMilestoneTargets(milestones, targets, measure, goal.weeks);
+        milestones = milestones.map((m, i) => ({ ...m, target: checked[i] }));
+      } else milestones = paceMilestones(milestones, targets, measure, goal.weeks);
     }
     return milestones;
   }
@@ -781,11 +790,14 @@ export default function AssistantView({
     const s = cRef.current;
     const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay, planGuideFor(s.request ?? '', s.profile));
     const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(milestones.length));
-    if (!r.ok) return fail({}, r.why), null;
-    const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
+    const guide = planGuideFor(s.request ?? '', s.profile);
+    // Nothing usable came back: the closest stored example has a week for every phase.
+    const stored = () => (!change && guide?.example ? checkPhaseSessions(examplePhases(guide.example, milestones.length, prefs.daysPerWeek), milestones.length, prefs) : []);
+    if (!r.ok && r.why !== 'unusable') return fail({}, r.why), null;
+    let checked = r.ok ? checkPhaseSessions(r.value.phases, milestones.length, prefs) : [];
+    if (!checked.length) checked = stored();
     if (!checked.length) return fail({}, 'unusable'), null;
     // Names and lengths they asked for themselves stay.
-    const guide = planGuideFor(s.request ?? '', s.profile);
     const sized = change ? checked : buildUp(renameCopiedSessions(checked, milestones, guide), prefs.daysPerWeek, guide?.taper);
     return placePhases(scheduleRef.current, sized, milestones, prefs, todayISO);
   }
@@ -1327,8 +1339,8 @@ export default function AssistantView({
           <View className="gap-3 px-4" testID="assistant-view">
             {!ai.ready && ai.availability !== null ? (
               <View className={`${CARD} p-4`}>
-                <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
-                <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
+                <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
+                <Text className="mt-1 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
                   {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still add, move and finish things here. Only building a plan needs it.
                 </Text>
               </View>

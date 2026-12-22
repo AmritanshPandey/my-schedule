@@ -72,8 +72,8 @@ function GroupHeader({ bucketKey, label, count }: { bucketKey: RitualTimeBucketK
   return (
     <View className="flex-row items-center gap-2 pb-2 pt-4">
       <Icon icon={BUCKET_ICONS[bucketKey]} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-      <Text className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">{label}</Text>
-      <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{count}</Text>
+      <Text className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">{label}</Text>
+      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{count}</Text>
     </View>
   );
 }
@@ -221,7 +221,7 @@ function DateActionButton({ value, onChange }: { value: string; onChange: (value
                 <IconButton label="Previous month" variant="ghost" size="md" onPress={() => setViewMonth((current) => addMonths(current, -1))}>
                   <Icon icon={IconChevronLeft} size={18} strokeWidth={2.2} className={ICON_BUTTON_TONE.ghost} />
                 </IconButton>
-                <Text className="text-[14px] font-extrabold text-neutral-950 dark:text-white">{monthLabel}</Text>
+                <Text className="text-[15px] font-extrabold text-neutral-950 dark:text-white">{monthLabel}</Text>
                 <IconButton label="Next month" variant="ghost" size="md" onPress={() => setViewMonth((current) => addMonths(current, 1))}>
                   <Icon icon={IconChevronRight} size={18} strokeWidth={2.2} className={ICON_BUTTON_TONE.ghost} />
                 </IconButton>
@@ -230,7 +230,7 @@ function DateActionButton({ value, onChange }: { value: string; onChange: (value
               <View className="mb-1 flex-row">
                 {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
                   <View key={`${day}-${index}`} style={{ width: SEVENTH }} className="h-7 items-center justify-center">
-                    <Text className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">{day}</Text>
+                    <Text className="text-[13px] font-bold text-neutral-500 dark:text-neutral-400">{day}</Text>
                   </View>
                 ))}
               </View>
@@ -252,7 +252,7 @@ function DateActionButton({ value, onChange }: { value: string; onChange: (value
                       }`}
                     >
                       <Text
-                        className={`text-[12px] font-extrabold tabular-nums ${
+                        className={`text-[13px] font-extrabold tabular-nums ${
                           day.isSelected
                             ? 'text-white dark:text-neutral-950'
                             : day.isToday
@@ -464,8 +464,8 @@ export default function RitualView({
               <Icon icon={IconCheck} size={20} strokeWidth={3} className="text-white" />
             </View>
             <View className="min-w-0 flex-1">
-              <Text className="text-[16px] font-black leading-tight text-emerald-700 dark:text-emerald-300">Daily practice complete</Text>
-              <Text className="mt-0.5 text-[13px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
+              <Text className="text-[17px] font-black leading-tight text-emerald-700 dark:text-emerald-300">Daily practice complete</Text>
+              <Text className="mt-0.5 text-[14px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
                 All {total} done for {DAY_SHORT[selectedDay]}, and you followed {pct}% of it.
               </Text>
             </View>
@@ -476,12 +476,12 @@ export default function RitualView({
         {viewMode === 'day' && total > 0 && !allDone && (
           <View testID="routine-day-summary" className="mb-6 rounded-2xl border border-neutral-200/80 bg-white px-4 py-4 dark:border-white/[0.08] dark:bg-neutral-900">
             <View className="flex-row items-baseline justify-between gap-3">
-              <Text className="min-w-0 flex-1 text-[15px] font-extrabold leading-snug text-neutral-950 dark:text-white">
+              <Text className="min-w-0 flex-1 text-[16px] font-extrabold leading-snug text-neutral-950 dark:text-white">
                 {completedToday === 0
                   ? `Nothing marked ${dayWord === 'today' ? 'yet today' : `for ${dayWord}`}`
                   : `You followed ${pct}% ${dayWord === 'today' ? 'today' : `on ${dayWord}`}`}
               </Text>
-              <Text className="shrink-0 text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+              <Text className="shrink-0 text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
                 {completedToday}/{total} done
               </Text>
             </View>
@@ -510,7 +510,7 @@ export default function RitualView({
                     }`}
                   >
                     <Text
-                      className={`text-[12px] font-semibold leading-none ${
+                      className={`text-[13px] font-semibold leading-none ${
                         isToday ? 'text-emerald-600 dark:text-emerald-400' : sel ? 'text-neutral-700 dark:text-neutral-200' : 'text-neutral-600 dark:text-neutral-400'
                       }`}
                     >
@@ -522,7 +522,7 @@ export default function RitualView({
                         {complete ? (
                           <Icon icon={IconCheck} size={13} strokeWidth={3} className="text-green-600 dark:text-green-400" />
                         ) : (
-                          <Text className="text-[11px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{dayNum}</Text>
+                          <Text className="text-[13px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{dayNum}</Text>
                         )}
                       </View>
                     </View>

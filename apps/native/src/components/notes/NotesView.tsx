@@ -89,7 +89,7 @@ function SectionLabel({ icon, label }: { icon?: ReactNode; label: string }) {
   return (
     <View className="flex-row items-center gap-1.5 px-1 pb-1">
       {icon}
-      <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">{label}</Text>
+      <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</Text>
     </View>
   );
 }
@@ -107,9 +107,9 @@ function NoteCard({ note, onSelect, onTogglePin }: { note: Note; onSelect: () =>
       className="w-full rounded-2xl border border-neutral-100 bg-white px-4 py-3 active:border-neutral-200 active:bg-neutral-50 dark:border-white/[0.06] dark:bg-neutral-900/40 dark:active:bg-white/[0.04]"
     >
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text className="min-w-0 flex-1 truncate text-[16px] font-semibold text-neutral-900 dark:text-white">{deriveTitle(note)}</Text>
+        <Text className="min-w-0 flex-1 truncate text-[17px] font-semibold text-neutral-900 dark:text-white">{deriveTitle(note)}</Text>
         <View className="shrink-0 flex-row items-center gap-1.5">
-          <Text className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{relativeDate(note.updatedAt)}</Text>
+          <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{relativeDate(note.updatedAt)}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={note.pinned ? 'Unpin note' : 'Pin note'}
@@ -125,13 +125,13 @@ function NoteCard({ note, onSelect, onTogglePin }: { note: Note; onSelect: () =>
           </Pressable>
         </View>
       </View>
-      {snippet ? <Text className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{snippet}</Text> : null}
+      {snippet ? <Text className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{snippet}</Text> : null}
       {(stats || tags.length > 0 || linkCount > 0) && (
         <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
           {linkCount > 0 && (
             <View className="flex-row items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 dark:bg-white/[0.06]">
               <Icon icon={IconLink} size={11} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-              <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{linkCount}</Text>
+              <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{linkCount}</Text>
             </View>
           )}
           {stats && (
@@ -146,7 +146,7 @@ function NoteCard({ note, onSelect, onTogglePin }: { note: Note; onSelect: () =>
                 strokeWidth={3}
                 className={stats.done === stats.total ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-neutral-400'}
               />
-              <Text className={`text-[11px] font-semibold ${stats.done === stats.total ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
+              <Text className={`text-[13px] font-semibold ${stats.done === stats.total ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
                 {stats.done}/{stats.total}
               </Text>
             </View>
@@ -322,7 +322,7 @@ export default function NotesView({
               onChangeText={setQuery}
               placeholder="Search notes"
               accessibilityLabel="Search notes"
-              className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-9 text-[14px] text-neutral-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-9 text-[15px] text-neutral-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white"
             />
             {query ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => setQuery('')} className="absolute right-2.5">
@@ -346,7 +346,7 @@ export default function NotesView({
                     onPress={() => toggleTagFilter(tag)}
                     className={`shrink-0 rounded-full border px-2.5 py-1 ${on ? 'border-neutral-900 bg-neutral-900 dark:border-white dark:bg-white' : 'border-neutral-200 dark:border-white/[0.1]'}`}
                   >
-                    <Text className={`text-[12px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{tag}</Text>
+                    <Text className={`text-[13px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{tag}</Text>
                   </Pressable>
                 );
               })}
@@ -423,8 +423,8 @@ export default function NotesView({
                   <Icon icon={TEMPLATE_ICONS[iconName]} size={20} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
                 </View>
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">{label}</Text>
-                  <Text className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">{description}</Text>
+                  <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">{label}</Text>
+                  <Text className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">{description}</Text>
                 </View>
               </Pressable>
             ))}

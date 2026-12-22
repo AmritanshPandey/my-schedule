@@ -88,7 +88,7 @@ function LogSetsBody({
     <View className="gap-4 px-5 pb-8 pt-1">
       <SheetHeader eyebrow="Log sets" title={entry.task} onClose={onClose} />
       {target ? (
-        <Text className="-mt-2 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text className="-mt-2 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
           Target {target}
         </Text>
       ) : null}

@@ -19,7 +19,7 @@ export default function WeeklyBars({ weeks, unit, label }: { weeks: readonly Ana
             <View className="w-full items-center justify-end border-b border-neutral-200 dark:border-white/10" style={{ height: PLOT + 24 }}>
               {/* Wider than its column when there are twelve: centred on the bar, spilling evenly. */}
               {last && w.value > 0 && (
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="mb-1 w-16 text-center text-[12px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="mb-1 w-16 text-center text-[13px] font-semibold tabular-nums text-neutral-950 dark:text-white">
                   {formatChartValue(w.value, unit)}
                 </Text>
               )}
@@ -30,7 +30,7 @@ export default function WeeklyBars({ weeks, unit, label }: { weeks: readonly Ana
                 />
               )}
             </View>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="mt-1.5 w-16 text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="mt-1.5 w-16 text-center text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
               {last || (weeks.length - 1 - i) % labelEvery === 0 ? (last ? 'This wk' : weekLabel(w.weekStart)) : ''}
             </Text>
           </View>

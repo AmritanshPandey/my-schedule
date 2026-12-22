@@ -131,7 +131,7 @@ export function PlanDateFields({
             {error ? <FieldError>{error}</FieldError> : null}
           </View>
         </View>
-        <Text className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</Text>
+        <Text className="mt-1.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{PLAN_END_HINT}</Text>
       </View>
       <ChipRow label="Quick duration">
         {PLAN_DURATION_PRESETS.map(({ label, days }) => (

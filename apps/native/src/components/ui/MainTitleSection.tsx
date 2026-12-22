@@ -72,13 +72,13 @@ function MainTitleSectionInner({
             {isDone && (
               <View className="shrink-0 flex-row items-center gap-1">
                 <Icon icon={IconCheck} {...ICON.badge} strokeWidth={2.5} className="text-green-500 dark:text-green-400" />
-                <Text className="text-[13px] font-bold leading-none tracking-[-0.1px] text-green-500 dark:text-green-400">Done</Text>
+                <Text className="text-[14px] font-bold leading-none tracking-[-0.1px] text-green-500 dark:text-green-400">Done</Text>
               </View>
             )}
             {counter && (
               <View className="shrink-0 flex-row items-center gap-1">
                 <Icon icon={IconChecklist} {...ICON.badge} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
-                <Text className="text-[13px] font-bold leading-none tracking-[-0.1px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                <Text className="text-[14px] font-bold leading-none tracking-[-0.1px] tabular-nums text-neutral-500 dark:text-neutral-400">
                   {counter.done}/{counter.total}
                 </Text>
               </View>

@@ -18,7 +18,7 @@ import { CARD } from './ui/surfaces';
 import { Text } from './ui/Text';
 
 type Toast = { message: string; actionLabel?: string; onAction?: () => void };
-const LABEL = 'mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
+const LABEL = 'mb-2 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400';
 const GROUPS: WeekGroup[] = ['left_over', 'lighter', 'better_times', 'pause'];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const spell = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
@@ -81,22 +81,22 @@ function Draft({ open, onClose, schedule, setSchedule, onToast }: Parameters<typ
     >
       <View className="px-5 pb-6 pt-4">
         <SheetHeader eyebrow="Drafted for you" title={week} onClose={onClose} />
-        <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">
+        <Text className="text-center text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
           {`${formatDateShort(draft.weekStart)} – ${formatDateShort(addDaysToISO(draft.weekStart, 6))}`}
         </Text>
 
         {changes.length === 0 ? (
-          <Text className="mt-6 text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200">{weekIsFine(draft)}</Text>
+          <Text className="mt-6 text-[16px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200">{weekIsFine(draft)}</Text>
         ) : (
           <View className="mt-5">
             <Text className="text-[17px] font-semibold leading-snug text-neutral-950 dark:text-white">
               {`${formatDuration(draft.planned)} planned.${draft.usual !== null ? ` You usually finish ${formatDuration(draft.usual)}.` : ''}`}
             </Text>
             {now !== draft.planned && (
-              <Text accessibilityLiveRegion="polite" className="mt-1 text-[15px] font-medium leading-snug text-neutral-700 dark:text-neutral-300">{`With these changes: ${formatDuration(now)}.`}</Text>
+              <Text accessibilityLiveRegion="polite" className="mt-1 text-[16px] font-medium leading-snug text-neutral-700 dark:text-neutral-300">{`With these changes: ${formatDuration(now)}.`}</Text>
             )}
             {draft.usual !== null && now >= draft.usual * STRETCH_RATIO && changes.every(isOn) && (
-              <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
+              <Text className="mt-1 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
                 Still more than you usually finish. The rest is work you keep up with, or can’t tell about yet.
               </Text>
             )}
@@ -139,9 +139,9 @@ function Draft({ open, onClose, schedule, setSchedule, onToast }: Parameters<typ
                 const changed = m !== before[i];
                 return (
                   <View key={iso} accessible accessibilityLabel={`${spell(iso)}, ${m ? formatDuration(m) : 'free'}${changed ? `, was ${before[i] ? formatDuration(before[i]) : 'free'}` : ''}`} className="min-h-[32px] flex-row items-center gap-3 py-1">
-                    <Text className="w-11 text-[14px] font-semibold text-neutral-900 dark:text-neutral-100">{shortDay(iso)}</Text>
-                    <Text className={`text-[14px] font-medium tabular-nums ${changed ? 'text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{m ? formatDuration(m) : 'Free'}</Text>
-                    {changed ? <Text className="text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{`was ${before[i] ? formatDuration(before[i]) : 'free'}`}</Text> : null}
+                    <Text className="w-11 text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">{shortDay(iso)}</Text>
+                    <Text className={`text-[15px] font-medium tabular-nums ${changed ? 'text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{m ? formatDuration(m) : 'Free'}</Text>
+                    {changed ? <Text className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{`was ${before[i] ? formatDuration(before[i]) : 'free'}`}</Text> : null}
                   </View>
                 );
               })}
@@ -166,9 +166,9 @@ function ChangeRow({ change: c, on, onToggle, editing, onEdit }: { change: WeekC
       >
         <Icon icon={on ? IconSquareCheckFilled : IconSquare} size={20} strokeWidth={2} className={on ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'} />
         <View className="min-w-0 flex-1">
-          <Text className="text-[14.5px] font-semibold leading-snug text-neutral-950 dark:text-white">{c.title}</Text>
-          {where ? <Text className="mt-0.5 text-[13px] font-medium tabular-nums text-neutral-800 dark:text-neutral-200">{where}</Text> : null}
-          <Text className="mt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{c.reason}</Text>
+          <Text className="text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white">{c.title}</Text>
+          {where ? <Text className="mt-0.5 text-[14px] font-medium tabular-nums text-neutral-800 dark:text-neutral-200">{where}</Text> : null}
+          <Text className="mt-0.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{c.reason}</Text>
         </View>
       </Pressable>
       {c.kind === 'place' ? (
@@ -179,7 +179,7 @@ function ChangeRow({ change: c, on, onToggle, editing, onEdit }: { change: WeekC
           onPress={onEdit}
           className="-mr-2 min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 active:bg-black/[0.05] dark:active:bg-white/[0.08]"
         >
-          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">{editing ? 'Done' : 'Edit'}</Text>
+          <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-300">{editing ? 'Done' : 'Edit'}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -201,7 +201,7 @@ function PlaceEditor({ change: c, dates, onChange }: { change: LeftOver; dates: 
               onPress={() => { haptic('light'); onChange({ dateISO: iso, start: c.start }); }}
               className={`h-11 min-w-[44px] items-center justify-center rounded-xl px-2.5 ${on ? 'bg-neutral-950 dark:bg-white' : 'bg-black/[0.05] dark:bg-white/[0.08]'}`}
             >
-              <Text className={`text-[13px] font-semibold ${on ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-200'}`}>{shortDay(iso)}</Text>
+              <Text className={`text-[14px] font-semibold ${on ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-200'}`}>{shortDay(iso)}</Text>
             </Pressable>
           );
         })}
@@ -223,5 +223,5 @@ function PlaceEditor({ change: c, dates, onChange }: { change: LeftOver; dates: 
 /** What a time they chose runs into, with the other ticked changes made. */
 function Clash({ change, schedule, others }: { change: LeftOver; schedule: Schedule; others: WeekChange[] }) {
   const clash = placementClash(applyWeek(schedule, others), change);
-  return clash ? <Text accessibilityLiveRegion="polite" className="pb-3 text-[13px] font-semibold text-amber-700 dark:text-amber-400">{clash}</Text> : null;
+  return clash ? <Text accessibilityLiveRegion="polite" className="pb-3 text-[14px] font-semibold text-amber-700 dark:text-amber-400">{clash}</Text> : null;
 }

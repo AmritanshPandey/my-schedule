@@ -34,14 +34,14 @@ export function CadencePicker({ value, onChange }: { value: TrackerCadence; onCh
                 sel ? 'border-neutral-950 bg-neutral-950 dark:border-white dark:bg-white' : 'border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-white/[0.04]'
               }`}
             >
-              <Text className={`text-[13px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-600 dark:text-neutral-300'}`}>
+              <Text className={`text-[14px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-600 dark:text-neutral-300'}`}>
                 {CADENCE_LABEL[cadence]}
               </Text>
             </Pressable>
           );
         })}
       </View>
-      <Text className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <Text className="mt-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">
         PlanR asks for an entry once per {value === 'daily' ? 'day' : value.replace(/ly$/, '')} and shows when one is due.
       </Text>
     </View>
@@ -77,7 +77,7 @@ export function CadenceSelect({
 
       <BottomSheet open={open} onClose={() => setOpen(false)}>
         <View className="px-5 pb-6 pt-2">
-          <Text accessibilityRole="header" className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+          <Text accessibilityRole="header" className="mb-2 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">
             How often to log {trackerTitle}
           </Text>
           {TRACKER_CADENCES.map((cadence, i) => {
@@ -95,7 +95,7 @@ export function CadenceSelect({
                   i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''
                 }`}
               >
-                <Text className={`flex-1 text-[15px] ${selected ? 'font-bold text-neutral-950 dark:text-white' : 'font-medium text-neutral-700 dark:text-neutral-300'}`}>
+                <Text className={`flex-1 text-[16px] ${selected ? 'font-bold text-neutral-950 dark:text-white' : 'font-medium text-neutral-700 dark:text-neutral-300'}`}>
                   {CADENCE_LABEL[cadence]}
                 </Text>
                 {selected && <Icon icon={IconCheck} size={18} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400" />}

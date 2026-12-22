@@ -831,7 +831,7 @@ export function TaskSheet({
         <AIFillButton busy={aiBusy} onPress={() => void fillFromTitle()} />
       ) : null}
       {offer ? <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} /> : null}
-      {guessNote ? <Text className="mt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</Text> : null}
+      {guessNote ? <Text className="mt-2 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</Text> : null}
     </>
   );
 
@@ -883,7 +883,7 @@ export function TaskSheet({
                   value: editScope,
                   onChange: applyScope,
                   note: isOccurrenceScope ? (
-                    <Text className="mt-2 text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">
+                    <Text className="mt-2 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">
                       Changes apply only to {occurrenceDateLabel}: title, time & note.
                       {hasOccurrenceOverride && onResetOccurrence ? (
                         <Text
@@ -1015,10 +1015,10 @@ export function TaskSheet({
     <BottomSheet open={copySubtask !== null} onClose={() => setCopySubtask(null)}>
       <View className="px-5 pb-6 pt-4">
         <SheetHeader eyebrow="Copy subtask" title="Add to other tasks" onClose={() => setCopySubtask(null)} />
-        <Text className="mb-3 mt-3 text-[13px] text-neutral-500 dark:text-neutral-400">Pick the tasks that should also get this subtask.</Text>
+        <Text className="mb-3 mt-3 text-[14px] text-neutral-500 dark:text-neutral-400">Pick the tasks that should also get this subtask.</Text>
         <View className="mb-5 gap-2">
           {copyCandidates.length === 0 ? (
-            <Text className="py-6 text-center text-[13px] text-neutral-500 dark:text-neutral-400">No other tasks to copy into yet.</Text>
+            <Text className="py-6 text-center text-[14px] text-neutral-500 dark:text-neutral-400">No other tasks to copy into yet.</Text>
           ) : (
             copyCandidates.map((c) => {
               const sel = copyTargetIds.includes(c.id);
@@ -1041,9 +1041,9 @@ export function TaskSheet({
                     {sel ? <Icon icon={IconCheck} size={13} strokeWidth={3} className="text-white dark:text-neutral-900" /> : null}
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className={`truncate text-[14px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{c.title}</Text>
+                    <Text className={`truncate text-[15px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{c.title}</Text>
                     {planTitle ? (
-                      <Text className={`truncate text-[12px] ${sel ? 'text-white/70 dark:text-neutral-900/70' : 'text-neutral-500 dark:text-neutral-400'}`}>{planTitle}</Text>
+                      <Text className={`truncate text-[13px] ${sel ? 'text-white/70 dark:text-neutral-900/70' : 'text-neutral-500 dark:text-neutral-400'}`}>{planTitle}</Text>
                     ) : null}
                   </View>
                 </Pressable>

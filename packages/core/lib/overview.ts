@@ -30,7 +30,7 @@ import { computeExecutionTrend } from "./executionAnalytics";
 import { collectOccurrences, occurrenceKey } from "./taskProgress";
 import { calculateExecutionStreak, type ExecutionStreak } from "./consistency/calculateExecutionStreak";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
-import { completedRitualIdsOn } from "./consistency/ritualDayStatus";
+import { completedRitualIdsOn, isSentinelRow } from "./consistency/ritualDayStatus";
 import { calculateMilestoneState, type MilestoneHealth, type MilestoneState } from "./milestoneHealth";
 import { taskDurationMinutes } from "./intelligence/taskStats";
 import { categoriesById, taskIdentity } from "./taskIdentity";
@@ -575,6 +575,8 @@ export interface TodayRoutineRow {
   /** "Goal 120g", or null for a plain check-off routine. */
   goalLabel: string | null;
   done: boolean;
+  /** Marked done by hand. A day finished by what was logged or ticked has no mark to take back. */
+  markedDone: boolean;
 }
 
 /** The routines due today, open ones first, in their saved order otherwise. */
@@ -590,6 +592,7 @@ export function selectTodayRoutines(schedule: Schedule, todayISO: string): { row
       cadenceLabel: describeRecurrence(ritual),
       goalLabel: routineGoalLabel(ritual),
       done: doneIds.has(ritual.id),
+      markedDone: view.ritualCompletions.some((c) => c.ritualId === ritual.id && c.date === todayISO && isSentinelRow(c)),
     }))
     .sort((a, b) => Number(a.done) - Number(b.done));
   return { rows, done: rows.filter((row) => row.done).length, total: rows.length };

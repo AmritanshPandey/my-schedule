@@ -57,9 +57,9 @@ function Stepper({ label, value, unit, onStep, step }: { label: string; value: n
         <View className="min-w-0 flex-1 items-center" accessible accessibilityLabel={`${label} ${shown}`} accessibilityLiveRegion="polite">
           <Text numberOfLines={1} adjustsFontSizeToFit className="text-[22px] font-extrabold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
             {fmt(value)}
-            {unit && value != null ? <Text className="text-[14px] font-bold text-neutral-500 dark:text-neutral-400"> {unit}</Text> : null}
+            {unit && value != null ? <Text className="text-[15px] font-bold text-neutral-500 dark:text-neutral-400"> {unit}</Text> : null}
           </Text>
-          <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">{label}</Text>
+          <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
         </View>
         {button(step, 'More', IconPlus)}
       </View>
@@ -103,7 +103,7 @@ export default function FocusSetPanel({
         onPress={onOpenAll}
         className="min-h-[44px] flex-row items-center gap-3"
       >
-        <Text className="text-[15px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text className="text-[16px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
           {setLabel || (rounds ? 'All rounds done' : 'All sets done')}
         </Text>
         <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
@@ -117,7 +117,7 @@ export default function FocusSetPanel({
           ))}
         </View>
         <View className="flex-row items-center">
-          <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{rounds ? 'All rounds' : 'All sets'}</Text>
+          <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">{rounds ? 'All rounds' : 'All sets'}</Text>
           <Icon icon={IconChevronRight} size={16} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
         </View>
       </Pressable>

@@ -24,8 +24,8 @@ import { CadenceSelect } from './CadencePicker';
 import TrackerChart from './TrackerChart';
 import { TONE_CLASS } from './tones';
 
-const LABEL = 'text-[14px] font-medium text-neutral-500 dark:text-neutral-400';
-const VALUE = 'text-[14px] font-semibold text-neutral-900 dark:text-white';
+const LABEL = 'text-[15px] font-medium text-neutral-500 dark:text-neutral-400';
+const VALUE = 'text-[15px] font-semibold text-neutral-900 dark:text-white';
 
 function Row({ first, children }: { first?: boolean; children: ReactNode }) {
   return <View className={`min-h-[52px] flex-row items-center gap-3 py-2.5 ${first ? '' : 'border-t border-neutral-100 dark:border-white/[0.06]'}`}>{children}</View>;
@@ -105,7 +105,7 @@ export default function TrackerDetail({
           </Text>
         )}
         {(target || verdict) && (
-          <Text className="mt-1 text-[15px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-1 text-[16px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {target}
             {target && verdict ? ' · ' : ''}
             {verdict && <Text testID="tracker-verdict" className={`font-semibold ${TONE_CLASS[verdict.tone]}`}>{verdict.text}</Text>}
@@ -153,7 +153,7 @@ export default function TrackerDetail({
         <Row first>
           <View className="min-w-0 flex-1">
             <Text className={LABEL}>Check in</Text>
-            <Text className={`mt-0.5 text-[13px] ${checkIn.due ? `font-semibold ${TONE_CLASS[checkIn.overdue ? 'overdue' : 'due']}` : 'font-medium text-neutral-500 dark:text-neutral-400'}`}>
+            <Text className={`mt-0.5 text-[14px] ${checkIn.due ? `font-semibold ${TONE_CLASS[checkIn.overdue ? 'overdue' : 'due']}` : 'font-medium text-neutral-500 dark:text-neutral-400'}`}>
               {checkIn.paused ? 'Paused' : checkInStatusLabel(checkIn)}
               {record && checkIn.countedInHistory > 1 ? <Text className="font-medium text-neutral-500 dark:text-neutral-400">{` · ${record}`}</Text> : null}
             </Text>
@@ -175,7 +175,7 @@ export default function TrackerDetail({
                 <HealthBadge health={milestoneLink.state.health} />
               </View>
               {/* Silent when the trend is too scattered to quote. */}
-              {pace && <Text className="mt-1.5 text-[13px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</Text>}
+              {pace && <Text className="mt-1.5 text-[14px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</Text>}
             </View>
           </Row>
         )}

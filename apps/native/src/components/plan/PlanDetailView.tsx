@@ -5,15 +5,13 @@ import {
   IconArrowDown,
   IconArrowDownRight,
   IconArrowUp,
+  IconArrowsSort,
   IconArrowUpRight,
   IconCalendar,
-  IconChartLine,
-  IconRepeat,
   IconCheck,
   IconChevronRight,
   IconClock,
   IconEdit,
-  IconListCheck,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlus,
@@ -37,7 +35,7 @@ import { isPlanTask } from '@planr/core/lib/planTasks';
 import { valueForDate } from '@planr/core/lib/metricEntries';
 import { planEffectiveEndDate, resolveMilestoneStatus } from '@planr/core/lib/roadmapDates';
 import { computeTrend, type TrendResult } from '@planr/core/lib/trendUtils';
-import { getTaskCheckableItems, isTrackedTask } from '@planr/core/lib/taskCompletion';
+import { getTaskCheckableItems } from '@planr/core/lib/taskCompletion';
 import { formatDisplayTime, formatDuration } from '@planr/core/lib/timeUtils';
 import { formatDate, formatDateShort, todayISO } from '@planr/core/lib/dateUtils';
 import { getSlots } from '@planr/core/lib/taskMutations';
@@ -80,9 +78,28 @@ const WEEKDAY_SHORT: Record<DayKey, string> = {
   saturday: 'Sa',
 };
 
+const WEEKDAY_NAME: Record<DayKey, string> = {
+  sunday: 'Sun',
+  monday: 'Mon',
+  tuesday: 'Tue',
+  wednesday: 'Wed',
+  thursday: 'Thu',
+  friday: 'Fri',
+  saturday: 'Sat',
+};
+
+/** "Every day", "Weekdays" or "Mon, Wed, Fri". */
+function dayWords(days: DayKey[]): string {
+  if (days.length === 7) return 'Every day';
+  const weekend = days.filter((d) => d === 'saturday' || d === 'sunday').length;
+  if (days.length === 5 && weekend === 0) return 'Weekdays';
+  if (days.length === 2 && weekend === 2) return 'Weekends';
+  return DAYS.filter((d) => days.includes(d)).map((d) => WEEKDAY_NAME[d]).join(', ');
+}
+
 const formatPlanDate = formatDate;
 
-const EYEBROW = 'text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
+const EYEBROW = 'text-[14px] font-semibold text-neutral-600 dark:text-neutral-400';
 
 function formatPlanRange(plan: Plan): string {
   if (!plan.startDate && !plan.endDate) return '';
@@ -129,7 +146,7 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
   const pctText = trend.pct !== null ? ` by ${Math.abs(trend.pct).toFixed(1)}%` : '';
   return (
     <View className="mt-1.5 flex-row items-center gap-0.5">
-      <Text className={`text-[12px] font-medium ${colorClass}`}>
+      <Text className={`text-[13px] font-medium ${colorClass}`}>
         Trending {isUp ? 'up' : 'down'}
         {pctText}
       </Text>
@@ -357,7 +374,7 @@ export default function PlanDetailView({
   const planMilestones = useMemo(() => milestones.filter((m) => m.planId === plan.id).sort((a, b) => a.sortOrder - b.sortOrder), [milestones, plan.id]);
 
   // Live linked-task/subtask completion per milestone — computed once for the
-  // whole list and reused by both the row's progress bar and the detail sheet.
+  // whole list and read by the detail sheet.
   const milestoneProgressById = useMemo(() => {
     const map = new Map<string, MilestoneProgress>();
     for (const m of planMilestones) {
@@ -390,6 +407,9 @@ export default function PlanDetailView({
     }
     return map;
   }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans, plan]);
+
+  /** The move arrows show only while the order is being changed. */
+  const [reordering, setReordering] = useState(false);
 
   const roadmapStats = useMemo(
     () => computeRoadmapStats(plan.id, schedule.activities as unknown as Record<string, Task[]>, milestones, plan),
@@ -483,8 +503,14 @@ export default function PlanDetailView({
 
   function renderLinkedTaskRow(task: Task, activeDays: DayKey[], isLastRow: boolean) {
     const duration = task.allDay ? null : formatDuration(task.startTime, task.endTime);
-    const subtaskCount = getTaskCheckableItems(task, plan).length;
-    const hasTime = task.allDay || task.startTime || task.endTime;
+    // Dates only when the task runs for part of the plan, like one phase of a build.
+    const from = task.activeFrom && task.activeFrom !== plan.startDate ? task.activeFrom : undefined;
+    const until = task.activeUntil && task.activeUntil !== plan.endDate ? task.activeUntil : undefined;
+    const facts = [
+      dayWords(activeDays),
+      task.allDay ? 'All day' : task.startTime ? formatDisplayTime(task.startTime) : '',
+      duration ?? '',
+    ].filter(Boolean).join(' · ');
 
     return (
       <Pressable
@@ -497,35 +523,9 @@ export default function PlanDetailView({
       >
         <View className="min-w-0 flex-1">
           {/* Line 1: Title */}
-          <Text className="text-[16px] font-semibold leading-tight text-neutral-900 dark:text-white">{task.title}</Text>
-          {/* Line 2: Time + duration + subtask count */}
-          <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
-            {hasTime ? (
-              <Text className="shrink-0 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-                {task.allDay ? 'All day' : formatDisplayTime(task.startTime)}
-                {!task.allDay && task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
-                {duration ? ` · ${duration}` : ''}
-              </Text>
-            ) : null}
-            {task.activeFrom || task.activeUntil ? (
-              // A task that runs for only part of the plan, like one phase of a build.
-              <Text className="shrink-0 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-                {activeRangeLabel(task.activeFrom, task.activeUntil)}
-              </Text>
-            ) : null}
-            {subtaskCount > 0 && (
-              <View className="shrink-0 flex-row items-center gap-1">
-                <Icon icon={IconListCheck} size={13} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-                <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{subtaskCount}</Text>
-              </View>
-            )}
-          </View>
-          {/* Line 4: Active days */}
-          <View className="mt-2 flex-row items-center gap-[5px]">
-            {WEEKDAY_ORDER.map((day) => (
-              <DayPill key={day} label={WEEKDAY_SHORT[day]} active={activeDays.includes(day)} />
-            ))}
-          </View>
+          <Text className="text-[17px] font-semibold leading-tight text-neutral-900 dark:text-white">{task.title}</Text>
+          <Text className="mt-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{facts}</Text>
+          {from || until ? <Text className="mt-0.5 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{activeRangeLabel(from, until)}</Text> : null}
         </View>
         <Icon icon={IconChevronRight} size={16} strokeWidth={2} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
       </Pressable>
@@ -555,7 +555,7 @@ export default function PlanDetailView({
           key={entry.id}
           className={`flex-row items-center justify-between py-2.5 ${index === entries.length - 1 ? '' : 'border-b border-neutral-100 dark:border-white/[0.06]'}`}
         >
-          <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{formatDateShort(entry.date)}</Text>
+          <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{formatDateShort(entry.date)}</Text>
           <View className="flex-row items-center gap-2">
             {entryTrend && entryTrend.direction !== 'neutral' && (
               <Icon
@@ -565,9 +565,9 @@ export default function PlanDetailView({
                 className={`shrink-0 ${entryTrend.state === 'positive' ? 'text-green-500' : 'text-rose-500'}`}
               />
             )}
-            <Text className="text-[14px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+            <Text className="text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">
               {entry.value}
-              {tracker.unit ? <Text className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400"> {tracker.unit}</Text> : null}
+              {tracker.unit ? <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400"> {tracker.unit}</Text> : null}
             </Text>
             <IconButton label="Delete entry" variant="destructive" size="xs" onPress={() => onDeleteEntry(entry.id)}>
               <Icon icon={IconTrash} size={14} strokeWidth={1.5} className={ICON_BUTTON_TONE.destructive} />
@@ -596,7 +596,7 @@ export default function PlanDetailView({
               <View className="min-w-0 flex-1">
                 <Text accessibilityRole="header" className="text-[18px] font-bold leading-tight text-neutral-950 dark:text-white">
                   {tracker.title}
-                  {tracker.unit ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
+                  {tracker.unit ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
                 </Text>
                 {trendResult !== null && trendResult.direction !== 'neutral' && <TrendBadge trend={trendResult} />}
               </View>
@@ -622,13 +622,13 @@ export default function PlanDetailView({
                 <ProgressChart bare entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
-                <Text className="mt-2 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
                   <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your goal
                 </Text>
               </>
             ) : (
               <View className="rounded-xl bg-neutral-50 py-8 dark:bg-white/[0.03]">
-                <Text className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">No entries yet</Text>
+                <Text className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">No entries yet</Text>
               </View>
             )}
           </View>
@@ -652,8 +652,8 @@ export default function PlanDetailView({
                   { label: 'Logged', value: `${entries.length}` },
                 ].map(({ label, value }, i) => (
                   <View key={label} className={`flex-1 px-4 py-3 ${i > 0 ? 'border-l border-neutral-100 dark:border-white/[0.06]' : ''}`}>
-                    <Text className="text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
-                    <Text className="mt-0.5 text-center text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
+                    <Text className="text-center text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+                    <Text className="mt-0.5 text-center text-[17px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
                   </View>
                 ))}
               </View>
@@ -672,7 +672,7 @@ export default function PlanDetailView({
               </Button>
             </View>
             {entries.length === 0 ? (
-              <Text className="pb-1 text-[12px] text-neutral-500 dark:text-neutral-400">Add an entry to start the chart.</Text>
+              <Text className="pb-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Add an entry to start the chart.</Text>
             ) : entries.length > 6 ? (
               <ScrollView nestedScrollEnabled style={{ maxHeight: 280 }}>
                 {entryRows}
@@ -692,22 +692,26 @@ export default function PlanDetailView({
     const m = withAutoLinks(raw, schedule.activities as unknown as Record<string, Task[]>, trackers);
     const status = resolveMilestoneStatus(m);
     const isCompleted = status === 'completed';
-    const progress = milestoneProgressById.get(m.id);
     const health = milestoneStateById.get(m.id);
     const rowPct = isCompleted ? 100 : health?.overallProgress ?? null;
     const isActive = status === 'active';
     const isDelayed = status === 'delayed';
-    const daysLabel = `${m.plannedDurationDays} day${m.plannedDurationDays === 1 ? '' : 's'}`;
-    const rangeLabel = `${formatDate(m.startDate)} – ${formatDate(m.plannedEndDate)}`;
-    // Only worth a second badge once it says something the lifecycle status
-    // pill doesn't already.
-    const showHealthBadge = health && !['not_started', 'completed', 'getting_started'].includes(health.health);
+    // One line says where it stands and when; the range, length, counts and
+    // forecast are on the milestone's own sheet.
+    const dates = isCompleted
+      ? `Done ${formatDateShort(m.actualCompletedDate ?? m.plannedEndDate)}`
+      : isActive || isDelayed
+        ? `due ${formatDateShort(m.plannedEndDate)}`
+        : `${formatDateShort(m.startDate)} – ${formatDateShort(m.plannedEndDate)}`;
+    const standing = isDelayed ? 'Overdue' : isActive ? (health?.health === 'delayed' ? 'Now, running late' : health?.health === 'at_risk' ? 'Now, at risk' : 'Now') : '';
+    const standingTone =
+      isDelayed || health?.health === 'at_risk' || health?.health === 'delayed' ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400';
 
     return (
       <View className="relative flex-row items-center gap-1">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={m.title}
+          accessibilityLabel={[m.title, standing, dates, rowPct !== null && !isCompleted ? `${rowPct}%` : ''].filter(Boolean).join(', ')}
           onPress={() => {
             haptic('light');
             setViewingMilestone(raw);
@@ -752,88 +756,24 @@ export default function PlanDetailView({
 
           {/* Body */}
           <View className="min-w-0 flex-1">
-            {isActive && <Text className="mb-0.5 text-[12px] font-bold tracking-[-0.1px] text-green-600 dark:text-green-400">Current milestone</Text>}
-            {isDelayed && <Text className="mb-0.5 text-[12px] font-bold tracking-[-0.1px] text-amber-600 dark:text-amber-400">Overdue</Text>}
-            <View className="mb-1 flex-row flex-wrap items-center gap-2">
-              <Text
-                className={`shrink text-[16px] leading-snug tracking-[-0.3px] ${
-                  isCompleted ? 'font-semibold text-neutral-600 dark:text-neutral-400' : 'font-bold text-neutral-950 dark:text-white'
-                }`}
-              >
-                {m.title}
-              </Text>
-              {showHealthBadge && <MilestoneHealthBadge health={health.health} />}
-            </View>
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{rangeLabel}</Text>
-              <View
-                className={`shrink-0 flex-row items-center rounded-full border px-2.5 py-0.5 ${
-                  isActive
-                    ? 'border-neutral-950 bg-neutral-950 dark:border-white dark:bg-white'
-                    : isDelayed
-                      ? 'border-amber-400/60 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'
-                      : 'border-neutral-200 dark:border-white/[0.12]'
-                }`}
-              >
-                <Text
-                  className={`text-[12px] font-semibold ${
-                    isActive ? 'text-neutral-50 dark:text-neutral-950' : isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-500 dark:text-neutral-400'
-                  }`}
-                >
-                  {daysLabel}
-                </Text>
-              </View>
-            </View>
-            {/* Linked tasks + tracker badges — live linked-task/subtask
-                completion when there's anything to show. */}
-            {((m.linkedActivities?.length ?? 0) > 0 || (m.linkedTrackers?.length ?? 0) > 0 || (m.linkedRituals?.length ?? 0) > 0) && (
-              <View className="mt-1.5 flex-row items-center gap-2">
-                {(m.linkedActivities?.length ?? 0) > 0 && (
-                  <View className="flex-row items-center gap-1">
-                    <Icon icon={IconListCheck} size={12} strokeWidth={2} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
-                    <Text className="text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
-                      {progress?.hasLinkedTasks
-                        ? `${progress.completedCount}/${progress.totalCount} tasks`
-                        : `${m.linkedActivities!.length} task${m.linkedActivities!.length !== 1 ? 's' : ''}`}
-                    </Text>
-                  </View>
-                )}
-                {(m.linkedTrackers?.length ?? 0) > 0 && (
-                  <View className="flex-row items-center gap-1">
-                    <Icon icon={IconChartLine} size={12} strokeWidth={2} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
-                    <Text className="text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
-                      {m.linkedTrackers!.length} tracker{m.linkedTrackers!.length !== 1 ? 's' : ''}
-                    </Text>
-                  </View>
-                )}
-                {(m.linkedRituals?.length ?? 0) > 0 && (
-                  <View className="flex-row items-center gap-1">
-                    <Icon icon={IconRepeat} size={12} strokeWidth={2} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
-                    <Text className="text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
-                      {m.linkedRituals!.length} routine{m.linkedRituals!.length !== 1 ? 's' : ''}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
+            <Text
+              className={`text-[17px] leading-snug ${
+                isCompleted ? 'font-semibold text-neutral-500 dark:text-neutral-400' : 'font-bold text-neutral-950 dark:text-white'
+              }`}
+            >
+              {m.title}
+            </Text>
+            <Text className="mt-0.5 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
+              {standing ? <Text className={`font-semibold ${standingTone}`}>{standing}</Text> : null}
+              {standing ? ` · ${dates}` : dates}
+            </Text>
             {/* The milestone's one headline %, the figure the plan card
-                averages; a completed milestone counts as done there too. */}
-            {rowPct !== null && (
-              <View className="mt-1.5 flex-row items-center gap-2">
-                <ProgressBar
-                  pct={rowPct}
-                  height={4}
-                  fillClassName={isCompleted ? 'bg-green-500' : 'bg-emerald-500'}
-                  className="max-w-[160px] flex-1"
-                />
-                <Text className="text-[12px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">{rowPct}%</Text>
+                averages; a completed milestone's tick already says 100. */}
+            {rowPct !== null && !isCompleted && (
+              <View className="mt-2.5 flex-row items-center gap-3">
+                <ProgressBar pct={rowPct} height={6} fillClassName="bg-emerald-500" className="flex-1" />
+                <Text className="w-10 text-right text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-400">{rowPct}%</Text>
               </View>
-            )}
-            {/* Forecast vs target — only once there's an actual projection. */}
-            {health?.forecastDate && showHealthBadge && (
-              <Text className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-                Projected {formatDateShort(health.forecastDate)} · Target {formatDateShort(m.plannedEndDate)}
-              </Text>
             )}
           </View>
 
@@ -841,10 +781,10 @@ export default function PlanDetailView({
         </Pressable>
         {/* Sequence controls — a sibling of the row, so "move" never also
             opens the detail sheet. */}
-        <View className="shrink-0 gap-0.5">
+        {reordering && <View className="shrink-0 gap-0.5">
           <IconButton
             label={`Move "${m.title}" earlier`}
-            size="xs"
+            size="md"
             variant="ghost"
             disabled={isFirst}
             onPress={() => {
@@ -852,11 +792,11 @@ export default function PlanDetailView({
               onMoveMilestone(m.id, 'up');
             }}
           >
-            <Icon icon={IconArrowUp} size={13} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
+            <Icon icon={IconArrowUp} size={18} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
           </IconButton>
           <IconButton
             label={`Move "${m.title}" later`}
-            size="xs"
+            size="md"
             variant="ghost"
             disabled={isLast}
             onPress={() => {
@@ -864,9 +804,9 @@ export default function PlanDetailView({
               onMoveMilestone(m.id, 'down');
             }}
           >
-            <Icon icon={IconArrowDown} size={13} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
+            <Icon icon={IconArrowDown} size={18} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
           </IconButton>
-        </View>
+        </View>}
       </View>
     );
   }
@@ -874,61 +814,28 @@ export default function PlanDetailView({
   // ── Roadmap overview ─────────────────────────────────────────────────────
 
   function renderRoadmapOverview() {
-    const { currentPhaseName, consistencyPct, totalMilestones } = roadmapStats;
+    const { currentPhaseName, consistencyPct } = roadmapStats;
     // Plan Progress averages the milestones' headline figures (the same
     // numbers the rows show); with nothing to measure yet, Task Consistency.
     const overallPct = planMilestonePct ?? consistencyPct;
-    const targetLabel = roadmapStats.targetDate ? formatPlanDate(roadmapStats.targetDate) : '—';
-    const progressSummary =
-      overallPct === 0 ? 'Log progress on a milestone to start.' : overallPct >= 80 ? "You're on track." : 'Progress builds as your milestones move.';
-    // Names the source so Plan Progress, Task Consistency and Accuracy read as
-    // complementary, not disagreeing.
-    const progressBlendNote =
-      totalMilestones === 0
-        ? 'From task consistency, until you add milestones'
-        : planMilestonePct !== null
-          ? `Average of ${totalMilestones} milestone${totalMilestones !== 1 ? 's' : ''}`
-          : 'From task consistency, until a milestone has progress';
-
-    const tiles: { label: string; value: string; caption: string | null }[] = [
-      { label: 'Current focus', value: currentPhaseName ?? 'Starting out', caption: null },
-      { label: 'Task consistency', value: `${consistencyPct}%`, caption: 'Since plan start' },
-      {
-        label: 'Days left',
-        value: roadmapStats.targetDate ? String(Math.max(0, Math.ceil((new Date(roadmapStats.targetDate).getTime() - Date.now()) / 86_400_000))) : '—',
-        caption: null,
-      },
-      { label: 'Target date', value: targetLabel, caption: null },
-    ];
+    const daysLeft = roadmapStats.targetDate
+      ? Math.max(0, Math.ceil((new Date(roadmapStats.targetDate).getTime() - Date.now()) / 86_400_000))
+      : null;
+    // Without a milestone figure the headline is the tasks' own, so it's said once.
+    const tasksDone = planMilestonePct !== null ? `${consistencyPct}% of tasks done so far` : '';
+    const facts = [daysLeft === null ? '' : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, tasksDone].filter(Boolean).join(' · ');
 
     return (
-      <View className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
-        <View className="p-4">
-          <View className="mb-3 flex-row items-center justify-between">
-            <Text className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">Plan progress</Text>
-            <Text className={`text-[20px] font-extrabold tabular-nums tracking-[-0.5px] ${overallPct > 0 ? 'text-green-600 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>{overallPct}%</Text>
-          </View>
-
-          <ProgressBar pct={overallPct} height={8} fillClassName="bg-green-600" className="mb-3" />
-
-          <Text className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">{progressSummary}</Text>
-          <Text className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{progressBlendNote}</Text>
+      <View className="rounded-2xl border border-neutral-200 bg-white p-[18px] dark:border-white/[0.08] dark:bg-neutral-900">
+        <View className="mb-3 flex-row items-center justify-between">
+          <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
+          <Text className="text-[22px] font-extrabold tabular-nums text-green-700 dark:text-green-400">{overallPct}%</Text>
         </View>
-
-        {/* The figures behind it, ruled off inside the same card */}
-        <View className="flex-row flex-wrap">
-          {tiles.map(({ label, value, caption }, i) => (
-            <View
-              key={label}
-              style={{ width: '50%' }}
-              className={`border-t border-neutral-100 px-4 py-3.5 dark:border-white/[0.06] ${i % 2 ? 'border-l' : ''}`}
-            >
-              <Text className="mb-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
-              <Text className="text-[17px] font-bold leading-tight tabular-nums tracking-[-0.3px] text-neutral-950 dark:text-white">{value}</Text>
-              {caption && <Text className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{caption}</Text>}
-            </View>
-          ))}
-        </View>
+        <ProgressBar pct={overallPct} height={8} fillClassName="bg-green-600" />
+        {currentPhaseName ? (
+          <Text className="mt-3 text-[16px] font-medium text-neutral-800 dark:text-neutral-200">Next: {currentPhaseName}</Text>
+        ) : null}
+        {facts ? <Text className={`${currentPhaseName ? 'mt-0.5' : 'mt-3'} text-[15px] font-medium text-neutral-500 dark:text-neutral-400`}>{facts}</Text> : null}
       </View>
     );
   }
@@ -955,7 +862,7 @@ export default function PlanDetailView({
         <View className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
           {uniqueTasks.length === 0 ? (
             <View className="items-center py-10">
-              <Text className="max-w-[220px] text-center text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+              <Text className="max-w-[220px] text-center text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
                 Link tasks to this plan to keep everything connected.
               </Text>
             </View>
@@ -995,7 +902,7 @@ export default function PlanDetailView({
 
         {trackers.length === 0 ? (
           <View className="items-center rounded-2xl border border-neutral-200 bg-white py-10 dark:border-white/[0.08] dark:bg-neutral-900">
-            <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">No progress trackers yet.</Text>
+            <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">No progress trackers yet.</Text>
             <Button
               variant="secondary"
               size="md"
@@ -1045,11 +952,22 @@ export default function PlanDetailView({
           title="Milestones"
           className="mb-4"
           actions={
-            <SectionIconButton
-              icon={<Icon icon={IconPlus} size={20} strokeWidth={2} className="text-neutral-700 dark:text-neutral-300" />}
-              onClick={openAddMilestone}
-              label="Add milestone"
-            />
+            <View className="flex-row items-center gap-1">
+              {planMilestones.length > 1 && (
+                <SectionIconButton
+                  icon={<Icon icon={IconArrowsSort} size={20} strokeWidth={2} className="text-neutral-700 dark:text-neutral-300" />}
+                  saveIcon={<Icon icon={IconCheck} size={20} strokeWidth={2} className="text-white dark:text-neutral-950" />}
+                  saving={reordering}
+                  onClick={() => setReordering((v) => !v)}
+                  label={reordering ? 'Done reordering' : 'Reorder milestones'}
+                />
+              )}
+              <SectionIconButton
+                icon={<Icon icon={IconPlus} size={20} strokeWidth={2} className="text-neutral-700 dark:text-neutral-300" />}
+                onClick={openAddMilestone}
+                label="Add milestone"
+              />
+            </View>
           }
         />
 
@@ -1057,7 +975,7 @@ export default function PlanDetailView({
 
         {planMilestones.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-neutral-200 py-12 dark:border-white/[0.08]">
-            <Text className="max-w-[220px] text-center text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Add milestones to track your progress journey.</Text>
+            <Text className="max-w-[220px] text-center text-[15px] font-medium text-neutral-500 dark:text-neutral-400">Add milestones to track your progress journey.</Text>
             <Button
               variant="secondary"
               size="md"
@@ -1140,8 +1058,8 @@ export default function PlanDetailView({
         )}
         {plan.description || dateRange ? (
           <View className="gap-1">
-            {plan.description ? <Text className="text-[16px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
-            {dateRange ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
+            {plan.description ? <Text className="text-[17px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
+            {dateRange ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
           </View>
         ) : null}
         {/* Held state, stated plainly. Neutral, never alarm-coloured. */}
@@ -1149,8 +1067,8 @@ export default function PlanDetailView({
           <View className="flex-row items-start gap-3 rounded-2xl bg-black/[0.04] p-4 dark:bg-white/[0.06]">
             <Icon icon={IconPlayerPause} size={18} strokeWidth={2} className="mt-px shrink-0 text-neutral-700 dark:text-neutral-300" />
             <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{planLifecycleLabel(plan)}</Text>
-              <Text className="text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
+              <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{planLifecycleLabel(plan)}</Text>
+              <Text className="text-[15px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
                 Its tasks aren't expected while it's {planLifecycleLabel(plan).toLowerCase()}, so nothing is marked missed and no streak breaks. Resume it any time.
               </Text>
             </View>
@@ -1242,7 +1160,7 @@ export default function PlanDetailView({
           <GoalDirectionPicker value={newTrackerGoalDirection} onChange={setNewTrackerGoalDirection} />
           <CadencePicker value={newTrackerCadence} onChange={setNewTrackerCadence} />
           <View className="rounded-2xl bg-neutral-50 px-4 py-3 dark:bg-white/[0.04]">
-            <Text className="mb-1.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Examples</Text>
+            <Text className="mb-1.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Examples</Text>
             <View className="flex-row flex-wrap gap-1.5">
               {(
                 [
@@ -1263,7 +1181,7 @@ export default function PlanDetailView({
                   }}
                   className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 dark:border-white/10 dark:bg-white/[0.04]"
                 >
-                  <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
                     {name} / {unit}
                   </Text>
                 </Pressable>
@@ -1317,7 +1235,7 @@ export default function PlanDetailView({
             const linkableRoutines = routines.filter((r) => routineLinks.linkable.includes(r.id));
 
             const chip = 'min-h-11 justify-center rounded-full border border-neutral-200 px-3.5 active:bg-neutral-50 dark:border-white/10 dark:active:bg-white/[0.04]';
-            const chipText = 'text-[13px] font-semibold text-neutral-600 dark:text-neutral-300';
+            const chipText = 'text-[14px] font-semibold text-neutral-600 dark:text-neutral-300';
 
             return (
               <View className="px-5 pb-8 pt-4">
@@ -1334,12 +1252,13 @@ export default function PlanDetailView({
                           strokeWidth={2.5}
                           className={isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}
                         />
-                        <Text className={`text-[12px] font-bold ${isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>
+                        <Text className={`text-[13px] font-bold ${isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>
                           {isCompleted ? 'Completed' : isDelayed ? 'Overdue' : 'In progress'}
                         </Text>
                       </View>
                     )}
-                    {showHealthBadge && <MilestoneHealthBadge health={health.health} size="md" />}
+                    {/* Overdue already says it's late. */}
+                    {showHealthBadge && !(isDelayed && health.health === 'delayed') && <MilestoneHealthBadge health={health.health} size="md" />}
                   </View>
                 )}
 
@@ -1355,9 +1274,9 @@ export default function PlanDetailView({
                 <View className="mb-5 gap-3">
                   <View className="flex-row items-center gap-3">
                     <Icon icon={IconCalendar} size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <Text className="flex-1 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
+                    <Text className="flex-1 text-[17px] font-medium text-neutral-700 dark:text-neutral-300">
                       {formatDate(m.startDate)} – {formatDate(m.plannedEndDate)}
-                      <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
+                      <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">
                         {'  '}· {m.plannedDurationDays} day{m.plannedDurationDays === 1 ? '' : 's'}
                       </Text>
                     </Text>
@@ -1365,7 +1284,7 @@ export default function PlanDetailView({
                   {isCompleted && m.actualCompletedDate && (
                     <View className="flex-row items-center gap-3">
                       <Icon icon={IconCheck} size={16} strokeWidth={2} className="shrink-0 text-green-500" />
-                      <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">Completed {formatDate(m.actualCompletedDate)}</Text>
+                      <Text className="text-[17px] font-medium text-neutral-700 dark:text-neutral-300">Completed {formatDate(m.actualCompletedDate)}</Text>
                     </View>
                   )}
                 </View>
@@ -1379,7 +1298,7 @@ export default function PlanDetailView({
                           {fig(health.metricCurrentValue)}
                           {health.metricUnit ? ` ${health.metricUnit}` : ''}
                         </Text>
-                        <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                        <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                           Target: {fig(health.metricTargetValue)}
                           {health.metricUnit ? ` ${health.metricUnit}` : ''}
                         </Text>
@@ -1389,10 +1308,10 @@ export default function PlanDetailView({
                       <ProgressBar pct={health.overallProgress} height={6} fillClassName={isCompleted ? 'bg-green-500' : 'bg-emerald-500'} />
                     )}
                     {health.metricMovedWrongDirection && (
-                      <Text className="text-[12.5px] font-medium text-rose-600 dark:text-rose-400">This has moved away from your target since you started.</Text>
+                      <Text className="text-[14px] font-medium text-rose-600 dark:text-rose-400">This has moved away from your target since you started.</Text>
                     )}
                     {health.forecastDate && !['not_started', 'completed', 'getting_started'].includes(health.health) && (
-                      <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                      <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                         Projected {formatDateShort(health.forecastDate)} · Target {formatDateShort(m.plannedEndDate)}
                       </Text>
                     )}
@@ -1402,21 +1321,21 @@ export default function PlanDetailView({
                         {health.progressSources.length > 1 &&
                           health.progressSources.map((src) => (
                             <View key={src.kind}>
-                              <Text className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
+                              <Text className="text-[13px] font-bold text-neutral-500 dark:text-neutral-400">
                                 {src.kind === 'metric' ? linkedTracker?.title ?? 'Metric' : src.kind === 'tasks' ? 'Tasks' : 'Routines'}
                               </Text>
-                              <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{src.pct}%</Text>
+                              <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{src.pct}%</Text>
                             </View>
                           ))}
                         {health.consistency !== null && (
                           <View>
-                            <Text className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">Consistency</Text>
-                            <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{health.consistency}%</Text>
+                            <Text className="text-[13px] font-bold text-neutral-500 dark:text-neutral-400">Consistency</Text>
+                            <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{health.consistency}%</Text>
                           </View>
                         )}
                       </View>
                     )}
-                    <Text className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{health.statusMessage}</Text>
+                    <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{health.statusMessage}</Text>
                     {/* The rate gap under the forecast date. "You'll finish 12
                         days late" is the diagnosis; "you need 1.4 kg/week and
                         you're averaging 0.6" is the size of the thing to
@@ -1427,7 +1346,7 @@ export default function PlanDetailView({
                       // figure and counting its routines, like the verdict.
                       const text = paceNarrative(health.paceGap);
                       return text ? (
-                        <Text testID="milestone-pace" className="mt-1.5 text-[13px] font-semibold leading-relaxed text-neutral-700 dark:text-neutral-300">
+                        <Text testID="milestone-pace" className="mt-1.5 text-[14px] font-semibold leading-relaxed text-neutral-700 dark:text-neutral-300">
                           {text}
                         </Text>
                       ) : null;
@@ -1447,7 +1366,7 @@ export default function PlanDetailView({
                         }}
                       >
                         <Icon icon={IconWand} size={14} strokeWidth={2} className={BUTTON_TEXT.secondary} />
-                        <Text className={`text-[13px] font-semibold ${BUTTON_TEXT.secondary}`}>Adjust this milestone</Text>
+                        <Text className={`text-[14px] font-semibold ${BUTTON_TEXT.secondary}`}>Adjust this milestone</Text>
                       </Button>
                     )}
                   </View>
@@ -1457,7 +1376,7 @@ export default function PlanDetailView({
                 {m.description ? (
                   <View className="mb-5">
                     <Text className={`mb-1.5 ${EYEBROW}`}>Description</Text>
-                    <Text className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.description}</Text>
+                    <Text className="text-[17px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.description}</Text>
                   </View>
                 ) : null}
 
@@ -1465,7 +1384,7 @@ export default function PlanDetailView({
                 {m.notes ? (
                   <View className="mb-5">
                     <Text className={`mb-1.5 ${EYEBROW}`}>Notes</Text>
-                    <Text className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.notes}</Text>
+                    <Text className="text-[17px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.notes}</Text>
                   </View>
                 ) : null}
 
@@ -1474,14 +1393,14 @@ export default function PlanDetailView({
                 {progress?.hasLinkedTasks && (
                   <View className="mb-5" testID="milestone-tasks">
                     <Text className={`mb-1 ${EYEBROW}`}>Tasks counted</Text>
-                    <Text className="mb-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">Every task in this plan due between these dates.</Text>
+                    <Text className="mb-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">Every task in this plan due between these dates.</Text>
                     <View className="gap-2">
                       {progress.taskBreakdown.map((t) => (
                         <View key={t.taskId} className="flex-row items-center justify-between gap-3">
-                          <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
+                          <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
                             {taskTitleById.get(t.taskId) ?? 'Deleted task'}
                           </Text>
-                          <Text className="shrink-0 text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                          <Text className="shrink-0 text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                             {t.completedCount}/{t.totalCount}
                           </Text>
                         </View>
@@ -1507,11 +1426,11 @@ export default function PlanDetailView({
                           );
                           return (
                             <View key={rid} className="min-h-11 flex-row items-center justify-between gap-3">
-                              <Text className="min-w-0 flex-1 truncate text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
+                              <Text className="min-w-0 flex-1 truncate text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
                                 {r?.title ?? 'Deleted routine'}
                               </Text>
                               <View className="shrink-0 flex-row items-center gap-2">
-                                <Text className="text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                                <Text className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                                   {follow ? `${follow.pct}% followed` : 'Not due yet'}
                                 </Text>
                                 <Pressable
@@ -1520,7 +1439,7 @@ export default function PlanDetailView({
                                   onPress={() => onSetMilestoneLink(m.id, 'ritual', rid, false)}
                                   className="min-h-11 justify-center px-1"
                                 >
-                                  <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Unlink</Text>
+                                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Unlink</Text>
                                 </Pressable>
                               </View>
                             </View>
@@ -1548,7 +1467,7 @@ export default function PlanDetailView({
                       ) : (
                         <Pressable accessibilityRole="button" onPress={() => setRoutinePickerOpen(true)} className="min-h-11 flex-row items-center gap-1.5 self-start">
                           <Icon icon={IconPlus} size={14} strokeWidth={2.25} className="text-neutral-700 dark:text-neutral-300" />
-                          <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-300">Link a routine</Text>
+                          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">Link a routine</Text>
                         </Pressable>
                       ))}
                   </View>
@@ -1567,10 +1486,10 @@ export default function PlanDetailView({
                           className="flex-row items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.04]"
                         >
                           <View className="min-w-0 flex-1">
-                            <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
+                            <Text numberOfLines={1} className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">
                               {c.kind === 'tracker' ? c.title : `Consistency ${c.target}%`}
                             </Text>
-                            <Text className="text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                            <Text className="text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">
                               {c.kind === 'tracker'
                                 ? `${c.current === null ? 'Nothing logged' : formatCriterionFigure(c.current)} → ${formatCriterionFigure(c.target)}${c.unit ? ` ${c.unit}` : ''} ${c.decreasing ? '↓' : '↑'}`
                                 : c.expectedTotal > 0
@@ -1581,26 +1500,26 @@ export default function PlanDetailView({
                           {c.met ? (
                             <View className="shrink-0 flex-row items-center gap-1">
                               <Icon icon={IconCheck} size={14} strokeWidth={2.5} className="text-emerald-700 dark:text-emerald-400" />
-                              <Text className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400">Met</Text>
+                              <Text className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400">Met</Text>
                             </View>
                           ) : (
-                            <Text className="shrink-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Not yet</Text>
+                            <Text className="shrink-0 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Not yet</Text>
                           )}
                         </View>
                       ))}
                     </View>
                   ) : autoTracker && linkedTracker ? (
-                    <Text className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                    <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                       {linkedTracker.title}: {linkedSpan ? fig(linkedSpan.from) : linkedTracker.startingValue ?? '–'} → {linkedSpan ? fig(linkedSpan.to) : trackerTarget(schedule, linkedTracker)?.value ?? '–'}
                       {linkedTracker.unit ? ` ${linkedTracker.unit}` : ''}, implied by the plan. Set a target in Edit to have this milestone complete itself.
                     </Text>
                   ) : (
-                    <Text className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                    <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                       No targets yet. In Edit, give a tracker a target or set a consistency goal, and this milestone completes itself once they're met.
                     </Text>
                   )}
                   {criteriaAllMet && m.autoComplete === false && !isCompleted && (
-                    <Text className="mt-2 text-[12.5px] font-medium text-emerald-700 dark:text-emerald-400">Every target is met. Mark it done when you're ready.</Text>
+                    <Text className="mt-2 text-[14px] font-medium text-emerald-700 dark:text-emerald-400">Every target is met. Mark it done when you're ready.</Text>
                   )}
                 </View>
 
@@ -1672,10 +1591,10 @@ export default function PlanDetailView({
                   {(task.allDay || task.startTime || task.endTime) && (
                     <View className="flex-row items-center gap-3">
                       <Icon icon={IconClock} size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                      <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
+                      <Text className="text-[17px] font-medium text-neutral-700 dark:text-neutral-300">
                         {task.allDay ? 'All day' : formatDisplayTime(task.startTime)}
                         {!task.allDay && task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
-                        {duration ? <Text className="text-[13px] text-neutral-500 dark:text-neutral-400"> · {duration}</Text> : null}
+                        {duration ? <Text className="text-[14px] text-neutral-500 dark:text-neutral-400"> · {duration}</Text> : null}
                       </Text>
                     </View>
                   )}
@@ -1698,7 +1617,7 @@ export default function PlanDetailView({
                           key={`${slot.startTime}-${slot.endTime}-${slotIndex}`}
                           className="flex-row items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3.5 py-2 dark:bg-white/[0.04]"
                         >
-                          <Text className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
+                          <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
                             {formatDisplayTime(slot.startTime)}
                             {slot.endTime ? ` - ${formatDisplayTime(slot.endTime)}` : ''}
                           </Text>
@@ -1727,7 +1646,7 @@ export default function PlanDetailView({
                       {taskItems.map((st) => (
                         <View key={st.id} className="flex-row items-center gap-2.5 rounded-xl bg-neutral-50 px-3.5 py-2.5 dark:bg-white/[0.04]">
                           <View className="h-4 w-4 shrink-0 rounded-[4px] border-[1.5px] border-neutral-300 dark:border-white/20" />
-                          <Text className="flex-1 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">{st.task}</Text>
+                          <Text className="flex-1 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{st.task}</Text>
                         </View>
                       ))}
                     </View>

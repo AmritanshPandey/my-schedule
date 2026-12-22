@@ -793,11 +793,13 @@ export interface RitualCompletion {
    */
   followed?: number;
   /**
-   * The day is done by the task's own rule, not by a mark made by hand: a Steps
-   * task, where any step finishes the day. Only in the rows built from tasks
-   * (`rowsOfHistory`, lib/routines.ts), never stored.
+   * The day was done by the task's own rule (its goal reached, its items or
+   * steps ticked), not by a mark made by hand. Only in the rows built from
+   * tasks (`rowsOfHistory`, lib/routines.ts), never stored.
    */
   auto?: true;
+  /** The day closed as missed with only this much of it done. View only, like `auto`. */
+  missed?: true;
 }
 
 export interface Note {

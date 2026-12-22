@@ -12,6 +12,7 @@ import { buildRitualMonthDays } from '@planr/core/lib/consistency/ritualCalendar
 import { quickAmountsForRitual } from '@planr/core/lib/quickAmounts';
 import { describeRecurrence } from '@planr/core/lib/ritualRecurrence';
 import { followedPhrase, formatAmount, routineDetailItems, routineGoalLabel, routineWhenLabel } from '@planr/core/lib/routineDetails';
+import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { amountError, parseFigure } from '@planr/core/lib/figure';
 import { haptic } from '../../lib/haptics';
 import { FieldError } from '../ui/FormChips';
@@ -48,9 +49,9 @@ interface RoutineDetailViewProps {
   /** Every milestone — shows which ones this item advances. Absent = hidden. */
 }
 
-const EYEBROW = 'text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
+const EYEBROW = 'text-[14px] font-semibold text-neutral-600 dark:text-neutral-400';
 const CHIP = 'rounded-full border border-neutral-200 px-3 py-1 dark:border-white/[0.10]';
-const CHIP_TEXT = 'text-[12px] font-bold text-neutral-700 dark:text-neutral-200';
+const CHIP_TEXT = 'text-[13px] font-bold text-neutral-700 dark:text-neutral-200';
 
 /**
  * Native port of components/activity/RoutineDetailView.tsx — the full-height
@@ -154,8 +155,8 @@ export default function RoutineDetailView({
               <Icon icon={Glyph} size={22} strokeWidth={1.8} className={ritual.icon ? iconStyle.text : 'text-neutral-500 dark:text-neutral-400'} />
             </View>
             <View className="min-w-0 flex-1">
-              {ritual.description ? <Text className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{ritual.description}</Text> : null}
-              <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+              {ritual.description ? <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">{ritual.description}</Text> : null}
+              <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
                 {routineWhenLabel(ritual)} · {describeRecurrence(ritual)}
               </Text>
             </View>
@@ -174,7 +175,7 @@ export default function RoutineDetailView({
                   {progress.complete ? 'Done' : 'Not done yet'}
                 </Text>
                 {progress.followed !== null && (
-                  <Text className="mt-0.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+                  <Text className="mt-0.5 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
                     {progress.complete
                       ? followedPhrase(progress.followed).replace(/^./, (c) => c.toUpperCase())
                       : `${progress.followed}% so far`}
@@ -231,7 +232,7 @@ export default function RoutineDetailView({
                   )}
                   {ritual.duration ? (
                     <View className={CHIP}>
-                      <Text className={CHIP_TEXT}>About {ritual.duration} min</Text>
+                      <Text className={CHIP_TEXT}>About {ritual.duration > 60 ? formatMinutes(ritual.duration) : `${ritual.duration} min`}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -240,7 +241,7 @@ export default function RoutineDetailView({
               {items.length > 0 && (
                 <View>
                   {tickable && (
-                    <Text className="mb-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">
+                    <Text className="mb-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">
                       Tick them off as you go if it helps. Marking the day done covers all of them.
                     </Text>
                   )}
@@ -259,10 +260,10 @@ export default function RoutineDetailView({
                             </View>
                           )}
                           {item.time && (
-                            <Text className="w-[68px] shrink-0 text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{item.time}</Text>
+                            <Text className="w-[68px] shrink-0 text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{item.time}</Text>
                           )}
                           <Text
-                            className={`min-w-0 flex-1 text-[14px] font-semibold tabular-nums ${
+                            className={`min-w-0 flex-1 text-[15px] font-semibold tabular-nums ${
                               ticked ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-800 dark:text-neutral-100'
                             }`}
                           >
@@ -294,7 +295,7 @@ export default function RoutineDetailView({
                 </View>
               )}
 
-              {ritual.notes ? <Text className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-300">{ritual.notes}</Text> : null}
+              {ritual.notes ? <Text className="text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-300">{ritual.notes}</Text> : null}
             </View>
           )}
 
@@ -305,7 +306,7 @@ export default function RoutineDetailView({
                 <Text className={EYEBROW}>
                   Log an amount <Text className="font-semibold normal-case tracking-normal text-neutral-500 dark:text-neutral-400">· optional</Text>
                 </Text>
-                <Text className="text-[13px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
+                <Text className="text-[14px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
                   {formatAmount(progress.value)}
                   {ritual.target ? ` / ${formatAmount(ritual.target)}` : ''}
                   {unit}
@@ -350,7 +351,7 @@ export default function RoutineDetailView({
                     placeholder="Other"
                     accessibilityLabel="Other amount"
                     {...(customError ? { accessibilityHint: customError } : {})}
-                    className="w-16 py-0 text-[13px] font-semibold text-neutral-800 dark:text-neutral-100"
+                    className="w-16 py-0 text-[14px] font-semibold text-neutral-800 dark:text-neutral-100"
                   />
                   <Pressable
                     accessibilityRole="button"
@@ -372,7 +373,7 @@ export default function RoutineDetailView({
                 <View accessibilityLabel="Logged today" className="flex-row flex-wrap gap-1.5">
                   {loggedEntries.map((entry, i) => (
                     <View key={entry.id ?? `${entry.date}-${i}`} className="h-8 flex-row items-center gap-1 rounded-full bg-neutral-100 pl-3 pr-1 dark:bg-white/[0.06]">
-                      <Text className="text-[12px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
+                      <Text className="text-[13px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
                         {formatAmount(entry.value ?? 0)}
                         {unit}
                       </Text>
@@ -404,22 +405,22 @@ export default function RoutineDetailView({
                   <Icon icon={IconFlame} size={15} strokeWidth={2.4} className="text-emerald-600 dark:text-emerald-400" />
                   <Text className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.streak}</Text>
                 </View>
-                <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Current streak</Text>
+                <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Current streak</Text>
               </View>
               <View className="w-1/2">
                 <View className="flex-row items-center gap-1">
                   <Icon icon={IconTrophy} size={15} strokeWidth={2.2} className="text-amber-600 dark:text-amber-400" />
                   <Text className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.bestStreak}</Text>
                 </View>
-                <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Best streak</Text>
+                <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Best streak</Text>
               </View>
               <View className="w-1/2">
                 <Text className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.timesDone}×</Text>
-                <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Done · last 30 days</Text>
+                <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Done · last 30 days</Text>
               </View>
               <View className="w-1/2">
                 <Text className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.followedPct}%</Text>
-                <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Followed · last 30 days</Text>
+                <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Followed · last 30 days</Text>
               </View>
             </View>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row items-center justify-between gap-1.5 pt-1">

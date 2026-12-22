@@ -113,7 +113,7 @@ export default function TimeSlotPicker({
       <View className="flex-row items-center justify-between gap-3">
         <Text className={typography.eyebrow}>{slots.length > 1 ? 'Time slots' : 'Time slot'}</Text>
         <Text
-          className={`text-[12px] font-semibold tabular-nums ${
+          className={`text-[13px] font-semibold tabular-nums ${
             currentDuration === null ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-700 dark:text-neutral-300'
           }`}
         >
