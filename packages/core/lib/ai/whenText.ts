@@ -85,11 +85,12 @@ function clock(h: string, m: string | undefined, s: string | undefined, hint: Da
   return (hour % 24) * 60 + min;
 }
 
+const HINDI_NUM: Record<string, number> = { ek: 1, do: 2, teen: 3, char: 4 };
 const HINDI_DAY: Record<string, string> = { somvar: "monday", somwar: "monday", mangalvar: "tuesday", mangalwar: "tuesday", budhvar: "wednesday", budhwar: "wednesday", guruvar: "thursday", guruwar: "thursday", shukravar: "friday", shukrawar: "friday", shanivar: "saturday", shaniwar: "saturday", ravivar: "sunday", raviwar: "sunday" };
 
 /** "kal subah 10 baje" → "tomorrow in the morning at 10": Hindi words for when, as people type them in English. */
 function fromHindi(text: string, toward: "future" | "past"): string {
-  if (!/\b(?:kal|aaj|parson?|subah|dopahar|sha+m|raat|baje|har roz|rozana|\w+[vw]a+r)\b/i.test(text)) return text;
+  if (!/\b(?:kal|aaj|parson?|subah|dopahar|sha+m|raat|baje|har roz|rozana|gh?ant[ae]|\w+[vw]a+r)\b/i.test(text)) return text;
   // "Kal ho na ho tonight": they've said the day, so "kal" is part of a name.
   const dayWord = new RegExp(`\\b(?:today|tonight|tomorrow|yesterday|${DAY})\\b`, "i").test(text);
   const day = (word: string) => (said: string) => (dayWord ? said : word);
@@ -98,13 +99,17 @@ function fromHindi(text: string, toward: "future" | "past"): string {
     .replace(/\bparson?\b/gi, day(toward === "past" ? "day before yesterday" : "day after tomorrow"))
     .replace(/\bkal\b/gi, day(toward === "past" ? "yesterday" : "tomorrow"))
     .replace(/\baaj\b/gi, day("today"))
+    .replace(/\ba+dh[ae] gh?ant[ae]\b(?: (?:ke liye|tak))?/gi, "for 30 minutes")
+    .replace(/\bdedh gh?ant[ae]\b(?: (?:ke liye|tak))?/gi, "for 90 minutes")
+    .replace(/\b(\d+(?:\.\d+)?|ek|do|teen|cha+r) gh?ant[ae]\b(?: (?:ke liye|tak))?/gi, (_m, n: string) => `for ${HINDI_NUM[n.toLowerCase().replace(/a+/g, "a")] ?? n} hours`)
+    .replace(/ hai$/i, "")
     .replace(/\bsubah\b(?: ko)?/gi, "in the morning")
     .replace(/\bdopahar\b(?: ko)?/gi, "in the afternoon")
     .replace(/\bsha+m\b(?: ko)?/gi, (m, at: number, all: string) => (/^shaam/i.test(m) || / ko$/i.test(m) || /(?:today|tomorrow) $/i.test(all.slice(0, at)) ? "in the evening" : m))
     .replace(/\braat\b(?: ko)?/gi, "at night")
     .replace(/\bsa+dhe (\d{1,2}) baje\b/gi, "at $1:30")
     .replace(/\b(?:at )?(\d{1,2}(?:[:.]\d{2})?) baje\b/gi, "at $1")
-    .replace(/\b\w+[vw]a+r\b/gi, (w) => HINDI_DAY[w.toLowerCase().replace(/a+r$/, "ar")] ?? w);
+    .replace(/\b(\w+[vw]a+r)\b( ko\b)?/gi, (all, w: string) => HINDI_DAY[w.toLowerCase().replace(/a+r$/, "ar")] ?? all);
 }
 
 export function readWhen(said: string, now: Date, toward: "future" | "past" = "future"): When {

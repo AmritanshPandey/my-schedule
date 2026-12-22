@@ -117,6 +117,16 @@ each: `say` 12/15 → 15/15, `quick` 13/15 → 15/15, `route` 27/33 both times.
 "go to the gym 3 times a week" goes to the model, which reads it as a change to
 a plan both times. This replaces the `say` and `quick` misses listed below.
 
+Later the same day, sentences written before seeing any result:
+
+| Set | First score | After fixing its misses |
+|---|---|---|
+| 28 new (now in dev) | 21/28 | 28/28 |
+| 24 more (in held) | 22/24 | 24/24 |
+
+The first score is the one to expect of new sentences. The 26 sentences first
+tried by hand on 22 December, 9 of them wrong then, all come out right.
+
 ## What still fails
 
 - **Fill in from title** leaves the category empty when no block of yours has a similar name.
