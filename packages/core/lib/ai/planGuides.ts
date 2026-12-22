@@ -13,8 +13,13 @@
  * own line, so the model's 4,096-token context isn't spent on the others.
  * Measured with scripts/assistant-eval (the plan cases).
  *
+ * A goal with a worked example (planExamples.ts) uses that instead of the
+ * kind's general lines; these cover the rest.
+ *
  * Pure and React-free.
  */
+
+import { fitCheckpoints, fitWeek, planExampleFor, type CountedFrom, type PlanExample } from "./planExamples";
 
 export type PlanKind =
   | "weightLoss"
@@ -35,7 +40,8 @@ export type PlanKind =
   | "reading";
 
 export interface PlanGuide {
-  kind: PlanKind;
+  /** Left out when only an example fits. */
+  kind?: PlanKind;
   /** What to count, for the goal step. */
   measure?: string;
   /** Checkpoints for this kind of goal, for the milestones step. */
@@ -48,9 +54,12 @@ export interface PlanGuide {
   build: string;
   /** The last phase eases off before the day itself: a race, an exam. */
   taper?: boolean;
+  /** The closest worked example, used in place of the lines above. */
+  example?: PlanExample;
 }
 
 interface Entry extends PlanGuide {
+  kind: PlanKind;
   match: RegExp;
 }
 
@@ -77,7 +86,7 @@ const GUIDES: Entry[] = [
   {
     kind: "exam",
     taper: true,
-    match: /\b(exams?|cat|gmat|gre|upsc|jee|neet|gate|ielts|toefl|sat|ca inter|ca final|boards?|entrance|certification|certified|aws|azure|cfa|test prep|mock tests?)\b/i,
+    match: /\b(exams?|(?:the|for|crack|clear|ace) cat|gmat|gre|upsc|jee|neet|gate|ielts|toefl|sat|ca inter|ca final|boards?|entrance|certification|certified|aws|azure|cfa|test prep|mock tests?)\b/i,
     measure: "Mock test score (percentile or %), if they gave a score now.",
     checkpoints: "Checkpoints are a part of the syllabus finished or a mock score reached, like 'Finish Quant syllabus once' or 'Score 80 percentile in a full mock'.",
     sessions: "Name sessions by section or topic, like Quant practice, Verbal practice, Sectional test, Full mock test, Mock review, Revision.",
@@ -138,7 +147,7 @@ const GUIDES: Entry[] = [
   },
   {
     kind: "project",
-    match: /\b(app|ship|launch|side project|startup|website|portfolio|saas|mvp|coding|code|programming|build (a|an|my))\b/i,
+    match: /\b(app|ship|launch|side project|startup|website|portfolio|saas|mvp|coding|code|programming|build (a|an|my) (\w+ )?(tool|game|bot|product|prototype))\b/i,
     checkpoints: "Checkpoints are parts that work or a release, like 'Sign-up and data saving work', 'Beta with 5 users', 'Live in the App Store'.",
     sessions: "Usual sessions: Build features, Fix bugs and test, Design screens, Release prep.",
     names: ["Build features", "Fix bugs and test", "Design screens", "Release prep"],
@@ -198,8 +207,15 @@ const GUIDES: Entry[] = [
   },
 ];
 
-/** The guide for what they asked for and told the Assistant, or null when none fits. */
-export function planGuideFor(request: string, profile: readonly string[] = []): PlanGuide | null {
+/** The guide for what they asked for and told the Assistant, with the closest example, or null when none fits. */
+export function planGuideFor(request: string, profile: readonly string[] = [], { examples = true } = {}): PlanGuide | null {
+  const guide = generalGuide(request, profile);
+  const example = examples ? planExampleFor(request) : null;
+  if (!example) return guide;
+  return { kind: guide?.kind, measure: example.measure, checkpoints: "", sessions: "", names: example.sessions.map((s) => s[0]), build: example.build, taper: example.taper, example };
+}
+
+function generalGuide(request: string, profile: readonly string[]): PlanGuide | null {
   // The request decides; what they told the Assistant only breaks a tie.
   for (const text of [request, [request, ...profile].join(". ")]) {
     const hit = GUIDES.find((g) => g.match.test(text));
@@ -217,15 +233,44 @@ export function planGuideFor(request: string, profile: readonly string[] = []): 
 export const CHECKPOINT_RULE = "Each checkpoint is something they can check they did, with a number or a clear test. Never vague ones like 'Build a foundation', 'Improve skills' or 'Final prep'.";
 export const SESSION_RULE = "Name each session after what they do in it. A session is never named after a milestone. Every session works toward this goal: leave out activities from their other plans.";
 
-export function goalGuideLines(guide: PlanGuide | null): string[] {
-  return guide?.measure ? [`To measure: ${guide.measure}`] : [];
+export function goalGuideLines(guide: PlanGuide | null, hasDeadline = false): string[] {
+  return [
+    guide?.measure ? `To measure: ${guide.measure}` : guide?.example ? "Progress toward this goal isn't a number: leave out the measure." : "",
+    guide?.example && !hasDeadline ? `A plan like this usually takes about ${guide.example.weeks} weeks: less if they're nearly there, more if they're far off.` : "",
+  ].filter(Boolean);
 }
 
-export function milestoneGuideLines(guide: PlanGuide | null): string[] {
+/**
+ * Is what the model wants to count worth a tracker? Asked to wake up at 6, it
+ * counts kilometres. Where the example counts nothing, or only a number they
+ * gave, it has to be in what they said: "50 classes".
+ */
+export function worthCounting(guide: PlanGuide | null, measure: CountedFrom, request: string): boolean {
+  const e = guide?.example;
+  if (!e || (e.measure && !/\bonly if\b|\bif they gave\b/.test(e.measure))) return true;
+  if (e.count?.unit.test(measure.unit.trim()) && /\d/.test(request)) return true;
+  const unit = measure.unit.trim().toLowerCase().replace(/s$/, "").replace(/[^a-z₹]/g, "");
+  return !!unit && new RegExp(`\\b${measure.goal} ?(\\w+ )?${unit}`, "i").test(request.replace(/(\d),(?=\d)/g, "$1"));
+}
+
+// An example shows what the longer rules describe, so it goes without them:
+// the whole conversation has to fit in 4,096 tokens.
+
+export function milestoneGuideLines(guide: PlanGuide | null, weeks: number, measure?: CountedFrom): string[] {
+  if (guide?.example) {
+    const shown = fitCheckpoints(guide.example, weeks, measure).map((c) => `"${c.title}" in week ${c.week}`).join(", ");
+    return [`Good checkpoints for this goal: ${shown}. Use these, changed only where what they told you calls for it.`];
+  }
   return [guide?.checkpoints, CHECKPOINT_RULE].filter((x): x is string => !!x);
 }
 
-export function phaseGuideLines(guide: PlanGuide | null): string[] {
+const sayWeek = (sessions: ReturnType<typeof fitWeek>) => sessions.map((s) => `${s.title} ${s.sessionsPerWeek}x ${s.minutes} min`).join(", ");
+
+export function phaseGuideLines(guide: PlanGuide | null, daysPerWeek: number): string[] {
+  if (guide?.example) {
+    const [first, last] = (["early", "late"] as const).map((part) => sayWeek(fitWeek(guide.example!, daysPerWeek, part)));
+    return [`A good week in the first phase: ${first}. In the last: ${last}. Use these session names, and move from one to the other step by step.`, guide.build];
+  }
   return [guide?.sessions, guide?.build, SESSION_RULE].filter((x): x is string => !!x);
 }
 

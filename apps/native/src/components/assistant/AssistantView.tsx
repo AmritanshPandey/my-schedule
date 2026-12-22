@@ -15,7 +15,8 @@ import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, placePhases, shortestWeeks, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
-import { planGuideFor, renameCopiedSessions } from '@planr/core/lib/ai/planGuides';
+import { examplePhases } from '@planr/core/lib/ai/planExamples';
+import { planGuideFor, renameCopiedSessions, worthCounting } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -748,7 +749,7 @@ export default function AssistantView({
     const facts = readGoalFacts(request, todayISO);
     const checked = checkMeasure(r.value.measure);
     // A change brings its own numbers; the first request's would undo it.
-    const measure = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    const measure = checked && measureFits(checked, facts.target) && (shown || worthCounting(planGuideFor(request, profile), checked, request)) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
     // The model's own guess can be far too short for the amount; a length they gave, or asked to change, stands.
     if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure));
     const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
@@ -783,11 +784,14 @@ export default function AssistantView({
     const s = cRef.current;
     const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay, planGuideFor(s.request ?? '', s.profile));
     const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(milestones.length));
-    if (!r.ok) return fail({}, r.why), null;
-    const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
+    const guide = planGuideFor(s.request ?? '', s.profile);
+    // Nothing usable came back: the closest stored example has a week for every phase.
+    const stored = () => (!change && guide?.example ? checkPhaseSessions(examplePhases(guide.example, milestones.length, prefs.daysPerWeek), milestones.length, prefs) : []);
+    if (!r.ok && r.why !== 'unusable') return fail({}, r.why), null;
+    let checked = r.ok ? checkPhaseSessions(r.value.phases, milestones.length, prefs) : [];
+    if (!checked.length) checked = stored();
     if (!checked.length) return fail({}, 'unusable'), null;
     // Names and lengths they asked for themselves stay.
-    const guide = planGuideFor(s.request ?? '', s.profile);
     const sized = change ? checked : buildUp(renameCopiedSessions(checked, milestones, guide), prefs.daysPerWeek, guide?.taper);
     return placePhases(scheduleRef.current, sized, milestones, prefs, todayISO);
   }

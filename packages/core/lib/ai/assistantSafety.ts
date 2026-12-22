@@ -71,7 +71,7 @@ export function deadlineISO(text: string, todayISO: string): string | null {
     const next = FESTIVALS[key]?.(thisYear).find((d) => d > todayISO);
     if (next) return next;
   }
-  const by = "\\b(?:by|before|until|on|for|this|next|in|till) (?:the )?(?:end of |start of |early |mid |late )?";
+  const by = "\\b(?:(?:by|before|until|on|for|this|next|in|till) (?:the )?(?:end of |start of |early |mid |late )?|at (?:the )?end of )";
   const dm = t.match(new RegExp(`${by}(\\d{1,2}) (?:of )?${MONTH}\\b(?: (\\d{4}))?`));
   // "April, 3 mornings a week" is April, not 3 April.
   const md = dm ? null : t.match(new RegExp(`${by}${MONTH} (\\d{1,2})\\b(?! ?(?:days?|times?|mornings?|evenings?|nights?|sessions?|weeks?|months?|hours?|hrs?|mins?|minutes|km|kg|k)\\b)(?: (\\d{4}))?`));

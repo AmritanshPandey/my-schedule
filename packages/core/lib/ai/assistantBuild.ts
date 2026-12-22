@@ -137,6 +137,9 @@ export function checkGoalDraft(raw: unknown, ctx: { categoryIds: string[] }): Go
   return draft;
 }
 
+/** "Week 4: Weigh 76 kg": the card shows the week itself. */
+const WEEK_LABEL = /^week \d+ ?[:.–—-] ?/i;
+
 /** 2-6 milestones, in order, each inside the plan, no two in the same week. */
 export function checkMilestones(raw: unknown, weeks: number): MilestoneDraft[] {
   if (!Array.isArray(raw)) return [];
@@ -145,7 +148,7 @@ export function checkMilestones(raw: unknown, weeks: number): MilestoneDraft[] {
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
-    const title = capitalise(text(r.title, LIMITS.titleMax));
+    const title = capitalise(text(r.title, LIMITS.titleMax).replace(WEEK_LABEL, ""));
     const week = whole(r.week, [1, weeks]);
     if (!title || week === undefined || seen.has(title.toLowerCase())) continue;
     seen.add(title.toLowerCase());

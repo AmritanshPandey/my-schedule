@@ -92,7 +92,7 @@ export const INTAKE = [
 // Sessions for getting fitter or lighter.
 const FITNESS = /\b(walk\w*|run\w*|jog\w*|strength|cardio|workouts?|cycl\w*|swim\w*|yoga|hiit|mobility|weights?|circuits?|meals?|cook\w*)\b/i;
 
-const planCase = (id, request, profile, prefs, expect) => ({ kind: "plan", id, request, profile, prefs, expect });
+const planCase = (id, request, profile, prefs, expect) => ({ kind: "plan", split: "tuned", id, request, profile, prefs, expect });
 
 export const PLAN = [
   planCase("half", "Run a half marathon by May 16", ["Longest run lately: 8 km", "Any injuries: none"], { daysPerWeek: 4, partOfDay: "morning" },
