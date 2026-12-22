@@ -33,7 +33,8 @@ import type {
   Task,
 } from "./scheduleTypes";
 import { goalIdOfTask, isTaskRunning } from "./planTasks";
-import { calculateGoalProgress, type GoalHealth } from "./goalProgress";
+import { calculateGoalProgress } from "./goalProgress";
+import { needsAttention } from "./health";
 import { isTrackedTask } from "./taskCompletion";
 import { getSlots } from "./taskMutations";
 import { DAYS } from "./scheduleConstants";
@@ -198,13 +199,6 @@ export interface ConnectionImpact {
   message: string;
 }
 
-/** Health values that mean the goal is not currently carrying its weight. */
-const OFF_TRACK: readonly GoalHealth[] = ["at_risk", "delayed"];
-
-function isOffTrack(health: GoalHealth): boolean {
-  return OFF_TRACK.includes(health);
-}
-
 /** Minutes of tracked work a goal's running plans and routines schedule in a normal week. */
 export function weeklyLoadMinutes(schedule: Schedule, goalId: string): number {
   const plansById = new Map(schedule.plans.map((p) => [p.id, p]));
@@ -261,10 +255,10 @@ export function deriveConnectionImpacts(
             connection, other, perspective, severity: "warning",
             message: `"${other.title}" is paused, and this goal depends on it — nothing here can really move until it resumes.`,
           });
-        } else if (isOffTrack(otherState.health)) {
+        } else if (needsAttention(otherState.health)) {
           impacts.push({
             connection, other, perspective, severity: "warning",
-            message: `"${other.title}" is ${otherState.health === "delayed" ? "delayed" : "off pace"}, and this goal depends on it. Expect this one to slip too.`,
+            message: `"${other.title}" is ${otherState.health === "off_track" ? "off track" : "behind"}, and this goal depends on it. Expect this one to slip too.`,
           });
         }
         break;
@@ -274,7 +268,7 @@ export function deriveConnectionImpacts(
         // The reverse view. Only worth saying when THIS goal is the problem —
         // otherwise it is just an inventory of what depends on you.
         const ownState = calculateGoalProgress(schedule, goal, now);
-        if (isOffTrack(ownState.health)) {
+        if (needsAttention(ownState.health)) {
           impacts.push({
             connection, other, perspective, severity: "warning",
             message: `"${other.title}" is waiting on this goal, so this slipping holds that up too.`,
@@ -284,10 +278,10 @@ export function deriveConnectionImpacts(
       }
 
       case "supported_by": {
-        if (isOffTrack(otherState.health)) {
+        if (needsAttention(otherState.health)) {
           impacts.push({
             connection, other, perspective, severity: "info",
-            message: `"${other.title}" was meant to help this along, and it's off pace itself.`,
+            message: `"${other.title}" was meant to help this along, and it's behind itself.`,
           });
         }
         break;

@@ -2,11 +2,10 @@
  * A Plan's explicit lifecycle — whether it is running at all — plus the pure
  * operations that change it.
  *
- * Deliberately NOT called `PlanStatus`: lib/planInsights.ts already exports a
- * `PlanStatus` ("on_track" | "at_risk" | "delayed" | "unproven"), and the two
- * answer different questions. That one is *derived* health — how is this
+ * Not the same thing as a plan's health (lib/health.ts), and the two answer
+ * different questions. That one is *derived* health — how is this
  * going. This one is *declared* lifecycle — is this expected at all. A plan
- * can be `active` and `at_risk` at the same time, so the names must not
+ * can be `active` and `behind` at the same time, so the names must not
  * suggest they are interchangeable.
  *
  * Free of value imports from lib/useScheduleDB.ts on purpose — importing that

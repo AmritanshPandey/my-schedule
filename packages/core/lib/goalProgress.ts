@@ -10,12 +10,10 @@
  * this is a pure read-only layer recomputed on render, so it can never drift
  * from the tasks and trackers it summarizes.
  *
- * It deliberately adds no new signal of its own. Every number here comes from
- * `calculateMilestoneState`, which already blends behavioural completion,
- * rolling consistency, outcome metrics and pace-vs-plan. Aggregating an
- * independently-invented "goal score" on top of that would produce a second
- * number that disagrees with the milestone rows underneath it — exactly the
- * inconsistency the product cannot afford.
+ * It deliberately adds no new signal of its own. The verdict is
+ * lib/health.ts's `goalHealth`, the same measure its plans and milestones use,
+ * and every number comes from `calculateMilestoneState`, so a goal can't
+ * disagree with the rows underneath it.
  *
  * Pure and React-free, so it is unit-testable directly.
  */
@@ -24,21 +22,18 @@ import type { Goal, Milestone, Plan, Schedule } from "./scheduleTypes";
 import { plansForGoal } from "./goalMutations";
 import { isPlanRunning } from "./planLifecycle";
 import { routinesForGoal } from "./planTasks";
-import { calculateMilestoneState, type MilestoneHealth } from "./milestoneHealth";
+import { goalHealth, healthFromMilestone, milestoneStateOf, needsAttention, type Health } from "./health";
 import { resolveMilestoneStatus } from "./roadmapDates";
 import { localISODate, formatDateShort } from "./dateUtils";
-import { routinesOf } from "./routines";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 /**
- * Goal-level health. Shares milestone health's vocabulary on purpose — a goal
- * reading "at risk" while every milestone under it reads "at risk" is the only
- * way the two surfaces can agree. Two additions, neither coloured like a
- * failing goal: `no_plans`, a goal with nothing linked, which is a setup gap,
- * and `paused`, one whose plans are all on hold.
+ * Goal-level health: the shared words (lib/health.ts) plus two that aren't
+ * verdicts. `no_plans` is a goal with nothing to measure yet, a setup gap, and
+ * `paused` is one whose plans are all on hold.
  */
-export type GoalHealth = MilestoneHealth | "no_plans" | "paused";
+export type GoalHealth = Health | "no_plans" | "paused";
 
 export interface GoalNextMilestone {
   milestone: Milestone;
@@ -54,7 +49,7 @@ export interface GoalProgressState {
   planCount: number;
   /**
    * How many of those are paused. Paused plans contribute no milestones to
-   * the rollup — a goal must not read "delayed" because of work the user
+   * the rollup — a goal must not read "off track" because of work the user
    * explicitly put on hold — so this is reported separately to keep
    * `planCount` factually honest.
    */
@@ -68,7 +63,7 @@ export interface GoalProgressState {
   /** Milestones across all those plans. */
   milestoneTotal: number;
   milestonesCompleted: number;
-  /** Milestones currently reading at_risk or delayed — the actionable count. */
+  /** Milestones currently reading behind or off track — the actionable count. */
   milestonesOffTrack: number;
   /**
    * False = nothing measurable is linked yet (no plans, or plans with no
@@ -99,32 +94,11 @@ function daysBetweenISO(a: string, b: string): number {
   return Math.round((toUTC(b) - toUTC(a)) / 86_400_000);
 }
 
-/**
- * Worst-wins, with "no signal" states losing to real ones.
- *
- * A goal is only as healthy as its weakest meaningful part: one delayed
- * milestone inside four on-track ones is precisely the thing the user needs
- * told, and averaging it away would hide it. The ordering is severity-first so
- * `delayed` beats `at_risk` beats the healthy states, while `not_started` /
- * `getting_started` never outrank a milestone that has actual data.
- */
-const HEALTH_SEVERITY: Record<MilestoneHealth, number> = {
-  delayed: 6,
-  at_risk: 5,
-  getting_started: 4,
-  not_started: 3,
-  on_track: 2,
-  ahead: 1,
-  completed: 0,
-};
-
-function worstHealth(healths: readonly MilestoneHealth[]): MilestoneHealth {
-  return healths.reduce((worst, h) => (HEALTH_SEVERITY[h] > HEALTH_SEVERITY[worst] ? h : worst), "completed");
-}
-
 function buildStatusMessage(
   state: Omit<GoalProgressState, "statusMessage">,
   goal: Goal,
+  reason = "",
+  decidedByMilestone = false,
 ): string {
   const { health, planCount, milestoneTotal, milestonesCompleted, milestonesOffTrack, nextMilestone, daysToTarget } = state;
 
@@ -163,33 +137,25 @@ function buildStatusMessage(
         ? ` Your ${target} target passed ${Math.abs(daysToTarget)} day${Math.abs(daysToTarget) === 1 ? "" : "s"} ago.`
         : ` ${daysToTarget} day${daysToTarget === 1 ? "" : "s"} until your ${target} target.`;
 
-  if (health === "completed") {
-    return `All ${milestoneTotal} milestone${milestoneTotal === 1 ? "" : "s"} complete — mark the goal done when you're ready.`;
+  if (health === "done") {
+    return `All ${milestoneTotal} milestone${milestoneTotal === 1 ? "" : "s"} done. Mark the goal complete when you're ready.`;
   }
 
-  if (health === "not_started") {
-    return nextMilestone
-      ? `Nothing started yet — first up is "${nextMilestone.milestone.title}".${targetClause}`
-      : `Nothing started yet.${targetClause}`;
-  }
+  // Judged on its plans' work or its own figure, with no milestones to count.
+  if (milestoneTotal === 0) return `${reason} Add milestones to measure progress.${targetClause}`;
 
-  if (health === "getting_started") {
-    return `Getting started — ${milestonesCompleted} of ${milestoneTotal} milestones done.${targetClause}`;
-  }
+  const next = nextMilestone ? ` Next up: "${nextMilestone.milestone.title}".` : "";
+  if (health === "not_started") return `Nothing started yet.${next}${targetClause}`;
 
   const done = `${milestonesCompleted} of ${milestoneTotal} milestones done`;
+  if (health === "too_early") return `Too early to say. ${done}.${next}${targetClause}`;
+  if (health === "on_pace") return `You're on pace, with ${done}.${next}${targetClause}`;
 
-  if (health === "at_risk" || health === "delayed") {
-    const offTrack = `${milestonesOffTrack} milestone${milestonesOffTrack === 1 ? " is" : "s are"} off pace`;
-    return nextMilestone
-      ? `${done}, and ${offTrack} — starting with "${nextMilestone.milestone.title}".${targetClause}`
-      : `${done}, and ${offTrack}.${targetClause}`;
+  // Behind or off track: name the milestones when they're why, else the reason.
+  if (decidedByMilestone && milestonesOffTrack > 0) {
+    return `${done}, and ${milestonesOffTrack} ${milestonesOffTrack === 1 ? "is" : "are"} off pace.${next}${targetClause}`;
   }
-
-  const pace = health === "ahead" ? "You're ahead of pace" : "You're on track";
-  return nextMilestone
-    ? `${pace} — ${done}. Next up: "${nextMilestone.milestone.title}".${targetClause}`
-    : `${pace} — ${done}.${targetClause}`;
+  return `${reason} ${done}.${next}${targetClause}`;
 }
 
 /** What is linked to the goal, for a goal row: "2 plans", "1 routine", "1 plan · 1 routine". */
@@ -236,42 +202,35 @@ export function calculateGoalProgress(
     daysToTarget: goal.targetDate ? daysBetweenISO(todayISO, goal.targetDate) : null,
   };
 
+  const verdict = goalHealth(schedule, goal, now);
+
+  // Plans with work but no milestones still have a verdict, the one their own
+  // cards show. With nothing to judge, it's a setup gap (or on hold).
+  const judged = needsAttention(verdict.health) || verdict.health === "on_pace" || verdict.health === "too_early";
   if (milestones.length === 0) {
     // On hold, not waiting to be set up. A routine at work means it isn't on hold.
     const onHold = runningPlans.length === 0 && base.routineCount === 0 && plans.some((p) => p.status === "paused");
     const empty: Omit<GoalProgressState, "statusMessage"> = {
       ...base,
-      health: onHold ? "paused" : "no_plans",
+      health: goal.status === "completed" ? "done" : onHold ? "paused" : judged ? verdict.health : "no_plans",
       milestonesCompleted: 0,
       milestonesOffTrack: 0,
       hasData: false,
       progress: null,
       nextMilestone: null,
     };
-    return { ...empty, statusMessage: buildStatusMessage(empty, goal) };
+    return { ...empty, statusMessage: buildStatusMessage(empty, goal, verdict.reason) };
   }
 
   const states = milestones.map((milestone) => ({
     milestone,
     plan: plansById.get(milestone.planId)!,
-    state: calculateMilestoneState({
-      milestone,
-      plan: plansById.get(milestone.planId)!,
-      activities: schedule.activities,
-      goals: schedule.goals ?? [],
-      trackers: schedule.progressTrackers ?? [],
-      metricEntries: schedule.metricEntries ?? [],
-      now,
-      trackingStart: schedule.preferences?.startDate,
-      milestones: schedule.milestones,
-      rituals: routinesOf(schedule).rituals,
-      ritualCompletions: routinesOf(schedule).ritualCompletions,
-    }),
+    state: milestoneStateOf(schedule, milestone, now)!,
   }));
 
   const milestonesCompleted = states.filter(({ state }) => state.health === "completed").length;
   const milestonesOffTrack = states.filter(
-    ({ state }) => state.health === "at_risk" || state.health === "delayed",
+    ({ state }) => needsAttention(healthFromMilestone(state.health)),
   ).length;
 
   // A completed milestone is 100% by definition — its own `overallProgress`
@@ -297,10 +256,7 @@ export function calculateGoalProgress(
         daysUntil: daysBetweenISO(todayISO, milestone.plannedEndDate),
       }))[0] ?? null;
 
-  const health: GoalHealth =
-    goal.status === "completed"
-      ? "completed"
-      : worstHealth(states.map(({ state }) => state.health));
+  const health: GoalHealth = goal.status === "completed" ? "done" : verdict.health;
 
   const resolved: Omit<GoalProgressState, "statusMessage"> = {
     ...base,
@@ -312,10 +268,10 @@ export function calculateGoalProgress(
     nextMilestone,
   };
 
-  return { ...resolved, statusMessage: buildStatusMessage(resolved, goal) };
+  return { ...resolved, statusMessage: buildStatusMessage(resolved, goal, verdict.reason, verdict.milestoneId !== null) };
 }
 
 /** Whether this goal is worth surfacing in a "needs attention" context. */
 export function goalNeedsAttention(state: GoalProgressState): boolean {
-  return state.health === "at_risk" || state.health === "delayed";
+  return needsAttention(state.health);
 }

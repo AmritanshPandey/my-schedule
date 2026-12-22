@@ -374,9 +374,9 @@ export interface Plan {
   goalId?: string;
   /**
    * Explicit user-set lifecycle state, distinct from the *derived* health in
-   * lib/planInsights.ts's `derivePlanStatus` — that one answers "how is this
+   * lib/health.ts's `planHealth` — that one answers "how is this
    * going", this one answers "is this running at all". They are never
-   * interchangeable: a plan can be `active` and `at_risk` at once.
+   * interchangeable: a plan can be `active` and `behind` at once.
    *
    * Absent means `active`, so every existing Plan keeps working untouched.
    * A `paused` plan is deliberately held: its tasks stop being expected, so

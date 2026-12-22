@@ -235,14 +235,14 @@ test("a paused plan's delayed milestone does not drag the goal down", () => {
     goal(),
     NOW,
   );
-  assert.equal(running.health, "delayed");
+  assert.equal(running.health, "off_track");
 
   const held = calculateGoalProgress(
     schedule({ activities, plans: [plan({ goalId: "g1", status: "paused" })], milestones: [overdue] }),
     goal(),
     NOW,
   );
-  assert.notEqual(held.health, "delayed");
+  assert.notEqual(held.health, "off_track");
   assert.equal(held.milestoneTotal, 0);
 });
 

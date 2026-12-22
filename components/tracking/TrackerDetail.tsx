@@ -16,6 +16,7 @@ import type { TrackerStat } from "@/lib/trackerStats";
 import { haptic } from "@/lib/haptics";
 import TrackerEditForm from "@/components/plan/TrackerEditForm";
 import Button, { BUTTON_FOCUS_RING } from "@/components/ui/Button";
+import { healthFromMilestone } from "@/lib/health";
 import HealthBadge from "@/components/ui/HealthBadge";
 import IconButton from "@/components/ui/IconButton";
 import { CARD } from "@/components/ui/surfaces";
@@ -173,7 +174,7 @@ export default function TrackerDetail({
               <div className="flex items-center gap-3">
                 <p className={LABEL}>Milestone</p>
                 <p className={`min-w-0 flex-1 truncate text-right ${VALUE}`}>{milestoneLink.milestone.title}</p>
-                <HealthBadge health={milestoneLink.state.health} />
+                <HealthBadge health={healthFromMilestone(milestoneLink.state.health)} />
               </div>
               {/* Silent when the trend is too scattered to quote. */}
               {pace && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</p>}

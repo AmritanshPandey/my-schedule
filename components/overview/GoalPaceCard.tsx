@@ -16,8 +16,8 @@ function formatShortDate(iso: string): string {
 
 /**
  * "Are my goals moving?": each running plan's next milestone and its pace,
- * worst first. Health comes from the same calculateMilestoneState call Plan
- * detail uses, so the badge here and the badge there always agree.
+ * worst first. The badge is the plan's verdict (lib/health.ts), the same one
+ * its card and its page show.
  *
  * `compact` (mobile) lists milestones only, a few rows deep. The full
  * variant (desktop review) adds progress against expected, the status
@@ -82,7 +82,7 @@ export default function GoalPaceCard({
           )}
         </div>
         <ul className="mt-2 divide-y divide-neutral-100 dark:divide-white/[0.07]">
-          {rows.map(({ plan, milestone, state }) => (
+          {rows.map(({ plan, health, milestone, state }) => (
             <li key={plan.id}>
               <button
                 type="button"
@@ -96,11 +96,11 @@ export default function GoalPaceCard({
                       {milestone ? `${plan.title} · due ${formatShortDate(milestone.plannedEndDate)}` : plan.title}
                     </span>
                   </span>
-                  {state ? <HealthBadge health={state.health} /> : null}
+                  <HealthBadge health={health.health} />
                 </span>
                 {state && state.overallProgress !== null && (
                   <span className="mt-3 flex items-center gap-4">
-                    <ProgressBar pct={state.overallProgress} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[state.health]} />
+                    <ProgressBar pct={state.overallProgress} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
                     <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{state.overallProgress}%</span>
                   </span>
                 )}
@@ -124,7 +124,7 @@ export default function GoalPaceCard({
       </div>
 
       <ul className={`${compact ? "mt-1" : "mt-2"} divide-y divide-neutral-100 dark:divide-white/[0.06]`}>
-        {rows.map(({ plan, milestone, state, milestonesDone, milestonesTotal, consistency, startDate, callout }) => (
+        {rows.map(({ plan, health, milestone, state, milestonesDone, milestonesTotal, startDate, callout }) => (
           <li key={plan.id}>
             <button
               type="button"
@@ -146,8 +146,8 @@ export default function GoalPaceCard({
                       ? `${plan.title} · due ${formatShortDate(milestone.plannedEndDate)}`
                       : `${milestone.title} · due ${formatShortDate(milestone.plannedEndDate)} · ${milestonesDone} of ${milestonesTotal} milestones`
                     : milestonesTotal > 0
-                      ? `All ${milestonesTotal} milestones done · ${consistency}% of days active`
-                      : `No milestones yet · ${consistency}% of days active`}
+                      ? `All ${milestonesTotal} milestones done`
+                      : ["No milestones yet", health.reason].filter(Boolean).join(" · ")}
                 </span>
                 {state && (
                   <>
@@ -157,7 +157,7 @@ export default function GoalPaceCard({
                           pct={state.overallProgress}
                           height={5}
                           className="flex-1"
-                          fillClassName={HEALTH_FILL[state.health]}
+                          fillClassName={HEALTH_FILL[health.health]}
                         />
                         <span className="w-9 shrink-0 text-right text-[11.5px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                           {state.overallProgress}%
@@ -166,13 +166,13 @@ export default function GoalPaceCard({
                     )}
                     {!compact && !callout && (
                       <span className="mt-1.5 line-clamp-2 block text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">
-                        {state.statusMessage}
+                        {health.reason}
                       </span>
                     )}
                   </>
                 )}
               </span>
-              {state ? <HealthBadge health={state.health} /> : null}
+              <HealthBadge health={health.health} />
               {compact && <IconChevronRight size={16} strokeWidth={2.2} className="shrink-0 text-neutral-400 dark:text-neutral-500" />}
             </button>
             {!compact && startDate && (

@@ -46,7 +46,6 @@ export interface RoadmapStats {
   overallPctFromLinkedTasks: boolean;
   consistencyPct: number;
   streakDays: number;
-  statusSummary: string;
   dailyCells: DayCell[];            // full plan period, padded to week boundaries
   statusBarSegments: StatusSegment[];
   currentPhaseName: string | null;
@@ -287,22 +286,11 @@ export function computeRoadmapStats(
   const overallPctFromLinkedTasks = totalMilestones > 0 && planProgress.hasLinkedTasks;
   const overallPct = overallPctFromLinkedTasks ? (planProgress.pct as number) : consistencyPct;
 
-  // ── Status summary ───────────────────────────────────────────────────────
-  let statusSummary: string;
-  if (consistencyPct >= 80) {
-    statusSummary = `On track with ${consistencyPct}% accuracy`;
-  } else if (consistencyPct > 0) {
-    statusSummary = `Building momentum · ${consistencyPct}% consistency`;
-  } else {
-    statusSummary = "Start completing tasks to build your streak";
-  }
-
   return {
     overallPct,
     overallPctFromLinkedTasks,
     consistencyPct,
     streakDays,
-    statusSummary,
     dailyCells,
     statusBarSegments,
     currentPhaseName,

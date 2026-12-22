@@ -566,12 +566,16 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
           <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
         )}
       </div>
-      <p className="mt-3 flex items-baseline gap-2">
+      {status.verdict ? (
+        <p className="mt-3 flex items-baseline gap-2">
         <span className="text-[44px] font-bold leading-none tracking-[-0.03em] tabular-nums text-neutral-950 dark:text-white">
           {status.verdictPct}<span className="text-[30px]">%</span>
         </span>
         <span className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">of what&apos;s due so far</span>
       </p>
+      ) : (
+        <p className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
+      )}
       <div className="mt-5 grid grid-cols-7 gap-2">
         {status.days.map((day) => {
           const fill = day.isFuture || day.total === 0 ? 0 : Math.max(day.pct, day.missed > 0 && day.credit === 0 ? 100 : 0);

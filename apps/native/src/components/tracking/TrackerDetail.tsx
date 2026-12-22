@@ -15,6 +15,7 @@ import type { TrackerStat } from '@planr/core/lib/trackerStats';
 import { haptic } from '../../lib/haptics';
 import TrackerEditForm from '../plan/TrackerEditForm';
 import Button, { BUTTON_TEXT } from '../ui/Button';
+import { healthFromMilestone } from '@planr/core/lib/health';
 import HealthBadge from '../ui/HealthBadge';
 import { Icon } from '../ui/Icon';
 import IconButton, { ICON_BUTTON_TONE } from '../ui/IconButton';
@@ -172,7 +173,7 @@ export default function TrackerDetail({
               <View className="flex-row items-center gap-3">
                 <Text className={LABEL}>Milestone</Text>
                 <Text numberOfLines={1} className={`min-w-0 flex-1 text-right ${VALUE}`}>{milestoneLink.milestone.title}</Text>
-                <HealthBadge health={milestoneLink.state.health} />
+                <HealthBadge health={healthFromMilestone(milestoneLink.state.health)} />
               </View>
               {/* Silent when the trend is too scattered to quote. */}
               {pace && <Text className="mt-1.5 text-[14px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</Text>}

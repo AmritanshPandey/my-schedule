@@ -247,7 +247,7 @@ test("4 of 5 is 80%, not a miss, everywhere", () => {
   const trend = computeExecutionTrend(s, 2, now);
   assert.deepEqual([trend.current.completed, trend.current.partial, trend.current.missed, trend.current.pct], [0, 1, 0, 80]);
   const week = selectWeekStatus(s, WED);
-  assert.equal(week.verdict, "on-track");
+  assert.equal(week.verdict, "on_pace");
   assert.equal(week.verdictPct, 80);
   assert.equal(week.days[1].pct, 80);
   assert.equal(week.days[1].missed, 0);
@@ -268,7 +268,7 @@ test("the share is kept as it was when the day closed", () => {
 test("nothing ticked is still a miss", () => {
   const s = rollover(task());
   assert.equal(occurrenceProgress(s.activities.tuesday[0], null, TUE).state, "missed");
-  assert.equal(selectWeekStatus(s, WED).verdict, "behind");
+  assert.equal(selectWeekStatus(s, WED).verdict, "off_track");
   assert.equal(selectNeedsAttention(s, WED, "wednesday").missedTasks.length, 1);
 });
 
