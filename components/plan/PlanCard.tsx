@@ -13,40 +13,13 @@ import {
 } from "@tabler/icons-react";
 import type { Plan } from "@/lib/useScheduleDB";
 import { haptic } from "@/lib/haptics";
-import { derivePlanStatus, type PlanDayState, type PlanStatus } from "@/lib/planInsights";
+import type { HealthReading } from "@/lib/health";
+import type { PlanDayState } from "@/lib/planInsights";
 import { isPlanRunning, planLifecycleLabel } from "@/lib/planLifecycle";
 import { PLAN_NEUTRAL } from "@/lib/colorSystem";
 import IconButton from "@/components/ui/IconButton";
 import { CARD_INTERACTIVE } from "@/components/ui/surfaces";
-import AnimatedNumber from "@/components/ui/AnimatedNumber";
-
-// ── Status derivation ─────────────────────────────────────────────────────────
-
-const STATUS_CONFIG: Record<Exclude<PlanStatus, "unproven">, {
-  label: string;
-  text: string;
-  dot: string;
-  pulse: boolean;
-}> = {
-  on_track: {
-    label: "On track",
-    text: "text-emerald-600 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    pulse: true,
-  },
-  at_risk: {
-    label: "At risk",
-    text: "text-amber-600 dark:text-amber-400",
-    dot: "bg-amber-500",
-    pulse: false,
-  },
-  delayed: {
-    label: "Needs focus",
-    text: "text-rose-600 dark:text-rose-400",
-    dot: "bg-rose-500",
-    pulse: false,
-  },
-};
+import HealthBadge from "@/components/ui/HealthBadge";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -56,7 +29,8 @@ interface PlanCardProps {
   taskCount: number;
   trackerCount: number;
   dayState: PlanDayState;
-  consistency: number;
+  /** The plan's verdict (lib/health.ts), the one its page and the Overview show. */
+  health: HealthReading;
   dateRange: string | null;
   onSelect: () => void;
   onQuickLog?: () => void;
@@ -71,18 +45,15 @@ function PlanCardInner({
   taskCount,
   trackerCount,
   dayState,
-  consistency,
+  health,
   dateRange,
   onSelect,
   onQuickLog,
   onDelete,
 }: PlanCardProps) {
-  // A held plan is not graded. Showing "Needs focus · 0%" on work the user
-  // deliberately stopped would be the card arguing with their own decision —
-  // and the consistency figure behind it counts days nothing was expected.
+  // A held plan is not graded: a verdict on work the user deliberately stopped
+  // would be the card arguing with their own decision.
   const running = isPlanRunning(plan);
-  const status = derivePlanStatus(dayState, consistency, plan);
-  const statusCfg = !running || status === "unproven" ? null : STATUS_CONFIG[status];
 
   return (
     <m.div
@@ -113,13 +84,9 @@ function PlanCardInner({
         </div>
       )}
 
-      {/* ── Row 1: lifecycle, or status ───────────────────────────────────────
-          A held plan shows its lifecycle instead of a grade, in neutral — it
-          is not doing badly, it is not running. Health is deliberately absent
-          while the plan is unproven, too: the instrument turns on when there
-          is something to measure; an empty gauge reading zero on day one is
-          noise wearing the costume of a signal. "Not started today" at the
-          foot of the card already states the honest fact. */}
+      {/* ── Row 1: lifecycle, or verdict ──────────────────────────────────────
+          A held plan shows its lifecycle instead of a verdict, in neutral: it
+          is not doing badly, it is not running. */}
       {!running && (
         <div className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400 dark:bg-neutral-500" />
@@ -127,24 +94,10 @@ function PlanCardInner({
         </div>
       )}
 
-      {statusCfg && (
-        <m.div
-          className={`flex items-center gap-1.5 text-[12px] font-semibold ${statusCfg.text}`}
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-        >
-          <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusCfg.dot} ${
-              statusCfg.pulse ? "motion-safe:animate-pulse" : ""
-            }`}
-          />
-          <span>{statusCfg.label}</span>
-          <span aria-hidden className="opacity-60">·</span>
-          <span className="readout">
-            <AnimatedNumber value={consistency} />%
-          </span>
-        </m.div>
+      {running && (
+        <div className="flex pr-9">
+          <HealthBadge health={health.health} size="md" />
+        </div>
       )}
 
       {/* ── Row 2: identity + title / description / date ─────────────────────
@@ -155,7 +108,7 @@ function PlanCardInner({
           full round end even on a zero-length dash. That dot sat in the status
           colour at twelve o'clock on every card and looked like a badge that
           meant something. It meant the value was nothing. */}
-      <div className={`flex items-start gap-3.5 ${statusCfg || !running ? "mt-3" : ""}`}>
+      <div className="mt-3 flex items-start gap-3.5">
         <div
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${PLAN_NEUTRAL.tint} ${PLAN_NEUTRAL.iconBorder}`}
         >
@@ -178,6 +131,9 @@ function PlanCardInner({
               />
               <p className="text-[12px] text-neutral-500 dark:text-neutral-400">{dateRange}</p>
             </div>
+          )}
+          {running && health.reason && (
+            <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">{health.reason}</p>
           )}
         </div>
       </div>
@@ -219,8 +175,8 @@ function PlanCardInner({
       <div className="mb-3 mt-4 border-t border-neutral-100 dark:border-white/[0.05]" />
 
       {/* ── Row 4: today ──────────────────────────────────────────────────
-          The one line about *today*, which is a different fact from the status
-          chip's standing over time — so both earn their place. "No end date"
+          The one line about *today*, which is a different fact from the verdict
+          badge's standing over time — so both earn their place. "No end date"
           used to sit at the right of this row; it described the plan's dates,
           not its execution, and next to "Completed today" it read as a state.
           The date line above already says "Starts <date>" for an open-ended

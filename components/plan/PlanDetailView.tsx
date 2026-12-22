@@ -33,6 +33,7 @@ import { haptic } from "@/lib/haptics";
 import ProgressChart from "@/components/ProgressChart";
 import BottomSheet from "@/components/ui/BottomSheet";
 import ProgressBar from "@/components/ui/ProgressBar";
+import { healthFromMilestone, planHealth } from "@/lib/health";
 import HealthBadge from "@/components/ui/HealthBadge";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
@@ -168,7 +169,7 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
 // the Goals surface renders the same vocabulary from the same source rather
 // than a second copy that can drift.
 function MilestoneHealthBadge({ health, size = "sm" }: { health: MilestoneState["health"]; size?: "sm" | "md" }) {
-  return <HealthBadge health={health} size={size} />;
+  return <HealthBadge health={healthFromMilestone(health)} size={size} />;
 }
 
 // ── AI Coach streaming status ─────────────────────────────────────────────────
@@ -1282,12 +1283,10 @@ export default function PlanDetailView({
     // milestone rows show. With nothing to measure yet it falls back to Task
     // Consistency, and the note says so.
     const overallPct = planMilestonePct ?? consistencyPct;
-    const progressSummary =
-      overallPct === 0
-        ? "Log progress on a milestone to start."
-        : overallPct >= 80
-        ? "You're on track."
-        : "Progress builds as your milestones move.";
+    // The plan's verdict, the one its card and the Overview show. The bar above
+    // it says how far along; only this says how it's going.
+    const verdict = planHealth(schedule, plan);
+    const progressSummary = (running && verdict.reason) || (overallPct === 0 ? "Log progress on a milestone to start." : "");
     const progressBlendNote =
       totalMilestones === 0
         ? "From task consistency, until you add milestones"
@@ -1300,9 +1299,12 @@ export default function PlanDetailView({
         <div className="p-4">
           {/* Header row */}
           <div className="flex items-center justify-between mb-3">
-            <p className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">
-              Plan progress
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[16px] font-bold tracking-[-0.4px] text-neutral-950 dark:text-white">
+                Plan progress
+              </p>
+              {running && <HealthBadge health={verdict.health} size="md" />}
+            </div>
             <p className={`text-[20px] font-extrabold tabular-nums tracking-[-0.5px] ${overallPct > 0 ? "text-green-600 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
               {overallPct}%
             </p>
@@ -1316,9 +1318,11 @@ export default function PlanDetailView({
             className="mb-3"
           />
 
-          <p className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
-            {progressSummary}
-          </p>
+          {progressSummary && (
+            <p className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
+              {progressSummary}
+            </p>
+          )}
           <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {progressBlendNote}
           </p>

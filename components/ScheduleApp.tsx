@@ -232,7 +232,8 @@ import { toggleTaskOn, toggleSubtaskOn, toggleSlotOn, markMissedOn, finishTaskAf
 import { doneSubtaskIds, stepsLeft } from "@/lib/subtaskMode";
 import { todayISO, daysBetween as daysBetweenUtil, formatDate, formatDayNoteLabel, addDaysToISO, localISODate } from "@/lib/dateUtils";
 import { recentEntries, type TrackingPage } from "@/lib/trackerDisplay";
-import { getPlanCardStats, plansSignal } from "@/lib/planInsights";
+import { planHealth, plansSignal } from "@/lib/health";
+import { getPlanCardStats } from "@/lib/planInsights";
 import { MainTitleSection, IconActionButton, CtaActionButton } from "@/components/ui/MainTitleSection";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { normalizeMilestoneTimeline, cascadeMilestoneDates, moveMilestone } from "@/lib/roadmapDates";
@@ -3633,9 +3634,9 @@ export default function ScheduleApp() {
       const firstTracker = schedule.progressTrackers.find((t) => t.planId === plan.id);
       return { plan, uniqueTasks, trackerCount, planIconEntry, stats, dateRange, firstTracker };
     });
-    // Shares derivePlanStatus with the cards, so this tally can never claim a
+    // Reads the same verdicts as the cards, so this tally can never claim a
     // plan needs focus while its own card stays silent.
-    const signal = plansSignal(planRows);
+    const signal = plansSignal(schedule, planRows.map((row) => row.plan));
     // Headline count of tracked work across plans — commitments aren't work.
     // row.uniqueTasks itself keeps them so they still list under their plan.
     const totalPlanTasks = planRows.reduce(
@@ -3698,7 +3699,7 @@ export default function ScheduleApp() {
                       taskCount={uniqueTasks.length}
                       trackerCount={trackerCount}
                       dayState={stats.dayState}
-                      consistency={stats.consistency}
+                      health={planHealth(schedule, plan)}
                       dateRange={dateRange}
                       onSelect={() => { haptic("light"); setSelectedPlanId(plan.id); }}
                       onQuickLog={firstTracker ? () => setEntryTracker(firstTracker) : undefined}

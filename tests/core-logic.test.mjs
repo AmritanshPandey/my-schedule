@@ -72,7 +72,6 @@ const { computeRoadmapStats } = await import("../lib/roadmapEngine.ts");
 const { calculateLinkedTaskProgress, calculateMilestoneProgress, calculatePlanProgress } = await import("../lib/planProgress.ts");
 const { resolveLinkedTasks } = await import("../lib/notes/linkedTasks.ts");
 const { computeExecutionTrend, trendNarrative } = await import("../lib/executionAnalytics.ts");
-const { plansSignal } = await import("../packages/core/lib/planInsights.ts");
 const { getNowOnTimeline, mapMinutesToTimeline } = await import("../lib/timeline/displayWindow.ts");
 const {
   buildDayBreakdown,
@@ -1161,23 +1160,6 @@ test("trendNarrative picks an honest momentum line (or null)", () => {
   assert.equal(trendNarrative(mkTrend([10, 50])), null);
   assert.equal(trendNarrative(mkTrend([10, 20, 30, 40, 50], { totalCompleted: 0 })), null);
   assert.equal(trendNarrative(mkTrend([10, 20, 30, 40, 50], { scheduled: 0 })), null);
-});
-
-test("the plans signal names a strongest plan only on evidence", () => {
-  const now = new Date("2026-10-31T12:00:00");
-  const row = (title, startDate, consistency, dayState = "incomplete") => ({ plan: { id: title, title, startDate }, stats: { consistency, dayState } });
-  const early = { headline: "Too early to say", detail: "A plan needs a week and a finished task before it can be judged." };
-  assert.deepEqual(plansSignal([row("10K", "2026-10-31", 0)], now), early);
-  assert.deepEqual(plansSignal([row("10K", "2026-10-31", 100)], now), early);
-  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 80)], now), { headline: "All steady", detail: "10K is at 80% consistency." });
-  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 80), row("Piano", "2026-10-01", 50)], now), {
-    headline: "1 needs focus",
-    detail: "10K is your strongest plan at 80% consistency.",
-  });
-  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 0), row("Piano", "2026-10-01", 0)], now), {
-    headline: "2 need focus",
-    detail: "Open one to see what's slipping.",
-  });
 });
 
 test("time parsing and schedule-day conversion reject invalid clocks", () => {

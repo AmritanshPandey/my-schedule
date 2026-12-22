@@ -31,7 +31,8 @@ import { collectOccurrences, occurrenceKey } from "./taskProgress";
 import { calculateExecutionStreak, type ExecutionStreak } from "./consistency/calculateExecutionStreak";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { completedRitualIdsOn, isSentinelRow } from "./consistency/ritualDayStatus";
-import { calculateMilestoneState, type MilestoneHealth, type MilestoneState } from "./milestoneHealth";
+import { HEALTH_LABEL, HEALTH_RANK, healthFromMilestone, milestoneStateOf, needsAttention, planHealth, type HealthReading } from "./health";
+import type { MilestoneState } from "./milestoneHealth";
 import { taskDurationMinutes } from "./intelligence/taskStats";
 import { categoriesById, taskIdentity } from "./taskIdentity";
 import { describeRecurrence } from "./ritualRecurrence";
@@ -220,7 +221,8 @@ function nextSlotStart(task: Task): string {
 
 // ── Status ───────────────────────────────────────────────────────────────────
 
-export type WeekVerdict = "on-track" | "at-risk" | "behind";
+/** The shared words (lib/health.ts), so "Behind" means the same on every card. */
+export type WeekVerdict = "on_pace" | "behind" | "off_track";
 
 export interface WeekDayStatus {
   day: DayKey;
@@ -279,11 +281,7 @@ export interface WeekStatus {
 
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export const WEEK_VERDICT_LABEL: Record<WeekVerdict, string> = {
-  "on-track": "On track",
-  "at-risk": "At risk",
-  behind: "Behind",
-};
+export const WEEK_VERDICT_LABEL: Record<WeekVerdict, string> = HEALTH_LABEL;
 
 export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStatus {
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
@@ -366,7 +364,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   const tone = statusTone(verdictPct);
   const trend = computeExecutionTrend(schedule, 8, new Date(`${todayISO}T12:00:00`));
   const verdict: WeekVerdict | null =
-    !dayFinished ? null : tone === "good" ? "on-track" : tone === "warn" ? "at-risk" : "behind";
+    !dayFinished ? null : tone === "good" ? "on_pace" : tone === "warn" ? "behind" : "off_track";
 
   return {
     days,
@@ -391,7 +389,9 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
 
 export interface GoalPaceRow {
   plan: Plan;
-  /** The earliest not-yet-completed milestone in roadmap order. Null = none left / none at all. */
+  /** The plan's verdict, the one its card and page show (lib/health.ts). */
+  health: HealthReading;
+  /** The milestone holding the plan back, else the earliest unfinished one in roadmap order. Null = none left / none at all. */
   milestone: Milestone | null;
   state: MilestoneState | null;
   milestonesDone: number;
@@ -410,21 +410,9 @@ export interface GoalPaceRow {
   callout: { text: string; milestoneId: string } | null;
 }
 
-/** Worst first: what's slipping is what the review is for. */
-const HEALTH_RANK: Record<MilestoneHealth, number> = {
-  delayed: 0,
-  at_risk: 1,
-  not_started: 2,
-  getting_started: 3,
-  on_track: 4,
-  ahead: 5,
-  completed: 6,
-};
-
 /**
- * One row per running plan: its next milestone and how that milestone is
- * pacing, from the same calculateMilestoneState call Plan detail uses, so
- * the two never disagree. `withMilestoneOnly` drops plans with nothing left
+ * One row per running plan: its verdict (planHealth, which the plan's card and
+ * page also show) and the milestone behind it. `withMilestoneOnly` drops plans with nothing left
  * to pace (mobile shows only milestones; desktop shows every plan).
  */
 export function selectGoalPace(
@@ -442,22 +430,10 @@ export function selectGoalPace(
         .filter((milestone) => milestone.planId === plan.id)
         .sort((a, b) => a.sortOrder - b.sortOrder);
       const milestonesDone = milestones.filter((milestone) => milestone.status === "completed").length;
-      const milestone = milestones.find((m) => m.status !== "completed") ?? null;
-      const state = milestone
-        ? calculateMilestoneState({
-            milestone,
-            plan,
-            activities: schedule.activities,
-            goals: schedule.goals ?? [],
-            trackers: schedule.progressTrackers ?? [],
-            metricEntries: schedule.metricEntries ?? [],
-            now,
-            trackingStart: schedule.preferences?.startDate,
-            milestones: allMilestones,
-            rituals: routinesOf(schedule).rituals,
-            ritualCompletions: routinesOf(schedule).ritualCompletions,
-          })
-        : null;
+      const health = planHealth(schedule, plan, now);
+      const holdingBack = needsAttention(health.health) ? milestones.find((m) => m.id === health.milestoneId) : undefined;
+      const milestone = holdingBack ?? milestones.find((m) => m.status !== "completed") ?? null;
+      const state = milestone ? milestoneStateOf(schedule, milestone, now) : null;
       const { consistency } = getPlanCardStats(
         plan,
         schedule.activities,
@@ -469,7 +445,7 @@ export function selectGoalPace(
       const gap = state?.paceGap ?? null;
       const targetReached = gap ? gap.remaining <= 0 : (state?.overallProgress ?? 0) >= 100;
       const slipping =
-        !!milestone && !!state && (state.health === "at_risk" || state.health === "delayed") && !targetReached;
+        !!milestone && !!state && needsAttention(healthFromMilestone(state.health)) && !targetReached;
       // The pace sentence only when it is about falling behind; "ahead" or
       // "on pace" under an amber flag would contradict the flag.
       const gapSaysBehind = !!gap && (gap.level === "behind" || gap.level === "wrong_way" || !Number.isFinite(gap.requiredPerWeek));
@@ -478,6 +454,7 @@ export function selectGoalPace(
         : null;
       return {
         plan,
+        health,
         milestone,
         state,
         milestonesDone,
@@ -488,10 +465,7 @@ export function selectGoalPace(
       };
     })
     .filter((row) => !options.withMilestoneOnly || row.milestone !== null)
-    .sort((a, b) => {
-      const rank = (row: GoalPaceRow) => (row.state ? HEALTH_RANK[row.state.health] : 7);
-      return rank(a) - rank(b) || a.consistency - b.consistency;
-    });
+    .sort((a, b) => HEALTH_RANK[a.health.health] - HEALTH_RANK[b.health.health] || a.consistency - b.consistency);
 
   return {
     rows: options.limit !== undefined ? rows.slice(0, options.limit) : rows,

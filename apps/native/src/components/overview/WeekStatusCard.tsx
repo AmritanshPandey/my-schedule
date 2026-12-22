@@ -8,9 +8,9 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 
 const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
-  'on-track': { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
-  'at-risk': { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
-  behind: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
+  on_pace: { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
+  behind: { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
+  off_track: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
 };
 
 /**

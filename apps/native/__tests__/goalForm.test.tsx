@@ -97,9 +97,9 @@ test('the end date error sits in the end date column, on a marked field', () => 
 });
 
 test('the health badge is named by its text alone', () => {
-  render(<HealthBadge health="delayed" />);
-  expect(textOf(root.root)).toBe('Delayed');
-  expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Delayed')).toHaveLength(0);
+  render(<HealthBadge health="off_track" />);
+  expect(textOf(root.root)).toBe('Off track');
+  expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Off track')).toHaveLength(0);
 });
 
 test('a goal whose plans are all on hold has a badge that says Paused', () => {

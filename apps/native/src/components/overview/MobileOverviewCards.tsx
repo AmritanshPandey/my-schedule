@@ -61,9 +61,9 @@ import { Text } from '../ui/Text';
 const CARD = 'rounded-[26px] bg-white p-5 dark:bg-neutral-900';
 
 const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
-  'on-track': { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
-  'at-risk': { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
-  behind: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
+  on_pace: { box: 'bg-emerald-500/10 dark:bg-emerald-400/10', text: 'text-emerald-700 dark:text-emerald-400' },
+  behind: { box: 'bg-amber-500/12 dark:bg-amber-400/12', text: 'text-amber-700 dark:text-amber-300' },
+  off_track: { box: 'bg-rose-500/10 dark:bg-rose-400/10', text: 'text-rose-700 dark:text-rose-300' },
 };
 
 function CountBadge({ count }: { count: number }) {
@@ -684,7 +684,7 @@ export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; 
     <View testID="overview-goal-pace" className={CARD}>
       <CardTitle title="Goals" />
       <View className="mt-2">
-        {rows.map(({ plan, milestone, state }, index) => (
+        {rows.map(({ plan, health, milestone, state }, index) => (
           <Pressable
             key={plan.id}
             accessibilityRole="button"
@@ -700,7 +700,7 @@ export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; 
                   {milestone ? milestone.title : plan.title}
                 </Text>
               </View>
-              {state ? <HealthBadge health={state.health} /> : null}
+              <HealthBadge health={health.health} />
             </View>
             {milestone ? (
               <Text numberOfLines={1} className="mt-0.5 text-[15px] text-neutral-500 dark:text-neutral-400">
@@ -710,7 +710,7 @@ export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; 
             {state && state.overallProgress !== null && (
               <View className="mt-3 flex-row items-center gap-4">
                 <View className="flex-1">
-                  <ProgressBar pct={state.overallProgress} height={6} fillClassName={HEALTH_FILL[state.health]} />
+                  <ProgressBar pct={state.overallProgress} height={6} fillClassName={HEALTH_FILL[health.health]} />
                 </View>
                 <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{state.overallProgress}%</Text>
               </View>
