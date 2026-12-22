@@ -36,7 +36,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
     <View accessibilityLabel={groupTitle(group)} className="gap-4 rounded-2xl border border-neutral-200/70 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
       <View className="flex-row items-center gap-2.5">
         <Icon icon={IconCalendar} size={20} strokeWidth={2} className="text-neutral-800 dark:text-neutral-200" />
-        <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-semibold tabular-nums text-neutral-900 dark:text-white">
           {groupTitle(group)}
         </Text>
         <IconButton label="Group options" variant="ghost" size="lg" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen((v) => !v)}>
@@ -56,7 +56,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
             className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08]"
           >
             <Icon icon={IconCopy} size={17} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-            <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Duplicate</Text>
+            <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Duplicate</Text>
           </Pressable>
           {onDelete ? (
             <Pressable
@@ -70,7 +70,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
               className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-[#E11D48]/10 dark:bg-[#E11D48]/[0.14]"
             >
               <Icon icon={IconTrash} size={17} strokeWidth={2} className="text-rose-700 dark:text-rose-300" />
-              <Text className="text-[14px] font-semibold text-rose-700 dark:text-rose-300">Delete</Text>
+              <Text className="text-[15px] font-semibold text-rose-700 dark:text-rose-300">Delete</Text>
             </Pressable>
           ) : null}
         </View>

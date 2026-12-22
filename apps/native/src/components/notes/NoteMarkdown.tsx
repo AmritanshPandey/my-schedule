@@ -52,7 +52,7 @@ export function renderInline(text: string): ReactNode {
   });
 }
 
-const PROSE = 'text-[16px] leading-[28px] text-neutral-800 dark:text-neutral-50';
+const PROSE = 'text-[17px] leading-[28px] text-neutral-800 dark:text-neutral-50';
 const HEADING: Record<number, string> = {
   1: 'text-[27px] font-bold leading-[32px] text-neutral-900 dark:text-white',
   2: 'text-[21.6px] font-bold leading-[26px] text-neutral-900 dark:text-white',

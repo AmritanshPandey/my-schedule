@@ -31,15 +31,15 @@ export default function TodayRoutineCard({
   return (
     <View testID="overview-today-routine" className={`${CARD} px-4 pb-2 pt-4`}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[16px] font-bold text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="text-[17px] font-bold text-neutral-950 dark:text-white">
           Today's routine
         </Text>
-        {total > 0 && <Text className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{`${done}/${total} done`}</Text>}
+        {total > 0 && <Text className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{`${done}/${total} done`}</Text>}
       </View>
 
       {rows.length === 0 ? (
         <View className="items-center py-5">
-          <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">No routines due today.</Text>
+          <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">No routines due today.</Text>
           <Button
             variant="secondary"
             size="md"
@@ -71,19 +71,19 @@ export default function TodayRoutineCard({
                   {ritual.icon ? (
                     <Icon icon={glyph} size={18} strokeWidth={1.9} className={style.text} />
                   ) : (
-                    <Text className="text-[14px] font-bold text-neutral-600 dark:text-neutral-300">{ritual.title.charAt(0).toUpperCase()}</Text>
+                    <Text className="text-[15px] font-bold text-neutral-600 dark:text-neutral-300">{ritual.title.charAt(0).toUpperCase()}</Text>
                   )}
                 </View>
                 <View className="min-w-0 flex-1">
                   <Text
                     numberOfLines={1}
-                    className={`text-[15px] font-semibold ${isDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}
+                    className={`text-[16px] font-semibold ${isDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-950 dark:text-white'}`}
                   >
                     {ritual.title}
                   </Text>
                   <Text
                     numberOfLines={1}
-                    className={`mt-0.5 text-[12px] ${atRisk ? 'font-semibold text-amber-700 dark:text-amber-300' : 'font-medium text-neutral-500 dark:text-neutral-400'}`}
+                    className={`mt-0.5 text-[13px] ${atRisk ? 'font-semibold text-amber-700 dark:text-amber-300' : 'font-medium text-neutral-500 dark:text-neutral-400'}`}
                   >
                     {atRisk ? 'Streak ends tonight' : [cadenceLabel, goalLabel].filter(Boolean).join(' · ')}
                   </Text>

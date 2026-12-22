@@ -94,7 +94,7 @@ function Stat({ label, value, first }: { label: string; value: string; first: bo
       <Text className="text-[26px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
-      <Text className="mt-0.5 text-[12px] font-bold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400">{label}</Text>
+      <Text className="mt-0.5 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
     </View>
   );
 }
@@ -145,14 +145,14 @@ export default function FocusRecapView({
       <ScrollView className="min-h-0 flex-1" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 28 }}>
         <View className="items-center">
           <Seal complete={complete} />
-          <Text className={`mt-6 text-[13px] font-bold uppercase tracking-[0.14em] ${complete ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'}`}>
+          <Text className={`mt-6 text-[14px] font-bold uppercase tracking-[0.14em] ${complete ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'}`}>
             {complete ? 'Session complete' : 'Session ended'}
           </Text>
           <Text accessibilityRole="header" className="mt-2 text-center text-[32px] font-extrabold leading-tight tracking-[-0.6px] text-neutral-950 dark:text-white">
             {title}
           </Text>
           {!complete ? (
-            <Text className="mt-2 text-center text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-2 text-center text-[16px] font-semibold text-neutral-500 dark:text-neutral-400">
               {recap.stepsTotal - recap.stepsDone} {recap.stepsTotal - recap.stepsDone === 1 ? 'step' : 'steps'} left for next time
             </Text>
           ) : null}
@@ -164,7 +164,7 @@ export default function FocusRecapView({
         </View>
         {asking ? (
           <View className="gap-3 rounded-2xl border border-neutral-200 p-4 dark:border-white/[0.08]">
-            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">
+            <Text className="text-[17px] font-semibold text-neutral-900 dark:text-white">
               {choices.planned ? `That's longer than planned. Save ${choices.all}, or ${choices.planned}?` : `That's a long session. Save ${choices.all}?`}
             </Text>
             <View className="flex-row gap-2.5">
@@ -184,7 +184,7 @@ export default function FocusRecapView({
               return (
                 <View key={lift.subtaskId} className={`flex-row items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}>
                   <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                    <Text numberOfLines={1} className="min-w-0 shrink text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
+                    <Text numberOfLines={1} className="min-w-0 shrink text-[17px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
                     {lift.record ? (
                       <View
                         accessible
@@ -192,15 +192,15 @@ export default function FocusRecapView({
                         className="flex-row items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-400/15"
                       >
                         <Icon icon={IconTrophy} size={12} strokeWidth={2.4} className="text-amber-700 dark:text-amber-300" />
-                        <Text className="text-[11px] font-bold text-amber-800 dark:text-amber-200">PR</Text>
+                        <Text className="text-[13px] font-bold text-amber-800 dark:text-amber-200">PR</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300" style={{ fontVariant: ['tabular-nums'] }}>
+                  <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300" style={{ fontVariant: ['tabular-nums'] }}>
                     {lift.sets} {lift.sets === 1 ? 'set' : 'sets'}
                     {lift.topWeight != null ? ` · ${lift.topWeight} ${lift.weightUnit}` : lift.reps > 0 ? ` · ${lift.reps} reps` : ''}
                   </Text>
-                  {change ? <Text className="text-[14px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{change}</Text> : null}
+                  {change ? <Text className="text-[15px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{change}</Text> : null}
                 </View>
               );
             })}

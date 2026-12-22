@@ -40,8 +40,8 @@ export default function TimeOffRows({
           <View key={v.id} className="flex-row items-center gap-3 border-b border-neutral-100 px-4 py-3 dark:border-white/[0.05]">
             <Icon icon={IconBeach} size={20} strokeWidth={1.9} className="text-sky-700 dark:text-sky-300" />
             <View className="min-w-0 flex-1">
-              <Text className="text-[13px] font-semibold text-neutral-800 dark:text-white">{vacationRangeLabel(v)}</Text>
-              <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
+              <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">{vacationRangeLabel(v)}</Text>
+              <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
                 {running ? 'On now' : 'Booked'} · {vacationDaysLabel(v)}
               </Text>
             </View>

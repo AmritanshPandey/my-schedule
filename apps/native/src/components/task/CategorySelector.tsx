@@ -51,10 +51,10 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
             <View className={`h-6 w-6 shrink-0 items-center justify-center rounded-lg ${selectedAccent.tint}`}>
               <Icon icon={SelectedIcon} size={13} strokeWidth={2} className={selectedAccent.icon} />
             </View>
-            <Text className="flex-1 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{selected.title}</Text>
+            <Text className="flex-1 truncate text-[15px] font-semibold text-neutral-900 dark:text-white">{selected.title}</Text>
           </>
         ) : (
-          <Text className="flex-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="flex-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
             {optional ? emptyLabel : 'Select a category…'}
           </Text>
         )}
@@ -78,7 +78,7 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
                 <View className="h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-dashed border-neutral-300 dark:border-white/20">
                   <Icon icon={IconMinus} size={14} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
                 </View>
-                <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">No category — counts as a plain block</Text>
+                <Text className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">No category — counts as a plain block</Text>
                 {!selected && (
                   <View className="h-4 w-4 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-white/[0.12]">
                     <Icon icon={IconCheck} size={10} strokeWidth={3} className="text-neutral-600 dark:text-neutral-200" />
@@ -111,7 +111,7 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
                     <View className={`h-7 w-7 shrink-0 items-center justify-center rounded-lg ${accent.tint}`}>
                       <Icon icon={glyph} size={14} strokeWidth={2} className={accent.icon} />
                     </View>
-                    <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{category.title}</Text>
+                    <Text className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900 dark:text-white">{category.title}</Text>
                     {sel && (
                       <View className={`h-4 w-4 shrink-0 items-center justify-center rounded-full ${accent.tint}`}>
                         <Icon icon={IconCheck} size={10} strokeWidth={3} className={accent.icon} />
@@ -161,7 +161,7 @@ export function CategorySelector({ categories, selectedId, onSelect, onClear, on
             className="w-full flex-row items-center gap-2 border-t border-neutral-100 px-3 py-2.5 active:bg-neutral-50 dark:border-white/[0.05] dark:active:bg-white/[0.04]"
           >
             <Icon icon={IconPlus} size={14} strokeWidth={2.2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-            <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">New category</Text>
+            <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">New category</Text>
           </Pressable>
         </View>
       )}

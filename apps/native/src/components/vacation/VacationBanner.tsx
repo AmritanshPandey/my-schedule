@@ -26,8 +26,8 @@ export default function VacationBanner({
     >
       <Icon icon={IconBeach} size={22} strokeWidth={1.9} className="text-sky-700 dark:text-sky-300" />
       <View className="min-w-0 flex-1">
-        <Text className="text-[14px] font-semibold leading-tight text-neutral-900 dark:text-white">{vacationUntilLabel(vacation)}</Text>
-        <Text className="mt-0.5 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">Nothing expected · streak held</Text>
+        <Text className="text-[15px] font-semibold leading-tight text-neutral-900 dark:text-white">{vacationUntilLabel(vacation)}</Text>
+        <Text className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">Nothing expected · streak held</Text>
       </View>
       {isToday && (
         <Button variant="secondary" size="md" onPress={onEndEarly}>

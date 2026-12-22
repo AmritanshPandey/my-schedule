@@ -40,7 +40,7 @@ const STATUS_CLASS: Record<Goal['status'], { box: string; text: string }> = {
 function StatusPill({ status }: { status: Goal['status'] }) {
   return (
     <View className={`self-start rounded-full px-2 py-0.5 ${STATUS_CLASS[status].box}`}>
-      <Text className={`text-[11px] font-semibold ${STATUS_CLASS[status].text}`}>{STATUS_LABEL[status]}</Text>
+      <Text className={`text-[13px] font-semibold ${STATUS_CLASS[status].text}`}>{STATUS_LABEL[status]}</Text>
     </View>
   );
 }
@@ -50,10 +50,10 @@ function GoalProgressBlock({ state, compact = false }: { state: GoalProgressStat
   return (
     <View className={compact ? 'mt-2' : 'mt-3'}>
       <View className="mb-1 flex-row items-baseline justify-between gap-2">
-        <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+        <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
           {state.milestonesCompleted} of {state.milestoneTotal} done
         </Text>
-        {state.progress !== null && <Text className="text-[11px] font-bold tabular-nums text-neutral-600 dark:text-neutral-300">{state.progress}% progress</Text>}
+        {state.progress !== null && <Text className="text-[13px] font-bold tabular-nums text-neutral-600 dark:text-neutral-300">{state.progress}% progress</Text>}
       </View>
       <ProgressBar pct={state.progress ?? 0} height={compact ? 4 : 6} fillClassName={HEALTH_FILL[state.health]} />
     </View>
@@ -115,7 +115,7 @@ export default function GoalListSheet({
               <View className="flex-row items-start justify-between gap-3">
                 <Pressable accessibilityRole="button" onPress={() => setSelectedGoalId(null)} className="flex-row items-center gap-1">
                   <Icon icon={IconChevronLeft} size={16} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Goals</Text>
+                  <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Goals</Text>
                 </Pressable>
                 <IconButton label="Close" variant="secondary" size="sm" onPress={handleClose}>
                   <Icon icon={IconX} size={14} strokeWidth={2} className={ICON_BUTTON_TONE.secondary} />
@@ -127,22 +127,22 @@ export default function GoalListSheet({
                   <StatusPill status={selectedGoal.status} />
                   {selectedGoal.status === 'active' && showsGoalHealth(progressByGoal.get(selectedGoal.id)!) && <HealthBadge health={progressByGoal.get(selectedGoal.id)!.health} />}
                   {formatDate(selectedGoal.targetDate) && (
-                    <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">Target {formatDate(selectedGoal.targetDate)}</Text>
+                    <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Target {formatDate(selectedGoal.targetDate)}</Text>
                   )}
                 </View>
                 <Text className="text-[20px] font-bold leading-snug text-neutral-950 dark:text-white">{selectedGoal.title}</Text>
                 {selectedGoal.description ? (
-                  <Text className="mt-1.5 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{selectedGoal.description}</Text>
+                  <Text className="mt-1.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{selectedGoal.description}</Text>
                 ) : null}
               </View>
 
               <View>
                 <Text className={`mb-1 ${typography.eyebrow}`}>Finish line</Text>
                 {finishLineText(schedule, selectedGoal) ? (
-                  <Text className="text-[14px] font-semibold text-neutral-900 dark:text-white">{finishLineText(schedule, selectedGoal)}</Text>
+                  <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">{finishLineText(schedule, selectedGoal)}</Text>
                 ) : (
                   <View className="flex-row flex-wrap items-center justify-between gap-2">
-                    <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">No finish line yet</Text>
+                    <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">No finish line yet</Text>
                     <Button size="md" variant="secondary" onPress={() => openEdit(selectedGoal)}>
                       Set finish line
                     </Button>
@@ -154,13 +154,13 @@ export default function GoalListSheet({
                 const progress = progressByGoal.get(selectedGoal.id)!;
                 return (
                   <View className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                    <Text className="text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</Text>
+                    <Text className="text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</Text>
                     <GoalProgressBlock state={progress} />
                     {progress.nextMilestone && (
                       <View className="mt-3 border-t border-neutral-200 pt-3 dark:border-white/[0.08]">
                         <Text className={typography.eyebrow}>Next milestone</Text>
-                        <Text className="mt-1 truncate text-[13px] font-semibold text-neutral-900 dark:text-white">{progress.nextMilestone.milestone.title}</Text>
-                        <Text className="text-[11.5px] text-neutral-500 dark:text-neutral-400">
+                        <Text className="mt-1 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{progress.nextMilestone.milestone.title}</Text>
+                        <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
                           {progress.nextMilestone.plan.title}
                           {' · '}
                           {progress.nextMilestone.daysUntil < 0
@@ -232,14 +232,14 @@ export default function GoalListSheet({
                         >
                           <View className="min-w-0 flex-1">
                             <View className="flex-row items-start justify-between gap-2">
-                              <Text className="min-w-0 flex-1 truncate text-[14px] font-bold text-neutral-950 dark:text-white">{goal.title}</Text>
+                              <Text className="min-w-0 flex-1 truncate text-[15px] font-bold text-neutral-950 dark:text-white">{goal.title}</Text>
                               {goal.status === 'active' && showsGoalHealth(progress) && <HealthBadge health={progress.health} />}
                             </View>
-                            {finishLine && <Text className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{finishLine}</Text>}
+                            {finishLine && <Text className="mt-0.5 text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">{finishLine}</Text>}
                             <View className="mt-1 flex-row flex-wrap items-center gap-2">
                               <StatusPill status={goal.status} />
-                              {formatDate(goal.targetDate) && <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">Target {formatDate(goal.targetDate)}</Text>}
-                              <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              {formatDate(goal.targetDate) && <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Target {formatDate(goal.targetDate)}</Text>}
+                              <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
                                 {goalWorkLabel(progress)}
                               </Text>
                             </View>

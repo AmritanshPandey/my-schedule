@@ -50,12 +50,12 @@ export default function FinishLineFields({
           onChange={(kind) => onChange(chooseFinishKind(schedule, goalId, draft, kind))}
         />
         {draft.kind === '' && (
-          <Text className="mt-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
             No finish line yet. Pick how you'll know this goal is done.
           </Text>
         )}
         {draft.kind === 'done' && (
-          <Text className="mt-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
             No number to reach. You mark the goal complete yourself.
           </Text>
         )}

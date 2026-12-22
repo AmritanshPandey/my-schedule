@@ -20,11 +20,11 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
   const hasAnything = overallPct !== null || mostConsistent !== null || needsAttention !== null;
   if (!hasAnything) return null;
 
-  const line = 'text-[13px] leading-snug text-neutral-700 dark:text-neutral-200';
+  const line = 'text-[14px] leading-snug text-neutral-700 dark:text-neutral-200';
 
   return (
     <View className={`gap-2.5 p-4 ${CARD}`}>
-      <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">Insights</Text>
+      <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">Insights</Text>
 
       {overallPct !== null && (
         <View className="flex-row flex-wrap items-center gap-2">
@@ -40,7 +40,7 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
                 className={deltaVsLastWeek > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}
               />
               <Text
-                className={`text-[12px] font-bold tabular-nums ${
+                className={`text-[13px] font-bold tabular-nums ${
                   deltaVsLastWeek > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
                 }`}
               >

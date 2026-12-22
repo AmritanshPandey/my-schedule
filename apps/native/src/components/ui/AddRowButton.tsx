@@ -24,7 +24,7 @@ export default function AddRowButton({
       } ${className}`}
     >
       <Icon icon={IconPlus} size={14} strokeWidth={2.5} className="text-neutral-600 dark:text-neutral-300" />
-      <Text className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
+      <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
     </Pressable>
   );
 }

@@ -35,7 +35,7 @@ export default function WeekDraftCard({ draft, setSchedule, onOpen }: {
   return (
     <View testID="week-draft-card" className={`${CARD} px-4 pb-3 pt-2`}>
       <View className="flex-row items-start gap-2">
-        <Text accessibilityRole="header" className="min-w-0 flex-1 pt-2 text-[15px] font-semibold leading-snug text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="min-w-0 flex-1 pt-2 text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white">
           {isNextWeek ? 'Next week is drafted' : 'This week is drafted'}
         </Text>
         <View className="-mr-2">
@@ -51,7 +51,7 @@ export default function WeekDraftCard({ draft, setSchedule, onOpen }: {
           </IconButton>
         </View>
       </View>
-      <Text className="text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
+      <Text className="text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
         {`${count} ${count === 1 ? 'change' : 'changes'} that would make it easier to finish`}
       </Text>
       <View className="mt-3 flex-row">

@@ -47,7 +47,7 @@ export default function AddTimesPage({ taskName, initialSlots, onAddTimes, onMak
         </>
       }
     >
-      <Text className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">
+      <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
         They join {taskName || 'this task'}: one task, with each day and time you add.
       </Text>
       <View>

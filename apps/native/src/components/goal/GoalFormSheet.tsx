@@ -88,7 +88,7 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
               returnKeyType="done"
               accessibilityLabel="Goal title"
             />
-            <Text className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-1 text-right text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {title.length}/{GOAL_TITLE_MAX}
             </Text>
           </View>

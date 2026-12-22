@@ -7,7 +7,7 @@ import type { TrackerStat } from '@planr/core/lib/trackerStats';
 import { Text } from '../ui/Text';
 
 const HEIGHT = 168;
-const CAPTION = 'text-[12px] font-medium text-neutral-500 dark:text-neutral-400';
+const CAPTION = 'text-[13px] font-medium text-neutral-500 dark:text-neutral-400';
 
 /** One tracker's line in ink, the plan (or target) dashed behind it. Geometry: lib/trackerDisplay. */
 export default function TrackerChart({ stat, path }: { stat: TrackerStat; path: ReadonlyArray<{ date: string; value: number }> | null }) {

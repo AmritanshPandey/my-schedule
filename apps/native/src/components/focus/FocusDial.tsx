@@ -141,7 +141,7 @@ export default function FocusDial({
       ) : null}
       <View className="items-center px-12">
         <Text
-          className={`text-[12px] font-bold uppercase tracking-[0.14em] ${
+          className={`text-[13px] font-bold uppercase tracking-[0.14em] ${
             running && !rest ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'
           }`}
         >
@@ -158,7 +158,7 @@ export default function FocusDial({
           ) : null}
         </View>
         {dial.sub ? (
-          <Text numberOfLines={1} className="mt-2 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text numberOfLines={1} className="mt-2 text-[16px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
             {dial.sub}
           </Text>
         ) : null}

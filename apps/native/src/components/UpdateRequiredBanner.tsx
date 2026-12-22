@@ -17,8 +17,8 @@ export default function UpdateRequiredBanner({ className = '' }: { className?: s
     >
       <Icon icon={IconRefreshAlert} size={22} strokeWidth={1.9} className="text-amber-700 dark:text-amber-300" />
       <View className="min-w-0 flex-1">
-        <Text className="text-[14px] font-semibold leading-tight text-neutral-900 dark:text-white">Update PlanR to keep going</Text>
-        <Text className="mt-0.5 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">
+        <Text className="text-[15px] font-semibold leading-tight text-neutral-900 dark:text-white">Update PlanR to keep going</Text>
+        <Text className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
           Your data was saved by a newer version. You can look around, but changes are paused until you update.
         </Text>
       </View>

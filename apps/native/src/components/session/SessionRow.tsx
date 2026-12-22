@@ -53,9 +53,9 @@ export default function SessionRow({ session, state, actual, plan, isFirst = fal
   return (
     <View className="flex-row items-stretch gap-3 pb-3">
       <View className="w-[56px] shrink-0 items-end justify-center">
-        <Text numberOfLines={1} className="text-right text-[13px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
+        <Text numberOfLines={1} className="text-right text-[14px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
           {match ? match[1] : timeLabel}
-          {match && <Text className="text-[10px] font-bold">{` ${match[2].toUpperCase()}`}</Text>}
+          {match && <Text className="text-[12px] font-bold">{` ${match[2].toUpperCase()}`}</Text>}
         </Text>
       </View>
 
@@ -98,12 +98,12 @@ export default function SessionRow({ session, state, actual, plan, isFirst = fal
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-1.5">
               <Icon icon={IconRun} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-              <Text numberOfLines={1} className={`min-w-0 flex-1 text-[16px] font-bold leading-tight ${missed || skipped ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
+              <Text numberOfLines={1} className={`min-w-0 flex-1 text-[17px] font-bold leading-tight ${missed || skipped ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
                 {session.title}
               </Text>
             </View>
-            <Text numberOfLines={1} className="mt-0.5 text-[12.5px] font-medium text-neutral-600 dark:text-neutral-300">{ran ?? headline(session)}</Text>
-            {meta ? <Text numberOfLines={1} className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{meta}</Text> : null}
+            <Text numberOfLines={1} className="mt-0.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-300">{ran ?? headline(session)}</Text>
+            {meta ? <Text numberOfLines={1} className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{meta}</Text> : null}
           </View>
           {done ? (
             <Pill variant="success" size="sm">Completed</Pill>

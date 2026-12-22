@@ -95,20 +95,20 @@ function TrackerRow({
         className="min-h-[68px] min-w-0 flex-1 flex-row items-center gap-3 py-3 active:opacity-60"
       >
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-[16px] font-semibold text-neutral-950 dark:text-white">{tracker.title}</Text>
-          <Text numberOfLines={1} className={`mt-0.5 text-[13px] font-medium ${TONE_CLASS[status.tone === 'behind' ? 'quiet' : status.tone]}`}>
+          <Text numberOfLines={1} className="text-[17px] font-semibold text-neutral-950 dark:text-white">{tracker.title}</Text>
+          <Text numberOfLines={1} className={`mt-0.5 text-[14px] font-medium ${TONE_CLASS[status.tone === 'behind' ? 'quiet' : status.tone]}`}>
             {context ? <Text className="text-neutral-500 dark:text-neutral-400">{`${context} · `}</Text> : null}
             {status.text}
           </Text>
         </View>
         <View className="max-w-[45%] shrink-0 items-end">
           {value !== null && (
-            <Text numberOfLines={1} className="text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+            <Text numberOfLines={1} className="text-[17px] font-semibold tabular-nums text-neutral-950 dark:text-white">
               {value}
-              {unit ? <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
+              {unit ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
             </Text>
           )}
-          {target && <Text numberOfLines={1} className="mt-0.5 text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{target}</Text>}
+          {target && <Text numberOfLines={1} className="mt-0.5 text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{target}</Text>}
         </View>
       </Pressable>
       <IconButton
@@ -130,7 +130,7 @@ function TrackerRow({
 function CategoryRows({ rows, onOpen }: { rows: readonly CategorySummary[]; onOpen: (id: string) => void }) {
   return (
     <View>
-      <Text accessibilityRole="header" className="mb-2.5 px-1 text-[15px] font-semibold text-neutral-950 dark:text-white">Last 4 weeks</Text>
+      <Text accessibilityRole="header" className="mb-2.5 px-1 text-[16px] font-semibold text-neutral-950 dark:text-white">Last 4 weeks</Text>
       <View className={`${CARD} px-4`}>
         {rows.map((row, i) => (
           <Pressable
@@ -143,8 +143,8 @@ function CategoryRows({ rows, onOpen }: { rows: readonly CategorySummary[]; onOp
             }}
             className={`min-h-[52px] flex-row items-center gap-2 py-2.5 active:opacity-60 ${i > 0 ? DIVIDER : ''}`}
           >
-            <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-medium text-neutral-900 dark:text-white">{row.category.title}</Text>
-            <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{summaryText(row)}</Text>
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-medium text-neutral-900 dark:text-white">{row.category.title}</Text>
+            <Text className="text-[15px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{summaryText(row)}</Text>
             <Icon icon={IconChevronRight} size={16} strokeWidth={2} className="text-neutral-400" />
           </Pressable>
         ))}

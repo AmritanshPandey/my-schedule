@@ -44,7 +44,7 @@ function Reveal({ action, side, x }: { action: SwipeAction; side: 'left' | 'righ
         <Animated.View style={{ transform: [{ scale }] }}>
           <View className="flex-row items-center gap-1.5">
             <Icon icon={action.icon} size={16} strokeWidth={2.6} className={text} />
-            <Text className={`text-[13px] font-bold ${text}`}>{action.label}</Text>
+            <Text className={`text-[14px] font-bold ${text}`}>{action.label}</Text>
           </View>
         </Animated.View>
       </View>

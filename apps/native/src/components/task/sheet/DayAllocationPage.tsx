@@ -100,7 +100,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
       {s.mode === 'repeat' ? (
         <>
           <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat every</Text>
+            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Repeat every</Text>
             <View className="w-40">
               <Select
                 label="Repeat every"
@@ -117,7 +117,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
             <PageLabel>Starts</PageLabel>
             {/* A new start re-anchors an every-N rule on it, and sets a month's day. */}
             <DateInput ariaLabel="Starts" value={s.dateISO} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} />
-            {s.every.unit === 'month' ? <Text className="mt-1.5 text-[13px] text-neutral-600 dark:text-neutral-400">{monthDayLabel(s.dateISO)}</Text> : null}
+            {s.every.unit === 'month' ? <Text className="mt-1.5 text-[14px] text-neutral-600 dark:text-neutral-400">{monthDayLabel(s.dateISO)}</Text> : null}
           </View>
           <SectionRule />
           {slotsBlock(s.every.unit === 'week' ? nextDateOn(s.days, later(s.dateISO)) : later(s.dateISO))}
@@ -143,7 +143,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
           {s.every.unit === 'week' ? (
             <>
               <View className="flex-row items-center justify-between gap-3">
-                <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat within range</Text>
+                <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Repeat within range</Text>
                 <Toggle on={s.rangeWeekdaysOn} onChange={(on) => patch({ rangeWeekdaysOn: on })} label="Repeat within range" />
               </View>
               {s.rangeWeekdaysOn ? <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} /> : null}
@@ -157,8 +157,8 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
       {s.mode === 'custom' ? (
         <>
           <View>
-            <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Custom schedule</Text>
-            <Text className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">Create day groups, each with its own time slots.</Text>
+            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Custom schedule</Text>
+            <Text className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">Create day groups, each with its own time slots.</Text>
           </View>
           {s.groups.map((g) => (
             <DayGroupCard
@@ -179,8 +179,8 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
       <View className="flex-row items-center gap-3.5 rounded-2xl border border-neutral-200/70 bg-white px-4 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.04]">
         <Icon icon={IconCalendar} size={26} strokeWidth={1.75} className="text-neutral-900 dark:text-white" />
         <View accessibilityLiveRegion="polite" className="min-w-0 flex-1">
-          <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">{summary.title}</Text>
-          <Text className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">{summary.line}</Text>
+          <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">{summary.title}</Text>
+          <Text className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">{summary.line}</Text>
         </View>
       </View>
     </SheetPage>

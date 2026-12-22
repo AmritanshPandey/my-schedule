@@ -59,7 +59,7 @@ export default function QuickRetimeSheet({
               <TimeInput label="End" value={end} onChange={setEnd} ariaLabel="End time" />
             </View>
           </View>
-          <Text className="mt-2 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
             Changes just today's occurrence — the rest of the series keeps its usual time.
           </Text>
           <Button fullWidth className="mt-5" onPress={handleSave}>

@@ -51,7 +51,7 @@ export default function ChatInput({
         returnKeyType="send"
         onContentSizeChange={(e) => setLines(Math.max(1, Math.round(e.nativeEvent.contentSize.height / LINE)))}
         textAlignVertical="center"
-        style={{ paddingTop: 0, paddingBottom: 0, lineHeight: LINE, fontSize: 15, maxHeight: LINE * 5 + 8 }}
+        style={{ paddingTop: 0, paddingBottom: 0, lineHeight: LINE, fontSize: 16, maxHeight: LINE * 5 + 8 }}
         className="flex-1 text-neutral-950 dark:text-white"
       />
       <Pressable
