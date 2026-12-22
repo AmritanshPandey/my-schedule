@@ -246,14 +246,26 @@ export const TEMPLATES: Template[] = [
 
 // ── Apply template ────────────────────────────────────────────────────────────
 
+export interface ApplyTemplateOptions {
+  /** The plan's name, when it isn't the template's own. */
+  title?: string;
+  /** Which of `template.tasks` to add, by position. All of them when left out. */
+  taskIndexes?: readonly number[];
+  /** Days from today before the tasks begin, so ones timed for this morning aren't missed on arrival. */
+  tasksStartInDays?: number;
+  /** The new plan's id, for a caller that adds to it. */
+  planId?: string;
+  now?: Date;
+}
+
 /**
  * Returns a Schedule updater that inserts a plan, its tasks (across the
  * specified days), and milestones from the given template.
  */
-export function applyTemplate(template: Template): (prev: Schedule) => Schedule {
-  const today = new Date();
+export function applyTemplate(template: Template, options: ApplyTemplateOptions = {}): (prev: Schedule) => Schedule {
+  const today = options.now ?? new Date();
   const todayISO = localISODate(today);
-  const planId = uid();
+  const planId = options.planId ?? uid();
 
   const planItems: ScheduleEntry[] = template.subtasks.map((s) => ({
     id: uid(),
@@ -263,7 +275,7 @@ export function applyTemplate(template: Template): (prev: Schedule) => Schedule 
 
   const plan: Plan = {
     id: planId,
-    title: template.title,
+    title: options.title ?? template.title,
     description: template.description,
     startDate: todayISO,
     endDate: addDays(today, template.durationDays),
@@ -301,7 +313,11 @@ export function applyTemplate(template: Template): (prev: Schedule) => Schedule 
   // (same structure as createTask in taskMutations, but inlined here to avoid
   // circular deps and to handle multi-task templates cleanly).
   const taskEntries: Array<{ day: DayKey; task: Task }> = [];
-  for (const tpl of template.tasks) {
+  const window = options.tasksStartInDays === undefined
+    ? {}
+    : { activeFrom: addDays(today, options.tasksStartInDays), activeUntil: plan.endDate };
+  const chosen = template.tasks.filter((_, i) => !options.taskIndexes || options.taskIndexes.includes(i));
+  for (const tpl of chosen) {
     const taskId = uid();
     for (const day of tpl.days) {
       taskEntries.push({
@@ -313,6 +329,7 @@ export function applyTemplate(template: Template): (prev: Schedule) => Schedule 
           startTime: tpl.startTime,
           endTime: tpl.endTime,
           planId,
+          ...window,
         },
       });
     }

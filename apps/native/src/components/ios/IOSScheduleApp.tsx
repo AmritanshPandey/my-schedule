@@ -78,6 +78,7 @@ import {
 } from '@planr/core/lib/taskCompletion';
 import { diffException, occurrenceNote, resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { validateDatedTasks } from '@planr/core/lib/scheduleRules';
+import { defaultPlanForNewTask } from '@planr/core/lib/firstPlan';
 import { applyTemplate, type Template } from '@planr/core/lib/templates';
 import { cascadeMilestoneDates, moveMilestone, normalizeMilestoneTimeline } from '@planr/core/lib/roadmapDates';
 import {
@@ -981,7 +982,7 @@ export default function IOSScheduleApp() {
   const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
   function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = 'task', initialRoutineId?: string | null) {
-    setTaskSheetPlanId(initialPlanId ?? null);
+    setTaskSheetPlanId(initialPlanId ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetFill(null);
     setTaskSheetTask(null);
@@ -1813,19 +1814,7 @@ export default function IOSScheduleApp() {
             }}
             onOpenSession={setSessionDetailId}
             onToggleSession={handleToggleSession}
-            onStartSetupStep={(step) => {
-              if (step === 'plan') {
-                setActiveTab(1);
-                setAddingPlan(true);
-              } else if (step === 'ritual') {
-                setActiveTab(2);
-                setRitualAddOpen(true);
-              } else {
-                setActiveTab(0);
-                setActiveDay(todayKey);
-                openCreateSheet();
-              }
-            }}
+            onRun5k={() => setRunSetupOpen(true)}
             onOpenPlan={(planId) => {
               setSelectedPlanId(planId);
               setActiveTab(1);

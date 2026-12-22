@@ -7,50 +7,36 @@ import { haptic } from "@/lib/haptics";
 import { useAIEnabled } from "@/lib/ai/useAIEnabled";
 import { useAIReady } from "@/lib/ai/useAIReady";
 import { getAIProviderState } from "@/lib/ai/config";
-import { preloadBrowserModel } from "@/lib/ai/providers/browser";
+import { BROWSER_AI_NEEDS_DOWNLOAD_EVENT, preloadBrowserModel } from "@/lib/ai/providers/browser";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 
 /**
- * One-time notice that AI is on by default and where the off switch is.
- *
- * Shown once per device, then never again whichever button is pressed —
- * dismissing does not disable anything, it only stops the notice reappearing.
- *
- * The storage key is versioned. The previous notice said "set up local AI" and
- * pointed at a provider that needed installing; the default is now the
- * in-browser model, which needs nothing. Anyone who saw the old notice has not
- * been told any of that, so they should see this one.
+ * Asks before the in-browser model is downloaded, with its size. It opens only
+ * when someone uses an AI button without the model: the provider refuses to
+ * fetch several hundred megabytes on its own and sends
+ * BROWSER_AI_NEEDS_DOWNLOAD_EVENT instead (lib/ai/providers/browser.ts).
  */
-const AI_NOTICE_KEY = "planr_ai_default_notice_v2";
-
-export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: () => void }) {
+export default function AIDownloadSheet({ onOpenAISettings }: { onOpenAISettings: () => void }) {
   const [visible, setVisible] = useState(false);
   const aiEnabled = useAIEnabled();
   const ready = useAIReady();
 
   useEffect(() => {
-    // Never announce a feature the user has already switched off.
     if (!aiEnabled) return;
-    const t = setTimeout(() => {
-      if (localStorage.getItem(AI_NOTICE_KEY) === null) setVisible(true);
-    }, 2000);
-    return () => clearTimeout(t);
+    const open = () => setVisible(true);
+    window.addEventListener(BROWSER_AI_NEEDS_DOWNLOAD_EVENT, open);
+    return () => window.removeEventListener(BROWSER_AI_NEEDS_DOWNLOAD_EVENT, open);
   }, [aiEnabled]);
-
-  function markSeen() {
-    localStorage.setItem(AI_NOTICE_KEY, "true");
-    setVisible(false);
-  }
 
   function dismiss() {
     haptic("light");
-    markSeen();
+    setVisible(false);
   }
 
   function handleDownload() {
     haptic("light");
-    markSeen();
+    setVisible(false);
     // Deliberately not awaited: the sheet closes immediately and progress is
     // reported by the sidebar and Settings rows, so the user is not held on a
     // modal for the length of a several-hundred-megabyte download.
@@ -61,7 +47,7 @@ export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: (
 
   function handleOpenSettings() {
     haptic("light");
-    markSeen();
+    setVisible(false);
     onOpenAISettings();
   }
 
@@ -75,7 +61,7 @@ export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: (
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-[60] bg-black/30 dark:bg-black/50"
+            className="fixed inset-0 z-[90] bg-black/30 dark:bg-black/50"
             onClick={dismiss}
           />
 
@@ -83,17 +69,17 @@ export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: (
             key="sheet"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="ai-notice-title"
+            aria-labelledby="ai-download-title"
             initial={{ opacity: 0, y: "100%" }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
             transition={{ type: "spring", stiffness: 320, damping: 32, mass: 0.9 }}
-            className="fixed inset-x-0 bottom-0 z-[61] mx-auto max-w-lg"
+            className="fixed inset-x-0 bottom-0 z-[91] mx-auto max-w-lg"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
             <div className="m-3 overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
               <div className="flex justify-end px-5 pt-5">
-                <IconButton label="Dismiss" size="sm" onClick={dismiss}>
+                <IconButton label="Close" size="sm" onClick={dismiss}>
                   <IconX size={16} strokeWidth={2} />
                 </IconButton>
               </div>
@@ -105,29 +91,19 @@ export default function AIOnboarding({ onOpenAISettings }: { onOpenAISettings: (
               </div>
 
               <div className="px-6 pb-5 text-center">
-                <h2 id="ai-notice-title" className="text-[22px] font-black leading-tight tracking-[-0.5px] text-neutral-900 dark:text-white">
-                  AI is on, and it runs here
+                <h2 id="ai-download-title" className="text-[22px] font-black leading-tight tracking-[-0.5px] text-neutral-900 dark:text-white">
+                  AI needs a one-time download
                 </h2>
                 <p className="mt-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
-                  Plans, tasks and your weekly read are generated by a small model
-                  running inside this browser. No account, no API key, and nothing
-                  you write leaves your device.
-                </p>
-                {/* Desktop already has the full free-form chat — nothing to
-                    explain there. Mobile only gets a fixed one-tap suggestion
-                    sheet (no free-text chat), which otherwise reads as a
-                    missing feature rather than an intentional, smaller
-                    surface for a smaller screen. */}
-                <p className="mt-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400 lg:hidden">
-                  On this screen size you get quick one-tap suggestions; open PlanR on a larger screen for free-form AI chat.
+                  PlanR&apos;s AI is a small model that runs inside this browser. No account,
+                  no API key, and nothing you write leaves your device.
                 </p>
                 <p className="mt-3 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
                   {/* Read from the provider rather than written in prose: this said
                       "460 MB" while the default model actually cost ~820 MB, because
                       the copy and the model were changed at different times. */}
-                  It downloads a model once from Hugging Face ({ready.downloadLabel}), then caches it. On a
-                  metered connection you may want to wait for Wi&#8209;Fi. Don&apos;t want any
-                  of it? Turn AI off in Settings — every AI button disappears.
+                  It comes from Hugging Face ({ready.downloadLabel}) and stays on this
+                  device. On a metered connection you may want to wait for Wi&#8209;Fi.
                 </p>
               </div>
 

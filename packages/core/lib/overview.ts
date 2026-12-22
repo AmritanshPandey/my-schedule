@@ -73,41 +73,6 @@ export function formatMinutesBrief(minutes: number): string {
   return `${hours}h ${mins}m`;
 }
 
-// ── Setup ────────────────────────────────────────────────────────────────────
-
-export interface SetupStep {
-  key: "plan" | "task" | "ritual";
-  label: string;
-  /** Tab index the step's CTA opens. */
-  tab: number;
-  cta: string;
-  done: boolean;
-}
-
-export interface SetupState {
-  steps: SetupStep[];
-  doneCount: number;
-  next: SetupStep;
-  /** Shown until 2 of 3 steps are done (the shell also honours a dismissal). */
-  show: boolean;
-}
-
-export function selectSetupSteps(schedule: Schedule): SetupState {
-  const steps: SetupStep[] = [
-    { key: "plan", label: "Create your first plan", tab: 1, cta: "Create plan", done: schedule.plans.length > 0 },
-    {
-      key: "task",
-      label: "Schedule today's tasks",
-      tab: 0,
-      cta: "Schedule tasks",
-      done: Object.values(schedule.activities).some((tasks) => (tasks?.length ?? 0) > 0),
-    },
-    { key: "ritual", label: "Build a daily routine", tab: 2, cta: "Add a routine", done: (schedule.routines?.length ?? 0) > 0 },
-  ];
-  const doneCount = steps.filter((step) => step.done).length;
-  return { steps, doneCount, next: steps.find((step) => !step.done) ?? steps[0], show: doneCount < 2 };
-}
-
 // ── Next ─────────────────────────────────────────────────────────────────────
 
 export type NextUp =
@@ -294,7 +259,8 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   const days: WeekDayStatus[] = DAYS.map((day, i) => {
     // Commitments never count. This keeps the desktop week bar's long-standing
     // occurrence behaviour (no isTaskScheduledOn) so no existing number moves,
-    // except that another week's one-off and a skipped session aren't due here.
+    // except that another week's one-off, a skipped session and a day outside
+    // the task's own dates aren't due here.
     const dateISO = addDaysToISO(monday, i);
     // A day before the tracking start, or on a vacation, isn't part of the
     // record at all.
@@ -306,7 +272,10 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
       isToday
         ? isTaskCompleted(task, getTaskSubtaskSummary(task, task.planId ? plansById.get(task.planId) ?? null : null).totalCount)
         : outcome(task)?.state === "done";
-    const elsewhere = (task: Task) => (task.recurrence?.type === "once" && task.recurrence.dateISO !== dateISO) || !!task.exceptions?.[dateISO]?.skipped;
+    const elsewhere = (task: Task) => (task.recurrence?.type === "once" && task.recurrence.dateISO !== dateISO) ||
+      (!!task.activeFrom && dateISO < task.activeFrom) ||
+      (!!task.activeUntil && dateISO > task.activeUntil) ||
+      !!task.exceptions?.[dateISO]?.skipped;
     const tasks = listed.filter((task) => !elsewhere(task) || isDone(task));
     // Sessions count like tasks: done is done, a planned one whose day has
     // passed is missed, a skipped one is off the list.
@@ -379,7 +348,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     partial: trend.currentPartial,
     streak: calculateExecutionStreak(schedule, todayISO),
     verdict,
-    verdictNote: verdict ? null : judgedDue > 0 ? "Too early to say. A verdict comes once a day is finished." : "Fresh week. Nothing is due yet.",
+    verdictNote: verdict ? null : judgedDue > 0 ? "Too early to say. A verdict comes once a day is finished." : "Fresh week. Nothing finished yet.",
     verdictPct,
     hasData: tasksTotal > 0 || routinesDue > 0,
   };

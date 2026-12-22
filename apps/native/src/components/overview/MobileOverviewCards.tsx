@@ -122,9 +122,9 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
 
 /** "🕗 8:00 AM · 45m": when the next thing starts and how long it runs. */
 function NextUpMeta({ time, minutes }: { time?: string; minutes: number }) {
-  const text = [time, minutes > 0 ? formatMinutesBrief(minutes) : ''].filter(Boolean).join(' · ');
+  const text = [time, minutes > 0 ? formatMinutesBrief(minutes) : ''].filter(Boolean).join(' · ') || 'Any time';
   return (
-    <View accessible accessibilityLabel={`Next up${text ? `, ${text}` : ''}`} className="mt-5 flex-row items-center gap-1.5">
+    <View accessible accessibilityLabel={`Next up, ${text}`} className="mt-5 flex-row items-center gap-1.5">
       <Icon icon={IconClock} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
       <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{text}</Text>
     </View>

@@ -2,7 +2,7 @@
 
 /**
  * Per-tour "have they seen it" state — same guarded localStorage pattern as
- * components/ai/AIOnboarding.tsx (typeof window checks, try/catch, a
+ * components/desktop/DesktopSidebar.tsx (typeof window checks, try/catch, a
  * planr-prefixed key). One key per tour id, so tours are independent:
  * finishing "today" doesn't mark "plans" as seen too.
  */

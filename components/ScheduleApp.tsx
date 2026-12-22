@@ -52,7 +52,7 @@ const PlanDetailView = dynamic(() => import("@/components/plan/PlanDetailView"),
 const TrackingView = dynamic(() => import("@/components/tracking/TrackingView"), { ssr: false });
 const AIPlanCreatorSheet = dynamic(() => import("@/components/plan/AIPlanCreatorSheet"), { ssr: false });
 const SettingsView = dynamic(() => import("@/components/SettingsView").then(m => ({ default: m.SettingsView })), { ssr: false });
-const AIOnboarding = dynamic(() => import("@/components/ai/AIOnboarding"), { ssr: false });
+const AIDownloadSheet = dynamic(() => import("@/components/ai/AIDownloadSheet"), { ssr: false });
 const RoutineDetailView = dynamic(() => import("@/components/activity/RoutineDetailView"), { ssr: false });
 const RitualSheet = dynamic(() => import("@/components/activity/RitualSheet").then((m) => ({ default: m.RitualSheet })), { ssr: false });
 const AIView = dynamic(() => import("@/components/AIView").then(m => ({ default: m.AIView })), { ssr: false });
@@ -189,6 +189,7 @@ import { isTaskScheduledOn, occurrenceNote, resolveOccurrence, diffException } f
 import type { AIGeneratedTask } from "@/lib/aiActions";
 import { applyScheduleRules, validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
+import { defaultPlanForNewTask } from "@/lib/firstPlan";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
 import {
@@ -1218,7 +1219,7 @@ export default function ScheduleApp() {
   function openCreateSheet(initialPid?: string | null, initialRoutineId?: string | null) {
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
-    setTaskSheetPlanId(initialPid ?? null);
+    setTaskSheetPlanId(initialPid ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
@@ -4726,6 +4727,7 @@ export default function ScheduleApp() {
                 onClearAttention={handleClearAttention}
                 onDismissAttentionOne={handleDismissAttentionOne}
                 setSchedule={setSchedule}
+                onRun5k={() => setRunSetupOpen(true)}
                 onToast={setToastMessage}
                 onReviewTask={(task) => openEditSheet(task)}
                 onReviewDay={(day) => { setActiveDay(day); setActiveTab(0); setSelectedPlanId(null); }}
@@ -5323,8 +5325,8 @@ export default function ScheduleApp() {
         />
       )}
 
-      {/* ── AI onboarding — shown once when app opens ─────────────────────── */}
-      {aiEnabled && !iosSafeMode && <AIOnboarding onOpenAISettings={() => setActiveTab(7)} />}
+      {/* ── Asks before the AI model downloads, when AI is used without it ── */}
+      {aiEnabled && !iosSafeMode && <AIDownloadSheet onOpenAISettings={() => setActiveTab(7)} />}
 
       {/* ── Per-tab guided tour — short, skippable, once per device ───────── */}
       {activeTourId && (

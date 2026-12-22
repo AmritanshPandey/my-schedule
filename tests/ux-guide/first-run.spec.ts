@@ -2,9 +2,9 @@ import { test } from "@playwright/test";
 import { Capture, emptySchedule, open, sheet, tab } from "./helpers";
 
 test("first-run / fresh", async ({ page }) => {
-  await open(page, emptySchedule(), { gettingStarted: true, waitFor: "Set up your first day" });
+  await open(page, emptySchedule(), { gettingStarted: true, waitFor: "What do you want to get done?" });
   const c = new Capture(page, "first-run", "fresh");
-  await c.shot("Empty Overview", "A new user sees three setup steps and an empty day with one clear action.");
+  await c.shot("Empty Overview", "A new user is asked one question; the answer becomes a plan with something to do today.");
   await tab(page, "Plans").click();
   await c.shot("No plans yet", "Plans starts empty, with a way to create one or start from a template.");
   await page.getByRole("button", { name: "New plan" }).first().click();

@@ -2,12 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import {
-  IconArrowRight,
-  IconCalendarEvent,
   IconScale,
-  IconCheck,
-  IconClipboardList,
-  IconRepeat,
 } from "@tabler/icons-react";
 import type { DayKey, ProgressTracker, Schedule, Task } from "@/lib/useScheduleDB";
 import DayBreakdownCard from "@/components/DayBreakdownCard";
@@ -26,11 +21,12 @@ import {
   selectActiveTracking,
   selectGoalPace,
   selectRoutineConsistency,
-  selectSetupSteps,
   selectTodayPlan,
   selectTodayRoutines,
   selectWeekStatus,
 } from "@/lib/overview";
+import FirstPlanCard from "@/components/onboarding/FirstPlanCard";
+import { needsFirstPlan } from "@/lib/firstPlan";
 import WeekStatusCard from "@/components/overview/WeekStatusCard";
 import GoalPaceCard from "@/components/overview/GoalPaceCard";
 import StreakPill from "@/components/overview/StreakPill";
@@ -39,9 +35,7 @@ import TodayRoutineCard from "@/components/overview/TodayRoutineCard";
 import ActiveTrackingCard from "@/components/overview/ActiveTrackingCard";
 import RoutineConsistencyCard from "@/components/overview/RoutineConsistencyCard";
 import { localISODate } from "@/lib/dateUtils";
-import { haptic } from "@/lib/haptics";
 import { CARD } from "@/components/ui/surfaces";
-import Button from "@/components/ui/Button";
 
 interface OverviewDashboardProps {
   schedule: Schedule;
@@ -78,7 +72,9 @@ interface OverviewDashboardProps {
   onDismissAttentionOne?: (key: string) => void;
   /** Enables the weekly read (components/intelligence/InsightsCard.tsx) —
    *  its suggestions write to the schedule. Omitted → the card is hidden. */
-  setSchedule?: (updater: (prev: Schedule) => Schedule) => void;
+  setSchedule: (updater: (prev: Schedule) => Schedule) => void;
+  /** Opens the "Run a 5K" setup, one of the first plan's choices. */
+  onRun5k: () => void;
   onToast?: (toast: InsightToast) => void;
   onReviewTask?: (task: Task) => void;
   onReviewDay?: (day: DayKey) => void;
@@ -144,165 +140,6 @@ function CapacityCheck({ load, heaviest }: { load: LoadVerdict | null; heaviest:
   );
 }
 
-interface SetupDone {
-  plan: boolean;
-  task: boolean;
-  ritual: boolean;
-}
-
-function GettingStarted({
-  onNavigate,
-  done,
-  onDismiss,
-}: {
-  onNavigate: (tab: number) => void;
-  done: SetupDone;
-  onDismiss: () => void;
-}) {
-  const steps = [
-    {
-      n: 1,
-      icon: IconClipboardList,
-      title: "Create your first plan",
-      desc: "Group related tasks, milestones, and trackers.",
-      tab: 1,
-      done: done.plan,
-    },
-    {
-      n: 2,
-      icon: IconCalendarEvent,
-      title: "Schedule today's tasks",
-      desc: "Put the next blocks on your timeline.",
-      tab: 0,
-      done: done.task,
-    },
-    {
-      n: 3,
-      icon: IconRepeat,
-      title: "Build a daily routine",
-      desc: "Track small repeated actions.",
-      tab: 2,
-      done: done.ritual,
-    },
-  ];
-  const doneCount = steps.filter((s) => s.done).length;
-  const nextStep = steps.find((s) => !s.done) ?? steps[0];
-  const ctaLabel = nextStep.n === 1 ? "Create plan" : nextStep.n === 2 ? "Schedule tasks" : "Add a routine";
-
-  // A soft green wash marks this as a welcome moment without the loud solid
-  // panel; saturated green is still spent only on progress (finished
-  // segments, done markers) and the single next action — the One Signal rule.
-  return (
-    <section
-      aria-labelledby="getting-started-title"
-      className="w-full max-w-[640px] rounded-2xl border border-emerald-600/15 bg-emerald-50/70 px-5 py-5 dark:border-emerald-400/15 dark:bg-emerald-400/[0.06] sm:px-6 sm:py-6"
-    >
-      <h2
-        id="getting-started-title"
-        className="text-[24px] font-extrabold leading-[1.1] tracking-[-0.02em] text-neutral-950 [text-wrap:balance] dark:text-white"
-      >
-        Set up your first day
-      </h2>
-      <p className="mt-1.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
-        Three steps, about two minutes.
-      </p>
-
-      {/* Honest progress: one segment per step, filled only when that step is
-          actually done. No head-start sliver at 0 of 3. */}
-      <div className="mt-5 flex items-center gap-3">
-        <div className="flex flex-1 gap-1.5" role="img" aria-label={`${doneCount} of ${steps.length} setup steps done`}>
-          {steps.map((s) => (
-            <span
-              key={s.n}
-              className={`h-1.5 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none ${
-                s.done ? "bg-[#00A63E] dark:bg-[#2FD46E]" : "bg-emerald-900/10 dark:bg-white/[0.10]"
-              }`}
-            />
-          ))}
-        </div>
-        <span className="shrink-0 text-[12px] font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
-          {doneCount} of {steps.length} done
-        </span>
-      </div>
-
-      <ol className="mt-4 flex flex-col gap-1">
-        {steps.map(({ n, icon: Icon, title, desc, tab, done: stepDone }) => {
-          const isNext = !stepDone && n === nextStep.n;
-          // The marker carries the step's icon, and becomes the check once
-          // the step is done — no separate number badge or icon tile.
-          const marker = (
-            <span
-              aria-hidden
-              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
-                stepDone
-                  ? "bg-[#00A63E] text-white dark:bg-[#2FD46E] dark:text-neutral-950"
-                  : isNext
-                  ? "border-2 border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-transparent dark:text-white"
-                  : "border border-emerald-900/15 bg-white/60 text-neutral-500 dark:border-white/[0.15] dark:bg-transparent dark:text-neutral-400"
-              }`}
-            >
-              {stepDone ? <IconCheck size={16} strokeWidth={3} /> : <Icon size={17} strokeWidth={2} />}
-            </span>
-          );
-          const text = (
-            <div className="min-w-0 flex-1">
-              <p
-                className={`truncate text-[15px] font-bold leading-snug ${
-                  stepDone ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-950 dark:text-white"
-                }`}
-              >
-                <span className="sr-only">Step {n}: </span>
-                {title}
-                {stepDone && <span className="sr-only"> (done)</span>}
-              </p>
-              <p className="mt-0.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">{desc}</p>
-            </div>
-          );
-
-          return (
-            <li key={n}>
-              {isNext ? (
-                // The next step is the one place on the card that acts: a
-                // lighter row (not a second bordered card) and the green CTA.
-                <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white/90 px-3 py-3 dark:bg-white/[0.05] sm:flex-nowrap">
-                  {marker}
-                  {text}
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => { haptic("light"); onNavigate(tab); }}
-                    className="ml-12 shrink-0 sm:ml-0"
-                  >
-                    {ctaLabel}
-                  </Button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => { haptic("light"); onNavigate(tab); }}
-                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:hover:bg-white/[0.04]"
-                >
-                  {marker}
-                  {text}
-                  <IconArrowRight
-                    size={16}
-                    strokeWidth={2.2}
-                    className="shrink-0 text-neutral-400 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none dark:text-neutral-500"
-                  />
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-
-      <Button variant="ghost" size="md" onClick={() => { haptic("light"); onDismiss(); }} className="-ml-4 mt-3">
-        I&apos;ll do this later
-      </Button>
-    </section>
-  );
-}
-
 export default function OverviewDashboard({
   schedule,
   todayKey,
@@ -325,6 +162,7 @@ export default function OverviewDashboard({
   onClearAttention,
   onDismissAttentionOne,
   setSchedule,
+  onRun5k,
   onToast,
   onReviewTask,
   onReviewDay,
@@ -358,11 +196,9 @@ export default function OverviewDashboard({
   );
   const weekHeaviestDay = useMemo(() => heaviestDay(schedule, capacity), [schedule, capacity]);
 
-  const setup = useMemo(() => selectSetupSteps(schedule), [schedule]);
-  const hasScheduledTasks = setup.steps[1].done;
+  const hasScheduledTasks = useMemo(() => Object.values(schedule.activities).some((tasks) => tasks.length > 0), [schedule]);
 
-  // Getting-started stays up until the user has real momentum (2 of 3 setup
-  // steps) or explicitly skips it; the flag is per-device.
+  // "I'll do this later" holds on this device.
   const [setupDismissed, setSetupDismissed] = useState(() => {
     try {
       return localStorage.getItem("planr-getting-started-dismissed") === "1";
@@ -379,12 +215,7 @@ export default function OverviewDashboard({
     }
   }, []);
 
-  const setupDone: SetupDone = {
-    plan: setup.steps[0].done,
-    task: setup.steps[1].done,
-    ritual: setup.steps[2].done,
-  };
-  const showGettingStarted = !setupDismissed && setup.show;
+  const showFirstPlan = !setupDismissed && needsFirstPlan(schedule);
 
   const openPlan = (planId: string) => (onOpenPlan ? onOpenPlan(planId) : onNavigate(1));
 
@@ -401,8 +232,8 @@ export default function OverviewDashboard({
           <StreakPill streak={weekStatus.streak} />
         </div>
 
-        {showGettingStarted ? (
-          <GettingStarted onNavigate={onNavigate} done={setupDone} onDismiss={dismissGettingStarted} />
+        {showFirstPlan ? (
+          <FirstPlanCard onStart={setSchedule} onRun5k={onRun5k} onDismiss={dismissGettingStarted} />
         ) : (
           <div className="stagger-rise flex flex-col gap-4">
             {/* Today: the work, the routines, the numbers. */}

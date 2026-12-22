@@ -208,13 +208,17 @@ function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthRead
   // Nothing recorded lately. That is only a problem if something was due.
   const begun = plan.startDate ?? start;
   if (begun === null) return reading("not_started");
-  for (let dateISO = from; dateISO < todayISO; dateISO = addDaysToISO(dateISO, 1)) {
-    if (plan.startDate && dateISO < plan.startDate) continue;
+  // Dates listed first, not stepped in a for loop: Turbopack's dev build left
+  // addDaysToISO unresolved in that loop's step and Overview crashed.
+  // tests/e2e/first-run.spec.ts reaches this line in a browser.
+  const wasDue = Array.from({ length: DOING_WINDOW_DAYS - 1 }, (_, i) => addDaysToISO(from, i)).some((dateISO) => {
+    if (plan.startDate && dateISO < plan.startDate) return false;
     const day = DAYS[(new Date(`${dateISO}T12:00:00`).getDay() + 6) % 7];
-    const due = (schedule.activities[day] ?? []).some(
+    return (schedule.activities[day] ?? []).some(
       (task) => isPlanTask(task, plan.id) && isTrackedTask(task) && isTaskScheduledOn(task, dateISO, true, scope),
     );
-    if (!due) continue;
+  });
+  if (wasDue) {
     return daysBetween(begun, todayISO) < PROVING_DAYS
       ? reading("too_early", "A verdict comes after a week of record.")
       : reading("off_track", "Nothing done in the last 2 weeks.");

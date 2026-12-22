@@ -127,21 +127,20 @@ export default function DesktopSidebar({
   // provider needs its weights downloaded first, and claiming ready before
   // that just moved the surprise to the user's first request.
   const ai = useAIReady();
+  // A model nobody has asked for is not a status. It's offered when AI is used.
+  const showAIStatus = ai.state !== "needs-download" && ai.state !== "checking";
   const aiReady = ai.state === "ready";
   const statusLabel =
     ai.state === "ready" ? "AI ready"
     : ai.state === "downloading" ? `Downloading model… ${ai.progress ?? 0}%`
-    : ai.state === "needs-download" ? `Download AI model (${ai.downloadLabel})`
-    : ai.state === "checking" ? "Checking AI…"
     : ai.state === "unsupported" ? "On-device AI unavailable"
     : "AI not configured";
   const statusColor =
     ai.state === "ready" ? "text-emerald-600 dark:text-emerald-400"
-    : ai.state === "needs-download" || ai.state === "downloading" ? "text-amber-600 dark:text-amber-400"
+    : ai.state === "downloading" ? "text-amber-600 dark:text-amber-400"
     : "text-neutral-500 dark:text-neutral-400";
   const statusTitle =
     ai.state === "ready" ? "AI ready"
-    : ai.state === "needs-download" ? `The in-browser model hasn't been downloaded yet (${ai.downloadLabel}) — click to set it up`
     : ai.state === "downloading" ? "Downloading the in-browser model…"
     : ai.state === "unsupported" ? (ai.unsupportedMessage ?? "On-device AI can't run on this device")
     : "AI not configured — click to open Settings";
@@ -225,7 +224,7 @@ export default function DesktopSidebar({
       <div className={`shrink-0 border-t border-neutral-200/50 dark:border-white/[0.05] py-2 ${collapsed ? "px-2" : "px-2.5"}`}>
 
         {/* AI status row — click opens Settings, where sign-in lives (hidden while AI is disabled) */}
-        {aiEnabled && (
+        {aiEnabled && showAIStatus && (
           <button
             type="button"
             onClick={() => { haptic("light"); onOpenSettings(); }}

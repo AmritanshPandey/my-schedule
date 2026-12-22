@@ -1,0 +1,89 @@
+/**
+ * A new user's first minute: the question comes first, nothing sells an AI
+ * download over it, and a minute later there is one thing to do today.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+async function fresh(page: Page) {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 1_500 }).catch(() => {});
+  const card = page.getByTestId("first-plan");
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  return card;
+}
+
+test("nothing covers the question, and no download is offered unasked", async ({ page }) => {
+  await fresh(page);
+  // The old notice arrived two seconds in.
+  await page.waitForTimeout(3_000);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/download/i);
+});
+
+test("an answer becomes a plan with one thing to do today", async ({ page }) => {
+  const card = await fresh(page);
+  await card.getByRole("button", { name: "Continue" }).click();
+  await expect(card.getByRole("alert")).toContainText("Type what you want to get done");
+
+  await card.getByLabel("What you want to get done").fill("Learn Spanish");
+  await card.getByLabel("What you want to get done").press("Enter");
+  const step = card.getByLabel("One small step for today");
+  await expect(step).toBeFocused();
+  await expect(step).toHaveValue("List what you want to learn");
+  await card.getByRole("checkbox", { name: /Evening Review/ }).uncheck();
+  await step.fill("Pick a beginner course");
+  await card.getByRole("button", { name: "Start plan" }).click();
+
+  await expect(card).toHaveCount(0);
+  const overview = page.getByTestId("overview-dashboard");
+  await expect(overview).toContainText("Pick a beginner course");
+  await expect(overview).not.toContainText("Deep Study Session");
+
+  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await expect(page.locator("body")).toContainText("Learn Spanish");
+});
+
+test("words with no starter ask for the step, and can repeat it", async ({ page }) => {
+  const card = await fresh(page);
+  await card.getByLabel("What you want to get done").fill("Plan the wedding");
+  await card.getByRole("button", { name: "Continue" }).click();
+  await card.getByRole("button", { name: "Start plan" }).click();
+  await expect(card.getByRole("alert")).toContainText("Write one small thing");
+  await card.getByRole("switch", { name: "Do this every day" }).click();
+  await card.getByLabel("One small step for today").fill("List three venues");
+  await card.getByRole("button", { name: "Start plan" }).click();
+  await expect(page.getByTestId("overview-dashboard")).toContainText("List three venues");
+});
+
+test("doing it later is remembered", async ({ page }) => {
+  const card = await fresh(page);
+  await card.getByRole("button", { name: "I'll do this later" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("overview-dashboard")).toBeVisible({ timeout: 20_000 });
+  await expect(card).toHaveCount(0);
+});
+
+test("using AI asks before downloading the model, and downloads nothing by itself", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "The in-browser model isn't offered on phones");
+  const modelRequests: string[] = [];
+  await page.route(/huggingface\.co|hf\.co/, (route) => {
+    modelRequests.push(route.request().url());
+    return route.abort();
+  });
+  const card = await fresh(page);
+  await card.getByRole("button", { name: "I'll do this later" }).click();
+  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByRole("button", { name: /new plan|add plan|create.*plan/i }).first().click();
+  await page.getByRole("button", { name: /with AI/i }).first().click();
+  await page.getByPlaceholder(/half marathon/).fill("Learn to swim");
+  await page.getByRole("button", { name: /Generate Plan/ }).click();
+
+  const sheet = page.getByRole("dialog", { name: "AI needs a one-time download" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Download now \(.*MB\)$/ })).toBeVisible();
+  expect(modelRequests).toEqual([]);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator("body")).toContainText("The AI model isn't on this device yet.");
+});

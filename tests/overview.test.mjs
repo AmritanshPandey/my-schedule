@@ -52,7 +52,6 @@ const {
   selectNextUp,
   selectWeekStatus,
   selectGoalPace,
-  selectSetupSteps,
   selectTodayPlan,
   selectTodayRoutines,
   selectActiveTracking,
@@ -136,20 +135,6 @@ test("the status ramp breaks at 70 and 40, and zero is neutral", () => {
   assert.equal(statusTone(0), "none");
 });
 
-// ── Setup ────────────────────────────────────────────────────────────────────
-
-test("setup shows until two steps are done and points at the first undone one", () => {
-  const fresh = selectSetupSteps(schedule({ plans: [] }));
-  assert.equal(fresh.doneCount, 0);
-  assert.equal(fresh.next.key, "plan");
-  assert.equal(fresh.show, true);
-
-  const twoDone = selectSetupSteps(schedule({ activities: daily([task("a")]) }));
-  assert.equal(twoDone.doneCount, 2);
-  assert.equal(twoDone.next.key, "ritual");
-  assert.equal(twoDone.show, false);
-});
-
 // ── Next up ──────────────────────────────────────────────────────────────────
 
 test("next up is empty when nothing is scheduled today", () => {
@@ -209,7 +194,7 @@ test("commitments never become next up", () => {
 test("open work today is not late yet — a fresh Monday has no verdict", () => {
   const status = selectWeekStatus(schedule({ activities: daily([task("a")]) }), "2026-09-14");
   assert.equal(status.verdict, null);
-  assert.equal(status.verdictNote, "Fresh week. Nothing is due yet.");
+  assert.equal(status.verdictNote, "Fresh week. Nothing finished yet.");
   assert.equal(status.days[0].isToday, true);
   assert.equal(status.days[1].isFuture, true);
   assert.equal(status.hasData, true);

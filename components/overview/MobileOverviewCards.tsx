@@ -107,11 +107,12 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
 
 /** "🕗 8:00 AM · 45m": when the next thing starts and how long it runs. */
 function NextUpMeta({ time, minutes }: { time?: string; minutes: number }) {
+  const text = [time, minutes > 0 ? formatMinutesBrief(minutes) : ""].filter(Boolean).join(" · ") || "Any time";
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums">
       <IconClock size={16} strokeWidth={2} aria-hidden="true" />
       <span className="sr-only">Next up</span>
-      {[time, minutes > 0 ? formatMinutesBrief(minutes) : ""].filter(Boolean).join(" · ")}
+      {text}
     </span>
   );
 }

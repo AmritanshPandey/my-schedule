@@ -633,16 +633,16 @@ test("exports a restorable JSON backup from Settings", async ({ page }, testInfo
   await assertNoRuntimeErrors();
 });
 
-test("shows the getting-started guide for a fresh user", async ({ page }, testInfo) => {
+test("asks a fresh user one question", async ({ page }, testInfo) => {
   const assertNoRuntimeErrors = collectRuntimeErrors(page, testInfo);
 
-  // No seeded data + no dismissal flag → the onboarding guide should lead.
+  // No seeded data + no dismissal flag → the first-plan question should lead.
   const path = testInfo.project.name === "mobile-chromium" ? "/?mobileShell=1" : "/";
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await dismissInstallPrompt(page);
 
-  await expect(page.locator("body")).toContainText("Set up your first day", { timeout: 20_000 });
-  await expect(page.getByText("Create your first plan").first()).toBeVisible();
+  await expect(page.locator("body")).toContainText("What do you want to get done?", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Get fit" })).toBeVisible();
   await expectNoDocumentOverflow(page);
   await expectVisibleControlsInsideViewport(page);
   await expectNoBannedVisualEffects(page);

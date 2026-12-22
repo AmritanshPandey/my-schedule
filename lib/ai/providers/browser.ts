@@ -46,6 +46,10 @@ import type { TextGenerationPipeline, PreTrainedTokenizer } from "@huggingface/t
  *  observe it via lib/ai/useBrowserAI.ts rather than polling. */
 export const BROWSER_AI_STATUS_EVENT = "planr:ai:browser-status";
 
+/** Fired when AI is asked for and the model isn't on this device. The app
+ *  answers with the size and a Download button (components/ai/AIDownloadSheet). */
+export const BROWSER_AI_NEEDS_DOWNLOAD_EVENT = "planr:ai:browser-needs-download";
+
 export interface BrowserAIStatus {
   phase: "loading" | "ready" | "error";
   /** 0–100 during download, absent after ready/error. */
@@ -428,15 +432,24 @@ export class BrowserProvider implements AIProvider {
     this.config = config;
   }
 
-  generate(systemPrompt: string, messages: AIMessage[], opts: AIGenerateOptions = {}): AsyncGenerator<string> {
-    return streamGenerate(resolveModel(this.config), systemPrompt, messages, opts);
+  async *generate(systemPrompt: string, messages: AIMessage[], opts: AIGenerateOptions = {}): AsyncGenerator<string> {
+    const model = resolveModel(this.config);
+    // Never start the download from inside a request: ask first, with the size.
+    // An unsupported device falls through to getPipeline, which says why.
+    if (onDeviceLLMSupport().supported && !_initPromise && !(await isBrowserModelCached(model))) {
+      window.dispatchEvent(new Event(BROWSER_AI_NEEDS_DOWNLOAD_EVENT));
+      throw new Error("The AI model isn't on this device yet. Download it, then try again.");
+    }
+    yield* streamGenerate(model, systemPrompt, messages, opts);
   }
 
   async testConnection(): Promise<AIConnectionTestResult> {
     const started = performance.now();
     try {
       let text = "";
-      for await (const chunk of this.generate(
+      // Settings names the size on its own button, so testing may download.
+      for await (const chunk of streamGenerate(
+        resolveModel(this.config),
         "You are a terse assistant. Reply only with the text requested.",
         [{ role: "user", content: "Reply with: OK" }],
         { maxTokens: 16, temperature: 0 },

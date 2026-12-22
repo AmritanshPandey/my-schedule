@@ -1,33 +1,26 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { IconCalendar, IconCheck, IconChevronDown, IconChevronRight, IconClipboardList, IconRepeat } from '@tabler/icons-react-native';
+import { IconChevronDown } from '@tabler/icons-react-native';
 import type { DayKey, ProgressTracker, Schedule, Task } from '@planr/core/lib/scheduleTypes';
 import type { MissedTask, NeedsAttention, UnreliableSlotTask } from '@planr/core/lib/needsAttention';
 import {
   selectGoalPace,
   selectNextUp,
-  selectSetupSteps,
   selectTodayPlan,
   selectWeekStatus,
-  type SetupStep,
 } from '@planr/core/lib/overview';
 import { selectDayShape } from '@planr/core/lib/dayShape';
 import { dueCheckIns } from '@planr/core/lib/trackerCadence';
 import { DAYS } from '@planr/core/lib/scheduleConstants';
 import { todayISO as currentISO } from '@planr/core/lib/dateUtils';
 import { haptic } from '../../lib/haptics';
-import { Icon, type TablerIcon } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import FirstPlanCard from '../onboarding/FirstPlanCard';
+import { needsFirstPlan } from '@planr/core/lib/firstPlan';
 import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
-import Button from '../ui/Button';
 import WeekDraftCard, { useWeekDraft } from '../overview/WeekDraftCard';
-
-const SETUP_ICON: Record<SetupStep['key'], TablerIcon> = {
-  plan: IconClipboardList,
-  task: IconCalendar,
-  ritual: IconRepeat,
-};
 
 /** Goal rows on the phone: enough to see what's slipping, not a second Plans tab. */
 const MOBILE_GOAL_ROWS = 3;
@@ -51,7 +44,7 @@ export default function IOSOverview({
   onAddTask,
   onOpenSession,
   onToggleSession,
-  onStartSetupStep,
+  onRun5k,
   onOpenPlan,
   onMarkDone,
   onToggleSlot,
@@ -80,8 +73,8 @@ export default function IOSOverview({
   /** A run on today's plan: open it, or toggle it done. */
   onOpenSession?: (sessionId: string) => void;
   onToggleSession?: (sessionId: string) => void;
-  /** Opens a setup step's own sheet (new plan, new task, new routine), not just its tab. */
-  onStartSetupStep: (step: SetupStep['key']) => void;
+  /** Opens the "Run a 5K" setup, one of the first plan's choices. */
+  onRun5k: () => void;
   onOpenPlan: (planId: string) => void;
   onMarkDone: (taskId: string, checkableIds: string[]) => void;
   onToggleSlot: (taskId: string, slotIndex: number) => void;
@@ -104,7 +97,6 @@ export default function IOSOverview({
   nowMinutes: number;
 }) {
   const todayISO = currentISO();
-  const setup = useMemo(() => selectSetupSteps(schedule), [schedule]);
   const todayPlan = useMemo(() => selectTodayPlan(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const nextUp = useMemo(() => selectNextUp(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const weekDraft = useWeekDraft(schedule);
@@ -116,99 +108,19 @@ export default function IOSOverview({
   );
   const nextSubtasks = nextUp.kind === 'task' ? todayPlan.rows.find((row) => row.task.id === nextUp.task.id)?.subtasks ?? null : null;
   const goalPace = useMemo(() => selectGoalPace(schedule, { limit: MOBILE_GOAL_ROWS, withMilestoneOnly: true }), [schedule]);
-  const showSetup = !setupDismissed && setup.show;
   const [showMore, setShowMore] = useState(false);
+
+  // Someone with nothing yet gets the question alone, not a page of empty cards.
+  if (!setupDismissed && needsFirstPlan(schedule)) {
+    return (
+      <View testID="overview-dashboard" className="gap-4 px-4 pt-5">
+        <FirstPlanCard onStart={setSchedule} onRun5k={onRun5k} onDismiss={onDismissSetup} />
+      </View>
+    );
+  }
 
   return (
     <View testID="overview-dashboard" className="gap-4 px-4 pt-5">
-      {showSetup && (
-        // Same treatment as the web card: a soft green wash, honest per-step
-        // segments, and saturated green only on progress and the next action.
-        <View className="rounded-2xl border border-emerald-600/15 bg-emerald-50/70 p-4 dark:border-emerald-400/15 dark:bg-emerald-400/[0.06]">
-          <Text accessibilityRole="header" className="text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-neutral-950 dark:text-white">
-            Set up your first day
-          </Text>
-          <Text className="mt-1 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">Three steps, about two minutes.</Text>
-          <View className="mt-3 flex-row items-center gap-3">
-            <View accessible accessibilityLabel={`${setup.doneCount} of 3 setup steps done`} className="flex-1 flex-row gap-1.5">
-              {setup.steps.map(({ key, done }) => (
-                <View key={key} className={`h-1.5 flex-1 rounded-full ${done ? 'bg-[#00A63E] dark:bg-[#2FD46E]' : 'bg-emerald-900/10 dark:bg-white/[0.10]'}`} />
-              ))}
-            </View>
-            <Text className="shrink-0 text-[13px] font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{setup.doneCount} of 3</Text>
-          </View>
-          <View className="mt-3 gap-1">
-            {setup.steps.map(({ key, label, done }, index) => {
-              const isNext = !done && key === setup.next.key;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Step ${index + 1}: ${label}${done ? ' (done)' : ''}`}
-                  onPress={() => {
-                    haptic('light');
-                    onStartSetupStep(key);
-                  }}
-                  className={`min-h-[52px] w-full flex-row items-center gap-3 rounded-xl px-3 py-2 active:bg-white/70 dark:active:bg-white/[0.06] ${
-                    isNext ? 'bg-white/90 dark:bg-white/[0.05]' : ''
-                  }`}
-                >
-                  <View
-                    className={`h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                      done
-                        ? 'bg-[#00A63E] dark:bg-[#2FD46E]'
-                        : isNext
-                          ? 'border-2 border-neutral-950 bg-white dark:border-white dark:bg-transparent'
-                          : 'border border-emerald-900/15 bg-white/60 dark:border-white/[0.15] dark:bg-transparent'
-                    }`}
-                  >
-                    {done ? (
-                      <Icon icon={IconCheck} size={15} strokeWidth={3} className="text-white dark:text-neutral-950" />
-                    ) : (
-                      <Icon
-                        icon={SETUP_ICON[key]}
-                        size={16}
-                        strokeWidth={2}
-                        className={isNext ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}
-                      />
-                    )}
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    className={`min-w-0 flex-1 text-[15px] font-bold ${done ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-950 dark:text-white'}`}
-                  >
-                    {label}
-                  </Text>
-                  <Icon icon={IconChevronRight} size={16} strokeWidth={2.4} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
-                </Pressable>
-              );
-            })}
-          </View>
-          <View className="mt-3 flex-row items-center gap-2">
-            <Button
-              size="md"
-              onPress={() => {
-                haptic('light');
-                onStartSetupStep(setup.next.key);
-              }}
-              className="flex-1"
-            >
-              {setup.next.cta}
-            </Button>
-            <Button
-              variant="ghost"
-              size="md"
-              onPress={() => {
-                haptic('light');
-                onDismissSetup();
-              }}
-            >
-              I'll do this later
-            </Button>
-          </View>
-        </View>
-      )}
-
       <OverviewHero
         next={nextUp}
         subtasks={nextSubtasks}
