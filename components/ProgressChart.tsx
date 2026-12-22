@@ -81,6 +81,12 @@ const PAD = { top: 14, right: 14, bottom: 32, left: 44 };
 const chartW = W - PAD.left - PAD.right;
 const chartH = H - PAD.top - PAD.bottom;
 
+/** The end dates lean inward, so neither is cut off at the edge of the chart. */
+function xAnchor(i: number, count: number): "start" | "middle" | "end" {
+  if (count < 2) return "middle";
+  return i === 0 ? "start" : i === count - 1 ? "end" : "middle";
+}
+
 const fmtDate = formatDateShort;
 
 function fmtVal(v: number): string {
@@ -314,7 +320,7 @@ export default function ProgressChart({ entries, color, metric, goalValue, start
               key={i}
               x={p.x}
               y={H - 6}
-              textAnchor="middle"
+              textAnchor={xAnchor(i, pts.length)}
               fontSize={12}
               fill="currentColor"
               fillOpacity={0.68}
