@@ -72,6 +72,7 @@ const { computeRoadmapStats } = await import("../lib/roadmapEngine.ts");
 const { calculateLinkedTaskProgress, calculateMilestoneProgress, calculatePlanProgress } = await import("../lib/planProgress.ts");
 const { resolveLinkedTasks } = await import("../lib/notes/linkedTasks.ts");
 const { computeExecutionTrend, trendNarrative } = await import("../lib/executionAnalytics.ts");
+const { plansSignal } = await import("../packages/core/lib/planInsights.ts");
 const { getNowOnTimeline, mapMinutesToTimeline } = await import("../lib/timeline/displayWindow.ts");
 const {
   buildDayBreakdown,
@@ -1137,23 +1138,46 @@ test("reordering milestones back into date order keeps their dates", () => {
 
 test("trendNarrative picks an honest momentum line (or null)", () => {
   const mkWeek = (pct) => ({ monStr: "", sunStr: "", label: "", completed: 0, scheduled: 5, pct, isCurrentWeek: false });
+  // The last figure is the week in progress; the rest are full weeks.
   const mkTrend = (pcts, extra = {}) => {
     const weeks = pcts.map(mkWeek);
+    const history = weeks.slice(0, -1);
     const current = weeks[weeks.length - 1];
-    const previous = weeks[weeks.length - 2] ?? current;
-    const averagePct = Math.round(weeks.reduce((s, w) => s + w.pct, 0) / weeks.length);
-    const bestPct = weeks.reduce((m, w) => Math.max(m, w.pct), 0);
-    return { weeks, current, previous, deltaPct: current.pct - previous.pct, averagePct, bestPct, totalCompleted: 10, scheduled: 5, ...extra };
+    const averagePct = Math.round(history.reduce((s, w) => s + w.pct, 0) / history.length);
+    const deltaPct = current.pct - history[history.length - 1].pct;
+    return { weeks, history, current, deltaPct, soFarPct: current.pct, averagePct, totalCompleted: 10, scheduled: 5, ...extra };
   };
 
   assert.equal(trendNarrative(mkTrend([20, 30, 40, 50, 90])), "Best week in 5 weeks.");
   assert.equal(trendNarrative(mkTrend([70, 40, 50, 60, 65])), "Up 3 of the last 4 weeks.");
   assert.equal(trendNarrative(mkTrend([90, 85, 82, 88, 84])), "On a strong run.");
-  assert.equal(trendNarrative(mkTrend([60, 70, 80, 50, 30])), "In a dip — you've bounced back before.");
+  // "Bounced back" only when an earlier week really did recover.
+  assert.equal(trendNarrative(mkTrend([80, 60, 75, 50, 30])), "In a dip — you've bounced back before.");
+  assert.equal(trendNarrative(mkTrend([90, 80, 70, 60, 30])), "Below your usual so far this week.");
   assert.equal(trendNarrative(mkTrend([50, 52, 48, 51, 50])), "Steady rhythm.");
+  // A tie with an earlier week isn't the best one.
+  assert.notEqual(trendNarrative(mkTrend([90, 40, 90])), "Best week in 3 weeks.");
   // No signal → null (hidden)
+  assert.equal(trendNarrative(mkTrend([10, 50])), null);
   assert.equal(trendNarrative(mkTrend([10, 20, 30, 40, 50], { totalCompleted: 0 })), null);
   assert.equal(trendNarrative(mkTrend([10, 20, 30, 40, 50], { scheduled: 0 })), null);
+});
+
+test("the plans signal names a strongest plan only on evidence", () => {
+  const now = new Date("2026-10-31T12:00:00");
+  const row = (title, startDate, consistency, dayState = "incomplete") => ({ plan: { id: title, title, startDate }, stats: { consistency, dayState } });
+  const early = { headline: "Too early to say", detail: "A plan needs a week and a finished task before it can be judged." };
+  assert.deepEqual(plansSignal([row("10K", "2026-10-31", 0)], now), early);
+  assert.deepEqual(plansSignal([row("10K", "2026-10-31", 100)], now), early);
+  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 80)], now), { headline: "All steady", detail: "10K is at 80% consistency." });
+  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 80), row("Piano", "2026-10-01", 50)], now), {
+    headline: "1 needs focus",
+    detail: "10K is your strongest plan at 80% consistency.",
+  });
+  assert.deepEqual(plansSignal([row("10K", "2026-10-01", 0), row("Piano", "2026-10-01", 0)], now), {
+    headline: "2 need focus",
+    detail: "Open one to see what's slipping.",
+  });
 });
 
 test("time parsing and schedule-day conversion reject invalid clocks", () => {

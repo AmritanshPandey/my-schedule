@@ -47,7 +47,10 @@ registerHooks({
   },
 });
 
-const { computeExecutionTrend } = await import("@/lib/executionAnalytics.ts");
+const { computeExecutionTrend, trendNarrative, weekComparison } = await import("@/lib/executionAnalytics.ts");
+const { selectWeekStatus } = await import("@/lib/overview.ts");
+const { analyzeExecution } = await import("@/packages/core/lib/intelligence/patterns.ts");
+const { buildProgressFacts } = await import("@/packages/core/lib/intelligence/progressFacts.ts");
 
 const ALL_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 // Sunday 2026-11-01: this week runs Monday 2026-10-26 → today.
@@ -103,4 +106,82 @@ test("days and events before the tracking start don't count", () => {
   assert.equal(trend.current.scheduled, 4);
   assert.equal(trend.current.completed, 1);
   assert.equal(trend.current.missed, 0);
+});
+
+// ── No claim without evidence ────────────────────────────────────────────────
+
+/** ISO date `n` days after Monday 2026-10-26. */
+function day(n) {
+  const d = new Date("2026-10-26T12:00:00");
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const at = (n, hour = 18) => new Date(`${day(n)}T${String(hour).padStart(2, "0")}:00:00`);
+/** A daily task: done on each day of `done`, missed on each day of `missed`. */
+const daily = (done, missed = []) =>
+  schedule(dailySharedHistory([...done.map((n) => ev("task", day(n))), ...missed.map((n) => ev("missed", day(n)))]));
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+test("weeks before the first recorded outcome aren't part of the trend", () => {
+  const trend = computeExecutionTrend(daily([1]), 8, at(1));
+  assert.deepEqual(trend.weeks.map((w) => w.monStr), [day(0)]);
+  assert.equal(trend.averagePct, trend.current.pct);
+  assert.equal(trend.deltaPct, null);
+});
+
+test("one tick on the first day earns no praise", () => {
+  assert.equal(trendNarrative(computeExecutionTrend(daily([1]), 8, at(1))), null);
+  assert.equal(selectWeekStatus(daily([1]), day(1)).vsLastWeekPct, null);
+});
+
+test("a part-finished week is compared with the same days last week", () => {
+  // Last week: all 7 done. This week: Monday and Tuesday done, now Wednesday.
+  const trend = computeExecutionTrend(daily([...range(-7, -1), 0, 1]), 8, at(2));
+  assert.equal(trend.deltaPct, 0);
+  // Tuesday slipped: 1 of 2 against 2 of 2.
+  assert.equal(computeExecutionTrend(daily([...range(-7, -1), 0], [1]), 8, at(2)).deltaPct, -50);
+});
+
+test("today's open work doesn't pull the comparison down", () => {
+  assert.equal(computeExecutionTrend(daily([...range(-7, -1), 0]), 8, at(1, 8)).deltaPct, 0);
+});
+
+test("on Monday there's nothing to compare yet", () => {
+  assert.equal(computeExecutionTrend(daily([...range(-7, -1), 0]), 8, at(0)).deltaPct, null);
+});
+
+test("a first week that began midweek isn't compared or averaged", () => {
+  // Started last Thursday; this week every day done, now Wednesday.
+  const trend = computeExecutionTrend(daily([...range(-4, -1), 0, 1]), 8, at(2));
+  assert.equal(trend.deltaPct, null);
+  assert.equal(trend.history.length, 0);
+  assert.equal(trendNarrative(trend), null);
+});
+
+test("no trend claim before two full weeks, then the count is the real one", () => {
+  const oneFull = daily([-7, -6, ...range(0, 6)]);
+  assert.equal(trendNarrative(computeExecutionTrend(oneFull, 8, at(6))), null);
+  const twoFull = daily([-14, -13, -7, -6, ...range(0, 6)]);
+  assert.equal(trendNarrative(computeExecutionTrend(twoFull, 8, at(6))), "Best week in 3 weeks.");
+});
+
+test("a steady week in progress is never called a dip", () => {
+  const steady = computeExecutionTrend(daily(range(-21, 1)), 8, at(2, 8));
+  assert.notEqual(trendNarrative(steady), null);
+  assert.doesNotMatch(trendNarrative(steady), /dip/);
+});
+
+test("the comparison says what it compared", () => {
+  assert.equal(weekComparison(null), null);
+  assert.deepEqual(weekComparison(8), { direction: "up", text: "Up 8 points on the same days last week" });
+  assert.deepEqual(weekComparison(-1), { direction: "down", text: "Down 1 point on the same days last week" });
+  assert.deepEqual(weekComparison(0), { direction: "level", text: "Level with the same days last week" });
+});
+
+test("the written summary doesn't grade weeks before the first full one", () => {
+  const facts = (s, n) => buildProgressFacts(analyzeExecution(s, at(n)), s);
+  // Started last Sunday: 1 of 7 would read as "last week 14% done".
+  const f = facts(daily([-1, 0]), 1);
+  assert.equal(f.lastWeekPct, null);
+  assert.equal(facts(daily([-7, 0]), 1).previousWeekPct, null);
 });
