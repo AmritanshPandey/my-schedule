@@ -20,3 +20,6 @@ test('no text is set smaller than 12pt', () => {
   );
   expect(small.filter((s) => !ICON_TEXT.includes(s))).toEqual([]);
 });
+
+// Makes this file a module, so `__dirname` above doesn't clash with Node's types in the root type check.
+export {};
