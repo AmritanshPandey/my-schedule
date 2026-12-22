@@ -106,8 +106,8 @@ export function WeeklyReviewExtras({ review, onOpenTracking }: { review: WeeklyR
             const up = (s.delta ?? 0) > 0;
             return (
               <View key={s.category.id} className="flex-row items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-white/[0.06]">
-                <Text className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">{s.category.title}</Text>
-                <Text className={`text-[12px] font-bold tabular-nums ${up ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{d}</Text>
+                <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">{s.category.title}</Text>
+                <Text className={`text-[13px] font-bold tabular-nums ${up ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{d}</Text>
               </View>
             );
           })}

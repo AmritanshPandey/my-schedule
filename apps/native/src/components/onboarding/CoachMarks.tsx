@@ -172,17 +172,17 @@ export default function CoachMarks({ open, steps, onFinish }: CoachMarksProps) {
             style={{ top: calloutTop, left: calloutLeft, width: calloutWidth }}
           >
             <View className="mb-2 flex-row items-center justify-between">
-              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400">
+              <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">
                 {index + 1} of {steps.length}
               </Text>
               <IconButton label="Skip tour" variant="ghost" size="xs" onPress={finish}>
                 <Icon icon={IconX} size={14} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
               </IconButton>
             </View>
-            <Text accessibilityRole="header" className="text-[15px] font-bold text-neutral-900 dark:text-white">
+            <Text accessibilityRole="header" className="text-[16px] font-bold text-neutral-900 dark:text-white">
               {step.title}
             </Text>
-            <Text className="mt-1 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{step.body}</Text>
+            <Text className="mt-1 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{step.body}</Text>
             <View className="mt-4 flex-row items-center justify-between">
               <Button variant="ghost" size="sm" onPress={finish} className="-ml-3.5">
                 Skip

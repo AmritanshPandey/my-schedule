@@ -118,7 +118,7 @@ export default function TimeInput({ value, onChange, label, ariaLabel, onFocus, 
           } ${disabled ? 'opacity-60' : ''} ${className}`}
         >
           <Icon icon={IconClock} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-          <Text className={`flex-1 text-[16px] font-semibold tabular-nums ${shown ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}`}>
+          <Text className={`flex-1 text-[17px] font-semibold tabular-nums ${shown ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}`}>
             {shown || '--:--'}
           </Text>
         </Pressable>
@@ -176,7 +176,7 @@ export default function TimeInput({ value, onChange, label, ariaLabel, onFocus, 
             commit();
           }}
           onSubmitEditing={() => commit()}
-          className={`min-w-0 flex-1 px-3 text-[16px] font-semibold tabular-nums text-neutral-900 dark:text-white ${disabled ? 'opacity-60' : ''}`}
+          className={`min-w-0 flex-1 px-3 text-[17px] font-semibold tabular-nums text-neutral-900 dark:text-white ${disabled ? 'opacity-60' : ''}`}
         />
         <View
           accessibilityRole="radiogroup"
@@ -197,7 +197,7 @@ export default function TimeInput({ value, onChange, label, ariaLabel, onFocus, 
                 }`}
               >
                 <Text
-                  className={`text-[13px] font-bold ${
+                  className={`text-[14px] font-bold ${
                     active
                       ? isEmpty
                         ? 'text-neutral-500 dark:text-neutral-400'

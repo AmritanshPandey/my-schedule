@@ -57,7 +57,7 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
       {session ? (
         <View className="px-5 pb-8 pt-1">
           <SheetHeader eyebrow={planTitle ?? 'Workout'} title={session.title} onClose={onClose} />
-          <Text className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+          <Text className="mt-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
             {dateLabel(session.dateISO)}
             {session.startTime ? ` · ${formatDisplayTime(session.startTime)}` : ' · Any time'}
             {session.estimatedMinutes ? ` · ${session.estimatedMinutes} min` : ''}
@@ -68,8 +68,8 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
               <View key={t.id} className="flex-row items-center gap-3 rounded-xl border border-neutral-200/70 bg-white px-4 py-3 dark:border-white/[0.07] dark:bg-neutral-900">
                 <Icon icon={IconRun} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{t.title}</Text>
-                  <Text className="text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300">{taskLine(t)}</Text>
+                  <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{t.title}</Text>
+                  <Text className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300">{taskLine(t)}</Text>
                 </View>
               </View>
             ))}
@@ -78,17 +78,17 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
           <View className="mt-5 flex-row gap-3">
             <View className="flex-1 rounded-xl bg-neutral-100 px-4 py-3 dark:bg-white/[0.05]">
               <Text className={typography.eyebrow}>Planned</Text>
-              <Text className="mt-1 text-[15px] font-bold tabular-nums text-neutral-900 dark:text-white">{formatDistance(plannedDistanceM(session))}</Text>
+              <Text className="mt-1 text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">{formatDistance(plannedDistanceM(session))}</Text>
             </View>
             <View className="flex-1 rounded-xl bg-neutral-100 px-4 py-3 dark:bg-white/[0.05]">
               <Text className={typography.eyebrow}>You ran</Text>
-              <Text className="mt-1 text-[15px] font-bold tabular-nums text-neutral-900 dark:text-white">
+              <Text className="mt-1 text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">
                 {a ? `${formatDistance(a.distanceM)} @ ${formatPace(paceSecPerKm(a))}` : done ? 'Done' : 'Not yet'}
               </Text>
-              {actual?.source === 'health' ? <Text className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</Text> : null}
+              {actual?.source === 'health' ? <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</Text> : null}
             </View>
           </View>
-          {actual?.note ? <Text className="mt-3 text-[13px] text-neutral-600 dark:text-neutral-300">{actual.note}</Text> : null}
+          {actual?.note ? <Text className="mt-3 text-[14px] text-neutral-600 dark:text-neutral-300">{actual.note}</Text> : null}
 
           <View className="mt-6 gap-2">
             {done ? (

@@ -216,7 +216,7 @@ function Chip({ label, onPress, primary = false, destructive = false }: { label:
         destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:opacity-80 dark:bg-white' : 'border border-neutral-300 active:bg-neutral-100 dark:border-white/[0.14] dark:active:bg-white/[0.06]'
       }`}
     >
-      <Text className={`text-[14px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
+      <Text className={`text-[15px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -257,7 +257,7 @@ function AssistantMessage({
         </RiseIn>
       ) : null}
       {msg.sample ? (
-        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[11.5px] font-semibold text-amber-700 dark:text-amber-400">
+        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
           Sample answer: the model doesn't run on the simulator.
         </Text>
       ) : null}
@@ -1268,7 +1268,7 @@ export default function AssistantView({
   const typing = ['start', 'intake', 'plan', 'adjustAsk', 'adjustReview', 'act'].includes(c.stage);
   const placeholder =
     c.stage === 'start'
-      ? 'Add a task, move one, or describe a goal…'
+      ? 'Add a task or describe a goal…'
       : c.stage === 'intake'
         ? q?.kind === 'number'
           ? `Answer${q.unit ? ` in ${q.unit}` : ''}…`
@@ -1286,7 +1286,7 @@ export default function AssistantView({
   const preview = busy ? partialTitles(convo.streaming) : [];
   const isJson = !!convo.streaming?.trimStart().startsWith('{');
   const streamingText = busy && convo.streaming ? (isJson ? partialReply(convo.streaming) : convo.streaming) : null;
-  const BODY = 'text-[15px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
+  const BODY = 'text-[16px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200';
 
   const composer = typing ? (
     <View onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
@@ -1334,8 +1334,8 @@ export default function AssistantView({
           <View className="gap-3 px-4" testID="assistant-view">
             {!ai.ready && ai.availability !== null ? (
               <View className={`${CARD} p-4`}>
-                <Text className="text-[15px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
-                <Text className="mt-1 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
+                <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">On-device AI is off</Text>
+                <Text className="mt-1 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">
                   {ai.enabled ? ai.message : 'Turn it on in Settings → Intelligence.'} You can still add, move and finish things here. Only building a plan needs it.
                 </Text>
               </View>
@@ -1344,7 +1344,7 @@ export default function AssistantView({
             {c.messages.map((m, i) =>
               m.from === 'you' ? (
                 <View key={m.id} className="max-w-[85%] self-end rounded-[22px] bg-neutral-200/80 px-4 py-2.5 dark:bg-white/[0.10]">
-                  <Text className="text-[15px] font-medium text-neutral-950 dark:text-white">{m.text}</Text>
+                  <Text className="text-[16px] font-medium text-neutral-950 dark:text-white">{m.text}</Text>
                 </View>
               ) : (
                 <AssistantMessage

@@ -104,7 +104,7 @@ export default function DateInput({
   const contents = pill ? (
     <>
       <Icon icon={IconCalendar} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-      <Text className="text-[14px] font-semibold text-neutral-900 dark:text-neutral-100">{value === todayISO() ? 'Today' : value ? display(value) : placeholder}</Text>
+      <Text className="text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">{value === todayISO() ? 'Today' : value ? display(value) : placeholder}</Text>
     </>
   ) : (
     <>
@@ -113,7 +113,7 @@ export default function DateInput({
         numberOfLines={1}
         adjustsFontSizeToFit={compact}
         minimumFontScale={0.8}
-        className={`flex-1 ${compact ? 'text-[15px]' : 'text-[16px]'} font-medium ${value ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}
+        className={`flex-1 ${compact ? 'text-[16px]' : 'text-[17px]'} font-medium ${value ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}
       >
         {value ? display(value, compact) : placeholder}
       </Text>

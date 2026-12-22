@@ -34,7 +34,7 @@ export default function DetailHeader({ title, onBack, actions, rightSlot, classN
           <Glass className="h-11 w-11 items-center justify-center rounded-full">
             <Icon icon={IconChevronLeft} size={22} strokeWidth={2} className="text-neutral-900 dark:text-white" />
           </Glass>
-          <Text className="truncate shrink text-[16px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</Text>
+          <Text className="truncate shrink text-[17px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</Text>
         </Pressable>
         <View className="shrink-0 flex-row items-center gap-2">
           {rightSlot}
@@ -78,7 +78,7 @@ export default function DetailHeader({ title, onBack, actions, rightSlot, classN
         className="-ml-1.5 min-w-0 flex-1 flex-row items-center gap-1 active:scale-[0.94]"
       >
         <Icon icon={IconChevronLeft} size={24} strokeWidth={1.5} className="shrink-0 text-neutral-950 dark:text-white" />
-        <Text className="truncate shrink text-[16px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</Text>
+        <Text className="truncate shrink text-[17px] font-semibold leading-none text-neutral-950 dark:text-white">{title}</Text>
       </Pressable>
 
       <View className="shrink-0 flex-row items-center gap-1">

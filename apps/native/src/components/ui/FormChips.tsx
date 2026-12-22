@@ -37,7 +37,7 @@ export function ChoiceChip({
       onPress={onPress}
       className={`h-11 flex-row items-center justify-center rounded-full border px-4 active:opacity-80 ${active ? CHIP_ON : CHIP_OFF} ${className}`}
     >
-      <Text numberOfLines={1} className={`text-[14px] font-semibold tabular-nums ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>
+      <Text numberOfLines={1} className={`text-[15px] font-semibold tabular-nums ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>
         {label}
         {detail ? <Text className={`font-medium ${active ? 'text-white/70 dark:text-neutral-900/60' : 'text-neutral-500 dark:text-neutral-400'}`}>{detail}</Text> : null}
       </Text>
@@ -53,7 +53,7 @@ export function FieldError({ children, quiet = false }: { children: string; quie
   useEffect(() => {
     if (!quiet) AccessibilityInfo.announceForAccessibility(children);
   }, [children, quiet]);
-  return <Text className={`text-[13px] font-medium leading-snug text-rose-600 dark:text-rose-400 ${quiet ? 'text-center' : 'mt-1.5'}`}>{children}</Text>;
+  return <Text className={`text-[14px] font-medium leading-snug text-rose-600 dark:text-rose-400 ${quiet ? 'text-center' : 'mt-1.5'}`}>{children}</Text>;
 }
 
 /** A field's label, above it: the one label style every form uses. */
@@ -86,7 +86,7 @@ export function ChipRow({ label, children }: { label?: string; children: ReactNo
     <View>
       {/* Sentence case, not an eyebrow: a chip row is a quick-pick under a
           field ("Start at · Now Morning"), not a section of its own. */}
-      {label && <Text className="mb-2 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</Text>}
+      {label && <Text className="mb-2 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</Text>}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

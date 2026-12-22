@@ -169,8 +169,8 @@ export default function AccuracyCalendar({
         <View className="mb-3 h-10 w-10 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06]">
           <Icon icon={IconLayoutGrid} size={24} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
         </View>
-        <Text className="mb-1 text-[14px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
-        <Text className="mb-4 max-w-[200px] text-center text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+        <Text className="mb-1 text-[15px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
+        <Text className="mb-4 max-w-[200px] text-center text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
           Link activities to this plan to start tracking accuracy.
         </Text>
         <Button
@@ -188,7 +188,7 @@ export default function AccuracyCalendar({
   const statCell = (value: string | number, label: string, tone: string) => (
     <View className="flex-1 items-center">
       <Text className={`text-[22px] font-extrabold leading-none tabular-nums ${tone}`}>{value}</Text>
-      <Text className="mt-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
+      <Text className="mt-1.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
     </View>
   );
 
@@ -199,7 +199,7 @@ export default function AccuracyCalendar({
           <Text accessibilityRole="header" className="text-[20px] font-bold leading-tight tracking-[-0.35px] text-neutral-950 dark:text-white">
             Accuracy
           </Text>
-          <Text className="mt-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
             {MONTHS[month]} · {stats.completed + stats.missed + stats.partial} scheduled days
           </Text>
         </View>
@@ -217,7 +217,7 @@ export default function AccuracyCalendar({
             >
               <Icon icon={IconChevronLeft} size={24} strokeWidth={2} className="text-neutral-600 dark:text-neutral-400" />
             </Pressable>
-            <Text className="text-[16px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
+            <Text className="text-[17px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
               {MONTHS[month]} {year}
             </Text>
             <Pressable
@@ -233,7 +233,7 @@ export default function AccuracyCalendar({
           <View className="mb-2 flex-row">
             {DOW_LABELS.map((label) => (
               <View key={label} style={CELL}>
-                <Text className="py-1 text-center text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
+                <Text className="py-1 text-center text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
               </View>
             ))}
           </View>
@@ -247,7 +247,7 @@ export default function AccuracyCalendar({
               return (
                 <View key={dateISO} style={CELL}>
                   <View accessibilityLabel={`${dateISO} ${status}`} className={`aspect-square items-center justify-center rounded-[10px] ${tone.box}`}>
-                    <Text className={`text-[13px] font-semibold ${tone.text}`}>{day}</Text>
+                    <Text className={`text-[14px] font-semibold ${tone.text}`}>{day}</Text>
                   </View>
                 </View>
               );
@@ -271,7 +271,7 @@ export default function AccuracyCalendar({
           ].map(({ label, cls }) => (
             <View key={label} className="flex-row items-center gap-1.5">
               <View className={`h-3 w-3 shrink-0 rounded-[3px] ${cls}`} />
-              <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+              <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
             </View>
           ))}
         </View>

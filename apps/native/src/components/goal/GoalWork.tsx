@@ -16,7 +16,7 @@ export default function GoalWork({ schedule, goalId }: { schedule: Schedule; goa
     return (
       <View>
         <Text className={`mb-2 ${typography.eyebrow}`}>Plans</Text>
-        <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">No plans linked yet — link one from a Plan's Goal field.</Text>
+        <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">No plans linked yet — link one from a Plan's Goal field.</Text>
       </View>
     );
   }
@@ -28,7 +28,7 @@ export default function GoalWork({ schedule, goalId }: { schedule: Schedule; goa
           <View className="gap-1.5">
             {group.items.map((item) => (
               <View key={item.id} className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                <Text className="text-[13px] font-medium text-neutral-700 dark:text-neutral-300">{item.title}</Text>
+                <Text className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">{item.title}</Text>
               </View>
             ))}
           </View>

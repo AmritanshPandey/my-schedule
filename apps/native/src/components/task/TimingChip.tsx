@@ -15,7 +15,7 @@ export default function TimingChip({ label, onUndo }: { label: string; onUndo: (
       className="mt-2 flex-row items-center gap-1.5 self-start rounded-full border border-emerald-600/25 bg-emerald-50 py-0.5 pl-3 pr-0.5 dark:border-emerald-400/25 dark:bg-emerald-500/10"
     >
       <Icon icon={IconCheck} size={14} strokeWidth={2.5} className="text-emerald-800 dark:text-emerald-200" />
-      <Text numberOfLines={1} className="shrink text-[13px] font-semibold text-emerald-800 dark:text-emerald-200" style={{ fontVariant: ['tabular-nums'] }}>
+      <Text numberOfLines={1} className="shrink text-[14px] font-semibold text-emerald-800 dark:text-emerald-200" style={{ fontVariant: ['tabular-nums'] }}>
         {label}
       </Text>
       <Pressable

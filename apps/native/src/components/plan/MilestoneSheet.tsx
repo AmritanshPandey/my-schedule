@@ -420,17 +420,17 @@ export default function MilestoneSheet({
 
           <View className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
             <Text className={typography.eyebrow}>Calculated end</Text>
-            <Text className="mt-1 text-[16px] font-bold text-neutral-900 dark:text-white">
+            <Text className="mt-1 text-[17px] font-bold text-neutral-900 dark:text-white">
               {draft.startDate && plannedEndDate ? `${formatDate(draft.startDate)} - ${formatDate(plannedEndDate)}` : 'Set a start date'}
             </Text>
-            <Text className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
               {plannedDurationDays} {plannedDurationDays === 1 ? 'day' : 'days'}
             </Text>
           </View>
 
           {preview && preview.count > 0 && preview.shiftDays !== 0 && (
             <View className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
-              <Text className="text-[12px] font-semibold text-amber-700 dark:text-amber-300">
+              <Text className="text-[13px] font-semibold text-amber-700 dark:text-amber-300">
                 This change will shift {preview.count} future milestone{preview.count === 1 ? '' : 's'} by {preview.shiftDays > 0 ? '+' : ''}
                 {preview.shiftDays} days.
               </Text>
@@ -442,7 +442,7 @@ export default function MilestoneSheet({
               and when every one is met the milestone completes itself. */}
           <View testID="milestone-success">
             <Text className={`mb-1 ${typography.eyebrow}`}>What counts as done</Text>
-            <Text className="mb-3 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+            <Text className="mb-3 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
               Every task in this plan due between these dates counts automatically. Set targets and the milestone completes itself once they're all met.
             </Text>
 
@@ -452,10 +452,10 @@ export default function MilestoneSheet({
                   <View key={t.id} className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
                     <View className="flex-row items-center gap-3">
                       <View className="min-w-0 flex-1">
-                        <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
+                        <Text numberOfLines={1} className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">
                           {t.title}
                         </Text>
-                        <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
+                        <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
                           {trackerDirection({ goals }, t) === 'decrease_good' ? 'Reach or go below' : 'Reach or pass'}
                           {t.unit ? ` · ${t.unit}` : ''}
                         </Text>
@@ -467,7 +467,7 @@ export default function MilestoneSheet({
                         value={draft.targets[t.id] ?? ''}
                         onChangeText={(v) => setDraft((d) => ({ ...d, targets: { ...d.targets, [t.id]: v } }))}
                         placeholder={impliedTarget !== null && trackers.length === 1 ? formatTrackerFigure(impliedTarget, t, goals) : 'No target'}
-                        className="h-11 w-28 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                        className="h-11 w-28 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[17px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
                       />
                     </View>
                     {errors[t.id] ? <FieldError>{errors[t.id]!}</FieldError> : null}
@@ -531,8 +531,8 @@ export default function MilestoneSheet({
             <View className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="min-w-0 shrink">
-                  <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency goal</Text>
-                  <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">Share of these dates' tasks to get done</Text>
+                  <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency goal</Text>
+                  <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Share of these dates' tasks to get done</Text>
                 </View>
                 <Toggle on={draft.consistencyOn} onChange={(on) => setDraft((d) => ({ ...d, consistencyOn: on }))} label="Consistency goal" />
               </View>
@@ -543,9 +543,9 @@ export default function MilestoneSheet({
                     keyboardType="number-pad"
                     value={draft.consistencyValue}
                     onChangeText={(v) => setDraft((d) => ({ ...d, consistencyValue: v }))}
-                    className="h-11 w-24 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                    className="h-11 w-24 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[17px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
                   />
-                  <Text className="text-[14px] font-medium text-neutral-600 dark:text-neutral-300">% of tasks done</Text>
+                  <Text className="text-[15px] font-medium text-neutral-600 dark:text-neutral-300">% of tasks done</Text>
                 </View>
               )}
             </View>

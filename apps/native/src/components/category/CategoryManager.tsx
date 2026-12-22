@@ -71,8 +71,8 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
     <>
       {categories.length === 0 ? (
         <View className="items-center rounded-xl border border-dashed border-neutral-200 px-4 py-6 dark:border-white/[0.10]">
-          <Text className="text-center text-[13px] font-bold text-neutral-900 dark:text-white">No categories yet</Text>
-          <Text className="mt-1 text-center text-[12px] text-neutral-500 dark:text-neutral-400">Add one to give your tasks a colour.</Text>
+          <Text className="text-center text-[14px] font-bold text-neutral-900 dark:text-white">No categories yet</Text>
+          <Text className="mt-1 text-center text-[13px] text-neutral-500 dark:text-neutral-400">Add one to give your tasks a colour.</Text>
         </View>
       ) : (
         <View>
@@ -95,11 +95,11 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
                     <Icon icon={iconGlyph(category.icon)} size={17} strokeWidth={2} className={accent.icon} />
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="truncate text-[14px] font-bold text-neutral-900 dark:text-white">{category.title}</Text>
+                    <Text className="truncate text-[15px] font-bold text-neutral-900 dark:text-white">{category.title}</Text>
                     {inUse > 0 ? (
                       <View accessible accessibilityLabel={`Used by ${inUse} task${inUse === 1 ? '' : 's'}`} className="mt-0.5 flex-row items-center gap-1">
                         <Icon icon={IconListCheck} size={13} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-                        <Text className="text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">{inUse}</Text>
+                        <Text className="text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">{inUse}</Text>
                       </View>
                     ) : null}
                   </View>

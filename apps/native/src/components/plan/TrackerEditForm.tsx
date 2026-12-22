@@ -35,14 +35,14 @@ export function GoalDirectionPicker({ value, onChange }: { value: GoalDirection;
               }`}
             >
               <Icon icon={opt.Glyph} size={16} strokeWidth={1.5} className={`shrink-0 ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`} />
-              <Text className={`shrink text-[13px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{opt.label}</Text>
+              <Text className={`shrink text-[14px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{opt.label}</Text>
             </Pressable>
           );
         })}
       </View>
       {/* Ties the abstract choice to what it actually changes below — the
           trend badge and entry-list arrows silently flip color on this. */}
-      <Text className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <Text className="mt-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">
         Going {value === 'increase_good' ? 'up' : 'down'} will show <Text className="font-semibold text-green-700 dark:text-green-400">green</Text>
       </Text>
     </View>

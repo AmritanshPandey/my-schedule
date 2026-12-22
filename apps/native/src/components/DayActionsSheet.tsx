@@ -20,7 +20,7 @@ interface DayActionsSheetProps {
   taskCount: number;
 }
 
-const SECTION_LABEL = 'text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400';
+const SECTION_LABEL = 'text-[14px] font-semibold text-neutral-600 dark:text-neutral-400';
 
 function MenuRow({
   icon,
@@ -60,8 +60,8 @@ function MenuRow({
         />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className={`text-[16px] font-bold ${destructive ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-900 dark:text-white'}`}>{title}</Text>
-        <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{detail}</Text>
+        <Text className={`text-[17px] font-bold ${destructive ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-900 dark:text-white'}`}>{title}</Text>
+        <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{detail}</Text>
       </View>
     </Pressable>
   );
@@ -148,7 +148,7 @@ export default function DayActionsSheet({ open, sourceDay, onClose, onSwap, onDu
                   onPress={() => handleSwap(day)}
                   className="h-10 justify-center rounded-full border border-neutral-200 bg-white px-4 active:border-neutral-900 active:bg-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:active:border-white dark:active:bg-white"
                 >
-                  <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">{DAY_LABELS[day]}</Text>
+                  <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">{DAY_LABELS[day]}</Text>
                 </Pressable>
               ))}
             </View>
@@ -173,7 +173,7 @@ export default function DayActionsSheet({ open, sourceDay, onClose, onSwap, onDu
                       sel ? 'bg-neutral-900 dark:bg-white' : 'border border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.04]'
                     }`}
                   >
-                    <Text className={`text-[13px] font-semibold ${sel ? 'text-white dark:text-neutral-950' : 'text-neutral-500 dark:text-neutral-400'}`}>
+                    <Text className={`text-[14px] font-semibold ${sel ? 'text-white dark:text-neutral-950' : 'text-neutral-500 dark:text-neutral-400'}`}>
                       {DAY_LABELS[day]}
                     </Text>
                   </Pressable>

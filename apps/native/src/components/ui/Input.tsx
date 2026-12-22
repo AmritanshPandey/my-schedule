@@ -13,9 +13,9 @@ import { typography } from './Typography';
 const FORM_CONTROL_CHROME =
   'min-w-0 rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900 focus:border-emerald-600/60 focus:bg-neutral-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-emerald-400/50 dark:focus:bg-white/[0.07]';
 
-export const FORM_CONTROL_BASE = `w-full ${FORM_CONTROL_CHROME} text-[16px] font-medium`;
+export const FORM_CONTROL_BASE = `w-full ${FORM_CONTROL_CHROME} text-[17px] font-medium`;
 export const FORM_INPUT_CLASS = `${FORM_CONTROL_BASE} h-11 px-4`;
-export const SETTINGS_CONTROL_CLASS = `${FORM_CONTROL_CHROME} h-10 px-3 text-[16px] font-semibold`;
+export const SETTINGS_CONTROL_CLASS = `${FORM_CONTROL_CHROME} h-10 px-3 text-[17px] font-semibold`;
 export const FORM_TEXTAREA_CLASS = `${FORM_CONTROL_BASE} min-h-[76px] max-h-36 px-4 py-3 leading-snug`;
 export const FORM_LABEL = `mb-1.5 ${typography.eyebrow}`;
 

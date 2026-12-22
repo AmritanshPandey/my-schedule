@@ -62,13 +62,13 @@ export default function TaskLinkPicker({
             value={query}
             onChangeText={setQuery}
             placeholder="Search tasks"
-            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-3 text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-3 text-[17px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
           />
         </View>
 
         <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.5 }} keyboardShouldPersistTaps="handled">
           {filtered.length === 0 ? (
-            <Text className="py-6 text-center text-[13px] text-neutral-500 dark:text-neutral-400">{tasks.length === 0 ? 'No tasks yet.' : 'No tasks match.'}</Text>
+            <Text className="py-6 text-center text-[14px] text-neutral-500 dark:text-neutral-400">{tasks.length === 0 ? 'No tasks yet.' : 'No tasks match.'}</Text>
           ) : (
             <View className="gap-1">
               {filtered.map((task) => {
@@ -83,7 +83,7 @@ export default function TaskLinkPicker({
                     className={`min-h-[44px] flex-row items-center gap-3 rounded-xl px-3 py-2 ${isLinked ? 'opacity-60' : 'active:bg-neutral-100 dark:active:bg-white/[0.05]'}`}
                   >
                     <Icon icon={planIcon.get(task.planId) ?? SECTION_ICONS[0].icon} size={17} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{task.title}</Text>
+                    <Text className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">{task.title}</Text>
                     <Icon
                       icon={isLinked ? IconCheck : IconPlus}
                       size={16}

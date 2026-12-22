@@ -16,7 +16,7 @@ export const typography = {
   sectionTitle: 'text-headline font-semibold leading-tight tracking-[-0.3px] text-neutral-950 dark:text-white',
   sheetTitle: 'text-lead font-semibold text-neutral-950 dark:text-white',
   subsectionTitle: 'text-subtitle font-semibold text-neutral-950 dark:text-white',
-  eyebrow: 'text-label font-bold uppercase tracking-[0.08em] text-neutral-600 dark:text-neutral-400',
+  eyebrow: 'text-bodylg font-semibold text-neutral-600 dark:text-neutral-400',
   body: 'text-bodylg font-medium leading-relaxed text-neutral-600 dark:text-neutral-400',
   caption: 'text-caption font-medium text-neutral-600 dark:text-neutral-400',
 } as const;

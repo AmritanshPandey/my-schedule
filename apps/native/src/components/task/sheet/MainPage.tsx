@@ -88,7 +88,7 @@ export default function MainPage(p: MainPageProps) {
     <>
       {p.saveHint ? (
         <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" onPress={p.onFocusMissing} className="min-h-[24px] w-full items-center justify-center">
-          <Text className="text-center text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{p.saveHint}</Text>
+          <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{p.saveHint}</Text>
         </Pressable>
       ) : null}
       {/* Not `disabled`: a tap on the unready button takes you to what's missing. */}
@@ -112,7 +112,7 @@ export default function MainPage(p: MainPageProps) {
       ) : null}
 
       <View>
-        <Text className="mb-2 text-[15px] font-semibold text-neutral-900 dark:text-white">Task name*</Text>
+        <Text className="mb-2 text-[16px] font-semibold text-neutral-900 dark:text-white">Task name*</Text>
         {/* Uncontrolled: handed its text only when the sheet sets it (see TaskSheet). */}
         <Input
           key={p.titleKey}
@@ -188,8 +188,8 @@ export default function MainPage(p: MainPageProps) {
           {/* A block (commute, office hours): holds time on the calendar, never checked off or counted. */}
           <View className="min-h-[44px] flex-row items-center justify-between gap-3 px-1 pt-1">
             <View className="min-w-0 flex-1">
-              <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Block</Text>
-              <Text className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</Text>
+              <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Block</Text>
+              <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</Text>
             </View>
             <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? 'commitment' : 'task')} label="Block" />
           </View>

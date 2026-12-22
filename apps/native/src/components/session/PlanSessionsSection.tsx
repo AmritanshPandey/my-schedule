@@ -87,15 +87,15 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
               <View className="flex-1">
                 <Input accessibilityLabel="Target pace minutes" keyboardType="number-pad" value={paceMin} onChangeText={setPaceMin} />
               </View>
-              <Text className="text-[16px] font-bold text-neutral-500">:</Text>
+              <Text className="text-[17px] font-bold text-neutral-500">:</Text>
               <View className="flex-1">
                 <Input accessibilityLabel="Target pace seconds" keyboardType="number-pad" value={paceSec} onChangeText={setPaceSec} />
               </View>
-              <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">/km</Text>
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">/km</Text>
             </View>
           </View>
-          <Text className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">Runs you've done, moved yourself or have today stay as they are.</Text>
-          {editError ? <Text accessibilityRole="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{editError}</Text> : null}
+          <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Runs you've done, moved yourself or have today stay as they are.</Text>
+          {editError ? <Text accessibilityRole="alert" className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{editError}</Text> : null}
           <Button
             variant="primary"
             fullWidth
@@ -112,17 +112,17 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
 
       {timed.length > 0 ? (
         <View className="mb-4 rounded-2xl border border-neutral-200/70 bg-white p-4 dark:border-white/[0.07] dark:bg-neutral-900">
-          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">Pace</Text>
+          <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">Pace</Text>
           <View className="mt-2 gap-1.5">
             {timed.map(({ s, log }) => {
               const pace = paceSecPerKm(log!.actual!);
               const delta = pace - plannedAvgPace(s, easyPace);
               return (
                 <View key={s.id} className="flex-row items-center justify-between gap-3">
-                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[13px] font-medium text-neutral-700 dark:text-neutral-300">
+                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
                     {shortDate(s.dateISO)} · {s.title}
                   </Text>
-                  <Text className="text-[13px] font-semibold tabular-nums text-neutral-900 dark:text-white">
+                  <Text className="text-[14px] font-semibold tabular-nums text-neutral-900 dark:text-white">
                     {formatPace(pace)}
                     <Text className="font-medium text-neutral-500 dark:text-neutral-400">
                       {'  '}{Math.abs(delta) < 3 ? 'on plan' : delta < 0 ? `${-delta} s faster` : `${delta} s slower`}
@@ -159,8 +159,8 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
                 className="min-h-[52px] flex-row items-center justify-between gap-3 px-4 py-3"
               >
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">Week {k}{k === currentWeek ? ' · this week' : ''}</Text>
-                  <Text className="text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                  <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">Week {k}{k === currentWeek ? ' · this week' : ''}</Text>
+                  <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                     {done} of {counted.length} done · planned {formatDistance(plannedM)}{ranM > 0 ? ` · ran ${formatDistance(ranM)}` : ''}
                   </Text>
                 </View>
@@ -183,8 +183,8 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
                         className="min-h-[44px] flex-row items-center justify-between gap-3 rounded-xl px-2 py-2 active:bg-neutral-50 dark:active:bg-white/[0.03]"
                       >
                         <View className="min-w-0 flex-1">
-                          <Text className="text-[13.5px] font-semibold text-neutral-900 dark:text-white">{shortDate(s.dateISO)} · {s.title}</Text>
-                          <Text numberOfLines={1} className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{headline(s)}</Text>
+                          <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">{shortDate(s.dateISO)} · {s.title}</Text>
+                          <Text numberOfLines={1} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{headline(s)}</Text>
                         </View>
                         {st === 'done' ? (
                           <Pill variant="success" size="sm">Done</Pill>
@@ -202,7 +202,7 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
           );
         })}
       </View>
-      <Text className="mt-3 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</Text>
+      <Text className="mt-3 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</Text>
     </View>
   );
 }

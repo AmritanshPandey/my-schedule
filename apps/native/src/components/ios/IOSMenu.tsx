@@ -115,7 +115,7 @@ export default function IOSMenu({
           <Icon icon={syncIcon} size={24} strokeWidth={1.8} className={syncTone} />
           <View className="min-w-0 shrink">
             <Text className={`text-[18px] font-medium ${syncTone}`}>Cloud Sync</Text>
-            <Text numberOfLines={1} className={`text-[12px] font-medium opacity-75 ${syncTone}`}>
+            <Text numberOfLines={1} className={`text-[13px] font-medium opacity-75 ${syncTone}`}>
               {isGuest ? 'Sign in to back up' : label}
             </Text>
           </View>
@@ -133,7 +133,7 @@ export default function IOSMenu({
                 className={`min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full ${active ? 'bg-white dark:bg-neutral-700' : ''}`}
               >
                 <Icon icon={t === 'light' ? IconSun : IconMoon} size={18} strokeWidth={2} className={active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'} />
-                <Text className={`text-[15px] font-semibold ${active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
+                <Text className={`text-[16px] font-semibold ${active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
                   {t === 'light' ? 'Light' : 'Dark'}
                 </Text>
               </Pressable>

@@ -70,8 +70,8 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
       {draft.taskType !== 'commitment' ? (
         <View className="flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-[15px] font-semibold text-neutral-900 dark:text-white">Streak</Text>
-            <Text className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Count consecutive days you finish it.</Text>
+            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Streak</Text>
+            <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Count consecutive days you finish it.</Text>
           </View>
           <Toggle on={streak} onChange={setStreak} label="Streak" />
         </View>
@@ -101,12 +101,12 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
           <PageLabel>Occurs with</PageLabel>
           {merge.partner ? (
             <View className="flex-row items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">
                 {merge.partner.title}
               </Text>
               {merge.onUnmerge ? (
                 <Pressable accessibilityRole="button" onPress={merge.onUnmerge} className="h-11 shrink-0 items-center justify-center px-2">
-                  <Text className="text-[12.5px] font-bold text-rose-600 dark:text-rose-400">Unmerge</Text>
+                  <Text className="text-[14px] font-bold text-rose-600 dark:text-rose-400">Unmerge</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -117,7 +117,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
               ))}
             </View>
           ) : (
-            <Text className="text-[13px] text-neutral-600 dark:text-neutral-400">No overlapping tasks scheduled</Text>
+            <Text className="text-[14px] text-neutral-600 dark:text-neutral-400">No overlapping tasks scheduled</Text>
           )}
         </View>
       ) : null}
