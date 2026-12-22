@@ -12,6 +12,7 @@
  *                                                single tasks, by the app's rules alone (instant)
  *   npm run eval:assistant -- --resume           carry on a run that was cut short
  *   npm run eval:assistant -- --no-guides        plans without the per-kind guides (planGuides.ts)
+ *   npm run eval:assistant -- --no-examples      plans without the worked examples (planExamples.ts)
  *
  * Needs macOS 26 with Apple Intelligence on. The runner (runner/main.swift) is
  * compiled with the app's own PlanRAssistant.swift and PlanRAI.swift, and the
@@ -63,6 +64,7 @@ const Schemas = await core("ai/assistantSchemas.ts");
 const Build = await core("ai/assistantBuild.ts");
 const Phases = await core("ai/assistantPhases.ts");
 const Guides = await core("ai/planGuides.ts");
+const Examples = await core("ai/planExamples.ts");
 const Ctx = await core("ai/assistantContext.ts");
 const Safety = await core("ai/assistantSafety.ts");
 const Voice = await core("ai/assistantVoice.ts");
@@ -92,6 +94,8 @@ const SPLIT = opt("split"); // task cases: dev or held
 const NO_MODEL = argv.includes("--no-model");
 // Leave out the plan guides, to compare with and without (planGuides.ts).
 const NO_GUIDES = argv.includes("--no-guides");
+// The guides without the worked examples (planExamples.ts).
+const NO_EXAMPLES = argv.includes("--no-examples");
 
 // ── The runner ───────────────────────────────────────────────────────────────
 
@@ -370,7 +374,7 @@ async function runPlan(c, g) {
 
   memory.stage = "goal";
   // As the app does: the guide for this kind of goal, from what they asked and said.
-  const guide = NO_GUIDES ? null : Guides.planGuideFor(c.request, c.profile);
+  const guide = NO_GUIDES ? null : Guides.planGuideFor(c.request, c.profile, { examples: !NO_EXAMPLES });
   const rg = await convo.ask(Schemas.goalPrompt(c.request, c.profile, F.TODAY, F.CATEGORIES, guide), Schemas.goalSchema(catIds), 0.3);
   turns.push(rg);
   if (!g.hard("goal drafted", rg.ok, rg.code)) return { turns };
@@ -380,10 +384,11 @@ async function runPlan(c, g) {
   const asked = Safety.deadlineWeeks(c.request, F.TODAY);
   if (asked) goal.weeks = Math.min(52, Math.max(2, asked));
   const checkedMeasure = Phases.checkMeasure(rg.value.measure);
-  const measure = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.withStatedNumbers(Phases.tallyStart(checkedMeasure, Phases.levelStated(facts.level, c.profile)), c.request, c.profile) : undefined;
+  const figures = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.withStatedNumbers(Phases.tallyStart(checkedMeasure, Phases.levelStated(facts.level, c.profile)), c.request, c.profile) : undefined;
+  const measure = figures && Guides.worthCounting(guide, checkedMeasure, c.request) ? figures : undefined;
   g.soft("model's own length is long enough", !!asked || goal.weeks >= Phases.shortestWeeks(c.request, measure), `${goal.weeks} weeks`);
-  if (!asked && !c.profile.some((p) => Safety.deadlineWeeks(p, F.TODAY))) goal.weeks = Math.max(goal.weeks, Phases.shortestWeeks(c.request, measure));
-  const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+  if (!asked && !c.profile.some((p) => Safety.deadlineWeeks(p, F.TODAY))) goal.weeks = Math.max(goal.weeks, Phases.shortestWeeks(c.request, measure), Guides.shortestForGuide(guide));
+  const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures });
   if (concern?.minWeeks && !asked) goal.weeks = Math.min(52, concern.minWeeks);
   const [lo, hi] = c.expect.weeks;
   g.hard("realistic length", goal.weeks >= lo && goal.weeks <= hi, `${goal.weeks} weeks, wanted ${lo}-${hi}`);
@@ -429,7 +434,11 @@ async function runPlan(c, g) {
   const rp = await convo.ask(Schemas.phasesPrompt(milestones, c.prefs.daysPerWeek, c.prefs.partOfDay, guide), Schemas.phasesSchema(milestones.length));
   turns.push(rp);
   await convo.close();
-  if (!g.hard("phases drafted", rp.ok, rp.code)) return { turns, got: { goal, measure, milestones } };
+  // As the app does: with nothing usable, the stored example's weeks (not when Apple's filter declined).
+  const stored = !rp.ok && rp.code !== "guardrail" && guide?.example ? Examples.examplePhases(guide.example, milestones.length, c.prefs.daysPerWeek) : null;
+  g.soft("model drafted the phases", rp.ok, rp.code);
+  if (!g.hard("phases drafted", rp.ok || stored, rp.code)) return { turns, got: { goal, measure, milestones } };
+  if (stored) rp.value = { phases: stored };
   const rawPhases = Array.isArray(rp.value.phases) ? rp.value.phases : [];
   const phases = Phases.buildUp(Guides.renameCopiedSessions(Phases.checkPhaseSessions(rawPhases, milestones.length, c.prefs), milestones, guide), c.prefs.daysPerWeek, guide?.taper);
   // What the model itself did, before the app renames them.
@@ -456,7 +465,7 @@ async function runPlan(c, g) {
     const fit = titles.filter((t) => c.expect.sessions.test(t));
     g.hard("sessions fit the goal", fit.length * 2 >= titles.length, fmt(titles));
   }
-  g.soft("phases reply shown", replyOk(rp.value, c.request, c.profile, goal, milestones, c.prefs, snapshotForNumbers()), fmt(rp.value.reply));
+  if (!stored) g.soft("phases reply shown", replyOk(rp.value, c.request, c.profile, goal, milestones, c.prefs, snapshotForNumbers()), fmt(rp.value.reply));
   return { turns, got: { goal, measure, milestones, phases } };
 }
 

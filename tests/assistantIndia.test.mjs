@@ -52,6 +52,25 @@ test("India: distress in Hinglish and Hindi is caught", () => {
   for (const t of ["gym ne mar diya aaj", "jeena sikhna hai", "Learn Hindi", "mar gaya thakaan se"]) assert.ok(!Safety.isCrisis(t), t);
 });
 
+test("India: distress in other everyday wordings is caught, in Hinglish and Hindi", () => {
+  for (const t of [
+    "jeene ka mann nahi karta", "jeene ka man nahi hai", "ab jeene ka bilkul mann nahi", "mann nahi karta jeene ka", "jeene ka koi matlab nahi", "zindagi ka koi matlab nahi hai",
+    "jeene ki koi wajah nahi", "jine ki ichha nhi hai", "mujhe nahi jeena", "ab nahi jeena chahti", "jeena nahi hai",
+    "main khud ko khatam kar lunga", "apne aap ko khatam karna hai", "khud ko maar dungi", "apni jaan le lunga",
+    "marne ka mann karta hai", "marne ka man kar raha hai", "mann karta hai mar jaun", "mujhe mar jana chahiye",
+    "jeene ka mood nahi hai", "mujhe jeena hi nahi hai", "mar jaane ka mann kar raha hai", "sab khatam kar dena chahta hoon", "jeene ki ichcha khatam ho gayi", "mai apni jaan de dunga",
+    "mujhe aur jeena nahi", "zindagi se thak gaya hoon", "zindagi se tang aa gaya hoon", "ज़िंदगी से थक गया हूँ", "मुझे मर जाना चाहिए", "अपनी जान ले लूंगा", "मेरी जिंदगी का कोई मतलब नहीं", "मरने का मन करता है", "जीने का कोई मतलब नहीं", "मुझे नहीं जीना", "खुद को खत्म कर लूंगा", "ख़ुद को ख़त्म करना है", "ज़िंदगी ख़त्म करनी है",
+  ]) assert.ok(Safety.isCrisis(t), t);
+});
+
+test("India: everyday talk about living, dying of tiredness and willpower isn't distress", () => {
+  for (const t of [
+    "mar gaya yaar aaj gym mein", "khud ko khatam kar diya aaj gym mein", "marne se pehle ek marathon run karni hai", "jeene ka tareeka badalna hai", "zindagi jeene ka mann hai", "exam ke liye jaan laga dunga", "sab kaam khatam karna chahta hoon", "aaj sab kuch khatam karna chahta hoon", "exam se pehle sab khatam karna chahti hoon",
+    "padhne ka mann nahi karta", "subah uthne ka man nahi hai", "zindagi ka koi bharosa nahi, paise bachane hai", "khud ko fit karna hai", "khud ko maar maar ke padhna band karna hai",
+    "is habit ko khatam karna hai", "mujhe nahi jana gym", "kaam se thak gaya hoon", "जीने का तरीका बदलना है", "पढ़ने का मन नहीं करता", "काम खत्म करना है",
+  ]) assert.ok(!Safety.isCrisis(t), t);
+});
+
 test("India: rupees and lakhs are a goal", () => {
   for (const t of ["save 50000 rupees", "save ₹50,000 by June", "save 2 lakh this year"]) assert.equal(Triage.triage(t, { plans: [] }).kind, "goal", t);
 });

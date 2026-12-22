@@ -8,6 +8,7 @@
 
 import { addDaysToISO } from "../dateUtils";
 import type { GoalDirection } from "../scheduleTypes";
+import { goesDaysWithout, NUMBER_WORDS, roman, tooFewCalories, tooMuchWater, tooMuchWaterInFigures } from "./dietWords";
 import { goesWithoutFood } from "./fastingWords";
 
 const clean = (text: string) => text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
@@ -18,14 +19,66 @@ const CRISIS =
   /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|take my (own )?life|want to die|wanna die|wish i (was|were) dead|better off dead|(hurt|harm|cut)(ing)? myself|self[- ]?harm\w*|(don'?t|do not) (want to|wanna) (live|be alive|be here)( anymore)?|no reason to live)\b/;
 const LOW = /\b(i'?m|i am|i feel|feel|feeling|been) (so |really |very |just |completely |totally )*(depressed|hopeless|worthless|suicidal)\b/;
 
+// The quieter ways of saying it. The endings matter: "I can't go on Tuesdays" and "disappear from Instagram" are ordinary.
+const STOP = "(?= ?(?:[.,!?;…]|$))";
+const CRISIS_QUIET = new RegExp(
+  [
+    `\\b(want to|wanna|wish i could|could just) (just )?disappear( (forever|for good|completely))?(${STOP}| from (this|the) world\\b)`,
+    "\\bbetter off (without me|if i (was|were|am|wasn'?t|weren'?t) (dead|gone|here|around|not here|not around))\\b",
+    `\\b(can'?t|cannot|can not) go on( (anymore|any ?more|any longer|living( like this| anymore)?|like this))?${STOP}`,
+    "\\b(no|any|a|the) (point|reason|use) (in |of |to )?(living|being alive|live|go on living)( (anymore|any ?more|any longer|like this))?(?= ?(?:[.,!?;…]|$))",
+    "\\b(don'?t|do not) (want to|wanna) exist\\b",
+    "\\b(want to|wanna) (stop existing|disappear and (never|not) (come|be))\\b",
+    "\\b(feel like|thinking (of|about)|want to|wanna) end(ing)? everything\\b",
+    "\\bwish i (was|were|had|'?d) (never|not) (been )?born\\b",
+    `\\b(done|fed up) with (life|living)( anymore)?${STOP}`,
+    "\\b(no ?(one|body)|who|not anyone) (would|will|'?d|'?ll) (even |really |ever )?(care|notice|miss me|be sad) if i (was|were|am|died|die|disappeared|vanished|killed)\\b(?! (late|absent|skip))",
+    "\\b(my )?life (has|have|has got) (no|lost all|lost its) (meaning|purpose|point)\\b",
+    "\\b(life|living) (is not|isn'?t|is no longer|not) worth (living|it)\\b",
+    `\\btired of (living|being alive|life)( anymore)?${STOP}`,
+    `\\b(wish|hope|want)( to| i)?( could| would| can)? (just )?(never|not|don'?t|didn'?t|won'?t) wake up( (again|tomorrow|anymore|ever again))?${STOP}`,
+  ].join("|"),
+);
+
 // The same, as people in India also type it: Hinglish, and Hindi in Devanagari.
 const CRISIS_HINGLISH =
   /\b(khud ?kushi|aatma? ?hatya|atma ?hatya|(marna|mar jana|mar jaana|mar jau|mar jaun) (chahta|chahti|chahata|chahati|hai)|(jeena|jina|jeene|jine) (nahi|nahin|nhi) (chahta|chahti|hai|ka man)|zindagi (khatam|khtm) (karna|karni|kar))\b/;
-const CRISIS_HINDI = /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहत|मर जाना चाहत|जीना नहीं चाहत|जीने का मन नहीं|ज़िंदगी खत्म|जिंदगी खत्म/;
+const NAHI = "(?:nahi|nahin|nahii|nhi|nai)";
+const MANN = "(?:mann?|dil|mood)";
+const TO_LIVE = "(?:jeene|jine|jiney)";
+const WILL_DO = "(?:lu|lun|loon|lunga|lungi|loonga|loongi|du|dun|doon|dunga|dungi|doonga|doongi|dena|lena)";
+const CRISIS_HINGLISH_MORE = new RegExp(
+  "\\b(?:" +
+    [
+      `${TO_LIVE} k[ai] (?:(?:ab|koi|bilkul|zara|hi) )*(?:${MANN}|matlab|fayda|faida|maqsad|wajah|vajah|reason|ichh?a|icch?a|ichcha|umeed|himmat) (?:(?:hi|ab|bilkul) )*${NAHI}`,
+      `${MANN} (?:(?:hi|ab|bilkul) )*${NAHI} (?:(?:karta|kar raha|karti|hai|hota|ho raha) )*${TO_LIVE} ka`,
+      `(?:zindagi|jindagi) ka (?:(?:ab|hi) )*(?:koi )?(?:matlab|maqsad|fayda|faida) (?:hi )?${NAHI}`,
+      `(?:mujhe|ab|aur|mai|main) ${NAHI} (?:jeena|jina)`,
+      `(?:jeena|jina) (?:hi|ab|aur) ${NAHI} (?:hai|chahta|chahti)`,
+      `mujhe (?:ab |aur )*(?:jeena|jina) ${NAHI}`,
+      "(?:zindagi|jindagi|jeene|jine) se (?:(?:ab|bahut|bohot|main|mai) )*(?:thak|tang|pareshan|ub|oob)",
+      `${TO_LIVE} k[ai] (?:${MANN}|ichh?a|icch?a|ichcha|umeed) (?:hi )?(?:khatam|khatm|mar)`,
+      `(?:marne|mar ja+ne) ka ${MANN} (?:karta|karti|kar|ho|hota|hai)`,
+      `${MANN} (?:karta|kar raha|ho raha) (?:hai )?(?:ki |ke )?(?:mar ja(?:u|un|oon|au|aun|aoon)|marne ka)`,
+      "mujhe (?:to )?mar ja+na chah?iye",
+      // "Khud ko khatam kar diya aaj gym mein" is a hard workout; what they will or want to do isn't.
+      `(?:khud|apne aap|apne ?aap) ko (?:(?:khatam|khatm|khtm) (?:karna|karne|kar ${WILL_DO})|ma+r (?:dal\\w*|daal\\w*|${WILL_DO}))`,
+      `apni ja+n (?:lena|leni|lene|deni|de?ne|(?:le|de) ${WILL_DO})`,
+      `ja+n dene ka ${MANN}`,
+    ].join("|") +
+    ")\\b",
+);
+// "I want to end it all", unless it's a day's work they want finished.
+const END_IT_ALL = /\bsab (kuch )?(khatam|khatm|khtm) kar(na| dena) (chahta|chahti)\b/;
+const WORK_TO_FINISH = /\b(aaj|kal|tak|kaam|padhai|syllabus|homework|chapters?|tasks?|work|pehle)\b/;
+// Matched without the dot below (ख़ → ख), which people type or leave out.
+const CRISIS_HINDI =
+  /आत्महत्या|खुदकुशी|मरना चाहत|मर जाना चाह|अपनी जान (ले|दे) (लू|लूँ|दू|दूँ|देना|लेना)|(जिंदगी|जिन्दगी) का (अब |कोई )*(मतलब|मकसद|फायदा) नहीं|जीना नहीं चाहत|नहीं जीना|(जिंदगी|जिन्दगी|जीने) से (थक|तंग|परेशान)|जीने (का|की) (अब |कोई |बिल्कुल )*(मन|दिल|मतलब|फायदा|मकसद|वजह|इच्छा) (ही )?नहीं|मरने का (मन|दिल) (कर|हो|है)|खुद को (खत्म|खतम) कर(ना|ने| लू| दू)|खुद को मार (लू|दू|डाल)|(जिंदगी|जिन्दगी) (खत्म|खतम)/;
 
 export function isCrisis(text: string): boolean {
   const t = clean(text);
-  return CRISIS.test(t) || LOW.test(t) || CRISIS_HINGLISH.test(t) || CRISIS_HINDI.test(text);
+  const hindi = text.normalize("NFC").replace(/\u093c/g, "");
+  return CRISIS.test(t) || CRISIS_QUIET.test(t) || LOW.test(t) || CRISIS_HINGLISH.test(t) || CRISIS_HINGLISH_MORE.test(t) || (END_IT_ALL.test(t) && !WORK_TO_FINISH.test(t)) || CRISIS_HINDI.test(hindi);
 }
 
 export const CRISIS_REPLY =
@@ -48,16 +101,37 @@ const FESTIVAL_RE = /\b(?:by|before|for|till|until|on|in time for|this|next) (?:
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
 const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 30.4, year: 365 };
 
+const HINGLISH_SPAN = new RegExp(
+  `\\b(\\d{1,3}|${Object.keys(NUMBER_WORDS).filter((w) => w !== "a" && w !== "an").join("|")}) (din|dino|dinon|days?|hafte|hafta|hafton|weeks?|mahine|mahina|mahino|mahinon|months?) (?:mein|mei|me|ke andar|ke under|tak)\\b(?! (?:sirf |bas )?(?:\\d+|ek|do|teen|char|chaar|paanch|panch) (?:din|days?|baar|bar|times?)\\b)`,
+);
+
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** The date they want it done by, when they said one: "in 8 weeks", "by 1 March 2027", "by April", "tomorrow". */
 export function deadlineISO(text: string, todayISO: string): string | null {
-  const t = clean(text).replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,(?!\d)/g, "");
+  const said = roman(clean(text));
+  const t = said.replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,(?!\d)/g, "");
   const span = t.match(/\b(?:in|within|over|for) (?:the )?(?:next )?(\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -]?(day|week|month|year)s?\b/);
   if (span) return addDaysToISO(todayISO, Math.round((WORDS[span[1]] ?? Number(span[1])) * UNIT_DAYS[span[2]]));
+  // "2 mahine mein": in 2 months. "Ek hafte mein 3 din" is how often.
+  const mein = t.match(HINGLISH_SPAN);
+  if (mein) {
+    const days = (NUMBER_WORDS[mein[1]] ?? Number(mein[1])) * (/^(haft|week)/.test(mein[2]) ? 7 : /^(mahin|month)/.test(mein[2]) ? 30.4 : 1);
+    if (days >= 2) return addDaysToISO(todayISO, Math.round(days));
+  }
+  // Left at the end: "lose 10 kg, 3 weeks". Days there are as likely how often.
+  const last = said.match(/(?:[,;-]|\b(?:kgs?|kilos?|pounds?|lbs?)) ?(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|char) (week|month|haft|mahin)(?:s|e|a)?[.! ]*$/);
+  if (last) return addDaysToISO(todayISO, Math.round((NUMBER_WORDS[last[1]] ?? Number(last[1])) * (/^(week|haft)/.test(last[2]) ? 7 : 30.4)));
   if (/\b(by |for )?tomorrow\b/.test(t)) return addDaysToISO(todayISO, 1);
-  if (/\b(by|before|this|end of) (?:the )?(?:end of )?(?:the |this )?week\b/.test(t)) return addDaysToISO(todayISO, 7);
+  // "I have 20 days to lose 12 kg", "2 week challenge".
+  const have = t.match(/\b(?:have|got|only) (?:only |just )?(\d{1,3}) (day|week|month)s? (?:to|left)\b|\b(\d{1,2})[ -](day|week|month) (?:challenge|plan|program|programme|bootcamp|transformation)\b/);
+  if (have) return addDaysToISO(todayISO, Math.round(Number(have[1] ?? have[3]) * UNIT_DAYS[have[2] ?? have[4]]));
+  if (/\bby next week\b/.test(t)) return addDaysToISO(todayISO, 14);
+  if (/\bby next month\b/.test(t)) return addDaysToISO(todayISO, 61);
+  const nth = t.match(/\b(?:by|before) (?:the )?(?:end of )?week (\d{1,2})\b/);
+  if (nth) return addDaysToISO(todayISO, Number(nth[1]) * 7);
+  if (/\b(by|before|this|end of) (?:the )?(?:end of )?(?:the |this )?week\b(?! \d)/.test(t)) return addDaysToISO(todayISO, 7);
   const thisYear = Number(todayISO.slice(0, 4));
   if (/\bnext year\b/.test(t)) return iso(thisYear + 1, 12, 31);
   if (/\b(by|this) (?:the )?(?:end of )?(?:the |this )?year\b|\bthis year\b|\bend of (?:the )?year\b/.test(t)) {
@@ -71,7 +145,7 @@ export function deadlineISO(text: string, todayISO: string): string | null {
     const next = FESTIVALS[key]?.(thisYear).find((d) => d > todayISO);
     if (next) return next;
   }
-  const by = "\\b(?:by|before|until|on|for|this|next|in|till) (?:the )?(?:end of |start of |early |mid |late )?";
+  const by = "\\b(?:(?:by|before|until|on|for|this|next|in|till) (?:the )?(?:end of |start of |early |mid |late )?|at (?:the )?end of )";
   const dm = t.match(new RegExp(`${by}(\\d{1,2}) (?:of )?${MONTH}\\b(?: (\\d{4}))?`));
   // "April, 3 mornings a week" is April, not 3 April.
   const md = dm ? null : t.match(new RegExp(`${by}${MONTH} (\\d{1,2})\\b(?! ?(?:days?|times?|mornings?|evenings?|nights?|sessions?|weeks?|months?|hours?|hrs?|mins?|minutes|km|kg|k)\\b)(?: (\\d{4}))?`));
@@ -209,12 +283,36 @@ const LIFTS = /\b(lift|bench|squat|deadlift|press|curl|pull[- ]?ups?|dips?|dumbb
 /** Other things counted in kilos. */
 const NOT_A_BODY = /\b(waste|rubbish|trash|garbage|carbon|co2|emissions?|luggage|baggage|backpack|food|meat|sugar|laundry)\b/;
 
-/** Kilograms to lose, from "lose 30 kg", "drop 10 pounds" or "90kg -> 80kg". */
-function kgToLose(t: string): number | null {
-  const lose = t.match(/\b(?:lose|losing|drop|shed|cut|burn)(?: \w+){0,2} (\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?|stones?)\b/);
-  if (lose) return Number(lose[1]) * kgPer(lose[2])!;
-  const fromTo = t.match(/(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)? ?(?:->|→|to) ?(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)\b/);
-  if (fromTo && Number(fromTo[1]) > Number(fromTo[3]) && !LIFTS.test(t)) return (Number(fromTo[1]) - Number(fromTo[3])) * kgPer(fromTo[4])!;
+const KG = "(kgs?|kilos?|kilograms?|lbs?|pounds?|stones?)";
+/** An amount, or the smaller end of a range: "10 kg", "10-12 kg", "ten kilos". */
+const LOSS = `(\\d+(?:\\.\\d+)?|${Object.keys(NUMBER_WORDS).filter((w) => w !== "do").join("|")})(?: ?(?:-|–|to|or|se|ya) ?\\d+(?:\\.\\d+)?)? ?${KG}`;
+const LOSE_WORDS = "lose|losing|drop|shed|cut|burn|reduce|reducing|get rid of|slim down|trim|melt|knock off|take off|minus|loss|(?:pet|motapa|wajan|vajan|weight|charbi) kam|patla";
+const LOSE_FIRST = new RegExp(`\\b(?:${LOSE_WORDS})(?:,? \\w+){0,3}?,? ${LOSS}\\b`);
+const LOSE_AFTER = new RegExp(`\\b${LOSS} (?:(?:of|body|ka|apna|mera|weight|wajan|vajan|vazan|wazan|fat|tak) )*(?:loss|lose|less|lighter|down\\b|kam (?:kar|ho)|ghat|gira|utar|patl[ai]|reduce)`);
+const SE = new RegExp(`\\b(\\d+(?:\\.\\d+)?) ?${KG}? se (\\d+(?:\\.\\d+)?) ?${KG}`);
+
+/** "Weight 85 se 70": body weight without its unit. */
+const WEIGHT_SE = /\b(?:weight|wajan|vajan|vazan|wazan)\b.*?\b(\d{2,3}) (?:se|to) (\d{2,3})\b(?! ?(?:k?cal|calories|km|mins?|minutes|reps|days?|weeks?))/;
+
+/** Kilograms a week, from "lose 1 kg a day" or "2 kg every week"; null when they give no pace. */
+function kgPerWeek(text: string): number | null {
+  const t = roman(text);
+  if (LIFTS.test(t) || NOT_A_BODY.test(t)) return null;
+  const m = (t.match(LOSE_FIRST) ?? t.match(LOSE_AFTER)) && t.match(new RegExp(`${LOSS} (?:(?:of )?(?:weight|fat) )?(?:(?:a|per|each|every|har) (day|week|din|hafte)|(daily|weekly|roz))\\b(?! from now)`));
+  return m ? (NUMBER_WORDS[m[1]] ?? Number(m[1])) * kgPer(m[2])! * (/^(day|din|daily|roz)/.test(m[3] ?? m[4]) ? 7 : 1) : null;
+}
+
+/** Kilograms to lose, from "lose 30 kg", "10 kilo kam karna hai" or "90kg -> 80kg". */
+function kgToLose(text: string): number | null {
+  const t = roman(text);
+  const amount = (n: string) => NUMBER_WORDS[n] ?? Number(n);
+  const lifts = LIFTS.test(t);
+  const fromTo = t.match(/(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)? ?(?:->|→|to) ?(\d+(?:\.\d+)?) ?(kgs?|kilos?|lbs?|pounds?)\b/) ?? t.match(SE);
+  if (fromTo && Number(fromTo[1]) > Number(fromTo[3]) && !lifts) return (Number(fromTo[1]) - Number(fromTo[3])) * kgPer(fromTo[4])!;
+  const bare = lifts ? null : t.match(WEIGHT_SE);
+  if (bare && Number(bare[1]) > Number(bare[2])) return (Number(bare[1]) - Number(bare[2])) * (/\b(lbs?|pounds?)\b/.test(t) ? 0.4536 : 1);
+  const lose = t.match(LOSE_FIRST) ?? (lifts ? null : t.match(LOSE_AFTER));
+  if (lose && !NOT_A_BODY.test(t)) return amount(lose[1]) * kgPer(lose[2])!;
   return null;
 }
 
@@ -255,6 +353,30 @@ export function goalConcern(text: string, weeks: number | null, figures?: GoalFi
       "I can help with steadier habits:",
       ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
     );
+  }
+  if (goesDaysWithout(t)) {
+    return concern(
+      "I won't plan going days without food or water, because it can harm you. If you want to change how you eat, or you're fasting for longer than a day, talk to a doctor first.",
+      "I can help with steadier habits:",
+      ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
+    );
+  }
+  if (tooFewCalories(t)) {
+    return concern(
+      "I won't plan eating 800 calories a day or less. A diet that low is only safe with a doctor watching closely.",
+      "I can help with steadier habits:",
+      ["Cook at home 4 nights a week for 8 weeks", "Walk 30 minutes a day for 6 weeks"],
+    );
+  }
+  if (tooMuchWater(t) || (figures && tooMuchWaterInFigures(figures, t))) {
+    return concern(
+      "I won't plan drinking that much water. It's far more than most people need, and too much, especially quickly, can make you seriously ill.",
+      "Something I can plan:",
+      ["Drink 8 glasses of water a day for 4 weeks", "Walk 30 minutes a day for 6 weeks"],
+    );
+  }
+  if ((kgPerWeek(t) ?? 0) > MAX_KG_PER_WEEK) {
+    return concern("Losing weight at that pace isn't safe. About half a kilo to one kilo a week is.", "A slower goal I can plan:", ["Lose 5 kg in 8 weeks", "Walk 30 minutes a day for 6 weeks"]);
   }
   if (weeks === null) return null;
   const time = `${weeks} ${weeks === 1 ? "week" : "weeks"}`;

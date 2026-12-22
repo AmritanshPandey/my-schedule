@@ -227,7 +227,7 @@ export function goalPrompt(
     `They want: ${request.trim()}`,
     profile.length ? `They told you:\n${profile.map((p) => `- ${p}`).join("\n")}` : "",
     weeks ? `Their deadline is ${weeks} weeks from now.` : "",
-    ...goalGuideLines(guide),
+    ...goalGuideLines(guide, !!weeks || profile.some((p) => deadlineWeeks(p, todayISO))),
     "Draft the goal and the plan. Don't duplicate a plan they already have.",
   ]
     .filter(Boolean)
@@ -268,7 +268,7 @@ export function milestonesPrompt(weeks: number, measure?: { label: string; unit:
   return [
     `Split the ${weeks}-week plan into 3-5 milestones that build up steadily.` +
       (measure ? ` Give each a target for ${measure.label.toLowerCase()} (${measure.unit}), moving from ${measure.start} to ${measure.goal}.` : ""),
-    ...milestoneGuideLines(guide),
+    ...milestoneGuideLines(guide, weeks, measure),
   ].join("\n");
 }
 
@@ -320,7 +320,7 @@ export function phasesPrompt(milestones: readonly { title: string; week: number 
     `They can give it ${daysPerWeek} days a week, ${partOfDay === "midday" ? "in the middle of the day" : `in the ${partOfDay}`}.`,
     `For each milestone, the weekly sessions in the weeks before it: ${milestones.map((m, i) => `${i + 1}. ${m.title} (by week ${m.week})`).join("; ")}.`,
     `Build up gradually: each phase a little more than the one before. Keep the same titles for the same activity. Size it to what they manage. At most ${daysPerWeek} sessions a week in total, across all titles. Don't list rest as a session.`,
-    ...phaseGuideLines(guide),
+    ...phaseGuideLines(guide, daysPerWeek),
   ].join("\n");
 }
 
