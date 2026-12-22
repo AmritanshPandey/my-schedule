@@ -1312,9 +1312,13 @@ export default function AssistantView({
           <IconButton label="Close Assistant" size="lg" onPress={onClose}>
             <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />
           </IconButton>
-          <View className="flex-row items-center gap-1.5" accessibilityRole="header">
-            <Icon icon={IconSparkles} size={16} strokeWidth={2.2} className="text-green-600 dark:text-green-400" />
-            <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
+          {/* In the header, not by the composer: that floats over the messages, and some steps have none. */}
+          <View className="flex-1 items-center px-2">
+            <View className="flex-row items-center gap-1.5" accessibilityRole="header">
+              <Icon icon={IconSparkles} size={16} strokeWidth={2.2} className="text-green-600 dark:text-green-400" />
+              <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
+            </View>
+            <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">Can make mistakes. Check its answers.</Text>
           </View>
           {c.messages.length > 1 && !busy ? (
             <IconButton label="New chat" size="lg" onPress={startOver}>
