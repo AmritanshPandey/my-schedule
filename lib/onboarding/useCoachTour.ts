@@ -46,7 +46,14 @@ export function useCoachTour(
 
   useEffect(() => {
     if (!enabled || hasSeenTour(id)) return;
-    const t = setTimeout(() => setOpen(true), delayMs);
+    let t: ReturnType<typeof setTimeout>;
+    // A tour over an open sheet blocks what the user is in the middle of, so
+    // it waits for the sheet to close. (iPhone does this with `pageCovered`.)
+    const openWhenClear = () => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) t = setTimeout(openWhenClear, delayMs);
+      else setOpen(true);
+    };
+    t = setTimeout(openWhenClear, delayMs);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, enabled]);

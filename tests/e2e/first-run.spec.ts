@@ -87,3 +87,20 @@ test("using AI asks before downloading the model, and downloads nothing by itsel
   await expect(sheet).toHaveCount(0);
   await expect(page.locator("body")).toContainText("The AI model isn't on this device yet.");
 });
+
+test("a page's tour waits for an open sheet to close", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "The sheet's button is desktop chrome; the hook is shared");
+  const card = await fresh(page);
+  await card.getByRole("button", { name: "I'll do this later" }).click();
+  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByRole("button", { name: /new plan|add plan|create.*plan/i }).first().click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "Create plan" });
+  await expect(sheet).toBeVisible();
+  // The tour is due about a second after the page opens.
+  await page.waitForTimeout(2_000);
+  const tour = page.getByRole("button", { name: "Skip tour" }).first();
+  await expect(tour).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(tour).toBeAttached({ timeout: 5_000 });
+});
