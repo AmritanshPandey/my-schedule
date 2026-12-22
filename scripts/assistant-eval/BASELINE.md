@@ -48,8 +48,14 @@ build-up" (50%) is the model on its own. Replayed on 117 saved plans, dips went
 from 32 to 0. A fresh run (19 cases x 1) passed 16/19, and all 18 plans that
 got as far as sessions built up.
 
-Still weak: the novel sometimes gets a 2-week plan, which leaves too few
-milestones, and some checkpoints are vague ("Improve Verbal skills").
+The model sometimes gave a 60,000-word novel 2 weeks. The app now sets a minimum
+from the amount (`shortestWeeks`: 4,000 words, one video or one book a week)
+when they gave no deadline. Fresh runs: novel 5/5, youtube 2/2. The model's own
+length was long enough in all 7, so the minimum was also checked with the model
+told to draft 2 weeks: 4/4 became 15-week plans that pass.
+
+Still weak: some checkpoints are vague ("Improve Verbal skills"), and early word
+counts can be steep (20,000 words by week 4 of 15).
 
 ## One sentence to one change
 
