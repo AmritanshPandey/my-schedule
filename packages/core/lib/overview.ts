@@ -252,8 +252,9 @@ export interface WeekStatus {
   /** The counts behind routinesPct ("7/12"). */
   routinesDone: number;
   routinesTotal: number;
-  /** This week's completion % minus last week's (computeExecutionTrend.deltaPct). */
-  vsLastWeekPct: number;
+  /** This week so far against the same days last week, in points; null when
+   *  there's no fair comparison (computeExecutionTrend.deltaPct). */
+  vsLastWeekPct: number | null;
   /** Missed tasks this week — the same number the execution trend reports. */
   /** Partly done this week, days that are over — never counted in missed. */
   partial: number;

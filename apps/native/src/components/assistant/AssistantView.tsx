@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Keyboard, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-native';
+import { IconChevronDown, IconEdit } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { listedPlans } from '@planr/core/lib/goalTarget';
@@ -34,7 +34,7 @@ import { asksForWeekPlan, draftWeek, weekIsFine } from '@planr/core/lib/weekDraf
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { footerBottomPadding, footerLift, useKeyboardHeight } from '../../lib/keyboard';
-import { CARD } from '../ui/surfaces';
+import { CARD, HAIRLINE } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import BottomSheet from '../ui/BottomSheet';
@@ -214,7 +214,7 @@ function Chip({ label, onPress, primary = false, destructive = false }: { label:
         onPress();
       }}
       className={`min-h-[44px] items-center justify-center rounded-full px-4 ${
-        destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:opacity-80 dark:bg-white' : 'border border-neutral-300 active:bg-neutral-100 dark:border-white/[0.14] dark:active:bg-white/[0.06]'
+        destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:bg-neutral-800 dark:bg-white dark:active:bg-neutral-200' : 'border border-neutral-200 bg-white active:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.06] dark:active:bg-white/[0.12]'
       }`}
     >
       <Text className={`text-[15px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
@@ -1308,12 +1308,11 @@ export default function AssistantView({
           Nor does it shrink one for the keyboard, which lifts only the composer: end the body
           with it, so the conversation and the toast stay clear of both. */}
       <View testID="assistant-body" style={{ height: screenHeight - insets.top - 10 - footerLift(keyboardHeight, insets.bottom) }}>
-        <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
+        <View className={`flex-row items-center justify-between border-b px-4 pb-3 pt-6 ${HAIRLINE}`}>
           <IconButton label="Close Assistant" size="lg" onPress={onClose}>
             <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />
           </IconButton>
-          <View className="flex-row items-center gap-1.5" accessibilityRole="header">
-            <Icon icon={IconSparkles} size={16} strokeWidth={2.2} className="text-green-600 dark:text-green-400" />
+          <View accessibilityRole="header">
             <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
           </View>
           {c.messages.length > 1 && !busy ? (
@@ -1330,7 +1329,7 @@ export default function AssistantView({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           className="flex-1"
-          contentContainerStyle={{ paddingTop: 8, paddingBottom: endPad }}
+          contentContainerStyle={{ paddingTop: 20, paddingBottom: endPad }}
           onLayout={onOpenScroll}
           onContentSizeChange={onOpenScroll}
           onTouchStart={() => {
@@ -1349,8 +1348,8 @@ export default function AssistantView({
 
             {c.messages.map((m, i) =>
               m.from === 'you' ? (
-                <View key={m.id} className="max-w-[85%] self-end rounded-[22px] bg-neutral-200/80 px-4 py-2.5 dark:bg-white/[0.10]">
-                  <Text className="text-[16px] font-medium text-neutral-950 dark:text-white">{m.text}</Text>
+                <View key={m.id} className={`max-w-[85%] self-end rounded-[22px] rounded-br-md bg-black/[0.07] px-4 py-2.5 dark:bg-white/[0.12] ${i ? 'mt-3' : ''}`}>
+                  <Text className="text-[16px] font-medium leading-snug text-neutral-950 dark:text-white">{m.text}</Text>
                 </View>
               ) : (
                 <AssistantMessage
@@ -1375,7 +1374,7 @@ export default function AssistantView({
               )
             ) : null}
 
-            <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
+            <View className="mt-2 flex-row flex-wrap gap-2">{replies()}</View>
           </View>
         </ScrollView>
         {toast}

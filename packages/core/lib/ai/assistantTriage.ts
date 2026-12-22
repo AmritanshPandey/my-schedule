@@ -98,8 +98,8 @@ const PROGRESS =
 const NOT_BEHIND = /\b(haven'?t|have not|didn'?t|did not|never|not) (missed|miss|skipped|skip|behind|fallen behind|fall behind)\b/;
 const ADJUST = /\b(change|move|shift|reschedule|lighter|heavier|easier|harder|less|more|liter|fewer|shorter|longer|reduce|increase|cut|adjust|edit|tweak|evenings?|mornings?)\b/;
 export const GOAL =
-  /\b(run|running|jog|jogging|marathon|5k|10k|read|reading|learn|learning|lose|losing|gain|save|saving|build|ship|launch|write|writing|practi[cs]e|meditat\w*|study|studying|finish|get better|improve|train|training|swim|cycle|cycling|bike|lift|walk|sleep|quit|cook|code|coding|draw|pass|prepare|master|become|grow|earn|pay off|fit|fitter|healthy|healthier|stronger|habit|exam|course|language)\b/;
-const QUANTITY = /\b\d+(\.\d+)?\s?(k|km|kms|kg|kgs|lb|lbs|books?|pages|words|mins?|minutes|hours?|hrs?|days|weeks|months|miles|mi|reps|songs|chapters|lakhs?|crores?|rs|rupees|inr|%)\b|₹\s?\d/;
+  /\b(run|running|jog|jogging|marathon|5k|10k|read|reading|learn|learning|lose|losing|gain|save|saving|build|ship|launch|write|writing|practi[cs]e|meditat\w*|study|studying|finish|get better|improve|train|training|swim|cycle|cycling|bike|lift|walk|sleep|quit|cook|code|coding|draw|pass|prepare|master|become|grow|earn|pay off|fit|fitter|healthy|healthier|stronger|habit|exam|course|language|in a row|unbroken)\b/;
+const QUANTITY = /\b\d+(\.\d+)?\s?(k|km|kms|kg|kgs|lb|lbs|books?|pages|words|secs|seconds|mins?|minutes|hours?|hrs?|days|weeks|months|miles|mi|reps|songs|chapters|lakhs?|crores?|rs|rupees|inr|%)\b|₹\s?\d/;
 const DEADLINE = /\bby (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|next|the end|end of|summer|winter|spring|autumn|fall|\d)/;
 
 // Things worth keeping up: stopping one of these means ending something, while

@@ -92,7 +92,7 @@ export default function ThinkingLine({ topic, preview, streamingText }: { topic:
         <View className="gap-1.5" style={{ paddingLeft: AVATAR_GUTTER }}>
           {streamingText ? <StreamingText text={streamingText} className={BODY} /> : null}
           {preview.map((t, k) => (
-            <Text key={`${t}-${k}`} className="text-[15px] font-medium text-neutral-400 dark:text-neutral-500">{`· ${t}`}</Text>
+            <Text key={`${t}-${k}`} className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{`· ${t}`}</Text>
           ))}
         </View>
       ) : null}

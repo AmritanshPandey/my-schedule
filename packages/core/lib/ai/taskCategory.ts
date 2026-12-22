@@ -18,7 +18,9 @@ const TOPICS: readonly [category: RegExp, task: RegExp][] = [
   [/\b(run|runs|running|jogging|cardio)\b/, /\b(run|runs|running|jog|jogging)\b(?! (?:errands?|to|through|by|over|out|a|the)\b)/],
   [/\b(strength|gym|weights|lifting|workouts?|fitness)\b/, /\b(gym|workouts?|weights|lifting|strength(?! of\b)|leg day|push day|pull day|deadlifts?|squats?|push-?ups?|pull-?ups?)\b/],
   [/\b(read|reading|books?)\b/, /^(?:read|reading)\b|\b(?:reading|audiobook)\b/],
-  [/\b(yoga|mindfulness|meditation|wellness|mind)\b/, /\b(yoga|meditat\w*|pranayam\w*|breathwork)\b/],
+  [/\b(yoga|mindfulness|meditation|wellness|mind)\b/, /\b(yoga|meditat\w*|pranayam\w*|breathwork|breathing)\b/],
+  [/\b(languages?|vocabulary)\b/, /\b(spanish|french|german|italian|portuguese|japanese|korean|mandarin|chinese|arabic|russian|hindi|english|tamil|telugu|kannada|marathi|bengali|sanskrit|duolingo)\b(?=$| (?:homework|lessons?|class|practice|grammar|vocab\w*|speaking|listening|reading|writing|words|verbs|conversation|flashcards|revision|study)\b)/],
+  [/\b(deep work|coding|programming|code|development|side projects?)\b/, /\b(coding|programming|leetcode|debugging|deep work)\b(?! (?:party|dinner|lunch))/],
 ];
 
 const CHORE = /^(?:call|email|text|message|buy|order|pay|return|renew|collect|pick up|drop off|send|book|clean|fix|wash)\b/;

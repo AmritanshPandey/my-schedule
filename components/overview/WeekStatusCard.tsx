@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { IconTrendingDown, IconTrendingUp } from "@tabler/icons-react";
+import { weekComparison } from "@/lib/executionAnalytics";
 import { WEEK_VERDICT_LABEL, type WeekDayStatus, type WeekStatus } from "@/lib/overview";
 import { CARD, SOFT_PANEL } from "@/components/ui/surfaces";
 import AnimatedNumber from "@/components/ui/AnimatedNumber";
@@ -60,7 +61,7 @@ function WeekLineChart({ days }: { days: WeekDayStatus[] }) {
 
 /**
  * "Weekly progress": how much of what's been due this week got done, how that
- * compares with last week, and the week's tasks and routines as counts. The
+ * compares with the same days last week, and the week's tasks and routines as counts. The
  * desktop review adds the Mon–Sun line and a slot (`children`) for the
  * capacity check; `compact` (phone) keeps the numbers only.
  */
@@ -89,7 +90,8 @@ export default function WeekStatusCard({
     );
   }
 
-  const up = vsLastWeekPct >= 0;
+  const comparison = weekComparison(vsLastWeekPct);
+  const up = comparison?.direction === "up";
 
   const body = (
     <>
@@ -109,14 +111,14 @@ export default function WeekStatusCard({
             <span className="text-[22px]">%</span>
           </p>
           <p className="mt-1 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">of what&rsquo;s been due this week</p>
-          {vsLastWeekPct !== 0 && (
+          {comparison && comparison.direction !== "level" && (
             <p
               className={`mt-2 inline-flex items-center gap-1 text-[13px] font-bold tabular-nums ${
                 up ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
               }`}
             >
               {up ? <IconTrendingUp size={16} strokeWidth={2.2} aria-hidden /> : <IconTrendingDown size={16} strokeWidth={2.2} aria-hidden />}
-              {Math.abs(vsLastWeekPct)}% vs last week
+              {comparison.text}
             </p>
           )}
         </>

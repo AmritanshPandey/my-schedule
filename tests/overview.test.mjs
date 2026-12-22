@@ -401,7 +401,8 @@ test("week status carries routine counts and the change against last week", () =
   const status = selectWeekStatus(s, SATURDAY);
   assert.equal(status.routinesTotal, 6);
   assert.equal(status.routinesDone, 2);
-  assert.equal(typeof status.vsLastWeekPct, "number");
+  // No task work either week, so there is nothing to compare.
+  assert.equal(status.vsLastWeekPct, null);
 });
 
 // ── Routine consistency ──────────────────────────────────────────────────────

@@ -335,7 +335,7 @@ export function PhasesCard({ phases, milestones, startISO, schedule, editable, o
         const fromWeek = i === 0 ? 1 : milestones[i - 1].week + 1;
         return (
           <View key={i} className={i ? 'border-t border-neutral-200/70 pt-2 dark:border-white/[0.06]' : ''}>
-            <Text className="pt-1 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
+            <Text className="pt-1 text-[14px] font-bold text-neutral-800 dark:text-neutral-200">
               {`Weeks ${fromWeek}–${milestones[i]?.week} · ${Math.round(weeklyMinutes(p.sessions) / 6) / 10} h a week`}
             </Text>
             {p.sessions.map((s, j) => {
@@ -484,7 +484,7 @@ export function AdjustCard({ adjustments }: { adjustments: TaskAdjustment[] }) {
       {adjustments.map((a, i) => (
         <View key={a.taskId} className={`py-2.5 ${i === adjustments.length - 1 ? '' : 'border-b border-neutral-200/70 dark:border-white/[0.06]'}`}>
           <Text className="text-[16px] font-semibold text-neutral-950 dark:text-white">{a.title}</Text>
-          <Text className="mt-0.5 text-[14px] font-medium tabular-nums text-neutral-400 line-through dark:text-neutral-500">{describeSlot(a.before)}</Text>
+          <Text className="mt-0.5 text-[14px] font-medium tabular-nums text-neutral-500 line-through dark:text-neutral-400">{describeSlot(a.before)}</Text>
           <Text className="text-[14px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">{describeSlot(a.after)}</Text>
         </View>
       ))}

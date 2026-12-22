@@ -67,7 +67,7 @@ function stepFor(insight: Insight): string | null {
 export function buildProgressFacts(report: ExecutionReport, schedule: Schedule): ProgressFacts {
   const { todayISO, trend, taskStats } = report;
 
-  const weeks = trend.weeks.filter((w) => !w.isCurrentWeek && w.scheduled > 0);
+  const weeks = trend.history;
   const lastWeekPct = weeks.length > 0 ? weeks[weeks.length - 1].pct : null;
   const previousWeekPct = weeks.length > 1 ? weeks[weeks.length - 2].pct : null;
 
