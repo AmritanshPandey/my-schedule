@@ -38,6 +38,7 @@ import { computeTrend, type TrendResult } from '@planr/core/lib/trendUtils';
 import { getTaskCheckableItems } from '@planr/core/lib/taskCompletion';
 import { formatDisplayTime, formatDuration } from '@planr/core/lib/timeUtils';
 import { formatDate, formatDateShort, todayISO } from '@planr/core/lib/dateUtils';
+import { trackingScope } from '@planr/core/lib/vacation';
 import { getSlots } from '@planr/core/lib/taskMutations';
 import { haptic } from '../../lib/haptics';
 import ProgressChart from '../ProgressChart';
@@ -384,6 +385,8 @@ export default function PlanDetailView({
     return map;
   }, [planMilestones, schedule.activities, plan]);
 
+  const tracking = useMemo(() => trackingScope(schedule.preferences), [schedule.preferences]);
+
   // Live health/forecast layer — task progress, recurring-task consistency,
   // and (when a tracker is linked) metric progress, combined into one health
   // state + forecasted completion date.
@@ -399,7 +402,7 @@ export default function PlanDetailView({
           goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
-          trackingStart: schedule.preferences?.startDate,
+          trackingStart: tracking,
           milestones: schedule.milestones,
           rituals: routinesOf(schedule).rituals,
           ritualCompletions: routinesOf(schedule).ritualCompletions,
@@ -407,14 +410,14 @@ export default function PlanDetailView({
       );
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans, plan]);
+  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, tracking, schedule.milestones, schedule.routines, schedule.plans, plan]);
 
   /** The move arrows show only while the order is being changed. */
   const [reordering, setReordering] = useState(false);
 
   const roadmapStats = useMemo(
-    () => computeRoadmapStats(plan.id, schedule.activities as unknown as Record<string, Task[]>, milestones, plan),
-    [plan, schedule.activities, milestones],
+    () => computeRoadmapStats(plan.id, schedule.activities as unknown as Record<string, Task[]>, milestones, plan, tracking),
+    [plan, schedule.activities, milestones, tracking],
   );
 
   // The plan's headline % is the mean of its milestones' headline figures, so
@@ -946,7 +949,7 @@ export default function PlanDetailView({
           activities={schedule.activities}
           planStartDate={plan.startDate}
           planEndDate={roadmapEndDate}
-          trackingStart={schedule.preferences?.startDate}
+          trackingStart={tracking}
           onAddTask={() => onAddTask(plan.id)}
         />
       </View>
@@ -1226,7 +1229,7 @@ export default function PlanDetailView({
               metricEntries: schedule.metricEntries ?? [],
               rituals: routinesOf(schedule).rituals,
               ritualCompletions: routinesOf(schedule).ritualCompletions,
-              trackingStart: schedule.preferences?.startDate,
+              trackingStart: tracking,
             });
             const criteriaAllMet = criteriaMet(criteria);
             const linkedTrackerId = em.linkedTrackers?.[0];
@@ -1429,7 +1432,7 @@ export default function PlanDetailView({
                           const r = routines.find((x) => x.id === rid);
                           const follow = linkedRoutineFollowThrough(
                             m,
-                            { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: schedule.preferences?.startDate },
+                            { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: tracking },
                             rid,
                             todayISO(),
                           );

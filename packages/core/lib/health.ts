@@ -121,7 +121,7 @@ export function milestoneStateOf(schedule: Schedule, milestone: Milestone, now: 
         trackers: schedule.progressTrackers ?? [],
         metricEntries: schedule.metricEntries ?? [],
         now,
-        trackingStart: schedule.preferences?.startDate,
+        trackingStart: trackingScope(schedule.preferences),
         milestones: schedule.milestones,
         rituals: view.rituals,
         ritualCompletions: view.ritualCompletions,

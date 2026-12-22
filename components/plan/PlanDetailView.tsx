@@ -77,6 +77,7 @@ import { DAYS } from "@/lib/useScheduleDB";
 import { timelineCardStyles } from "@/lib/colorSystem";
 import { formatDisplayTime, formatDuration } from "@/lib/timeUtils";
 import { formatDate, formatDateShort, todayISO } from "@/lib/dateUtils";
+import { trackingScope } from "@/lib/vacation";
 import { DayPill } from "@/components/ui/Badge";
 import { InternalSectionTitle, SectionIconButton } from "@/components/ui/InternalSectionTitle";
 import PlanSessionsSection from "@/components/session/PlanSessionsSection";
@@ -508,6 +509,8 @@ export default function PlanDetailView({
     return map;
   }, [planMilestones, schedule.activities, plan]);
 
+  const tracking = useMemo(() => trackingScope(schedule.preferences), [schedule.preferences]);
+
   // Live health/forecast layer — task progress, recurring-task consistency,
   // and (when a tracker is linked) metric progress, combined into one health
   // state + forecasted completion date. Same cost class/recompute trigger as
@@ -523,14 +526,14 @@ export default function PlanDetailView({
         goals: schedule.goals,
         trackers: schedule.progressTrackers,
         metricEntries: schedule.metricEntries,
-        trackingStart: schedule.preferences?.startDate,
+        trackingStart: tracking,
         milestones: schedule.milestones,
         rituals: routinesOf(schedule).rituals,
         ritualCompletions: routinesOf(schedule).ritualCompletions,
       }));
     }
     return map;
-  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, schedule.milestones, schedule.routines, schedule.plans, plan]);
+  }, [planMilestones, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, tracking, schedule.milestones, schedule.routines, schedule.plans, plan]);
 
   const roadmapStats = useMemo(
     () =>
@@ -538,9 +541,10 @@ export default function PlanDetailView({
         plan.id,
         schedule.activities as unknown as Record<string, Task[]>,
         milestones,
-        plan
+        plan,
+        tracking,
       ),
-    [plan, schedule.activities, milestones]
+    [plan, schedule.activities, milestones, tracking]
   );
 
   // The plan's headline % is the mean of its milestones' headline figures, so
@@ -1332,7 +1336,7 @@ export default function PlanDetailView({
         <div className="grid grid-cols-2">
           {([
             { label: "Current focus",  value: currentPhaseName ?? "Starting out", caption: null },
-            { label: "Task consistency", value: `${consistencyPct}%`, caption: "Since plan start" },
+            { label: "Task consistency", value: `${consistencyPct}%`, caption: plan.startDate ? "Since plan start" : "Last 30 days" },
             { label: "Days left", value: roadmapStats.targetDate ? String(Math.max(0, Math.ceil((new Date(roadmapStats.targetDate).getTime() - Date.now()) / 86_400_000))) : "—", caption: null },
             { label: "Target date",   value: targetLabel, caption: null },
           ] as { label: string; value: string; caption: string | null }[]).map(({ label, value, caption }, i) => (
@@ -1849,7 +1853,7 @@ export default function PlanDetailView({
                 activities={schedule.activities}
                 planStartDate={plan.startDate}
                 planEndDate={roadmapEndDate}
-                trackingStart={schedule.preferences?.startDate}
+                trackingStart={tracking}
                 onAddTask={() => onAddTask(plan.id)}
               />
             </section>
@@ -2185,7 +2189,7 @@ export default function PlanDetailView({
             metricEntries: schedule.metricEntries ?? [],
             rituals: routinesOf(schedule).rituals,
             ritualCompletions: routinesOf(schedule).ritualCompletions,
-            trackingStart: schedule.preferences?.startDate,
+            trackingStart: tracking,
           });
           const criteriaAllMet = criteriaMet(criteria);
           const linkedTrackerId = em.linkedTrackers?.[0];
@@ -2418,7 +2422,7 @@ export default function PlanDetailView({
                         const r = routines.find((x) => x.id === rid);
                         const follow = linkedRoutineFollowThrough(
                           m,
-                          { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: schedule.preferences?.startDate },
+                          { rituals: routines, completions: routinesOf(schedule).ritualCompletions, trackingStart: tracking },
                           rid,
                           todayISO(),
                         );

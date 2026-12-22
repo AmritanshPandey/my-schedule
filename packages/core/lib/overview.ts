@@ -407,7 +407,7 @@ export function selectGoalPace(
         plan,
         schedule.activities,
         todayKey,
-        schedule.preferences?.startDate,
+        trackingScope(schedule.preferences),
         schedule.milestones,
       );
       // A milestone that has already hit its target needs closing, not re-planning.

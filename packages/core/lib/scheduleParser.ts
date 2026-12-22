@@ -97,6 +97,9 @@ const HOUR = String.raw`(1[0-2]|0?[1-9])`;
 const MIN = String.raw`(?::([0-5]\d))?`;
 const RANGE_RE = new RegExp(`${HOUR}${MIN}\\s*(am|pm)?\\s*(?:-|–|—|to)\\s*${HOUR}${MIN}\\s*(am|pm)`, "i");
 const SINGLE_RE = new RegExp(`\\b${HOUR}${MIN}\\s*(am|pm)\\b`, "i");
+// Two clock times with minutes read as a range without am/pm: "6:00 - 7:00", "14:00-15:30".
+const CLOCK = String.raw`([01]?\d|2[0-3]):([0-5]\d)`;
+const CLOCK_RANGE_RE = new RegExp(`\\b${CLOCK}\\s*(?:-|–|—|to)\\s*${CLOCK}\\b`, "i");
 const DURATION_RE = /\b(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b/i;
 
 function fmt(h: number, m: number, ampm: string): string {
@@ -123,6 +126,30 @@ function toMinutes(time: string): number | null {
   let h = parseInt(mt[1], 10) % 12;
   if (mt[3].toUpperCase() === "PM") h += 12;
   return h * 60 + parseInt(mt[2], 10);
+}
+
+const flipMeridiem = (time: string) => (time.endsWith("AM") ? time.replace("AM", "PM") : time.replace("PM", "AM"));
+const isBefore = (a: string, b: string) => (toMinutes(a) ?? 0) < (toMinutes(b) ?? 0);
+
+/** The start and end a line gives, or null when it holds no range. */
+function readRange(text: string): { startTime: string; endTime: string } | null {
+  const range = text.match(RANGE_RE);
+  if (range) {
+    const endTime = buildTime(range[4], range[5], range[6]);
+    const startTime = buildTime(range[1], range[2], range[3] || range[6]);
+    // "1-3pm" shares its pm; in "9-5pm" sharing it would put the start after the end.
+    return { startTime: range[3] || isBefore(startTime, endTime) ? startTime : flipMeridiem(startTime), endTime };
+  }
+  const clock = text.match(CLOCK_RANGE_RE);
+  if (!clock) return null;
+  const hours = [Number(clock[1]), Number(clock[3])];
+  if (hours.some((h) => h > 12 || h === 0)) {
+    const [startTime, endTime] = hours.map((h, i) => fmt(h % 12 || 12, Number(clock[i * 2 + 2]), h >= 12 ? "PM" : "AM"));
+    return { startTime, endTime };
+  }
+  const startTime = buildTime(clock[1], clock[2], undefined);
+  const endTime = buildTime(clock[3], clock[4], startTime.slice(-2));
+  return { startTime, endTime: isBefore(startTime, endTime) ? endTime : flipMeridiem(endTime) };
 }
 
 function addMinutes(time: string, mins: number): string {
@@ -195,6 +222,7 @@ function parseSubtask(body: string): ParsedSubtask {
 function cleanTitle(raw: string): string {
   return raw
     .replace(RANGE_RE, " ")
+    .replace(CLOCK_RANGE_RE, " ")
     .replace(SINGLE_RE, " ")
     .replace(DURATION_RE, " ")
     .replace(/\bat\b|\bfrom\b|\bin the\b|\baround\b|\bby\b/gi, " ")
@@ -298,10 +326,9 @@ export function parseSchedule(text: string, plans: Plan[], fallbackDay: DayKey =
     // Time: range first, then a single time.
     let startTime: string | undefined;
     let endTime: string | undefined;
-    const range = body.match(RANGE_RE);
+    const range = readRange(body);
     if (range) {
-      startTime = buildTime(range[1], range[2], range[3] || range[6]);
-      endTime = buildTime(range[4], range[5], range[6] || range[3]);
+      ({ startTime, endTime } = range);
     } else {
       const single = body.match(SINGLE_RE);
       if (single) startTime = buildTime(single[1], single[2], single[3]);

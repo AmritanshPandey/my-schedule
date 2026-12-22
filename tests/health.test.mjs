@@ -238,3 +238,16 @@ test("the Plans headline counts what the cards say, and leaves held plans out", 
 test("only behind and off track ask for attention", () => {
   assert.deepEqual(["not_started", "too_early", "on_pace", "behind", "off_track", "done"].filter(needsAttention), ["behind", "off_track"]);
 });
+
+test("time off isn't held against a milestone or its plan", () => {
+  // Done every day but for eight days off in the middle.
+  const done = [...range(0, 4), ...range(13, 28)];
+  const m = milestone({ startDate: daysAgo(28), plannedEndDate: daysAgo(-14), linkedActivities: ["run"] });
+  const at = (preferences) => {
+    const s = schedule([daily("run", done)], { milestones: [m], preferences });
+    const { consistency, health } = milestoneStateOf(s, m, NOW);
+    return { consistency, milestone: healthFromMilestone(health), plan: healthOf(s) };
+  };
+  assert.ok(at({}).consistency < 100, "without the time off, the gap counts");
+  assert.deepEqual(at({ vacations: [{ id: "v", startISO: daysAgo(12), endISO: daysAgo(5) }] }), { consistency: 100, milestone: "on_pace", plan: "on_pace" });
+});

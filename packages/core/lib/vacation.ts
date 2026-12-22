@@ -97,6 +97,14 @@ export function isOffTracking(scope: TrackingScope, dateISO: string): boolean {
   return isOnVacation(scope.off, dateISO);
 }
 
+/** How many days from `fromISO` to `toISO`, both included, expected nothing. */
+export function offTrackingDays(scope: TrackingScope, fromISO: string, toISO: string): number {
+  if (!scope) return 0;
+  let days = 0;
+  for (let d = fromISO; d <= toISO; d = shiftISO(d, 1)) if (isOffTracking(scope, d)) days++;
+  return days;
+}
+
 /** Just the floor date, for the few callers that only want that. */
 export function trackingStartOf(scope: TrackingScope): string | undefined {
   return typeof scope === "string" ? scope : scope?.start;

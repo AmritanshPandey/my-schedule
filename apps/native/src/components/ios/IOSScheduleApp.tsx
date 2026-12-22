@@ -854,7 +854,7 @@ export default function IOSScheduleApp() {
           goals: schedule.goals,
           trackers: schedule.progressTrackers,
           metricEntries: schedule.metricEntries,
-          trackingStart: schedule.preferences?.startDate,
+          trackingStart: trackingScope(schedule.preferences),
           milestones: schedule.milestones,
           rituals: routineData.rituals,
           ritualCompletions: routineData.ritualCompletions,
@@ -862,7 +862,7 @@ export default function IOSScheduleApp() {
       });
     }
     return map;
-  }, [schedule.milestones, plansById, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences?.startDate, routineData]);
+  }, [schedule.milestones, plansById, schedule.activities, schedule.goals, schedule.progressTrackers, schedule.metricEntries, schedule.preferences, routineData]);
 
   function performDayClear() {
     if (!dayClearRequest) return;
@@ -2501,7 +2501,7 @@ export default function IOSScheduleApp() {
                 goals: schedule.goals,
                 trackers: schedule.progressTrackers,
                 metricEntries: schedule.metricEntries,
-                trackingStart: schedule.preferences?.startDate,
+                trackingStart: trackingScope(schedule.preferences),
                 milestones: schedule.milestones,
                 rituals: routineData.rituals,
                 ritualCompletions: routineData.ritualCompletions,

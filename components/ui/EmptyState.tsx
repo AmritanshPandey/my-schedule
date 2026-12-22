@@ -1,6 +1,5 @@
 "use client";
 
-import { m } from "framer-motion";
 import { IconPlus } from "@tabler/icons-react";
 import type { ComponentType } from "react";
 import { haptic } from "@/lib/haptics";
@@ -47,10 +46,10 @@ export default function EmptyState({
   const ActionIcon = action ? (action.icon === undefined ? IconPlus : action.icon) : null;
   const SecondaryIcon = secondaryAction?.icon;
   return (
-    <m.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`${center ? "flex h-full flex-col justify-center" : ""} ${className}`}
+    // CSS, not framer: the phone's Today and Plans tabs have no LazyMotion above
+    // them, where `animate` never runs and the card would stay invisible.
+    <div
+      className={`animate-panel-in ${center ? "flex h-full flex-col justify-center" : ""} ${className}`}
     >
       <div className="flex flex-col items-center rounded-2xl border border-dashed border-neutral-200 bg-white px-5 py-8 text-center dark:border-white/[0.10] dark:bg-neutral-900">
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06]">
@@ -83,6 +82,6 @@ export default function EmptyState({
           </div>
         )}
       </div>
-    </m.div>
+    </div>
   );
 }

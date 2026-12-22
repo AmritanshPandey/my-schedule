@@ -39,9 +39,16 @@ registerHooks({
 /** Records by key, as IndexedDB would hold them. */
 let records;
 
+/** True once the page is gone: its transactions never get to run. */
+let pageGone = false;
+
 /** One transaction: requests answer in order, then it completes. */
 function transaction() {
   const tx = {};
+  if (pageGone) {
+    tx.objectStore = () => ({ get: () => ({}), put: () => ({}) });
+    return tx;
+  }
   const queue = [];
   const request = (run) => {
     const req = {};
@@ -128,6 +135,10 @@ async function open(auth, key) {
   meta.clear();
   globalThis.__auth = auth;
   globalThis.__queued = [];
+  await start();
+}
+
+async function start() {
   const App = () => { app = useScheduleDB(); return null; };
   await act(async () => { root = create(createElement(App)); });
   await act(storageSettles);
@@ -224,4 +235,85 @@ test("an edit made as the day rolls over keeps the rollover", async () => {
   });
   assert.equal(app.schedule.preferences.lastRolloverISO, "2026-11-25");
   assert.equal(titles(app.schedule)[1], "My book");
+});
+
+// ── Leaving before the save ─────────────────────────────────────────────────
+
+const LEAVING = {
+  "closing the page": () => window.dispatchEvent(new Event("pagehide")),
+  "switching away": () => {
+    document.visibilityState = "hidden";
+    window.dispatchEvent(new Event("visibilitychange"));
+    document.visibilityState = "visible";
+  },
+};
+
+for (const [name, leave] of Object.entries(LEAVING)) {
+  test(`${name} saves a change that was still waiting`, async () => {
+    await open(GUEST, "guest:data");
+    await act(async () => app.setSchedule(rename("race", "My race")));
+    await act(async () => { leave(); await storageSettles(); });
+    assert.equal(titles(records.get("guest:data"))[0], "My race");
+  });
+
+  test(`${name} saves a change that hasn't been drawn yet`, async () => {
+    await open(GUEST, "guest:data");
+    await act(async () => {
+      app.setSchedule(rename("race", "My race"));
+      leave();
+      await storageSettles();
+      assert.equal(titles(records.get("guest:data"))[0], "My race");
+    });
+  });
+}
+
+test("leaving with nothing new writes nothing", async () => {
+  await open(GUEST, "guest:data");
+  const rev = () => JSON.stringify([...records].filter(([k]) => k !== "guest:data"));
+  const before = rev();
+  await act(async () => { LEAVING["closing the page"](); await storageSettles(); });
+  assert.equal(rev(), before);
+});
+
+/** Closes the page before storage can answer, then opens the app again. */
+async function closeAndReopen(whileClosed = () => {}) {
+  await act(async () => { pageGone = true; LEAVING["closing the page"](); await storageSettles(); });
+  await act(async () => root.unmount());
+  pageGone = false;
+  whileClosed();
+  await start();
+  await act(storageSettles);
+}
+
+for (const [who, auth, key] of [["a guest", GUEST, "guest:data"], ["an account", ACCOUNT, "user:u1:data"]]) {
+  test(`${who}'s change survives a page that closes before storage answers`, async () => {
+    await open(auth, key);
+    await act(async () => app.setSchedule(rename("race", "My race")));
+    await closeAndReopen();
+    assert.equal(titles(app.schedule)[0], "My race");
+    assert.equal(titles(records.get(key))[0], "My race");
+  });
+}
+
+test("a change kept from a closed page joins what another tab saved since", async () => {
+  await open(GUEST, "guest:data");
+  await act(async () => app.setSchedule(rename("book", "My book")));
+  await closeAndReopen(() => {
+    records.set("guest:data", renamedElsewhere(records.get("guest:data")));
+    records.set("guest:data:localRev", 7);
+  });
+  assert.deepEqual(titles(app.schedule), BOTH);
+  assert.deepEqual(titles(records.get("guest:data")), BOTH);
+});
+
+test("a kept change is used once, so it can't undo later ones", async () => {
+  await open(GUEST, "guest:data");
+  await act(async () => app.setSchedule(rename("race", "My race")));
+  await closeAndReopen();
+  await act(async () => app.setSchedule(rename("race", "Renamed again")));
+  await saved();
+  await act(async () => root.unmount());
+  await start();
+  await act(storageSettles);
+  assert.equal(titles(app.schedule)[0], "Renamed again");
 });

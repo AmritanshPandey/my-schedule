@@ -25,6 +25,7 @@ import { milestoneTrackerTargets, withAutoLinks } from "./milestoneAutoLinks";
 import { normalizeMilestoneTimeline } from "./roadmapDates";
 import { isPlanRunning } from "./planLifecycle";
 import { routinesOf } from "./routines";
+import { trackingScope, trackingStartOf, type TrackingScope } from "./vacation";
 
 export type MilestoneCriterion =
   | {
@@ -62,8 +63,8 @@ export interface CriteriaContext {
   metricEntries: readonly MetricEntry[];
   rituals?: readonly Ritual[];
   ritualCompletions?: readonly RitualCompletion[];
-  /** `preferences.startDate` — entries and due days before it don't count. */
-  trackingStart?: string;
+  /** `trackingScope(preferences)` — entries before the start don't count, and time off isn't due. */
+  trackingStart?: TrackingScope;
 }
 
 function latestValue(trackerId: string, entries: readonly MetricEntry[], todayISO: string, trackingStart?: string): number | null {
@@ -84,7 +85,7 @@ export function milestoneCriteria(milestone: Milestone, ctx: CriteriaContext, no
   for (const [trackerId, target] of Object.entries(targets)) {
     const tracker = ctx.trackers.find((t) => t.id === trackerId);
     if (!tracker) continue;
-    const current = latestValue(trackerId, ctx.metricEntries, todayISO, ctx.trackingStart);
+    const current = latestValue(trackerId, ctx.metricEntries, todayISO, trackingStartOf(ctx.trackingStart));
     const decreasing = trackerDirection(ctx, tracker) === "decrease_good";
     criteria.push({
       kind: "tracker",
@@ -103,9 +104,9 @@ export function milestoneCriteria(milestone: Milestone, ctx: CriteriaContext, no
     const routines: RoutineInputs | undefined = ctx.rituals
       ? { rituals: ctx.rituals, completions: ctx.ritualCompletions ?? [], trackingStart: ctx.trackingStart }
       : undefined;
-    const expectedTotal = aggregateOccurrences(resolved, ctx.activities, milestone.plannedEndDate, routines).expected;
+    const expectedTotal = aggregateOccurrences(resolved, ctx.activities, milestone.plannedEndDate, routines, ctx.trackingStart).expected;
     const upTo = todayISO < milestone.plannedEndDate ? todayISO : milestone.plannedEndDate;
-    const completed = aggregateOccurrences(resolved, ctx.activities, upTo, routines).completed;
+    const completed = aggregateOccurrences(resolved, ctx.activities, upTo, routines, ctx.trackingStart).completed;
     const needed = Math.ceil((milestone.consistencyTarget / 100) * expectedTotal);
     criteria.push({
       kind: "consistency",
@@ -139,7 +140,7 @@ export function milestonesReadyToComplete(schedule: Schedule, now: Date = new Da
     metricEntries: schedule.metricEntries ?? [],
     rituals: routinesOf(schedule).rituals,
     ritualCompletions: routinesOf(schedule).ritualCompletions,
-    trackingStart: schedule.preferences?.startDate,
+    trackingStart: trackingScope(schedule.preferences),
   };
   return (schedule.milestones ?? []).filter((m) => {
     if (m.status === "completed" || m.actualCompletedDate || m.autoComplete === false) return false;
