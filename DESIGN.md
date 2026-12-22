@@ -246,7 +246,7 @@ like a button; if a case isn't covered, extend the component.
 | Variant | Light | Dark | Use it for |
 |---|---|---|---|
 | `primary` | Ink #0A0A0A fill, white label | White fill, ink label | The main action of a sheet, card or empty state: Create, Add, Save, Reschedule, Continue, Go to. The default. |
-| `cta` (Button only) | #008236 fill, white (4.95:1) | #2FD46E fill, ink (10.2:1) | Completing work and nothing else: Mark done, Done, Complete session, Complete goal. Never two on one screen. Adding or creating is `primary`, not green. |
+| `cta` (Button only) | #008236 fill, white (4.95:1) | #2FD46E fill, ink (10.2:1) | Completing work and nothing else: Mark done, Done, Complete session, Complete goal. Never two on one screen. Adding or creating is `primary`, not green. Where **Start** leads (a task with a time or steps, today), it is `primary` and Done beside it is `secondary`. |
 | `secondary` | `black/5%` wash, neutral-900 label | `white/8%` wash, neutral-100 label | Alternatives beside a primary ("Cancel", "Skip"), standing tools like Add / Edit / Duplicate, and an action repeated down a list (each row's "+ Log"). The everyday icon button. |
 | `ghost` | Transparent, neutral-600 (7.8:1) | Transparent, neutral-300 (12:1) | Low-emphasis and inline actions: "Clear", "Show all", toolbar icons, header icons on glass. |
 | `destructive` | #E11D48 fill, white (4.70:1) | same | The confirm step of a destructive action ("Delete plan" in a ConfirmSheet). |

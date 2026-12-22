@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { IconArrowBackUp, IconBan, IconCheck, IconChevronDown, IconClockHour4, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconBan, IconCheck, IconChevronDown, IconClockHour4, IconDots, IconEdit, IconListCheck, IconNotes, IconPlayerPlay, IconPlayerPlayFilled, IconX } from "@tabler/icons-react";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
 import TaskChecklistItem from "@/components/activity/TaskChecklistItem";
 import TaskStatusCheckbox from "@/components/task/TaskStatusCheckbox";
@@ -26,6 +26,7 @@ import type { ProgressionSuggestion } from "@/lib/subtaskProgression";
 import type { ProgressionStep, SetLog } from "@/lib/useScheduleDB";
 import { currentTargets, hasStrengthTargets } from "@/lib/subtaskTargets";
 import { lastSessionLabel, previousSetLog, setLogFor, setLogSummary } from "@/lib/setLogs";
+import { focusLeads, formatFocused } from "@/lib/focusLogs";
 import { formatClock, totalElapsedMs, type FocusState } from "@/lib/focusSession";
 import { useNowTick } from "@/lib/useFocusSession";
 
@@ -67,6 +68,8 @@ export interface TaskDetailViewProps {
   onStartFocus?: () => void;
   /** This occurrence's focus session, when one is running: the button says "Resume · 12:40". */
   focusSession?: FocusState | null;
+  /** Time already saved on this occurrence, in seconds: "Focused 52m". */
+  focusedSeconds?: number;
   /** End a repeating task whose steps are all done. Absent = not offered. */
   onFinishTask?: (taskId: string) => void;
   /** Carry a one-off's remaining steps to another day. Absent = not offered. */
@@ -102,6 +105,7 @@ export default function TaskDetailView({
   onSaveSetLog,
   onStartFocus,
   focusSession,
+  focusedSeconds = 0,
   onFinishTask,
   onContinue,
   suggestions,
@@ -249,6 +253,10 @@ export default function TaskDetailView({
           </span>
         )}
       </div>
+
+      {focusedSeconds > 0 && (
+        <p className="-mt-2 text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">Focused {formatFocused(focusedSeconds)}</p>
+      )}
 
       {/* Each block gets its own row and its own checkbox. Finishing the
           morning block must not tick an afternoon one that has not happened. */}
@@ -505,10 +513,14 @@ export default function TaskDetailView({
   );
 
   /**
-   * One action row for BOTH presentations: Done (Undo done once finished),
-   * focus, and ⋯ for the rarer actions. Done is a toggle, so once the task is
+   * One action row for BOTH presentations: Start with Done beside it (just Done
+   * for a plain any-time task, Undo done once finished), and ⋯ for the rarer actions. Done is a toggle, so once the task is
    * finished it says so ("Undo done") instead of silently un-doing it.
    */
+  const canFocus = tracked && !done && !!onStartFocus;
+  // Working on it is the main action when there's a time or steps, or a session
+  // is already under way. Ink, since green is for completing.
+  const focusFirst = canFocus && (!!focusSession || focusLeads(task, items.length));
   const actions = readOnly ? (
     skipToggle ? (
       <div className="mt-1 flex">{skipToggle}</div>
@@ -519,10 +531,15 @@ export default function TaskDetailView({
     )
   ) : (
     <div className="mt-1 flex items-center gap-2.5">
+      {focusFirst && (
+        <Button variant="primary" className="min-w-0 flex-1" onClick={onStartFocus} icon={<IconPlayerPlayFilled size={16} aria-hidden="true" />}>
+          {focusSession ? <FocusResumeLabel state={focusSession} /> : "Start"}
+        </Button>
+      )}
       {tracked ? (
         <Button
-          variant={done ? "secondary" : "cta"}
-          className="min-w-0 flex-1"
+          variant={done || focusFirst ? "secondary" : "cta"}
+          className={focusFirst ? "" : "min-w-0 flex-1"}
           onClick={() => { completePrimary(); onClose(); }}
           icon={done ? <IconArrowBackUp size={18} strokeWidth={2.4} /> : <IconCheck size={18} strokeWidth={2.6} />}
         >
@@ -531,18 +548,10 @@ export default function TaskDetailView({
       ) : (
         <div className="flex-1" />
       )}
-      {tracked && !done && onStartFocus && (
-        // A focus session already under way says so ("Resume · 12:34");
-        // otherwise focus is the quiet ▶ beside Done.
-        focusSession ? (
-          <Button variant="secondary" className="shrink-0" onClick={onStartFocus} icon={<IconPlayerPlay size={18} strokeWidth={2.4} />}>
-            <FocusResumeLabel state={focusSession} />
-          </Button>
-        ) : (
-          <IconButton label="Start focus" variant="secondary" size="lg" onClick={onStartFocus}>
-            <IconPlayerPlay size={20} strokeWidth={2.4} />
-          </IconButton>
-        )
+      {canFocus && !focusFirst && (
+        <IconButton label="Start focus" variant="secondary" size="lg" onClick={onStartFocus}>
+          <IconPlayerPlay size={20} strokeWidth={2.4} />
+        </IconButton>
       )}
       {moreMenu}
     </div>

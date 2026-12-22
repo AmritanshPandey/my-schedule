@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { allStepsDone, doneSubtaskIds, isStepsTask } from '@planr/core/lib/subtaskMode';
 import type { ScheduleEntry } from '@planr/core/lib/scheduleEntry';
 import type { DayKey, LoggedSet, Plan, Schedule, Task } from '@planr/core/lib/scheduleTypes';
-import { discardEdits } from '@planr/core/lib/focusSession';
+import { discardEdits, type FocusState } from '@planr/core/lib/focusSession';
+import { focusLogFor, focusTime, saveFocusQuietly, upsertFocusLog } from '@planr/core/lib/focusLogs';
 import { setLogId, upsertSetLog } from '@planr/core/lib/setLogs';
 import { currentTargets } from '@planr/core/lib/subtaskTargets';
 import { decideProgression, pendingProgression } from '@planr/core/lib/subtaskProgression';
@@ -77,14 +78,38 @@ export default function FocusHost({
   }, [pendingDrafts, clearPendingDrafts, state?.day, schedule.activities, plansById, setSchedule]);
 
   // The task was marked done elsewhere while the session sat in the background:
-  // its sets are already saved, so just let it go.
+  // its sets are already saved, so keep its time and let it go.
   const hiddenAndDone = !!state && !focus.open && !focus.recap && runningFocusTitle(schedule, state, plansById) == null;
   const { end } = focus;
   useEffect(() => {
-    if (hiddenAndDone) end();
-  }, [hiddenAndDone, end]);
+    if (!hiddenAndDone || !state) return;
+    const now = Date.now();
+    setSchedule((prev) => saveFocusQuietly(prev, state, now));
+    end();
+  }, [hiddenAndDone, end, state, setSchedule]);
 
-  if (focus.recap) return <FocusRecapView title={focus.recap.title} recap={focus.recap.recap} onClose={focus.closeRecap} />;
+  // Starting another task takes over from the session that was running: keep its time.
+  const lastState = useRef<FocusState | null>(null);
+  useEffect(() => {
+    const last = lastState.current;
+    lastState.current = state;
+    if (!last || !state || (last.taskId === state.taskId && last.startedAt === state.startedAt)) return;
+    const now = Date.now();
+    setSchedule((prev) => saveFocusQuietly(prev, last, now));
+  }, [state, setSchedule]);
+
+  if (focus.recap) {
+    const { title, recap, time, log } = focus.recap;
+    return (
+      <FocusRecapView
+        title={title}
+        recap={recap}
+        time={time}
+        onSaveTime={(seconds) => setSchedule((prev) => upsertFocusLog(prev, { ...log, seconds }))}
+        onClose={focus.closeRecap}
+      />
+    );
+  }
   if (!focus.open || !state) return null;
   const day = state.day as DayKey;
   const task = schedule.activities[day]?.find((t) => t.id === state.taskId);
@@ -118,7 +143,12 @@ export default function FocusHost({
         for (const id of doneStepIds) if (!alreadyDone.includes(id)) onToggleSubtask(task.id, id, day, state.dateISO);
       }
     }
-    focus.finish(task.title, recap);
+    const now = Date.now();
+    const time = focusTime(state, task, now);
+    const log = focusLogFor(state, time.seconds, now);
+    // An over-long session waits for its answer on the finish screen.
+    if (!time.ask && time.save > 0) setSchedule((prev) => upsertFocusLog(prev, { ...log, seconds: time.save }));
+    focus.finish({ title: task.title, recap, time, log });
   }
 
   function handleDiscard() {

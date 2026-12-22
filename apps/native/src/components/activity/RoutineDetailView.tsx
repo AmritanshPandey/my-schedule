@@ -12,6 +12,7 @@ import { buildRitualMonthDays } from '@planr/core/lib/consistency/ritualCalendar
 import { quickAmountsForRitual } from '@planr/core/lib/quickAmounts';
 import { describeRecurrence } from '@planr/core/lib/ritualRecurrence';
 import { followedPhrase, formatAmount, routineDetailItems, routineGoalLabel, routineWhenLabel } from '@planr/core/lib/routineDetails';
+import { formatMinutes } from '@planr/core/lib/timeUtils';
 import { amountError, parseFigure } from '@planr/core/lib/figure';
 import { haptic } from '../../lib/haptics';
 import { FieldError } from '../ui/FormChips';
@@ -231,7 +232,7 @@ export default function RoutineDetailView({
                   )}
                   {ritual.duration ? (
                     <View className={CHIP}>
-                      <Text className={CHIP_TEXT}>About {ritual.duration} min</Text>
+                      <Text className={CHIP_TEXT}>About {ritual.duration > 60 ? formatMinutes(ritual.duration) : `${ritual.duration} min`}</Text>
                     </View>
                   ) : null}
                 </View>

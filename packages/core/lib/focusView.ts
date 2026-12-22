@@ -124,7 +124,7 @@ export function clockTime(ms: number): string {
 }
 
 /** The task's planned length from its times, across midnight if need be. Null when it has none. */
-function taskMinutes(task: FocusViewInput["task"]): number | null {
+export function taskMinutes(task: FocusViewInput["task"]): number | null {
   if (task.allDay) return null;
   const start = parseTimeToMinutes(task.startTime);
   const end = parseTimeToMinutes(task.endTime);

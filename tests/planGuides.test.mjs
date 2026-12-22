@@ -136,3 +136,51 @@ test("a session named after a checkpoint gets a real name; its size stays", () =
   // No guide and nothing else to call it: it stays.
   assert.equal(G.renameCopiedSessions([{ sessions: [s("Save 10000 rupees")] }], [{ title: "Save 10000 rupees" }], null)[0].sessions[0].title, "Save 10000 rupees");
 });
+
+const wk = (phases) => phases.map((p) => P.weeklyMinutes(p.sessions));
+const phase = (...sessions) => ({ sessions: sessions.map(([title, sessionsPerWeek, minutes]) => ({ title, sessionsPerWeek, minutes })) });
+const climbs = (w) => w.every((m, i) => i === 0 || m >= w[i - 1]);
+
+test("weekly time builds up, without piling more on", () => {
+  // Starts too heavy and tails off, like a real novel plan.
+  const novel = [150, 120, 90, 60, 30].map((m) => phase(["Write", 5, m / 5]));
+  const out = wk(P.buildUp(novel, 5));
+  assert.ok(climbs(out), String(out));
+  assert.ok(out.reduce((a, b) => a + b) <= 450 * 1.05, String(out));
+  // Already climbing: untouched.
+  const good = [phase(["Easy run", 3, 20]), phase(["Easy run", 3, 25])];
+  assert.deepEqual(P.buildUp(good, 3), good);
+});
+
+test("a race or an exam still eases off at the end, but not to almost nothing", () => {
+  const plan = [100, 140, 180, 120].map((m) => phase(["Easy run", 4, m / 4]));
+  assert.deepEqual(wk(P.buildUp(plan, 4, true)), [100, 140, 180, 120]);
+  assert.ok(climbs(wk(P.buildUp(plan, 4))));
+  const crash = wk(P.buildUp([345, 405, 465, 40].map((m) => phase(["Long run", 1, m - 30 > 180 ? 180 : 10], ["Easy run", 3, 30])), 4, true));
+  assert.ok(crash[3] >= crash[2] * 0.5, String(crash));
+  assert.equal(G.planGuideFor("run a half marathon").taper, true);
+  assert.ok(!G.planGuideFor("learn guitar").taper);
+});
+
+test("a length in the name stays true, and sessions fit the days", () => {
+  const out = P.buildUp([phase(["Sit quietly", 3, 40]), phase(["10-minute sit", 3, 10])], 3);
+  assert.ok(climbs(wk(out)), String(wk(out)));
+  for (const p of out) {
+    for (const s of p.sessions) if (s.title === "10-minute sit") assert.equal(s.minutes, 10);
+    assert.ok(p.sessions.reduce((n, s) => n + s.sessionsPerWeek, 0) <= 3);
+  }
+});
+
+test("a plan is long enough for the amount", () => {
+  const words = m("Words written", "words", 0, 60000);
+  assert.equal(P.shortestWeeks("write my novel, about 60,000 words", words), 15);
+  assert.equal(P.shortestWeeks("finish my novel", m("Words written", "words", 40000, 60000)), 5);
+  assert.equal(P.shortestWeeks("start a youtube channel", m("Videos published", "videos", 0, 12)), 12);
+  assert.equal(P.shortestWeeks("write a huge saga", m("Words written", "words", 0, 90_000 * 4)), 52);
+  // No word count: still a whole book. A piece of one isn't.
+  assert.equal(P.shortestWeeks("write my first novel", undefined), 12);
+  assert.equal(P.shortestWeeks("write the first chapter of my novel", undefined), 0);
+  assert.equal(P.shortestWeeks("read a novel", undefined), 0);
+  assert.equal(P.shortestWeeks("lose 5 kg", m("Weight", "kg", 82, 77)), 0);
+  assert.equal(P.shortestWeeks("write a 1500 word essay", m("Words written", "words", 0, 1500)), 1);
+});

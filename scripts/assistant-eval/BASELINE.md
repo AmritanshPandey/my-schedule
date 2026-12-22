@@ -41,8 +41,21 @@ The app now renames a session that copies a checkpoint, so that hard check
 always passes when there's a name to use; "model named no session after a
 checkpoint" (76%) is the model on its own.
 
-Still weak: weekly time often dips between phases ("builds up gradually", 47%),
-and some checkpoints are vague ("Improve Verbal skills").
+Weekly time used to dip between phases in about half of the model's plans. The
+app now evens it out (`buildUp`), with an easier last phase allowed before a
+race or an exam. That is a new hard check, "weekly time builds up"; "model's own
+build-up" (50%) is the model on its own. Replayed on 117 saved plans, dips went
+from 32 to 0. A fresh run (19 cases x 1) passed 16/19, and all 18 plans that
+got as far as sessions built up.
+
+The model sometimes gave a 60,000-word novel 2 weeks. The app now sets a minimum
+from the amount (`shortestWeeks`: 4,000 words, one video or one book a week)
+when they gave no deadline. Fresh runs: novel 5/5, youtube 2/2. The model's own
+length was long enough in all 7, so the minimum was also checked with the model
+told to draft 2 weeks: 4/4 became 15-week plans that pass.
+
+Still weak: some checkpoints are vague ("Improve Verbal skills"), and early word
+counts can be steep (20,000 words by week 4 of 15).
 
 ## One sentence to one change
 

@@ -576,6 +576,23 @@ export interface SetLog {
   completedAt: string;
 }
 
+/**
+ * The time one focus session put into a task (lib/focusLogs.ts). A row per
+ * session, so a task focused on twice in a day has two, and a session that
+ * ended with steps left still counts. The id `taskId~startedAt` makes saving
+ * the same session twice an overwrite. Never decides whether a task is done.
+ */
+export interface FocusLog {
+  id: string;
+  taskId: string;
+  /** The day of the occurrence that was worked. */
+  dateISO: string;
+  /** ISO datetime the session started. */
+  startedAt: string;
+  /** Time on the clock, pauses left out. */
+  seconds: number;
+}
+
 export interface Milestone {
   id: string;
   planId: string;
@@ -776,11 +793,13 @@ export interface RitualCompletion {
    */
   followed?: number;
   /**
-   * The day is done by the task's own rule, not by a mark made by hand: a Steps
-   * task, where any step finishes the day. Only in the rows built from tasks
-   * (`rowsOfHistory`, lib/routines.ts), never stored.
+   * The day was done by the task's own rule (its goal reached, its items or
+   * steps ticked), not by a mark made by hand. Only in the rows built from
+   * tasks (`rowsOfHistory`, lib/routines.ts), never stored.
    */
   auto?: true;
+  /** The day closed as missed with only this much of it done. View only, like `auto`. */
+  missed?: true;
 }
 
 export interface Note {
@@ -983,6 +1002,8 @@ export interface Schedule {
   preferences: SchedulePreferences;
   /** One row per subtask per day's session of logged sets (focus mode / Log sets). */
   setLogs?: SetLog[];
+  /** Time spent in focus, one row per session. Absent = none saved yet. */
+  focusLogs?: FocusLog[];
   /** The user's accept/hold answers to suggested progression steps. */
   progressionSteps?: ProgressionStep[];
   /**

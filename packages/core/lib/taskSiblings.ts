@@ -192,6 +192,10 @@ export function remapTaskIds(schedule: Schedule, remap: ReadonlyMap<string, stri
           })(),
         }
       : {}),
+    // Focus time moves with its task: two copies' sessions are both real time.
+    ...(schedule.focusLogs
+      ? { focusLogs: schedule.focusLogs.map((l) => (remap.has(l.taskId) ? { ...l, taskId: to(l.taskId) } : l)) }
+      : {}),
     ...(schedule.progressionSteps
       ? { progressionSteps: schedule.progressionSteps.map((s) => (remap.has(s.taskId) ? { ...s, taskId: to(s.taskId) } : s)) }
       : {}),

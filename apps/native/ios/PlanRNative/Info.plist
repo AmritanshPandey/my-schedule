@@ -44,6 +44,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -53,8 +55,16 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>PlanR doesn't take photos. Pictures for your day wallpaper come from your photo library.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>PlanR reads your runs to fill in the distance and time of your planned sessions.</string>
+	<string>PlanR reads your runs to fill in the distance and time of your planned sessions. If you're signed in, those details sync with your plan.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>PlanR only reads your runs. It doesn't add or change anything in Apple Health.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>PlanR saves the day wallpaper you make to your photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>PlanR uses a photo you pick as the background of your day wallpaper.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -74,6 +84,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
