@@ -3,13 +3,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users can only read and write their own data, and never after the
-    // account was deleted: another device's ID token stays valid for up to an
-    // hour after deleteAccount removes the Auth user, and its next push would
+    // True once the account was deleted. Another device's ID token stays valid
+    // for up to an hour after the sign-in is removed, and its next push would
     // otherwise recreate the data under a uid nobody can sign in as.
+    function deleted(uid) {
+      return exists(/databases/$(database)/documents/deletedAccounts/$(uid));
+    }
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // People can only read and write their own data. Reading and deleting stay
+    // allowed after the mark, because the app marks the account first and then
+    // empties it (packages/core/lib/legal.ts eraseAccount).
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid
-        && !exists(/databases/$(database)/documents/deletedAccounts/$(uid));
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !deleted(uid);
+    }
+
+    // The mark itself: a time and nothing else. The owner can lift it, which
+    // the app does when a deletion fails part-way.
+    match /deletedAccounts/{uid} {
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['deletedAt'])
+        && request.resource.data.deletedAt == request.time;
+      allow delete: if isOwner(uid);
+      allow read, update: if false;
     }
 
     // Deny everything else.

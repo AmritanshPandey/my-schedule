@@ -331,6 +331,11 @@ function ProviderForm({
                 </div>
               </Field>
             )}
+            {isRemote && (
+              <p className="text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+                What you type, and the plans needed to answer it, go straight to this company under its own terms. PlanR doesn&apos;t see them.
+              </p>
+            )}
             {!isBrowser && (
               <Field label={isRemote ? "Base URL" : "Server"}>
                 <input

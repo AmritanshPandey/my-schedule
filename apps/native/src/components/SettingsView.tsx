@@ -8,7 +8,8 @@ import { buildDeleteConfirmationCopy } from '@planr/core/lib/deleteConfirm';
 import { normalizeDayStartTime } from '@planr/core/lib/timeline/displayWindow';
 import { MAX_SLEEP_HOURS, MIN_SLEEP_HOURS } from '@planr/core/lib/timeline/sleepWindow';
 import { localISODate } from '@planr/core/lib/dateUtils';
-import { PRIVACY_POLICY_URL } from '@planr/core/lib/legal';
+import { LEGAL_LINKS } from '@planr/core/lib/legal';
+import { deleteAccountErrorMessage } from '@planr/core/lib/authErrors';
 import { useAuth } from '../contexts/AuthProvider';
 import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useAppleSignIn } from './auth/useAppleSignIn';
@@ -169,16 +170,15 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
       onClose?.();
     }
   }, [onClearData, onClose]);
-  // Deletes every cloud copy and the login (functions/src deleteAccount), then
+  // Deletes every cloud copy and the login (lib/accountErase.ts), then
   // this device's copy, then signs out. The App Store's account-deletion row.
   const handleDeleteAccount = useCallback(async () => {
     setDeletePhase('deleting');
     setDeleteError(null);
     try {
-      await deleteAccount(onClearData);
-      onClose?.();
-    } catch {
-      setDeleteError("Couldn't delete your account. It's still here. Check your connection and try again.");
+      if (await deleteAccount(onClearData)) onClose?.();
+    } catch (err) {
+      setDeleteError(deleteAccountErrorMessage(err));
     } finally {
       setDeletePhase('idle');
     }
@@ -463,13 +463,18 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
           </View>
 
           <View className="items-center">
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
-              className="min-h-[44px] justify-center px-4 active:opacity-60"
-            >
-              <Text className="text-[14px] font-semibold text-neutral-700 underline dark:text-neutral-200">Privacy policy</Text>
-            </Pressable>
+            <View className="flex-row flex-wrap justify-center">
+              {LEGAL_LINKS.map((l) => (
+                <Pressable
+                  key={l.url}
+                  accessibilityRole="link"
+                  onPress={() => void Linking.openURL(l.url).catch(() => {})}
+                  className="min-h-[44px] justify-center px-3 active:opacity-60"
+                >
+                  <Text className="text-[14px] font-semibold text-neutral-700 underline dark:text-neutral-200">{l.label}</Text>
+                </Pressable>
+              ))}
+            </View>
             <Text className="text-center text-[12px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</Text>
           </View>
         </View>
@@ -494,7 +499,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
           void handleDeleteAccount();
         }}
         title="Delete your account?"
-        description="Permanently deletes your plans, history, notes and backups from the cloud and from this device, and removes your sign-in. Other signed-in devices stop syncing. This can't be undone. Export a backup first if you might want your data later."
+        description="Permanently deletes your plans, history, notes and backups from the cloud and from this device, and removes your sign-in. Other signed-in devices stop syncing. This can't be undone. Export a backup first if you might want your data later. You'll sign in once more to confirm it's you."
         confirmLabel="Delete account"
       />
     </View>

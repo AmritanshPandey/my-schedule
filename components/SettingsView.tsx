@@ -24,7 +24,7 @@ import { deleteCloudData } from "@/lib/cloudSync";
 import { useSyncStatus } from "@/lib/useSyncStatus";
 import { haptic } from "@/lib/haptics";
 import { versionLabel } from "@/lib/buildInfo";
-import { PRIVACY_POLICY_URL } from "@planr/core/lib/legal";
+import { LEGAL_LINKS } from "@planr/core/lib/legal";
 import { useAIEnabledSetting } from "@/lib/ai/useAIEnabled";
 import Toggle from "@/components/ui/Toggle";
 import { formatDisplayTime, minutesToInputTime } from "@/lib/timeUtils";
@@ -506,14 +506,19 @@ export function SettingsView({
           </div>
 
           <div className="flex flex-col items-center">
-            <a
-              href={PRIVACY_POLICY_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-[44px] items-center px-4 text-[13px] font-semibold text-neutral-700 underline dark:text-neutral-200"
-            >
-              Privacy policy
-            </a>
+            <nav aria-label="Legal" className="flex flex-wrap justify-center">
+              {LEGAL_LINKS.map((l) => (
+                <a
+                  key={l.url}
+                  href={l.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center px-3 text-[13px] font-semibold text-neutral-700 underline dark:text-neutral-200"
+                >
+                  {l.label}
+                </a>
+              ))}
+            </nav>
             <p className="text-center text-[10px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
           </div>
         </div>
