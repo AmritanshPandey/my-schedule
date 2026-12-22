@@ -149,6 +149,8 @@ import { TaskSheet, type TaskFill } from '../task/TaskSheet';
 import type { TaskSaveData } from '@planr/core/lib/taskDraft/index';
 import type { MilestoneSaveData } from '../plan/MilestoneSheet';
 import type { CategoryDraft } from '../category/CategorySheet';
+import { setCategorySubtaskFields } from '@planr/core/lib/subtaskLine';
+import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import AddPlanSheet from '../plan/AddPlanSheet';
 import EditPlanSheet from '../plan/EditPlanSheet';
 import PlanDetailView from '../plan/PlanDetailView';
@@ -911,6 +913,10 @@ export default function IOSScheduleApp() {
     },
     [setSchedule],
   );
+
+  const handleSetCategorySubtaskFields = useCallback((id: string, fields: SubtaskFieldKey[] | undefined) => {
+    setSchedule((prev) => ({ ...prev, categories: setCategorySubtaskFields(prev.categories, id, fields) }));
+  }, [setSchedule]);
 
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
 
@@ -2436,6 +2442,7 @@ export default function IOSScheduleApp() {
         categories={schedule.categories}
         trackers={schedule.progressTrackers}
         onCreateCategory={handleCreateCategory}
+        onSetCategorySubtaskFields={handleSetCategorySubtaskFields}
         activeDay={activeDay}
         activeDays={taskSheetActiveDays}
         activities={schedule.activities}

@@ -13,6 +13,7 @@ import { formatTimingChip, parseTaskTiming, type ParsedTiming } from '@planr/cor
 import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess';
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
+import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
 import { resolveOccurrence } from '@planr/core/lib/taskOccurrence';
 import { displayTime } from '@planr/core/lib/ai/assistantBuild';
 import { readTaskTitle, sayDate, sayRepeat, type AssistantAction, type TitleReading } from '@planr/core/lib/ai/assistantActions';
@@ -84,6 +85,8 @@ export interface TaskSheetProps {
   /** Trackers, for a Finance task's "Log amount to". */
   trackers?: ProgressTracker[];
   onCreateCategory: (draft: CategoryDraft) => string;
+  /** Change which fields the category's subtasks show; it acts at once, outside Save. */
+  onSetCategorySubtaskFields?: (categoryId: string, fields: SubtaskFieldKey[] | undefined) => void;
   activeDay: DayKey;
   activeDays?: DayKey[];
   activities?: Partial<Record<DayKey, Task[]>>;
@@ -173,6 +176,7 @@ export function TaskSheet({
   categories,
   trackers = [],
   onCreateCategory,
+  onSetCategorySubtaskFields,
   activeDay,
   activeDays,
   activities,
@@ -949,6 +953,7 @@ export function TaskSheet({
           fieldTemplate={fieldTemplate}
           categoryFields={categorySubtaskFields}
           category={categories.find((c) => c.id === draft.categoryId)}
+          onSetCategorySubtaskFields={onSetCategorySubtaskFields}
           allottedMinutes={allottedMinutes}
           onCopyToTask={
             onCopySubtaskToTasks && copyCandidates.length > 0

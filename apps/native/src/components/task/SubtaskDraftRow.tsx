@@ -79,6 +79,8 @@ interface SubtaskDraftRowProps {
   onToggle: (id: string) => void;
   /** What the category calls one: "exercise", "ingredient". */
   noun?: string;
+  /** Offers a field added here to every task in the category; `show` returns its undo. */
+  forAll?: { what: string; show: (key: SubtaskFieldKey) => () => void };
   /** May a deadline be added from "Add field"? (A session's steps have none.) */
   showDeadline?: boolean;
   /**
@@ -101,6 +103,7 @@ function SubtaskForm({
   showDeadline,
   fields,
   noun,
+  forAll,
   onDone,
 }: SubtaskDraftRowProps & { noun: string; onDone: () => void }) {
   const Noun = noun[0].toUpperCase() + noun.slice(1);
@@ -128,9 +131,18 @@ function SubtaskForm({
   const hiddenFields = SUBTASK_FIELDS.filter(
     (f) => !has(f.key) && (f.key !== 'deadline' || showDeadline) && (f.key !== 'progression' || has('setsReps')),
   );
+  // The field last added by hand, offered to the whole category; `undo` is set once it's shown there.
+  const [offer, setOffer] = useState<{ key: SubtaskFieldKey; undo?: () => void } | null>(null);
+  function toggleForAll() {
+    if (!offer || !forAll) return;
+    haptic('light');
+    offer.undo?.();
+    setOffer({ key: offer.key, undo: offer.undo ? undefined : forAll.show(offer.key) });
+  }
   function addField(key: SubtaskFieldKey) {
     haptic('light');
     setAdded((a) => [...a, key]);
+    setOffer({ key });
     setMenuOpen(false);
   }
   function setTarget(key: keyof SubtaskTargets, value: SubtaskTargets[keyof SubtaskTargets]) {
@@ -337,6 +349,15 @@ function SubtaskForm({
             <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
           </Pressable>
         ))}
+
+      {offer && forAll ? (
+        <View className="flex-row flex-wrap items-center gap-x-1">
+          {offer.undo ? (
+            <Text accessibilityLiveRegion="polite" className="pl-3 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{`Shown for all ${forAll.what}`}</Text>
+          ) : null}
+          <Button variant="ghost" size="sm" onPress={toggleForAll}>{offer.undo ? 'Undo' : `Show for all ${forAll.what}`}</Button>
+        </View>
+      ) : null}
 
       <View className="flex-row items-center gap-1 pt-1">
         {onMove && (

@@ -12,11 +12,11 @@ import { haptic } from "@/lib/haptics";
 import { formatMinutes } from "@/lib/timeUtils";
 import { uid } from "@/lib/taskMutations";
 import type { SubtaskDraft } from "@/lib/subtaskDraft";
-import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords } from "@/lib/subtaskLine";
+import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords, withSubtaskField } from "@/lib/subtaskLine";
 import { defaultSubtaskMode, type SubtaskMode } from "@/lib/subtaskMode";
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from "@/lib/subtaskModeCopy";
 import type { TaskFieldTemplate } from "@/lib/taskFields";
-import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
+import type { SubtaskFieldKey, TaskCategory } from "@planr/core/lib/scheduleTypes";
 import type { TaskTypeValue } from "@/lib/useScheduleDB";
 import type { TaskDraft } from "@/lib/taskDraft";
 import { parseGeneratedSubtasks } from "@/lib/aiActions";
@@ -58,11 +58,13 @@ interface SubtasksPageProps {
   fieldTemplate: TaskFieldTemplate | null;
   /** The task's category's subtask fields (subtaskFieldsFor). */
   categoryFields: readonly SubtaskFieldKey[];
-  /** The category's name, shown so it's clear why these fields. */
-  categoryTitle?: string;
+  /** The task's category; its name is shown so it's clear why these fields. */
+  category?: TaskCategory;
   allottedMinutes: number | null;
   /** The title as the AI reads it; the Expand button shows only when set. */
   expand?: { contextLabel: string; stream: (goal: string, picks: string[]) => AsyncGenerator<string> };
+  /** Change which fields the category's subtasks show; it acts at once, outside Save. */
+  onSetCategorySubtaskFields?: (categoryId: string, fields: SubtaskFieldKey[] | undefined) => void;
   /** Copy a subtask into other existing tasks; it acts at once, outside Save. */
   onCopyToTask?: (subtask: SubtaskDraft) => void;
   /** `list` is true when the subtasks were changed by hand. */
@@ -76,7 +78,7 @@ const STEP_FIELDS: readonly SubtaskFieldKey[] = ["time"];
 const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The subtask / step list: type a line to add, tap one to edit, drag to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, categoryFields, categoryTitle, allottedMinutes, expand, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, category, allottedMinutes, expand, onSetCategorySubtaskFields, onCopyToTask, onCommit, onBack, presentation }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
@@ -126,6 +128,20 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
 
   const toggle = useCallback((id: string) => setOpenId((open) => (open === id ? null : id)), []);
 
+  const forAll = useMemo(
+    () =>
+      category && onSetCategorySubtaskFields && taskType === "task"
+        ? {
+            what: `${category.title} ${words.many}`,
+            show: (key: SubtaskFieldKey) => {
+              onSetCategorySubtaskFields(category.id, withSubtaskField(category, key));
+              return () => onSetCategorySubtaskFields(category.id, category.subtaskFields);
+            },
+          }
+        : undefined,
+    [category, onSetCategorySubtaskFields, taskType, words.many],
+  );
+
   function addPasted() {
     const lines = pastedLines(pasteText);
     if (lines.length === 0) return;
@@ -160,7 +176,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
     >
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-1">
-          {categoryTitle && <span className="min-w-0 truncate text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{categoryTitle}</span>}
+          {category && <span className="min-w-0 truncate text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{category.title}</span>}
           <span className="flex-1" />
           {expand && (
             <Button variant="ghost" size="sm" onClick={() => setExpandOpen(true)} icon={<IconSparkles size={15} strokeWidth={2} />}>
@@ -212,6 +228,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                   open={openId === s.id}
                   onToggle={toggle}
                   noun={words.one}
+                  forAll={forAll}
                   showDeadline={taskType === "task"}
                   fields={fields}
                   onChange={update}

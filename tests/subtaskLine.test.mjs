@@ -37,7 +37,7 @@ registerHooks({
 });
 
 
-const { parseSubtaskLine, subtaskSummary, subtaskLineHint, subtaskWords, withSubtaskField } = await import("@/lib/subtaskLine");
+const { parseSubtaskLine, subtaskSummary, subtaskLineHint, subtaskWords, withSubtaskField, setCategorySubtaskFields } = await import("@/lib/subtaskLine");
 const { TASK_FIELD_TEMPLATES } = await import("@/lib/taskFields");
 
 const GYM = ["time", "setsReps", "weight", "rest", "progression"];
@@ -101,4 +101,12 @@ test("amounts people paste", () => {
 });
 test("a zero figure stays in the name instead of vanishing on save", () => {
   for (const line of ["Squat 3x0", "Warm up 0min"]) assert.deepEqual(read(line, GYM), { title: line });
+});
+test("setting a category's subtask fields, and putting back the defaults exactly", () => {
+  const cats = [{ id: "c", title: "Reading", icon: "book", color: "blue" }, { id: "d", title: "Gym", icon: "barbell", color: "emerald" }];
+  const set = setCategorySubtaskFields(cats, "c", ["time", "detail"]);
+  assert.deepEqual(set[0], { ...cats[0], subtaskFields: ["time", "detail"] });
+  assert.equal(set[1], cats[1]);
+  assert.deepEqual(setCategorySubtaskFields(set, "c", undefined), cats);
+  assert.equal("subtaskFields" in setCategorySubtaskFields(set, "c", undefined)[0], false);
 });

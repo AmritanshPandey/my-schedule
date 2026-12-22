@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { TaskCategory } from '@planr/core/lib/scheduleTypes';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
 import { emptyDraft } from '@planr/core/lib/taskDraft/index';
+import { setCategorySubtaskFields } from '@planr/core/lib/subtaskLine';
 import { subtaskFieldsFor, taskFieldTemplate } from '@planr/core/lib/taskFields';
 import SubtasksPage from '../src/components/task/sheet/SubtasksPage';
 import { SheetFooterContext } from '../src/components/task/sheet/SheetSlots';
@@ -31,27 +32,42 @@ afterEach(() => {
   ReactTestRenderer.act(() => mounted?.unmount());
   mounted = null;
   onCommit.mockClear();
+  onSetFields.mockClear();
 });
 
 // The sheet pins the page's footer itself; here it is only caught, to press Save.
 const footers = { set: (_: symbol, node: React.ReactNode) => { if (node) footer = node as typeof footer; } } as unknown as React.ContextType<typeof SheetFooterContext>;
 
+const onSetFields = jest.fn();
+
+/** The page with a live category, as the app gives it: a change comes back in. */
+function Page({ category: initial, subtasks }: { category: TaskCategory | undefined; subtasks: SubtaskDraft[] }) {
+  const [category, setCategory] = React.useState(initial);
+  const [draft] = React.useState(() => ({ ...emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' }), categoryId: initial?.id ?? '', subtasks }));
+  return (
+    <SubtasksPage
+      draft={draft}
+      fieldTemplate={category ? taskFieldTemplate({ categoryId: category.id }, [category]) : null}
+      categoryFields={subtaskFieldsFor(category)}
+      category={category}
+      allottedMinutes={60}
+      onSetCategorySubtaskFields={(id, fields) => {
+        onSetFields(id, fields);
+        setCategory((c) => c && setCategorySubtaskFields([c], id, fields)[0]);
+      }}
+      onCommit={onCommit}
+      onBack={() => {}}
+    />
+  );
+}
+
 function open(category: TaskCategory | undefined, subtasks: SubtaskDraft[] = [lunge, row]): Root {
-  const draft = { ...emptyDraft({ activeDay: 'monday', todayISO: '2026-12-07' }), categoryId: category?.id ?? '', subtasks };
   let root!: Root;
   ReactTestRenderer.act(() => {
     root = ReactTestRenderer.create(
       <SafeAreaProvider initialMetrics={metrics}>
         <SheetFooterContext.Provider value={footers}>
-          <SubtasksPage
-            draft={draft}
-            fieldTemplate={category ? taskFieldTemplate({ categoryId: category.id }, [category]) : null}
-            categoryFields={subtaskFieldsFor(category)}
-            category={category}
-            allottedMinutes={60}
-            onCommit={onCommit}
-            onBack={() => {}}
-          />
+          <Page category={category} subtasks={subtasks} />
         </SheetFooterContext.Provider>
       </SafeAreaProvider>,
     );
@@ -134,4 +150,28 @@ test('without a category they are subtasks', () => {
   type(root, 'Add subtask', 'Call the bank 10min');
   submit(root, 'Add subtask');
   expect(labelled(root, 'Edit Call the bank, 10m').length).toBeGreaterThan(0);
+});
+
+test('a field added once can be shown for the whole category, and undone', () => {
+  const root = open(gym);
+  press(root, 'Edit Lunge');
+  press(root, 'Add field');
+  pressText(root, 'Detail');
+  pressText(root, 'Show for all Gym exercises');
+  expect(onSetFields).toHaveBeenLastCalledWith('gym', ['time', 'setsReps', 'weight', 'rest', 'progression', 'detail']);
+  expect(JSON.stringify(root.toJSON())).toContain('Shown for all Gym exercises');
+  pressText(root, 'Undo');
+  expect(onSetFields).toHaveBeenLastCalledWith('gym', undefined);
+  expect(labelled(root, 'Exercise detail').length).toBeGreaterThan(0);
+  pressText(root, 'Show for all Gym exercises');
+  press(root, 'Edit Row, 3 × 8');
+  expect(labelled(root, 'Exercise detail').length).toBeGreaterThan(0);
+});
+
+test('nothing to show for all without a category', () => {
+  const root = open(undefined);
+  press(root, 'Edit Lunge');
+  press(root, 'Add field');
+  pressText(root, 'Detail');
+  expect(JSON.stringify(root.toJSON())).not.toContain('Show for all');
 });

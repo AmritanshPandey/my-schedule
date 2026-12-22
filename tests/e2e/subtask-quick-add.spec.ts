@@ -146,3 +146,60 @@ test("without a category they are subtasks", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(line(page, "Edit Call the bank, 10m")).toBeVisible();
 });
+
+/** The category's stored subtask fields; null when it uses the defaults. */
+const storedFields = (page: Page, id: string) =>
+  page.evaluate((categoryId) => new Promise<string[] | null>((resolve, reject) => {
+    const request = indexedDB.open("daily-planner");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const get = db.transaction("schedule").objectStore("schedule").get("guest:data");
+      get.onsuccess = () => {
+        db.close();
+        const category = get.result.categories.find((c: { id: string }) => c.id === categoryId);
+        resolve("subtaskFields" in category ? category.subtaskFields : null);
+      };
+      get.onerror = () => reject(get.error);
+    };
+  }), id);
+
+async function addDetail(page: Page) {
+  await page.getByRole("button", { name: "Add field" }).click();
+  await page.getByRole("group", { name: "Add a field" }).getByRole("button", { name: "Detail", exact: true }).click();
+}
+
+test("a field added once can be shown for the whole category", async ({ page }) => {
+  await openSubtasks(page, "Leg day");
+  await line(page, "Edit Lunge").click();
+  await expect(page.getByRole("button", { name: /^Show for all/ })).toHaveCount(0);
+  await addDetail(page);
+  await page.getByRole("button", { name: "Show for all Gym exercises" }).click();
+  await expect(page.getByText("Shown for all Gym exercises")).toBeVisible();
+  await line(page, "Edit Row, 3 × 8").click();
+  await expect(page.getByLabel("Exercise detail")).toBeVisible();
+  // It is a change to the category, so leaving without Save keeps it.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(() => storedFields(page, "gym")).toEqual(["time", "setsReps", "weight", "rest", "progression", "detail"]);
+  expect(await storedFields(page, "study")).toBeNull();
+});
+
+test("undo puts the category back exactly", async ({ page }) => {
+  await openSubtasks(page, "Leg day");
+  await line(page, "Edit Lunge").click();
+  await addDetail(page);
+  await page.getByRole("button", { name: "Show for all Gym exercises" }).click();
+  await expect.poll(() => storedFields(page, "gym")).toContain("detail");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => storedFields(page, "gym")).toBeNull();
+  // The one exercise keeps the field it was given.
+  await expect(page.getByLabel("Exercise detail")).toBeVisible();
+});
+
+test("nothing to show for all without a category", async ({ page }) => {
+  await openSubtasks(page, "Loose ends");
+  await line(page, "Edit Post letter").click();
+  await addDetail(page);
+  await expect(page.getByLabel("Subtask detail")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Show for all/ })).toHaveCount(0);
+});

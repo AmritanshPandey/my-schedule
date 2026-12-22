@@ -141,3 +141,12 @@ export function withSubtaskField(category: TaskCategory, key: SubtaskFieldKey): 
   if (key === "progression") keys.add("setsReps");
   return SUBTASK_FIELDS.map((f) => f.key).filter((k) => keys.has(k));
 }
+
+/** Store a category's subtask fields; undefined puts it back on its defaults. */
+export function setCategorySubtaskFields(categories: readonly TaskCategory[], id: string, fields: SubtaskFieldKey[] | undefined): TaskCategory[] {
+  return categories.map((c) => {
+    if (c.id !== id) return c;
+    const { subtaskFields: _previous, ...rest } = c;
+    return fields ? { ...rest, subtaskFields: fields } : rest;
+  });
+}

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { IconClipboardText, IconClock, IconSparkles, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react-native';
 import { uid } from '@planr/core/lib/id';
 import { formatMinutes } from '@planr/core/lib/timeUtils';
 import type { SubtaskDraft } from '@planr/core/lib/subtaskDraft';
-import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords } from '@planr/core/lib/subtaskLine';
+import { parseSubtaskLine, subtaskLineHint, subtaskSummary, subtaskWords, withSubtaskField } from '@planr/core/lib/subtaskLine';
 import { defaultSubtaskMode, type SubtaskMode } from '@planr/core/lib/subtaskMode';
 import { SUBTASK_MODE_HINT, SUBTASK_MODE_LABEL } from '@planr/core/lib/subtaskModeCopy';
 import type { TaskFieldTemplate } from '@planr/core/lib/taskFields';
@@ -66,6 +66,8 @@ interface SubtasksPageProps {
   /** The task's category: its name, and what kind of steps to suggest. */
   category?: TaskCategory;
   allottedMinutes: number | null;
+  /** Change which fields the category's subtasks show; it acts at once, outside Save. */
+  onSetCategorySubtaskFields?: (categoryId: string, fields: SubtaskFieldKey[] | undefined) => void;
   /** Copy a subtask into other existing tasks; it acts at once, outside Save. */
   onCopyToTask?: (subtask: SubtaskDraft) => void;
   /** `listChanged` is true when the subtasks were changed by hand. */
@@ -78,7 +80,7 @@ const sameList = (a: SubtaskDraft[], b: SubtaskDraft[]) => JSON.stringify(a) ===
 const STEP_FIELDS: readonly SubtaskFieldKey[] = ['time'];
 
 /** The subtask / step list: type a line to add, tap one to edit, move up/down to reorder, paste a list, the checklist-or-steps mode. Works on a local copy until Save. */
-export default function SubtasksPage({ draft, fieldTemplate, categoryFields, category, allottedMinutes, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
+export default function SubtasksPage({ draft, fieldTemplate, categoryFields, category, allottedMinutes, onSetCategorySubtaskFields, onCopyToTask, onCommit, onBack }: SubtasksPageProps) {
   const { taskType, stepBuffer } = draft;
   const [subtasks, setSubtasks] = useState<SubtaskDraft[]>(draft.subtasks);
   const [modeChoice, setModeChoice] = useState<SubtaskMode | null>(draft.subtaskMode);
@@ -171,6 +173,20 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
   }
 
   const toggle = useCallback((id: string) => setOpenId((open) => (open === id ? null : id)), []);
+
+  const forAll = useMemo(
+    () =>
+      category && onSetCategorySubtaskFields && taskType === 'task'
+        ? {
+            what: `${category.title} ${words.many}`,
+            show: (key: SubtaskFieldKey) => {
+              onSetCategorySubtaskFields(category.id, withSubtaskField(category, key));
+              return () => onSetCategorySubtaskFields(category.id, category.subtaskFields);
+            },
+          }
+        : undefined,
+    [category, onSetCategorySubtaskFields, taskType, words.many],
+  );
 
   function save() {
     const next = withTyped();
@@ -305,6 +321,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
             open={openId === s.id}
             onToggle={toggle}
             noun={words.one}
+            forAll={forAll}
             showDeadline={taskType === 'task'}
             fields={fields}
             onChange={update}
