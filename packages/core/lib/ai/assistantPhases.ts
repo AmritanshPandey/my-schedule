@@ -76,6 +76,52 @@ export function measureFits(measure: MeasureDraft, target: string | null): boole
   return !a || !b || a === b;
 }
 
+// ── Their own numbers ────────────────────────────────────────────────────────
+
+const UNIT_NAME: Record<string, string> = { kgs: "kg", kilo: "kg", kilos: "kg", lbs: "lb", pounds: "lb", kms: "km", k: "km", mile: "mi", miles: "mi", minutes: "min", minute: "min", mins: "min", hours: "hour", hrs: "hour", hr: "hour", percentile: "%", percent: "%" };
+const unitName = (u: string) => UNIT_NAME[u] ?? u.replace(/(?<=..)s$/, "");
+/** Units that settle what a number counts; another word after it ("900 on chess.com") doesn't. */
+const SURE_UNITS = new Set(["kg", "lb", "km", "mi", "min", "hour", "%", "am", "pm", "day", "week", "month", "year", "time", "session", "book", "page", "chapter", "word", "video", "song", "rep"]);
+const LEVEL_LINE = /\b(now|current(ly)?|so far|already|longest|max|best)\b/i;
+
+/** Did they say, with a number, where they are today? "Written so far: an outline" is not a count. */
+export function levelStated(level: string | null, profile: readonly string[]): boolean {
+  return !!level || profile.some((p) => /\b(current(ly)?|now|so far|already|this year)\b/i.test(p) && /\d/.test(p));
+}
+
+/** The one number in a line that this measure could count, or undefined when it's unclear. */
+function amountFor(measure: MeasureDraft, line: string): number | undefined {
+  const about = [...words(`${measure.label} ${measure.unit}`)].some((w) => words(line).has(w));
+  const unit = unitName(measure.unit);
+  // "20 pages a day" is a pace, not where they are or want to be.
+  const all = [...line.toLowerCase().matchAll(/(\d[\d,]*(?:\.\d+)?)[\s-]*(%|[a-z]+)?(\s+(?:a|an|per|each|every)\s+(?:day|week|month|night|session))?/g)].filter((m) => !m[3]);
+  const exact = all.filter((m) => m[2] && unitName(m[2]) === unit);
+  const bare = about ? all.filter((m) => !m[2] || !SURE_UNITS.has(unitName(m[2]))) : [];
+  const found = (exact.length ? exact : bare).map((m) => Number(m[1].replace(/,/g, "")));
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/**
+ * What they said beats what the model wrote down: "get my rating to 1200" with
+ * "Rating now: 900" is 900 → 1200, and "lose 5 kg" from 82 kg ends at 77. Only
+ * a number that clearly counts the same thing is used.
+ */
+export function withStatedNumbers(measure: MeasureDraft, request: string, profile: readonly string[]): MeasureDraft {
+  const t = request.toLowerCase();
+  const unit = unitName(measure.unit);
+  const levels = profile.filter((p) => LEVEL_LINE.test(p)).map((p) => amountFor(measure, p));
+  const start = levels.find((n) => n !== undefined) ?? measure.start;
+  const change = t.match(/\b(lose|drop|shed|gain|put on)\s+(\d+(?:\.\d+)?)\s*(kgs?|kilos?|lbs?|pounds)\b/);
+  let goal = measure.goal;
+  if (change) {
+    if (unitName(change[3]) === unit && start > 0) goal = /gain|put on/.test(change[1]) ? start + Number(change[2]) : start - Number(change[2]);
+  } else if (unit === "km" && /\bhalf[- ]?marathon\b/.test(t)) goal = 21.1;
+  else if (unit === "km" && /\b(?<!ultra[- ]?)marathon\b/.test(t)) goal = 42.2;
+  else goal = amountFor(measure, t) ?? goal;
+  if (start === goal || goal <= 0 || goal > 100_000) return measure;
+  return { ...measure, start: round(start), goal: round(goal) };
+}
+
 const GENERIC = new Set(["session", "sessions", "practice", "workout", "training", "day", "week", "easy", "light", "short", "long", "the", "a", "and", "of", "for", "with"]);
 const words = (title: string) =>
   new Set(

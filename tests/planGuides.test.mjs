@@ -1,0 +1,138 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+function resolveWithTsFallback(url, context, nextResolve) {
+  try {
+    return nextResolve(url, context);
+  } catch {
+    try {
+      return nextResolve(`${url}.ts`, context);
+    } catch {
+      return nextResolve(`${url}.tsx`, context);
+    }
+  }
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const url = new URL(`../${specifier.slice(2)}`, import.meta.url).href;
+      return resolveWithTsFallback(url, context, nextResolve);
+    }
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL) {
+        const url = new URL(specifier, context.parentURL).href;
+        try {
+          return nextResolve(`${url}.ts`, context);
+        } catch {
+          return nextResolve(`${url}.tsx`, context);
+        }
+      }
+      throw error;
+    }
+  },
+});
+
+const G = await import("../packages/core/lib/ai/planGuides.ts");
+const S = await import("../packages/core/lib/ai/assistantSchemas.ts");
+
+const kind = (request, profile) => G.planGuideFor(request, profile)?.kind ?? null;
+
+test("each kind of goal gets its own guide", () => {
+  const cases = [
+    ["Run a half marathon by May 16", "running"],
+    ["run 5k without stopping", "running"],
+    ["Get to 10 pull-ups", "strength"],
+    ["Lose 5 kg before my wedding in April", "weightLoss"],
+    ["Lose 5 kg by running", "weightLoss"],
+    ["Get fit by Diwali", "fitness"],
+    ["Prepare for the CAT in 6 months", "exam"],
+    ["Pass the AWS Solutions Architect exam in 8 weeks", "exam"],
+    ["pass my spanish exam", "exam"],
+    ["Get conversational in Spanish for a trip to Mexico", "language"],
+    ["learn to play guitar", "instrument"],
+    ["get my chess rating to 1200", "chess"],
+    ["learn to draw portraits", "art"],
+    ["write the first draft of my novel", "writing"],
+    ["Read 20 books in 2027", "reading"],
+    ["start a youtube channel and post 12 videos", "creator"],
+    ["Ship my habit tracker app in 6 weeks", "project"],
+    ["cook dinner at home more often instead of ordering", "cooking"],
+    ["fix my sleep, I want to be in bed by 11", "sleep"],
+    ["Meditate 10 minutes a day for a month", "mindfulness"],
+  ];
+  for (const [request, want] of cases) assert.equal(kind(request), want, request);
+});
+
+test("the request decides; what they said only breaks a tie", () => {
+  assert.equal(kind("learn to play guitar", ["Practice time: 20 minutes after my run"]), "instrument");
+  assert.equal(kind("get better at it", ["Instrument: guitar"]), "instrument");
+  assert.equal(kind("save more money"), null);
+});
+
+test("every plan gets the checkpoint and session rules, with or without a guide", () => {
+  const ms = [{ title: "Run 5 km", week: 4 }];
+  assert.match(S.milestonesPrompt(8), /Never vague ones/);
+  assert.match(S.phasesPrompt(ms, 3, "morning"), /never named after a milestone/);
+  const guide = G.planGuideFor("learn to play guitar");
+  assert.match(S.phasesPrompt(ms, 3, "morning", guide), /Chord changes/);
+  assert.match(S.milestonesPrompt(8, undefined, guide), /Switch between G, C and D/);
+  // Only its own line per stage: the phases prompt doesn't carry the checkpoint examples.
+  assert.doesNotMatch(S.phasesPrompt(ms, 3, "morning", guide), /Switch between G, C and D/);
+});
+
+test("the goal step is told what to count only when the kind has a measure", () => {
+  const today = "2026-12-21";
+  assert.match(S.goalPrompt("Read 20 books", [], today, [], G.planGuideFor("Read 20 books")), /To measure: Books finished/);
+  assert.doesNotMatch(S.goalPrompt("fix my sleep", [], today, [], G.planGuideFor("fix my sleep")), /To measure/);
+  assert.doesNotMatch(S.goalPrompt("Read 20 books", [], today, []), /To measure/);
+});
+
+const P = await import("../packages/core/lib/ai/assistantPhases.ts");
+const m = (label, unit, start, goal) => ({ label, unit, start, goal });
+const span = (measure, request, profile = []) => {
+  const r = P.withStatedNumbers(measure, request, profile);
+  return [r.start, r.goal];
+};
+
+test("their own numbers beat the model's", () => {
+  assert.deepEqual(span(m("Chess rating", "rating", 900, 1000), "get my chess rating to 1200", ["Rating now: 900 on chess.com"]), [900, 1200]);
+  assert.deepEqual(span(m("Longest run", "km", 8, 16), "Run a half marathon by May 16", ["Longest run lately: 8 km"]), [8, 21.1]);
+  assert.deepEqual(span(m("Longest run", "km", 0, 5), "run 5k without stopping", ["Longest run now: 1 km", "Any injuries: none"]), [1, 5]);
+  assert.deepEqual(span(m("Weight", "kg", 82, 80), "Lose 5 kg by April 15", ["Current weight: 82 kg"]), [82, 77]);
+  assert.deepEqual(span(m("Pull-ups", "reps", 0, 8), "Get to 10 pull-ups", ["Max pull-ups now: 2", "Equipment: a bar at home"]), [2, 10]);
+  assert.deepEqual(span(m("Books finished", "books", 0, 18), "Read 20 books in 2027"), [0, 20]);
+  assert.deepEqual(span(m("Words written", "words", 0, 50000), "write my novel, about 60,000 words"), [0, 60000]);
+});
+
+test("a number about something else is left alone", () => {
+  assert.deepEqual(span(m("Pages read", "pages", 0, 3000), "read 20 pages a day"), [0, 3000]);
+  assert.deepEqual(span(m("Bedtime", "hour", 1, 11), "fix my sleep", ["Bedtime now: around 1 am"]), [1, 11]);
+  assert.deepEqual(span(m("Longest run", "km", 3, 10), "run more in 8 weeks", ["Run time now: 40 minutes"]), [3, 10]);
+  assert.deepEqual(span(m("Weight", "lb", 180, 170), "lose 5 kg", ["Current weight: 82 kg"]), [180, 170]);
+  // A change to a shown plan brings its own number, or none.
+  assert.deepEqual(span(m("Chess rating", "rating", 900, 1300), "aim for a rating of 1300 instead"), [900, 1300]);
+  assert.deepEqual(span(m("Chess rating", "rating", 900, 1300), "make it 10 weeks"), [900, 1300]);
+});
+
+test("where they are now needs a number", () => {
+  assert.equal(P.levelStated(null, ["Written so far: an outline"]), false);
+  assert.equal(P.levelStated(null, ["Books read so far: 6"]), true);
+  assert.equal(P.levelStated("i run 3 km now", []), true);
+});
+
+test("a session named after a checkpoint gets a real name; its size stays", () => {
+  assert.equal(G.copiesCheckpoint("Run 10 km", "Run 10 km without stopping"), true);
+  assert.equal(G.copiesCheckpoint("Long run", "Long run of 10 km"), false);
+  assert.equal(G.copiesCheckpoint("Chord changes", "Switch between G, C and D cleanly"), false);
+  const s = (title) => ({ title, sessionsPerWeek: 2, minutes: 30 });
+  const phases = [{ sessions: [s("Chord changes"), s("Play a simple song")] }, { sessions: [s("Play a simple song")] }];
+  const out = G.renameCopiedSessions(phases, [{ title: "Play a simple song" }], G.planGuideFor("learn guitar"));
+  assert.deepEqual(out.map((p) => p.sessions.map((x) => x.title)), [["Chord changes", "Learn a song"], ["Learn a song"]]);
+  assert.deepEqual(out[1].sessions[0], s("Learn a song"));
+  // No guide and nothing else to call it: it stays.
+  assert.equal(G.renameCopiedSessions([{ sessions: [s("Save 10000 rupees")] }], [{ title: "Save 10000 rupees" }], null)[0].sessions[0].title, "Save 10000 rupees");
+});

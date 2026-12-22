@@ -13,6 +13,7 @@
 import { PLAN_ICONS } from "./assistantBuild";
 import { INTENTS } from "./assistantIntents";
 import { deadlineWeeks, type GoalFacts } from "./assistantSafety";
+import { goalGuideLines, milestoneGuideLines, phaseGuideLines, type PlanGuide } from "./planGuides";
 
 export type SchemaNode =
   | { type: "object"; name?: string; description?: string; properties: { name: string; description?: string; optional?: boolean; schema: SchemaNode }[] }
@@ -211,7 +212,14 @@ export function goalSchema(categoryIds: readonly string[]): SchemaNode {
   };
 }
 
-export function goalPrompt(request: string, profile: readonly string[], todayISO: string, categories: readonly { id: string; title: string }[]): string {
+/** `guide`: what a good plan for this kind of goal looks like (planGuides.ts). */
+export function goalPrompt(
+  request: string,
+  profile: readonly string[],
+  todayISO: string,
+  categories: readonly { id: string; title: string }[],
+  guide: PlanGuide | null = null,
+): string {
   const weeks = deadlineWeeks(request, todayISO);
   return [
     `Today is ${todayISO}.`,
@@ -219,6 +227,7 @@ export function goalPrompt(request: string, profile: readonly string[], todayISO
     `They want: ${request.trim()}`,
     profile.length ? `They told you:\n${profile.map((p) => `- ${p}`).join("\n")}` : "",
     weeks ? `Their deadline is ${weeks} weeks from now.` : "",
+    ...goalGuideLines(guide),
     "Draft the goal and the plan. Don't duplicate a plan they already have.",
   ]
     .filter(Boolean)
@@ -243,7 +252,7 @@ export function milestonesSchema(weeks: number, measured: boolean): SchemaNode {
             type: "object",
             name: "MilestoneItem",
             properties: [
-              prop("title", str(), "A checkpoint they can tell they reached, 3-8 words, e.g. Run 10 km without stopping"),
+              prop("title", str(), "A checkpoint they can tell they reached, 3-8 words"),
               prop("week", int(1, weeks), "Week of the plan it is reached by"),
               ...(measured ? [prop("target", { type: "number" } as SchemaNode, "Where the measure should be by then", true)] : []),
             ],
@@ -255,11 +264,12 @@ export function milestonesSchema(weeks: number, measured: boolean): SchemaNode {
   };
 }
 
-export function milestonesPrompt(weeks: number, measure?: { label: string; unit: string; start: number; goal: number }): string {
-  return (
+export function milestonesPrompt(weeks: number, measure?: { label: string; unit: string; start: number; goal: number }, guide: PlanGuide | null = null): string {
+  return [
     `Split the ${weeks}-week plan into 3-5 milestones that build up steadily.` +
-    (measure ? ` Give each a target for ${measure.label.toLowerCase()} (${measure.unit}), moving from ${measure.start} to ${measure.goal}.` : "")
-  );
+      (measure ? ` Give each a target for ${measure.label.toLowerCase()} (${measure.unit}), moving from ${measure.start} to ${measure.goal}.` : ""),
+    ...milestoneGuideLines(guide),
+  ].join("\n");
 }
 
 export function phasesSchema(count: number): SchemaNode {
@@ -288,7 +298,7 @@ export function phasesSchema(count: number): SchemaNode {
                     type: "object",
                     name: "Session",
                     properties: [
-                      prop("title", str(), "The activity, 2-5 words"),
+                      prop("title", str(), "What they do in the session, 2-5 words"),
                       prop("sessionsPerWeek", int(1, 7), "Times a week"),
                       prop("minutes", int(10, 180), "Minutes per session"),
                     ],
@@ -305,11 +315,12 @@ export function phasesSchema(count: number): SchemaNode {
   };
 }
 
-export function phasesPrompt(milestones: readonly { title: string; week: number }[], daysPerWeek: number, partOfDay: string): string {
+export function phasesPrompt(milestones: readonly { title: string; week: number }[], daysPerWeek: number, partOfDay: string, guide: PlanGuide | null = null): string {
   return [
     `They can give it ${daysPerWeek} days a week, ${partOfDay === "midday" ? "in the middle of the day" : `in the ${partOfDay}`}.`,
     `For each milestone, the weekly sessions in the weeks before it: ${milestones.map((m, i) => `${i + 1}. ${m.title} (by week ${m.week})`).join("; ")}.`,
     `Build up gradually: each phase a little more than the one before. Keep the same titles for the same activity. Size it to what they manage. At most ${daysPerWeek} sessions a week in total, across all titles. Don't list rest as a session.`,
+    ...phaseGuideLines(guide),
   ].join("\n");
 }
 

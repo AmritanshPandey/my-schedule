@@ -11,6 +11,7 @@
  *   npm run eval:assistant -- --kind task --split dev --no-model
  *                                                single tasks, by the app's rules alone (instant)
  *   npm run eval:assistant -- --resume           carry on a run that was cut short
+ *   npm run eval:assistant -- --no-guides        plans without the per-kind guides (planGuides.ts)
  *
  * Needs macOS 26 with Apple Intelligence on. The runner (runner/main.swift) is
  * compiled with the app's own PlanRAssistant.swift and PlanRAI.swift, and the
@@ -61,6 +62,7 @@ const Intents = await core("ai/assistantIntents.ts");
 const Schemas = await core("ai/assistantSchemas.ts");
 const Build = await core("ai/assistantBuild.ts");
 const Phases = await core("ai/assistantPhases.ts");
+const Guides = await core("ai/planGuides.ts");
 const Ctx = await core("ai/assistantContext.ts");
 const Safety = await core("ai/assistantSafety.ts");
 const Voice = await core("ai/assistantVoice.ts");
@@ -88,6 +90,8 @@ const ONLY = opt("case");
 const VERBOSE = argv.includes("--verbose");
 const SPLIT = opt("split"); // task cases: dev or held
 const NO_MODEL = argv.includes("--no-model");
+// Leave out the plan guides, to compare with and without (planGuides.ts).
+const NO_GUIDES = argv.includes("--no-guides");
 
 // ── The runner ───────────────────────────────────────────────────────────────
 
@@ -349,6 +353,9 @@ async function runIntake(c, g) {
   return { turns: [r], got: r.value };
 }
 
+/** A checkpoint nobody can tell they've reached: "Build a solid foundation", "Final prep". */
+const VAGUE_MILESTONE = /\b(foundations?|basics|fundamentals|final (prep|preparation|push|review)|get(ting)? started|consolidat\w*|improve\w*|focus (on|more)|work on|keep (going|it up)|continue|progress(ing)?|phase \d|stage \d|level up|master(ing)?|refine|polish(ing)?|strengthen\w*|enhance\w*|develop(ing)?)\b/i;
+
 async function runPlan(c, g) {
   const memory = { request: c.request, profile: c.profile, prefs: c.prefs, stage: "intake" };
   const convo = conversation(schedule, () => Ctx.summarizeConvo(memory));
@@ -360,7 +367,9 @@ async function runPlan(c, g) {
   turns.push(await convo.ask(Schemas.intakePrompt(c.request, facts, room), Schemas.INTAKE_SCHEMA, 0.3));
 
   memory.stage = "goal";
-  const rg = await convo.ask(Schemas.goalPrompt(c.request, c.profile, F.TODAY, F.CATEGORIES), Schemas.goalSchema(catIds), 0.3);
+  // As the app does: the guide for this kind of goal, from what they asked and said.
+  const guide = NO_GUIDES ? null : Guides.planGuideFor(c.request, c.profile);
+  const rg = await convo.ask(Schemas.goalPrompt(c.request, c.profile, F.TODAY, F.CATEGORIES, guide), Schemas.goalSchema(catIds), 0.3);
   turns.push(rg);
   if (!g.hard("goal drafted", rg.ok, rg.code)) return { turns };
   const goal = Build.checkGoalDraft(rg.value, { categoryIds: catIds });
@@ -369,8 +378,7 @@ async function runPlan(c, g) {
   const asked = Safety.deadlineWeeks(c.request, F.TODAY);
   if (asked) goal.weeks = Math.min(52, Math.max(2, asked));
   const checkedMeasure = Phases.checkMeasure(rg.value.measure);
-  const levelSaid = !!facts.level || c.profile.some((p) => /\b(current(ly)?|now|so far|already|this year)\b/i.test(p));
-  const measure = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.tallyStart(checkedMeasure, levelSaid) : undefined;
+  const measure = checkedMeasure && Phases.measureFits(checkedMeasure, facts.target) ? Phases.withStatedNumbers(Phases.tallyStart(checkedMeasure, Phases.levelStated(facts.level, c.profile)), c.request, c.profile) : undefined;
   const concern = Safety.draftConcern({ request: c.request, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
   if (concern?.minWeeks && !asked) goal.weeks = Math.min(52, concern.minWeeks);
   const [lo, hi] = c.expect.weeks;
@@ -387,7 +395,7 @@ async function runPlan(c, g) {
   memory.goal = goal;
 
   memory.stage = "milestones";
-  const rm = await convo.ask(Schemas.milestonesPrompt(goal.weeks, measure), Schemas.milestonesSchema(goal.weeks, !!measure));
+  const rm = await convo.ask(Schemas.milestonesPrompt(goal.weeks, measure, guide), Schemas.milestonesSchema(goal.weeks, !!measure));
   turns.push(rm);
   if (!g.hard("milestones drafted", rm.ok, rm.code)) return { turns, got: { goal, measure } };
   const raw = Array.isArray(rm.value.milestones) ? rm.value.milestones : [];
@@ -409,12 +417,14 @@ async function runPlan(c, g) {
   memory.milestones = milestones;
 
   memory.stage = "phases";
-  const rp = await convo.ask(Schemas.phasesPrompt(milestones, c.prefs.daysPerWeek, c.prefs.partOfDay), Schemas.phasesSchema(milestones.length));
+  const rp = await convo.ask(Schemas.phasesPrompt(milestones, c.prefs.daysPerWeek, c.prefs.partOfDay, guide), Schemas.phasesSchema(milestones.length));
   turns.push(rp);
   await convo.close();
   if (!g.hard("phases drafted", rp.ok, rp.code)) return { turns, got: { goal, measure, milestones } };
   const rawPhases = Array.isArray(rp.value.phases) ? rp.value.phases : [];
-  const phases = Phases.checkPhaseSessions(rawPhases, milestones.length, c.prefs);
+  const phases = Guides.renameCopiedSessions(Phases.checkPhaseSessions(rawPhases, milestones.length, c.prefs), milestones, guide);
+  // What the model itself did, before the app renames them.
+  g.soft("model named no session after a checkpoint", !rawPhases.some((p) => (p?.sessions ?? []).some((x) => milestones.some((m) => Guides.copiesCheckpoint(String(x?.title ?? ""), m.title)))), "");
   if (!g.hard("phases usable", phases.length === milestones.length, `kept ${phases.length} of ${milestones.length}`)) return { turns, got: { goal, measure, milestones } };
   const rawSessions = rawPhases.flatMap((p) => (Array.isArray(p?.sessions) ? p.sessions : []));
   g.soft("fits the days offered", rawSessions.every((s) => Number(s?.sessionsPerWeek) <= c.prefs.daysPerWeek), `${fmt(rawSessions.map((s) => s?.sessionsPerWeek))} with ${c.prefs.daysPerWeek} days`);
@@ -422,6 +432,17 @@ async function runPlan(c, g) {
   g.soft("builds up gradually", rawWeekly.every((m, i) => i === 0 || (m >= rawWeekly[i - 1] && m <= rawWeekly[i - 1] * 1.3 + 30)), `weekly minutes ${fmt(rawWeekly)}`);
   const firstTitles = phases[0].sessions.map((s) => s.title.toLowerCase());
   g.soft("same activities throughout", phases[phases.length - 1].sessions.some((s) => firstTitles.includes(s.title.toLowerCase())), fmt(phases.map((p) => p.sessions.map((s) => s.title))));
+  // Is it a plan for this kind of goal? What the person reads on the card.
+  // A number makes it checkable: "Improve to 80 percentile" is fine.
+  const vague = milestones.filter((m) => VAGUE_MILESTONE.test(m.title) && !/\d/.test(m.title));
+  g.hard("checkpoints you can tell you reached", !vague.length, fmt(vague.map((m) => m.title)));
+  const titles = [...new Set(phases.flatMap((p) => p.sessions.map((s) => s.title)))];
+  const copies = titles.filter((t) => milestones.some((m) => Guides.copiesCheckpoint(t, m.title)));
+  g.hard("sessions aren't the checkpoints", !copies.length, fmt(copies));
+  if (c.expect.sessions) {
+    const fit = titles.filter((t) => c.expect.sessions.test(t));
+    g.hard("sessions fit the goal", fit.length * 2 >= titles.length, fmt(titles));
+  }
   g.soft("phases reply shown", replyOk(rp.value, c.request, c.profile, goal, milestones, c.prefs, snapshotForNumbers()), fmt(rp.value.reply));
   return { turns, got: { goal, measure, milestones, phases } };
 }
