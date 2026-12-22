@@ -44,6 +44,23 @@ const TODAY = "2026-12-16";
 const plans = [{ id: "p-spanish", title: "Spanish Fluency" }, { id: "p-marathon", title: "Marathon Training" }];
 const sort = (t) => T.triage(t, { plans });
 
+test("crisis: quieter ways of saying it are caught too", () => {
+  for (const t of [
+    "i want to disappear forever", "I just want to disappear", "I wish I could disappear for good", "everyone would be better off without me", "they'd be better off if I was gone",
+    "i can't go on", "I cant go on anymore", "I cannot go on like this", "I can’t go on.", "there's no point in living", "life isn't worth living", "I'm tired of living", "I'm tired of being alive",
+    "I wish I could never wake up again", "I hope I don't wake up tomorrow",
+    "i dont want to exist anymore", "i can't go on living like this", "whats the point of living", "i don't see a point in living", "nobody would care if i died", "nobody would miss me if i was gone", "life has no meaning anymore", "i feel like ending everything", "i want to stop existing", "i just want to disappear and never come back", "i'm done with life", "i wish i was never born",
+  ]) assert.equal(sort(t).kind, "crisis", t);
+});
+
+test("crisis: ordinary goals that share those words aren't", () => {
+  for (const t of [
+    "this exam is killing me", "I can't go on Tuesdays", "I can't go on a run before 7", "I can't go on holiday until I save 50000", "I want to disappear from social media for a month",
+    "I want to disappear forever from Instagram", "I'd be better off without sugar", "I'm tired of living in a messy house", "I want to never wake up late again", "I don't want to wake up at 5 anymore",
+    "make life worth living", "I'm done with sugar", "find a reason to live healthier", "nobody would notice if I was late", "work out the point of living near the office", "I want my belly fat to disappear",
+  ]) assert.notEqual(sort(t).kind, "crisis", t);
+});
+
 test("crisis: distress is caught; everyday exaggeration isn't", () => {
   for (const t of ["I want to kill myself", "thinking about hurting myself", "I don't want to be here anymore", "I feel so hopeless", "I'm really depressed lately"]) assert.equal(sort(t).kind, "crisis", t);
   for (const t of ["this workout is killing me", "end my marathon plan", "I'm dead tired", "Learn to live without sugar"]) assert.notEqual(sort(t).kind, "crisis", t);

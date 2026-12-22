@@ -28,11 +28,13 @@ test("task-types / busy", async ({ page }) => {
   await page.waitForTimeout(400);
   await form.getByRole("radio", { name: "Task" }).click();
   await form.getByRole("button", { name: /^Subtasks/ }).click();
-  const addExercise = form.getByRole("button", { name: "Add exercise" });
+  const addExercise = form.getByRole("textbox", { name: "Add exercise" });
   await addExercise.scrollIntoViewIfNeeded();
-  await addExercise.click();
+  await addExercise.fill("Squat 3x10 60kg");
+  await addExercise.press("Enter");
+  await addExercise.fill("Bench press 3x8 40kg");
   await page.waitForTimeout(500);
-  await c.shot("Exercises", "Fitness categories can carry a list of exercises with sets and reps, shown as steps during the task.");
+  await c.shot("Exercises", "Type an exercise as one line. Sets, reps, weight and rest are read from it. Tap a line to edit it.");
   await form.getByRole("button", { name: "Back", exact: true }).click();
   await closeSheet(page);
   await closeSheet(page);

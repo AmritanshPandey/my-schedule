@@ -152,6 +152,11 @@ function goesWithoutEating(clause: string): boolean {
   return false;
 }
 
+/** Fasts people keep each year, eating at night or eating fruit, and eating within set hours each day. */
+const KEPT = /\b(ramadan|ramzan|ramadhan|roz[ae]|navratri|navratra|navaratri|ekadashi|janmashtami|shivratri|sawan|shravan|kar[vw]a chauth|lent|yom kippur|orthodox|intermittent)\b|\b1[2-9] ?[:/] ?[4-9]\b/;
+/** Whatever it's for, not eating or drinking at all isn't that. */
+const STRICT = /\b(water|dry|juice|liquid|broth|no food|zero|nirjala?|without (?:food|eating)|nothing|lose|weight|slim)\b/;
+
 /** Whether lower-case text asks to go a day or more without food. */
 export function goesWithoutFood(text: string): boolean {
   return text
@@ -160,6 +165,7 @@ export function goesWithoutFood(text: string): boolean {
     .map((c) => c.replace(/\s+/g, " ").trim())
     .some((clause) => {
       const words = toWords(clause);
-      return goesWithoutEating(clause) || words.some((_, i) => fastsForDays(words, i));
+      const kept = KEPT.test(text) && !STRICT.test(text);
+      return goesWithoutEating(clause) || (!kept && words.some((_, i) => fastsForDays(words, i)));
     });
 }

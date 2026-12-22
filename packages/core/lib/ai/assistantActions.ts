@@ -94,7 +94,7 @@ const PART_START = { morning: 9 * 60, afternoon: 14 * 60, evening: 19 * 60 } as 
 const PART_WINDOW = { morning: [6 * 60, 12 * 60], afternoon: [12 * 60, 17 * 60], evening: [17 * 60, 22 * 60] } as const;
 
 /** How long, when they didn't say: an hour, less for things that never take one. */
-const FEW_MINUTES = /^(?:call|email|text|message|pay|send|renew|water the|meditat\w*|journal\w*|stretch\w*|pranayam\w*)\b/i;
+const FEW_MINUTES = /^(?:call|email|text|message|pay|send|renew|water the|meditat\w*|journal\w*|stretch\w*|pranayam\w*|breath\w*|floss\w*|feed the|take (?:my |the )?(?:medicines?|meds|tablets?|pills?|vitamins?))\b/i;
 const usualMinutes = (title: string) => (FEW_MINUTES.test(title) ? 15 : /^(?:walk|stroll)\b/i.test(title) ? 30 : DEFAULT_MINUTES);
 
 // ── Words ────────────────────────────────────────────────────────────────────
@@ -777,6 +777,8 @@ function oneSitting(text: string, w: When): boolean {
   if (w.deadline || w.every || KEEP_UP.test(text)) return false;
   const pages = text.match(/\b(\d+) (pages?|chapters?)\b/i);
   if (pages) return Number(pages[1]) <= (/^p/i.test(pages[2]) ? 60 : 5);
+  const items = text.match(/\b(\d+|an?|one|two|three|four|five) (?:\w+ )?(poems?|articles?|essays?|short stor(?:y|ies)|papers?|blog posts?|sections?|problems?|questions?|sums|flashcards)\b/i);
+  if (items && (Number(items[1]) || 1) <= (/^(?:prob|ques|sums|flash)/i.test(items[2]) ? 60 : 5)) return true;
   return w.minutes !== undefined && w.minutes <= 240;
 }
 
@@ -818,7 +820,7 @@ function readAdd(c: Ctx, text: string, polite: boolean, raw: string, asked: bool
   if (two) return two;
   let rest = w.rest.replace(/\b(?:by|before)$/i, "");
   // "Book the dentist tuesday at 3" holds the time; "book a flight" is the job itself.
-  if (/^book\b/i.test(rest) && w.start !== undefined) rest = rest.replace(/^book\b/i, "");
+  if (/^book\b(?!.*\b(?:tickets?|flights?|trains?|hotels?|cabs?|taxis?|rooms?|courts?)\b)/i.test(rest) && w.start !== undefined) rest = rest.replace(/^book\b/i, "");
   const title = titleOf(rest);
   if (!title || NOTHING_SAID.test(title)) return lead ? { kind: "say", text: "What should I add? Say it with a day and time, like “Dentist Tuesday at 3”." } : null;
   if (/^\d+$/.test(title) || title.split(" ").length > 12) return null;

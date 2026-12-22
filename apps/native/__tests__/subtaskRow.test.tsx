@@ -38,7 +38,7 @@ function Harness({ initial, fields, showDeadline = true }: { initial: SubtaskDra
   const [draft, setDraft] = React.useState(initial);
   return (
     <SafeAreaProvider initialMetrics={metrics}>
-      <SubtaskDraftRow draft={draft} fields={fields} showDeadline={showDeadline} onChange={(_, d) => setDraft(d)} onDelete={() => {}} />
+      <SubtaskDraftRow open onToggle={() => {}} draft={draft} fields={fields} showDeadline={showDeadline} onChange={(_, d) => setDraft(d)} onDelete={() => {}} />
     </SafeAreaProvider>
   );
 }

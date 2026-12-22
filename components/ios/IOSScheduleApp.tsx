@@ -34,6 +34,8 @@ import type { TaskSaveData } from "@/lib/taskDraft";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
+import { setCategorySubtaskFields } from "@/lib/subtaskLine";
+import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import IOSBottomNav from "@/components/ios/IOSBottomNav";
 import IOSMenu, { type MenuDestination } from "@/components/ios/IOSMenu";
 import PlanrWordmark from "@/components/ios/PlanrWordmark";
@@ -744,6 +746,10 @@ export default function IOSScheduleApp() {
     const id = `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     setSchedule((prev) => ({ ...prev, categories: [...prev.categories, { id, ...draft }] }));
     return id;
+  }, [setSchedule]);
+
+  const handleSetCategorySubtaskFields = useCallback((id: string, fields: SubtaskFieldKey[] | undefined) => {
+    setSchedule((prev) => ({ ...prev, categories: setCategorySubtaskFields(prev.categories, id, fields) }));
   }, [setSchedule]);
 
   const categoryMap = useMemo(() => categoriesById(schedule.categories), [schedule.categories]);
@@ -2198,6 +2204,7 @@ export default function IOSScheduleApp() {
           categories={schedule.categories}
           trackers={schedule.progressTrackers}
           onCreateCategory={handleCreateCategory}
+          onSetCategorySubtaskFields={handleSetCategorySubtaskFields}
             activeDay={activeDay}
             activeDays={taskSheetActiveDays}
             activities={schedule.activities}

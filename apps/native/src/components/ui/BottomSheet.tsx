@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
   Dimensions,
@@ -123,6 +123,9 @@ const SheetOverlayContext = createContext<OverlayStore | null>(null);
  */
 export const SheetHeaderSlotContext = createContext<OverlayStore | null>(null);
 
+/** Scrolls the sheet's body to its end, clear of the keyboard. For a list that grows under the field adding to it. */
+export const SheetScrollContext = createContext<(() => void) | null>(null);
+
 function HeaderHost({ store }: { store: OverlayStore }) {
   const headers = useSyncExternalStore(store.subscribe, store.get);
   const header = headers[headers.length - 1];
@@ -178,6 +181,8 @@ const IOS_DISMISS_MS = 350;
 
 function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className = '', scroll = true, fullHeight = false, fit = false, footer, onPresented }: BottomSheetProps) {
   const sheet = useRef<TrueSheet>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollToEnd = useCallback(() => scroller.current?.scrollToEnd({ animated: true }), []);
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const screenHeight = Dimensions.get('window').height;
@@ -232,7 +237,7 @@ function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className =
   if (!mounted || !turn) return null;
 
   const body = pinned ? (
-    <ScrollView keyboardShouldPersistTaps="handled" className={`flex-1 ${className}`} contentContainerStyle={{ paddingBottom: footerHeight }}>
+    <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" className={`flex-1 ${className}`} contentContainerStyle={{ paddingBottom: footerHeight }}>
       {children}
     </ScrollView>
   ) : scroll ? (
@@ -244,6 +249,7 @@ function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className =
     // sheet above the keyboard, and adjusting here too scrolled the content
     // up by a second keyboard's height, hiding the title and the field.
     <ScrollView
+      ref={scroller}
       keyboardShouldPersistTaps="handled"
       className={className}
       style={{ maxHeight: maxHeight ?? screenHeight - insets.top - 24 }}
@@ -319,7 +325,9 @@ function IOSSheet({ open, onClose, onDismissed, children, maxHeight, className =
         <ModalNestingContext.Provider value>
           <SheetOverlayContext.Provider value={overlays}>
             <View style={[fullHeight ? styles.fill : null, panelOpen ? { minHeight: PANEL_MIN_HEIGHT } : null]}>
-              <SheetHeaderSlotContext.Provider value={headerSlot}>{body}</SheetHeaderSlotContext.Provider>
+              <SheetHeaderSlotContext.Provider value={headerSlot}>
+                <SheetScrollContext.Provider value={scrollToEnd}>{body}</SheetScrollContext.Provider>
+              </SheetHeaderSlotContext.Provider>
               <OverlayHost store={overlays} onActive={setPanelOpen} />
             </View>
           </SheetOverlayContext.Provider>
@@ -346,6 +354,8 @@ function ModalSheet({
   const screenHeight = Dimensions.get('window').height;
   const [visible, setVisible] = useState(open);
   const progress = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollToEnd = useCallback(() => scroller.current?.scrollToEnd({ animated: true }), []);
   // Waits its turn behind any other root-level modal on iOS (lib/modalTurn).
   const turn = useModalTurn(visible, 60);
 
@@ -406,11 +416,12 @@ function ModalSheet({
               </View>
               {scroll ? (
                 <ScrollView
+                  ref={scroller}
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{ paddingBottom: footer ? 0 : insets.bottom }}
                   style={fullHeight ? styles.fill : footer ? styles.shrink : undefined}
                 >
-                  {children}
+                  <SheetScrollContext.Provider value={scrollToEnd}>{children}</SheetScrollContext.Provider>
                 </ScrollView>
               ) : (
                 <View style={[fullHeight ? styles.fill : null, { paddingBottom: footer ? 0 : insets.bottom }]}>{children}</View>

@@ -22,7 +22,7 @@ export default function OnDeviceAIRows() {
         <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">On-device AI</Text>
         <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
           {available
-            ? 'Notes, step ideas and quick add, written on this iPhone. Nothing leaves it.'
+            ? 'Notes, step ideas and quick add, written on this device. Nothing leaves it.'
             : ai.message ?? 'Checking…'}
         </Text>
       </View>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Keyboard, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconChevronDown, IconEdit, IconSparkles } from '@tabler/icons-react-native';
+import { IconChevronDown, IconEdit } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { listedPlans } from '@planr/core/lib/goalTarget';
@@ -15,7 +15,8 @@ import type { StepDraft } from '@planr/core/lib/ai/onDeviceChecks';
 import { applyAssistantBuild, applySteps, checkGoalDraft, checkMilestones, type GoalDraft, type MilestoneDraft, type SchedulePrefs } from '@planr/core/lib/ai/assistantBuild';
 import { buildUp, checkMeasure, checkMilestoneTargets, checkPhaseSessions, describePhase, levelStated, measureFits, paceMilestones, placePhases, shortestWeeks, tallyStart, withStatedNumbers, type MeasureDraft, type PhaseDraft } from '@planr/core/lib/ai/assistantPhases';
 import { ADJUST_INSTRUCTIONS, ROUTE_INSTRUCTIONS, applyAdjustments, applyCatchUp, catchUpMoves, checkChanges, checkIntent, describePlanTasks, planTasks, proposeAdjustments, routePrompt, todayFacts, TODAY_PROMPT, type CatchUpMove, type IntentKind, type TaskAdjustment } from '@planr/core/lib/ai/assistantIntents';
-import { planGuideFor, renameCopiedSessions } from '@planr/core/lib/ai/planGuides';
+import { examplePhases } from '@planr/core/lib/ai/planExamples';
+import { planGuideFor, renameCopiedSessions, shortestForGuide, worthCounting } from '@planr/core/lib/ai/planGuides';
 import { ASSISTANT_INSTRUCTIONS, INTAKE_SCHEMA, changesSchema, checkIntake, scheduleQuestions, goalPrompt, goalSchema, intakePrompt, intentSchema, milestonesPrompt, milestonesSchema, phasesPrompt, phasesSchema, profileLine, revisionPrompt, type IntakeQuestion } from '@planr/core/lib/ai/assistantSchemas';
 import { CRISIS_REPLY, concernAdvice, deadlineISO, deadlineWeeks, draftConcern, goalConcern, readGoalFacts, revisedWeeks, type Concern } from '@planr/core/lib/ai/assistantSafety';
 import { actionProblem, applyAction, describeAction, doneLine, readRequest, reviseAction, sayDays, tasksOn, type AssistantAction, type Option, type Reading } from '@planr/core/lib/ai/assistantActions';
@@ -33,7 +34,7 @@ import { asksForWeekPlan, draftWeek, weekIsFine } from '@planr/core/lib/weekDraf
 import { storage } from '../../storage/mmkv';
 import { haptic } from '../../lib/haptics';
 import { footerBottomPadding, footerLift, useKeyboardHeight } from '../../lib/keyboard';
-import { CARD } from '../ui/surfaces';
+import { CARD, HAIRLINE } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import BottomSheet from '../ui/BottomSheet';
@@ -213,7 +214,7 @@ function Chip({ label, onPress, primary = false, destructive = false }: { label:
         onPress();
       }}
       className={`min-h-[44px] items-center justify-center rounded-full px-4 ${
-        destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:opacity-80 dark:bg-white' : 'border border-neutral-300 active:bg-neutral-100 dark:border-white/[0.14] dark:active:bg-white/[0.06]'
+        destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:bg-neutral-800 dark:bg-white dark:active:bg-neutral-200' : 'border border-neutral-200 bg-white active:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.06] dark:active:bg-white/[0.12]'
       }`}
     >
       <Text className={`text-[15px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
@@ -748,10 +749,12 @@ export default function AssistantView({
     const facts = readGoalFacts(request, todayISO);
     const checked = checkMeasure(r.value.measure);
     // A change brings its own numbers; the first request's would undo it.
-    const measure = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    const figures = checked && measureFits(checked, facts.target) ? withStatedNumbers(tallyStart(checked, levelStated(facts.level, profile)), shown ? change! : request, profile) : undefined;
+    // Dropped only after the safety check below has read it.
+    const measure = figures && checked && (shown || worthCounting(planGuideFor(request, profile), checked, request)) ? figures : undefined;
     // The model's own guess can be far too short for the amount; a length they gave, or asked to change, stands.
-    if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure));
-    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures: measure });
+    if (!shown && !weeks && !profile.some((p) => deadlineWeeks(p, todayISO))) goal.weeks = Math.max(goal.weeks, shortestWeeks(request, measure), shortestForGuide(planGuideFor(request, profile)));
+    const concern = draftConcern({ request, change: shown ? change : undefined, title: goal.goalTitle, weeks: goal.weeks, figures });
     if (concern) {
       if (shown) return say({ stage: 'plan' }, { from: 'planr', text: keptDraft(concern), card: 'plan' }), null;
       // Never longer than they asked for. Only a length the model picked becomes the shortest safe one.
@@ -787,11 +790,14 @@ export default function AssistantView({
     const s = cRef.current;
     const prompt = change && s.phases ? revisionPrompt(s.phases.map((p, i) => `Phase ${i + 1}: ${describePhase(p)}`).join('\n'), change) : phasesPrompt(milestones, prefs.daysPerWeek, prefs.partOfDay, planGuideFor(s.request ?? '', s.profile));
     const r = await ask<{ phases?: unknown }>('phases', prompt, phasesSchema(milestones.length));
-    if (!r.ok) return fail({}, r.why), null;
-    const checked = checkPhaseSessions(r.value.phases, milestones.length, prefs);
+    const guide = planGuideFor(s.request ?? '', s.profile);
+    // Nothing usable came back: the closest stored example has a week for every phase.
+    const stored = () => (!change && guide?.example ? checkPhaseSessions(examplePhases(guide.example, milestones.length, prefs.daysPerWeek), milestones.length, prefs) : []);
+    if (!r.ok && r.why !== 'unusable') return fail({}, r.why), null;
+    let checked = r.ok ? checkPhaseSessions(r.value.phases, milestones.length, prefs) : [];
+    if (!checked.length) checked = stored();
     if (!checked.length) return fail({}, 'unusable'), null;
     // Names and lengths they asked for themselves stay.
-    const guide = planGuideFor(s.request ?? '', s.profile);
     const sized = change ? checked : buildUp(renameCopiedSessions(checked, milestones, guide), prefs.daysPerWeek, guide?.taper);
     return placePhases(scheduleRef.current, sized, milestones, prefs, todayISO);
   }
@@ -1302,13 +1308,16 @@ export default function AssistantView({
           Nor does it shrink one for the keyboard, which lifts only the composer: end the body
           with it, so the conversation and the toast stay clear of both. */}
       <View testID="assistant-body" style={{ height: screenHeight - insets.top - 10 - footerLift(keyboardHeight, insets.bottom) }}>
-        <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
+        <View className={`flex-row items-center justify-between border-b px-4 pb-3 pt-6 ${HAIRLINE}`}>
           <IconButton label="Close Assistant" size="lg" onPress={onClose}>
             <Icon icon={IconChevronDown} size={20} strokeWidth={2.2} className="text-neutral-800 dark:text-neutral-100" />
           </IconButton>
-          <View className="flex-row items-center gap-1.5" accessibilityRole="header">
-            <Icon icon={IconSparkles} size={16} strokeWidth={2.2} className="text-green-600 dark:text-green-400" />
-            <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
+          {/* In the header, not by the composer: that floats over the messages, and some steps have none. */}
+          <View className="flex-1 items-center px-2">
+            <View accessibilityRole="header">
+              <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
+            </View>
+            <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">Can make mistakes. Check its answers.</Text>
           </View>
           {c.messages.length > 1 && !busy ? (
             <IconButton label="New chat" size="lg" onPress={startOver}>
@@ -1324,7 +1333,7 @@ export default function AssistantView({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           className="flex-1"
-          contentContainerStyle={{ paddingTop: 8, paddingBottom: endPad }}
+          contentContainerStyle={{ paddingTop: 20, paddingBottom: endPad }}
           onLayout={onOpenScroll}
           onContentSizeChange={onOpenScroll}
           onTouchStart={() => {
@@ -1343,8 +1352,8 @@ export default function AssistantView({
 
             {c.messages.map((m, i) =>
               m.from === 'you' ? (
-                <View key={m.id} className="max-w-[85%] self-end rounded-[22px] bg-neutral-200/80 px-4 py-2.5 dark:bg-white/[0.10]">
-                  <Text className="text-[16px] font-medium text-neutral-950 dark:text-white">{m.text}</Text>
+                <View key={m.id} className={`max-w-[85%] self-end rounded-[22px] rounded-br-md bg-black/[0.07] px-4 py-2.5 dark:bg-white/[0.12] ${i ? 'mt-3' : ''}`}>
+                  <Text className="text-[16px] font-medium leading-snug text-neutral-950 dark:text-white">{m.text}</Text>
                 </View>
               ) : (
                 <AssistantMessage
@@ -1369,7 +1378,7 @@ export default function AssistantView({
               )
             ) : null}
 
-            <View className="mt-1 flex-row flex-wrap gap-2">{replies()}</View>
+            <View className="mt-2 flex-row flex-wrap gap-2">{replies()}</View>
           </View>
         </ScrollView>
         {toast}
