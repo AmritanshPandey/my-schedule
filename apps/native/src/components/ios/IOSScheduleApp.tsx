@@ -2213,7 +2213,8 @@ export default function IOSScheduleApp() {
         {!!toastState.actionLabel && !!toastState.onAction && (
           <Pressable
             accessibilityRole="button"
-            onPress={toastState.onAction}
+            // Close first, so an action that shows its own message keeps it.
+            onPress={() => { const act = toastState.onAction; setToast(null); act?.(); }}
             hitSlop={10}
             className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 active:bg-white/20 dark:bg-neutral-900/10 dark:active:bg-neutral-900/20"
           >

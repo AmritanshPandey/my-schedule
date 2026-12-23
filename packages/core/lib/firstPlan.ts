@@ -3,7 +3,7 @@
  * becomes a plan with work already in it and one small step for today.
  *
  * That step is untimed and dated today, so it can be done whatever the hour or
- * the weekday. The starter's own tasks begin tomorrow: a 6 AM workout added at
+ * the weekday. The starter's own tasks begin tomorrow: a morning workout added at
  * 8 PM would otherwise be a miss before the user has done anything.
  *
  * Pure and React-free.
@@ -15,6 +15,7 @@ import { colorFromIcon } from "./colorSystem";
 import { addDaysToISO, localISODate } from "./dateUtils";
 import { uid } from "./id";
 import { isPlanRunning } from "./planLifecycle";
+import { inputToDisplayTime, minutesToInputTime } from "./timeUtils";
 import { TEMPLATES, applyTemplate, type Template, type TemplateTask } from "./templates";
 
 /** How long a plan runs when the user's own words are all there is to go on. */
@@ -26,7 +27,25 @@ export interface FirstPlanStarter {
   label: string;
   /** Something small enough to do right now. */
   firstStep: string;
+  timeOfDay: TimeOfDay;
+  /** The task it starts with, then an optional one. Timed by `starterTasks`. */
+  tasks: readonly StarterTask[];
   template: Template;
+}
+
+/** When in the day the starter's tasks go. The user picks; each starter has a likely one. */
+export type TimeOfDay = "morning" | "midday" | "evening";
+
+export const TIMES_OF_DAY: readonly { id: TimeOfDay; label: string; startMinutes: number }[] = [
+  { id: "morning", label: "Morning", startMinutes: 8 * 60 },
+  { id: "midday", label: "Midday", startMinutes: 12 * 60 + 30 },
+  { id: "evening", label: "Evening", startMinutes: 19 * 60 },
+];
+
+interface StarterTask {
+  title: string;
+  minutes: number;
+  days: DayKey[];
 }
 
 interface StarterCopy {
@@ -34,36 +53,118 @@ interface StarterCopy {
   label: string;
   firstStep: string;
   words: RegExp;
+  description: string;
+  timeOfDay: TimeOfDay;
+  /** The one task a new plan starts with, small enough for an ordinary day. */
+  task: StarterTask;
+  /** Offered unticked, for someone who wants more. */
+  extra: StarterTask;
+  subtasks?: Template["subtasks"];
+  milestones?: Template["milestones"];
 }
 
+const MON_WED_FRI: DayKey[] = ["monday", "wednesday", "friday"];
+const TUE_THU: DayKey[] = ["tuesday", "thursday"];
+const WEEKDAYS: DayKey[] = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+
 // In matching order: "workout" is fitness before "work" is work.
+//
+// The templates these borrow from (lib/templates.ts) are full programmes: two
+// hours of study a day, a 6 AM workout all week. Someone choosing one from the
+// Templates sheet has seen that. A first plan is lighter, because the second
+// day decides whether there is a third.
 const COPY: StarterCopy[] = [
   {
     id: "morning-fitness", label: "Get fit", firstStep: "Lay out your workout clothes",
     words: /\b(fit|fitness|gym|work ?outs?|exercis\w*|muscles?|strength|stronger|lose weight)\b/i,
+    description: "Three short workouts a week.",
+    timeOfDay: "morning",
+    task: { title: "Short workout", minutes: 20, days: MON_WED_FRI },
+    extra: { title: "Brisk walk", minutes: 20, days: TUE_THU },
+    subtasks: [
+      { title: "Push-ups, 3 sets", duration: "5m" },
+      { title: "Squats, 3 sets", duration: "5m" },
+      { title: "Plank hold", duration: "2m" },
+    ],
+    milestones: [
+      { title: "First week done", offsetDays: 7 },
+      { title: "30 days in", offsetDays: 30 },
+      { title: "Halfway, 45 days", offsetDays: 45 },
+      { title: "90 days done", offsetDays: 90 },
+    ],
   },
   {
     id: "study-plan", label: "Learn something new", firstStep: "List what you want to learn",
     words: /\b(learn\w*|study\w*|exams?|course|class|language)\b/i,
+    description: "A short study session on weekdays.",
+    timeOfDay: "evening",
+    task: { title: "Study session", minutes: 25, days: WEEKDAYS },
+    extra: { title: "Quick review", minutes: 10, days: WEEKDAYS },
   },
   {
     id: "coding-project", label: "Finish a coding project", firstStep: "Write down what to build next",
     words: /\b(cod(e|ing)|apps?|website|software|programming)\b/i,
+    description: "Three focused sessions a week.",
+    timeOfDay: "evening",
+    task: { title: "Work on the project", minutes: 45, days: MON_WED_FRI },
+    extra: { title: "Plan the next session", minutes: 10, days: MON_WED_FRI },
+    milestones: [
+      { title: "First week done", offsetDays: 7 },
+      { title: "Main feature working", offsetDays: 21 },
+      { title: "First version done", offsetDays: 30 },
+    ],
   },
   {
     id: "daily-wellness", label: "Feel calmer", firstStep: "Take ten slow breaths",
     words: /\b(calm\w*|stress\w*|meditat\w*|mindful\w*|relax\w*|anxi\w*)\b/i,
+    description: "A few quiet minutes a day.",
+    timeOfDay: "morning",
+    task: { title: "Short meditation", minutes: 10, days: [...DAYS] },
+    extra: { title: "Easy walk", minutes: 15, days: [...DAYS] },
+    milestones: [
+      { title: "First week done", offsetDays: 7 },
+      { title: "Three weeks in", offsetDays: 21 },
+      { title: "30 days done", offsetDays: 30 },
+    ],
   },
   {
     id: "work-routine", label: "Get organised at work", firstStep: "List your top three priorities",
     words: /\b(work|job|office|productiv\w*|focus)\b/i,
+    description: "Ten minutes of planning each workday.",
+    timeOfDay: "morning",
+    task: { title: "Plan the day", minutes: 10, days: WEEKDAYS },
+    extra: { title: "Clear your inbox", minutes: 15, days: WEEKDAYS },
   },
 ];
 
-export const FIRST_PLAN_STARTERS: FirstPlanStarter[] = COPY.flatMap(({ id, label, firstStep }) => {
-  const template = TEMPLATES.find((t) => t.id === id);
-  return template ? [{ id, label, firstStep, template }] : [];
+const clock = (minutes: number) => inputToDisplayTime(minutesToInputTime(minutes));
+
+/** A starter's tasks at the chosen time, the second straight after the first. */
+export function starterTasks(starter: FirstPlanStarter, timeOfDay: TimeOfDay = starter.timeOfDay): TemplateTask[] {
+  let at = TIMES_OF_DAY.find((t) => t.id === timeOfDay)!.startMinutes;
+  return starter.tasks.map(({ title, minutes, days }) => {
+    const startTime = clock(at);
+    at += minutes;
+    return { title, days, startTime, endTime: clock(at) };
+  });
+}
+
+export const FIRST_PLAN_STARTERS: FirstPlanStarter[] = COPY.flatMap((copy) => {
+  const base = TEMPLATES.find((t) => t.id === copy.id);
+  if (!base) return [];
+  const { id, label, firstStep, timeOfDay } = copy;
+  const template: Template = {
+    ...base,
+    description: copy.description,
+    tasks: [], // starterTasks() fills these in, at the time the user picks
+    subtasks: copy.subtasks ?? [],
+    milestones: copy.milestones ?? base.milestones,
+  };
+  return [{ id, label, firstStep, timeOfDay, tasks: [copy.task, copy.extra], template }];
 });
+
+/** The tasks ticked to begin with: only the first. */
+export const STARTER_DEFAULT_TASKS: readonly number[] = [0];
 
 /** The starter these words point at, or null when none clearly does. */
 export function starterFor(text: string): FirstPlanStarter | null {
@@ -100,8 +201,10 @@ export interface FirstPlanInput {
   title: string;
   firstStep: string;
   starterId: string | null;
-  /** Which of the starter's tasks to add. All when left out. */
+  /** Which of the starter's tasks to add. STARTER_DEFAULT_TASKS when left out. */
   taskIndexes?: readonly number[];
+  /** When those tasks happen. The starter's own when left out. */
+  timeOfDay?: TimeOfDay;
   /** Repeat the first step daily. For a goal with no starter. */
   everyDay?: boolean;
   now?: Date;
@@ -131,7 +234,7 @@ export function startFirstPlan(input: FirstPlanInput): (prev: Schedule) => Sched
   const stepDays = input.everyDay ? DAYS : [todayKey];
 
   const addPlan = starter
-    ? applyTemplate(starter.template, { title, taskIndexes: input.taskIndexes, tasksStartInDays: 1, planId, now })
+    ? applyTemplate({ ...starter.template, tasks: starterTasks(starter, input.timeOfDay) }, { title, taskIndexes: input.taskIndexes ?? STARTER_DEFAULT_TASKS, tasksStartInDays: 1, planId, now })
     : (prev: Schedule): Schedule => {
         const plan: Plan = {
           id: planId, title, startDate: todayISO, endDate,
@@ -144,7 +247,11 @@ export function startFirstPlan(input: FirstPlanInput): (prev: Schedule) => Sched
     const next = addPlan(prev);
     const activities = { ...next.activities };
     for (const day of stepDays) activities[day] = [...(activities[day] ?? []), step];
-    return { ...next, activities };
+    // The record starts today. Left to the first rollover, a first visit shorter
+    // than a minute would leave the days after it unrecorded, and the week
+    // would read 100%.
+    const preferences = { ...next.preferences, lastRolloverISO: next.preferences?.lastRolloverISO ?? todayISO };
+    return { ...next, activities, preferences };
   };
 }
 

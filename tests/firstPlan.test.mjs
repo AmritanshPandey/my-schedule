@@ -40,7 +40,7 @@ registerHooks({
   },
 });
 
-const { FIRST_PLAN_STARTERS, defaultPlanForNewTask, needsFirstPlan, starterFor, startFirstPlan } = await import("../packages/core/lib/firstPlan.ts");
+const { FIRST_PLAN_STARTERS, TIMES_OF_DAY, starterTasks, defaultPlanForNewTask, needsFirstPlan, starterFor, startFirstPlan } = await import("../packages/core/lib/firstPlan.ts");
 const { emptySchedule } = await import("../packages/core/lib/scheduleMigrate.ts");
 const { validateSchedule } = await import("../packages/core/lib/scheduleSchema.ts");
 const { getTaskSubtaskSummary } = await import("../packages/core/lib/taskCompletion.ts");
@@ -86,9 +86,10 @@ test("the starter's own tasks begin tomorrow, inside the plan's dates and on the
   const plan = out.plans[0];
   assert.equal(plan.title, "Learn Spanish");
   assert.equal(planEndDateError(plan.startDate, plan.endDate), null);
-  assert.deepEqual(today(out, at("2026-12-24")), ["Morning Workout", "Cool-down Stretch"]);
+  assert.deepEqual(today(out, at("2026-12-24")), []);
+  assert.deepEqual(today(out, at("2026-12-25")), ["Short workout"]);
   for (const t of Object.values(out.activities).flat()) assert.equal(t.planId, plan.id);
-  const workout = out.activities.monday.find((t) => t.title === "Morning Workout");
+  const workout = out.activities.monday.find((t) => t.title === "Short workout");
   assert.equal(workout.activeFrom, "2026-12-24");
   assert.equal(workout.activeUntil, plan.endDate);
   assert.ok(out.milestones.length > 0);
@@ -96,7 +97,7 @@ test("the starter's own tasks begin tomorrow, inside the plan's dates and on the
 
 test("only the tasks left ticked are added", () => {
   const out = start({ starterId: "morning-fitness", taskIndexes: [1] }, at("2026-12-23"));
-  assert.deepEqual(today(out, at("2026-12-24")), ["Cool-down Stretch"]);
+  assert.deepEqual(today(out, at("2026-12-24")), ["Brisk walk"]);
 });
 
 test("a goal with no starter is a plan with the step you wrote, once or daily", () => {
@@ -141,6 +142,20 @@ test("today's step has no checklist, and the week counts only what is due in it"
   const out = start({ starterId: "morning-fitness" }, now);
   const step = out.activities.wednesday.find((t) => t.title === "Pick an app");
   assert.equal(getTaskSubtaskSummary(step, out.plans[0]).hasItems, false);
-  // One step today, then two tasks a day from Thursday to Sunday.
-  assert.equal(selectWeekStatus(out, "2026-12-23").tasksTotal, 9);
+  // One step today, then Friday's workout.
+  assert.equal(selectWeekStatus(out, "2026-12-23").tasksTotal, 2);
+});
+
+test("a first plan asks for one short task a day, at the time picked", () => {
+  for (const s of FIRST_PLAN_STARTERS) {
+    const out = start({ starterId: s.id }, at("2027-01-03"));
+    for (let d = 4; d <= 10; d++) assert.ok(today(out, at(`2027-01-${String(d).padStart(2, "0")}`)).length <= 1, s.id);
+    assert.ok(s.tasks[0].minutes <= 45, s.id);
+    for (const t of TIMES_OF_DAY) {
+      const [first, second] = starterTasks(s, t.id);
+      assert.equal(second.startTime, first.endTime);
+    }
+  }
+  const evening = start({ starterId: "morning-fitness", timeOfDay: "evening" }, at("2027-01-03"));
+  assert.equal(evening.activities.monday[0].startTime, "07:00 PM");
 });

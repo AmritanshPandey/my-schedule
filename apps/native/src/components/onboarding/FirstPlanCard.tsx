@@ -4,10 +4,14 @@ import { IconCheck } from '@tabler/icons-react-native';
 import {
   FIRST_PLAN_STARTERS,
   firstPlanEndISO,
+  STARTER_DEFAULT_TASKS,
+  TIMES_OF_DAY,
   startFirstPlan,
   starterFor,
   starterTaskWhen,
+  starterTasks,
   type FirstPlanStarter,
+  type TimeOfDay,
 } from '@planr/core/lib/firstPlan';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { formatDateShort } from '@planr/core/lib/dateUtils';
@@ -38,7 +42,8 @@ export default function FirstPlanCard({
   const [asked, setAsked] = useState(true);
   const [starter, setStarter] = useState<FirstPlanStarter | null>(null);
   const [firstStep, setFirstStep] = useState('');
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set(STARTER_DEFAULT_TASKS));
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('morning');
   const [everyDay, setEveryDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +52,8 @@ export default function FirstPlanCard({
     setTitle(name);
     setStarter(match);
     setFirstStep(match?.firstStep ?? '');
-    setSkipped(new Set());
+    setPicked(new Set(STARTER_DEFAULT_TASKS));
+    if (match) setTimeOfDay(match.timeOfDay);
     setEveryDay(false);
     setError(null);
     setAsked(false);
@@ -74,7 +80,8 @@ export default function FirstPlanCard({
         title,
         firstStep,
         starterId: starter?.id ?? null,
-        taskIndexes: starter?.template.tasks.map((_, i) => i).filter((i) => !skipped.has(i)),
+        taskIndexes: [...picked],
+        timeOfDay,
         everyDay: !starter && everyDay,
       }),
     );
@@ -157,9 +164,22 @@ export default function FirstPlanCard({
           {starter ? (
             <>
               <Text className={`mt-5 ${label}`}>Then, from tomorrow</Text>
+              <View className="mb-3 flex-row flex-wrap gap-2">
+                {TIMES_OF_DAY.map((t) => (
+                  <ChoiceChip
+                    key={t.id}
+                    active={timeOfDay === t.id}
+                    label={t.label}
+                    onPress={() => {
+                      haptic('light');
+                      setTimeOfDay(t.id);
+                    }}
+                  />
+                ))}
+              </View>
               <View className="rounded-xl bg-white/90 px-4 dark:bg-white/[0.05]">
-                {starter.template.tasks.map((task, i) => {
-                  const on = !skipped.has(i);
+                {starterTasks(starter, timeOfDay).map((task, i) => {
+                  const on = picked.has(i);
                   return (
                     <Pressable
                       key={task.title}
@@ -168,7 +188,7 @@ export default function FirstPlanCard({
                       accessibilityLabel={`${task.title}, ${starterTaskWhen(task)}`}
                       onPress={() => {
                         haptic('light');
-                        setSkipped((prev) => {
+                        setPicked((prev) => {
                           const next = new Set(prev);
                           if (!next.delete(i)) next.add(i);
                           return next;

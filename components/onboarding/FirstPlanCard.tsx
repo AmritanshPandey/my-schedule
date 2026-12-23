@@ -10,10 +10,14 @@ import { useEffect, useRef, useState } from "react";
 import {
   FIRST_PLAN_STARTERS,
   firstPlanEndISO,
+  STARTER_DEFAULT_TASKS,
+  TIMES_OF_DAY,
   startFirstPlan,
   starterFor,
   starterTaskWhen,
+  starterTasks,
   type FirstPlanStarter,
+  type TimeOfDay,
 } from "@/lib/firstPlan";
 import type { Schedule } from "@/lib/useScheduleDB";
 import { formatDateShort } from "@/lib/dateUtils";
@@ -35,7 +39,8 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
   const [asked, setAsked] = useState(true);
   const [starter, setStarter] = useState<FirstPlanStarter | null>(null);
   const [firstStep, setFirstStep] = useState("");
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set(STARTER_DEFAULT_TASKS));
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("morning");
   const [everyDay, setEveryDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stepRef = useRef<HTMLInputElement>(null);
@@ -53,7 +58,8 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
     setTitle(name);
     setStarter(match);
     setFirstStep(match?.firstStep ?? "");
-    setSkipped(new Set());
+    setPicked(new Set(STARTER_DEFAULT_TASKS));
+    if (match) setTimeOfDay(match.timeOfDay);
     setEveryDay(false);
     setError(null);
     setAsked(false);
@@ -73,7 +79,8 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
         title,
         firstStep,
         starterId: starter?.id ?? null,
-        taskIndexes: starter?.template.tasks.map((_, i) => i).filter((i) => !skipped.has(i)),
+        taskIndexes: [...picked],
+        timeOfDay,
         everyDay: !starter && everyDay,
       }),
     );
@@ -143,15 +150,20 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
           {starter ? (
             <fieldset className="mt-5">
               <legend className={label}>Then, from tomorrow</legend>
+              <div role="group" aria-label="Time of day" className="mb-3 flex flex-wrap gap-2">
+                {TIMES_OF_DAY.map((t) => (
+                  <ChoiceChip key={t.id} active={timeOfDay === t.id} label={t.label} onClick={() => { haptic("light"); setTimeOfDay(t.id); }} />
+                ))}
+              </div>
               <div className="divide-y divide-neutral-200/80 rounded-xl bg-white/90 px-4 dark:divide-white/[0.07] dark:bg-white/[0.05]">
-                {starter.template.tasks.map((task, i) => (
+                {starterTasks(starter, timeOfDay).map((task, i) => (
                   <label key={task.title} className="flex min-h-[56px] cursor-pointer items-center gap-3 py-2">
                     <input
                       type="checkbox"
-                      checked={!skipped.has(i)}
+                      checked={picked.has(i)}
                       onChange={() => {
                         haptic("light");
-                        setSkipped((prev) => {
+                        setPicked((prev) => {
                           const next = new Set(prev);
                           if (!next.delete(i)) next.add(i);
                           return next;
