@@ -129,6 +129,26 @@ function windowOf(ctx: TimingContext | undefined) {
   return { startMinutes: w.startMinutes, endMinutes: w.endMinutes };
 }
 
+/** Bible books long enough that a verse can look like a 24-hour time ("John 14:15"). */
+const BIBLE_BOOKS = new Set([
+  "genesis", "exodus", "leviticus", "numbers", "deuteronomy", "joshua", "judges", "samuel", "kings", "chronicles",
+  "nehemiah", "job", "psalm", "psalms", "proverbs", "isaiah", "jeremiah", "ezekiel", "hosea", "zechariah",
+  "matthew", "mark", "luke", "john", "acts", "romans", "corinthians", "hebrews", "revelation",
+]);
+const READING_WORDS = new Set(["read", "reading", "study", "memorise", "memorize", "bible", "devotional", "verse", "scripture"]);
+
+/**
+ * Do these words end in a book of the Bible, on its own or being read? "Call
+ * John" is a person, so a time after it is a time.
+ */
+function endsInBook(words: string[]): boolean {
+  const lower = words.map((w) => w.toLowerCase().replace(/[:,.]$/, ""));
+  if (!BIBLE_BOOKS.has(lower[lower.length - 1] ?? "")) return false;
+  const before = lower.slice(0, -1);
+  if (/^[1-3]$/.test(before[before.length - 1] ?? "")) return true;
+  return before.length === 0 || before.some((w) => READING_WORDS.has(w));
+}
+
 /** Is a start (0–1439) inside the waking window, which may run past midnight? */
 function inWindow(start: number, win: { startMinutes: number; endMinutes: number }): boolean {
   const s = start < win.startMinutes ? start + DAY_MIN : start;
@@ -209,7 +229,8 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
       }
       // "7am", "18:00". With no am or pm, "3:16" could be a verse or a score, and so could "14:27".
       const c = clock(tok);
-      if (c && (c.suffix || (c.twentyFour && tok.includes(":") && c.m % 5 === 0))) {
+      const verse = c && !c.suffix && c.m > 0 && endsInBook(tokens.slice(0, i - 1));
+      if (c && !verse && (c.suffix || (c.twentyFour && tok.includes(":") && c.m % 5 === 0))) {
         const start = readings(c)[0];
         range = { start, end: start + LONE_START_MINUTES };
         i -= 1;

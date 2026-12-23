@@ -202,3 +202,27 @@ test("Enter right after the last key saves the whole name and its day", async ({
   });
   await expect.poll(() => savedTask(page, "Call the bank")).toMatchObject({ recurrence: { type: "once", dateISO: "2026-12-01" } });
 });
+
+for (const how of ["Enter", "the button"]) {
+  test(`a guess made for an earlier name is not saved by ${how}`, async ({ page }) => {
+    await newTask(page);
+    await name(page).fill("Book gym class");
+    await expect(sheet(page)).toContainText("Same as your Book gym class task");
+    // Renamed and saved before the sheet has looked at the new name.
+    await name(page).evaluate((el: HTMLInputElement, how) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "Buy milk");
+      el.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      if (how === "Enter") el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      else [...el.closest('[role="dialog"]')!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add task")!.click();
+    }, how);
+    await expect.poll(() => savedTask(page, "Buy milk")).toMatchObject({ planId: "", allDay: true });
+  });
+}
+
+test("every choice in the When row is at least 44px to tap on a phone", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 1024, "desktop uses tighter chips");
+  await newTask(page);
+  for (const control of [sheet(page).getByLabel("Pick a day").first(), sheet(page).getByRole("combobox", { name: "Repeats" }), sheet(page).getByRole("button", { name: /^Time,/ })]) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});

@@ -147,6 +147,15 @@ test("a lone clock time is half an hour from then, before or after the days", ()
   for (const s of ["Read John 3:16", "Read John 14:27", "Read chapter 7", "Beat 4:30"]) assert.equal(parseTaskTiming(s, ctx), null, s);
 });
 
+test("a chapter and verse is not a time, a person with the same name is", () => {
+  for (const s of ["John 14:15", "Read John 14:15", "Study 1 Corinthians 13:10", "Memorise Psalm 23:5", "Bible: Luke 15:20", "Read Matthew 18:20 tomorrow"]) {
+    assert.equal(parseTaskTiming(s, { ...ctx, todayISO: "2026-11-30" })?.startTime, undefined, s);
+  }
+  for (const s of ["Call John 14:30", "Lunch with Mark 13:15", "Standup 14:15", "Read 21:30", "John 14:00"]) {
+    assert.ok(parseTaskTiming(s, ctx)?.startTime, s);
+  }
+});
+
 test("today and tomorrow are a date, when the caller knows what day it is", () => {
   const on = { ...ctx, todayISO: "2026-11-30" };
   const p = parseTaskTiming("Call home tomorrow 5pm", on);
