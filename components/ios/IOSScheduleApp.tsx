@@ -105,6 +105,7 @@ import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccu
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
 import { defaultPlanForNewTask } from "@/lib/firstPlan";
+import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
 import { cascadeMilestoneDates, moveMilestone, normalizeMilestoneTimeline } from "@/lib/roadmapDates";
@@ -301,7 +302,7 @@ function IOSHeader({
   if (brand) {
     return (
       <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-        <div className="flex h-14 items-center justify-between gap-3">
+        <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between gap-3">
           <h1 className="sr-only">{title}</h1>
           <PlanrWordmark className="pl-1" />
           {onMenu && (
@@ -325,7 +326,7 @@ function IOSHeader({
     // Dropping the full-width backdrop blur is also the cheaper option: blur
     // is only paid for on the two small capsules.
     <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-      <div className="flex h-12 items-center justify-between gap-3">
+      <div className="mx-auto flex h-12 max-w-[720px] items-center justify-between gap-3">
         <div className="min-w-0">
           {onBack ? (
             <button
@@ -457,7 +458,10 @@ export default function IOSScheduleApp() {
   // whole Today list (the desktop isolates this to a leaf layer; the mobile list
   // is small enough to re-render).
   const nowMinutes = useNowMinutes();
-  const [activeTab, setActiveTab] = useState(4);
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = recallPlace()?.tab;
+    return tab !== undefined && [0, 1, 2, 4, 5, 6, 8].includes(tab) ? tab : 4;
+  });
   // The tracker or category open inside Tracking; leaving the tab closes it.
   const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
   useEffect(() => {
@@ -509,8 +513,9 @@ export default function IOSScheduleApp() {
     }
   }, []);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => recallPlace()?.planId ?? null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(() => recallPlace()?.goalId ?? null);
+  useEffect(() => rememberPlace({ tab: activeTab, planId: selectedPlanId, goalId: selectedGoalId }), [activeTab, selectedPlanId, selectedGoalId]);
   /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
   const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
   /** The goal a new plan or routine is being added to. */
@@ -2099,7 +2104,7 @@ export default function IOSScheduleApp() {
           }
         />
       )}
-      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950" : "pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
+      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950 [&>*]:mx-auto [&>*]:max-w-[752px]" : "mx-auto max-w-[752px] pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
 
       <DayActionsSheet
         open={dayActionsOpen}

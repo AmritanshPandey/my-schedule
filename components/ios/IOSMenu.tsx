@@ -121,7 +121,7 @@ export default function IOSMenu({
         role="menu"
         aria-label="More"
         data-glass
-        className={`liquid-glass absolute right-4 flex w-[min(76vw,300px)] origin-top-right flex-col rounded-[30px] px-3 pb-3 pt-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? "scale-100" : "scale-95"}`}
+        className={`liquid-glass absolute right-[max(1rem,calc(50%-360px))] flex w-[min(76vw,300px)] origin-top-right flex-col rounded-[30px] px-3 pb-3 pt-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? "scale-100" : "scale-95"}`}
         style={{ top: "calc(env(safe-area-inset-top) + 10px)" }}
       >
         {rows.map(({ key, label: rowLabel, Icon }) => (

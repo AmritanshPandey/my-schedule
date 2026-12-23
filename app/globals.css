@@ -283,8 +283,9 @@ option {
 
 /* Landscape orientation blocker for phones.
    `pointer: coarse` restricts this to touch devices so narrow landscape
-   desktop windows (which can't be rotated) are never blocked. */
-@media (orientation: landscape) and (max-width: 1024px) and (pointer: coarse) {
+   desktop windows (which can't be rotated) are never blocked; the height keeps
+   tablets, which have room for landscape, out of it. */
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
   .landscape-blocker {
     display: flex !important;
   }

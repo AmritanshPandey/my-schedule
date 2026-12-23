@@ -1,5 +1,6 @@
 "use client";
 
+import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { dayTitle } from "@/lib/leadSentence";
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
@@ -898,7 +899,7 @@ export default function ScheduleApp() {
    * before the getting-started guide. Deriving it means the first tab mounted
    * is already the correct one.
    */
-  const [tabSelection, setTabSelection] = useState<number | null>(null);
+  const [tabSelection, setTabSelection] = useState<number | null>(() => recallPlace()?.tab ?? null);
   // iOS safe mode always opens on Overview; so does a true first launch (no
   // stored data), once the DB has actually reported back.
   const activeTab = tabSelection ?? (iosSafeMode || (ready && isFirstLaunch) ? 4 : 0);
@@ -939,8 +940,9 @@ export default function ScheduleApp() {
   const [taskSheetDateISO, setTaskSheetDateISO] = useState<string>("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => recallPlace()?.planId ?? null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(() => recallPlace()?.goalId ?? null);
+  useEffect(() => rememberPlace({ tab: activeTab, planId: selectedPlanId, goalId: selectedGoalId }), [activeTab, selectedPlanId, selectedGoalId]);
   /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
   const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
   /** The goal a new plan or routine is being added to. */
