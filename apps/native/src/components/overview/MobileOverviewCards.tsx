@@ -173,7 +173,7 @@ export function OverviewHero({
       {total > 0 && (
         <View className="mt-5 flex-row items-center gap-3">
           {/* Amber while there's work left, easing into green as it gets done. */}
-          <ProgressBar pct={pct} height={8} className="flex-1" fillGradient={doneBarColors(pct, colorScheme === 'dark')} />
+          <ProgressBar pct={pct} size="lg" className="flex-1" fillGradient={doneBarColors(pct, colorScheme === 'dark')} />
           <Text accessibilityLabel={`${done} of ${total} done`} className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total}
           </Text>
@@ -689,7 +689,7 @@ export function GoalPaceMobileCard({ rows, onOpenPlan, onOpenGoal }: { rows: Goa
             {progress && (
               <View className="mt-3 flex-row items-center gap-4">
                 <View className="flex-1">
-                  <ProgressBar pct={progress.pct} height={6} fillClassName={HEALTH_FILL[health.health]} />
+                  <ProgressBar pct={progress.pct} fillClassName={HEALTH_FILL[health.health]} />
                 </View>
                 <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{progress.label}</Text>
               </View>

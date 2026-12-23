@@ -811,7 +811,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
                   <p className="text-[13px] font-semibold text-neutral-800 dark:text-white/90">
                     Downloading the model… {ready.progress ?? 0}%
                   </p>
-                  <div className="h-1.5 w-48 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
+                  <div className="h-2.5 w-48 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
                     <div
                       className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
                       style={{ width: `${ready.progress ?? 0}%` }}

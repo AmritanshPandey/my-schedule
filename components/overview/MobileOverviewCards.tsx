@@ -167,7 +167,7 @@ export function OverviewHero({
             aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.08]"
+            className="h-3.5 flex-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10"
           >
             {/* Amber while there's work left, easing into green as it gets done
                 (lib/doneBarColors.ts); the colours glide with the width. */}

@@ -3,9 +3,13 @@ import { Animated, Easing, View, type LayoutChangeEvent } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
+/** Track thickness in px. Row bars, standard bars, and a screen's main bar. */
+const BAR_HEIGHT = { sm: 8, md: 10, lg: 14 } as const;
+
 interface ProgressBarProps {
   pct: number;
-  height?: number;
+  /** Thickness: `sm` in list rows, `md` in cards (default), `lg` for a screen's main bar. */
+  size?: keyof typeof BAR_HEIGHT;
   fillClassName?: string;
   fillColor?: string;
   rounded?: string;
@@ -31,7 +35,7 @@ interface ProgressBarProps {
  */
 export default function ProgressBar({
   pct,
-  height = 6,
+  size = 'md',
   fillClassName = 'bg-emerald-500',
   fillColor,
   rounded = 'rounded-full',
@@ -43,6 +47,7 @@ export default function ProgressBar({
   trackColor,
   fillGradient,
 }: ProgressBarProps) {
+  const height = BAR_HEIGHT[size];
   const clamped = Math.max(0, Math.min(100, pct));
   const width = clamped <= 0 ? 0 : minVisible ? Math.max(clamped, 6) : clamped;
   const value = useRef(new Animated.Value(animateOnMount ? 0 : width)).current;

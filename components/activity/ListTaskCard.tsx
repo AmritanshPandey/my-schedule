@@ -306,7 +306,7 @@ function ListTaskCardInner({
       {/* No progress bar on held time — green only ever reports real progress. */}
       {(canExpand || done) && tracked && (
         <div className="flex items-center gap-3">
-          <ProgressBar pct={barPct} height={8} fillClassName="bg-green-500" className="min-w-0 flex-1" />
+          <ProgressBar pct={barPct} fillClassName="bg-green-500" className="min-w-0 flex-1" />
           <span className="w-9 shrink-0 text-right text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
             {barPct}%
           </span>

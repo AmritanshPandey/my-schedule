@@ -219,7 +219,7 @@ export default function TaskDetailView({
 
       {items.length > 0 && (
         <div className="flex items-center gap-3">
-          <ProgressBar pct={barPct} height={10} fillClassName="bg-green-600" className="min-w-0 flex-1" />
+          <ProgressBar pct={barPct} size="lg" fillClassName="bg-green-600" className="min-w-0 flex-1" />
           <span className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</span>
         </div>
       )}

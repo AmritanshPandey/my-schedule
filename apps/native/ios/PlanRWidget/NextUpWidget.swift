@@ -240,7 +240,7 @@ private struct StreakPill: View {
   }
 }
 
-/// The Overview's done bar: a thin capsule, amber greening as the day fills.
+/// The Overview's done bar: a capsule, amber greening as the day fills.
 private struct DoneBar: View {
   let day: WidgetDay
   @Environment(\.colorScheme) private var scheme
@@ -252,10 +252,10 @@ private struct DoneBar: View {
         Capsule().fill(Palette.track)
         Capsule()
           .fill(LinearGradient(colors: doneBarColors(fraction, dark: scheme == .dark), startPoint: .leading, endPoint: .trailing))
-          .frame(width: fraction > 0 ? max(5, proxy.size.width * fraction) : 0)
+          .frame(width: fraction > 0 ? max(8, proxy.size.width * fraction) : 0)
       }
     }
-    .frame(height: 5)
+    .frame(height: 8)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(day.done) of \(day.total) done today")
   }

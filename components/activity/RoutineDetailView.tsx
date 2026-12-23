@@ -279,7 +279,6 @@ export default function RoutineDetailView({
               {ritual.target ? (
                 <ProgressBar
                   pct={Math.min(100, Math.round((progress.value / ritual.target) * 100))}
-                  height={6}
                   fillClassName="bg-green-500"
                 />
               ) : null}

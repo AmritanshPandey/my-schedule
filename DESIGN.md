@@ -440,6 +440,10 @@ amber 40–69%, rose <40%) so a glance answers "on track / at risk / behind":
 - **Accuracy calendar:** Done days are filled green. Missed and partly done days stay quiet and carry a
   small rose or amber dot. Never a red and green checkerboard: it shouts, and it fails colour-blind readers.
 
+**Progress bars.** One component (`ProgressBar`, web and native), always fully rounded, in three
+thicknesses: `sm` 8px in list rows and page titles, `md` 10px in cards (the default), `lg` 14px for a
+screen's main bar. Pick a size, never a pixel height.
+
 **Chart rules.** One scale per chart. History is quiet and the current period carries the colour. Words
 and figures are ink, never the line's colour. Gridlines are solid hairlines on round numbers; only
 references (goal, plan, average) are dashed, and each is named. Lines end in one dot. Points are placed

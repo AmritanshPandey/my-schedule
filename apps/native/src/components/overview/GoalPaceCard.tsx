@@ -77,7 +77,7 @@ export default function GoalPaceCard({
                 {/* How far along it is, so a slipping goal reads before its badge is read. */}
                 {state && state.overallProgress !== null && (
                   <View className="mt-2 flex-row items-center gap-2">
-                    <ProgressBar pct={state.overallProgress} height={5} fillClassName={HEALTH_FILL[health.health]} className="flex-1" />
+                    <ProgressBar pct={state.overallProgress} size="sm" fillClassName={HEALTH_FILL[health.health]} className="flex-1" />
                     <Text className="w-9 shrink-0 text-right text-[13px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                       {state.overallProgress}%
                     </Text>

@@ -45,7 +45,7 @@ function GoalCard({ group, schedule, onOpenGoal, onOpenPlan, onOpenRoutine }: { 
         </span>
         {target && <span className={`block tabular-nums ${DETAIL}`}>{target.text}</span>}
         {target && target.pct !== null && (
-          <ProgressBar pct={target.pct} height={5} className="mt-3" fillClassName={HEALTH_FILL[progress.health]} />
+          <ProgressBar pct={target.pct} size="sm" className="mt-3" fillClassName={HEALTH_FILL[progress.health]} />
         )}
         {merged && <span className={`block ${DETAIL} ${target?.pct != null ? "pt-1.5" : ""}`}>{planNextLine(schedule, merged)}</span>}
         {!hasWork && <span className={`block ${DETAIL}`}>No plan or routine yet. Open it to add one.</span>}

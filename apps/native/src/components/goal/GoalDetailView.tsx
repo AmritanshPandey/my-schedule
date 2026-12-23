@@ -70,7 +70,7 @@ export default function GoalDetailView({
         )}
         {target && target.pct !== null ? (
           <View className="mt-3">
-            <ProgressBar pct={target.pct} height={6} fillClassName={HEALTH_FILL[progress.health]} />
+            <ProgressBar pct={target.pct} fillClassName={HEALTH_FILL[progress.health]} />
           </View>
         ) : null}
         {goal.targetDate ? <Text className="mt-2 text-[14px] text-neutral-600 dark:text-neutral-400">{`By ${formatDateShort(goal.targetDate)}`}</Text> : null}

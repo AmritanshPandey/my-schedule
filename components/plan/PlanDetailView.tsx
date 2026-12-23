@@ -1233,7 +1233,7 @@ export default function PlanDetailView({
             <div className="mt-1.5 flex items-center gap-2">
               <ProgressBar
                 pct={rowPct}
-                height={4}
+                size="sm"
                 fillClassName={isCompleted ? "bg-green-500" : "bg-emerald-500"}
                 className="w-full max-w-[160px]"
               />
@@ -1321,7 +1321,7 @@ export default function PlanDetailView({
           {/* Smooth animated fill bar */}
           <ProgressBar
             pct={overallPct}
-            height={8}
+            size="lg"
             fillClassName="bg-green-600"
             className="mb-3"
           />
@@ -2287,7 +2287,6 @@ export default function PlanDetailView({
                   {health.overallProgress !== null && (
                     <ProgressBar
                       pct={health.overallProgress}
-                      height={6}
                       fillClassName={isCompleted ? "bg-green-500" : "bg-emerald-500"}
                     />
                   )}

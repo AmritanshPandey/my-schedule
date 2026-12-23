@@ -180,7 +180,7 @@ export function PlanProgressCard({
           <ShimmerWord topic={topic} on="card" className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400" />
           <View className="flex-row items-center gap-3">
             <View className="flex-1">
-              <ProgressBar pct={pct} height={4} fillClassName="bg-neutral-950 dark:bg-white" />
+              <ProgressBar pct={pct} size="sm" fillClassName="bg-neutral-950 dark:bg-white" />
             </View>
             <IconButton label="Stop" variant="secondary" size="lg" onPress={onStop}>
               <Icon icon={IconPlayerStopFilled} size={14} className="text-neutral-900 dark:text-white" />

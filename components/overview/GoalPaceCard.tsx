@@ -98,7 +98,7 @@ export default function GoalPaceCard({
                 {next && <span className="mt-0.5 block truncate text-[14px] text-neutral-500 dark:text-neutral-400">{next}</span>}
                 {progress && (
                   <span className="mt-3 flex items-center gap-4">
-                    <ProgressBar pct={progress.pct} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
+                    <ProgressBar pct={progress.pct} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
                     <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{progress.label}</span>
                   </span>
                 )}
@@ -151,7 +151,7 @@ export default function GoalPaceCard({
                       <span className="mt-2 flex items-center gap-2">
                         <ProgressBar
                           pct={progress.pct}
-                          height={5}
+                          size="sm"
                           className="flex-1"
                           fillClassName={HEALTH_FILL[health.health]}
                         />

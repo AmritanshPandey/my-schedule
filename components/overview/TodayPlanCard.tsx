@@ -115,7 +115,7 @@ export default function TodayPlanCard({
             {left === 0 ? "All done. Nice work." : `${left} left · focus on what matters most`}
           </p>
           <div className="mt-3 flex items-center gap-3">
-            <ProgressBar pct={pct} height={6} className="flex-1" live />
+            <ProgressBar pct={pct} className="flex-1" live />
             <span className="w-10 shrink-0 text-right readout text-[12px] font-medium text-neutral-600 dark:text-neutral-300">{pct}%</span>
           </div>
         </>

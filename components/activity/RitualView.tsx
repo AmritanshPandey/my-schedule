@@ -505,7 +505,7 @@ export default function RitualView({
               </span>
             </div>
             <div className="mt-2.5">
-              <ProgressBar pct={pct} height={6} fillClassName="bg-green-500" />
+              <ProgressBar pct={pct} fillClassName="bg-green-500" />
             </div>
             {!phoneShell && daySummary.doneTitles.length > 0 && (
               <p className="mt-2.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
@@ -638,7 +638,7 @@ export default function RitualView({
                   {completedToday} of {total} done for {DAY_SHORT[selectedDay]}.
                 </p>
                 <div className="mt-3">
-                  <ProgressBar pct={pct} height={6} fillClassName="bg-green-500" />
+                  <ProgressBar pct={pct} fillClassName="bg-green-500" />
                 </div>
                 {daySummary.doneTitles.length > 0 && (
                   <p className="mt-3 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">

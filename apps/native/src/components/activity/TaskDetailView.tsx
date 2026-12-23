@@ -282,7 +282,7 @@ export default function TaskDetailView({
       ) : items.length > 0 ? (
         <View className="flex-row items-center gap-3">
           <View className="min-w-0 flex-1">
-            <ProgressBar pct={barPct} height={10} fillClassName="bg-green-600" />
+            <ProgressBar pct={barPct} size="lg" fillClassName="bg-green-600" />
           </View>
           {/* Finished, the bar ends in a tick instead of "100%". */}
           {barPct >= 100 ? (

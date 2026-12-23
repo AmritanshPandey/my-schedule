@@ -151,8 +151,7 @@ function MainTitleSectionInner({
       {progressBar !== undefined && (
         <ProgressBar
           pct={progressBar.pct}
-          height={4}
-          rounded="rounded-[2px]"
+          size="sm"
           fillClassName="bg-green-500"
           className="mt-[10px]"
           live

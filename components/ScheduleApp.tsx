@@ -762,7 +762,7 @@ function WeekSummary({
               }`}>
                 {label}
               </span>
-              <div className="w-full h-[5px] rounded-full bg-neutral-100 dark:bg-white/[0.06] overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-neutral-100 dark:bg-white/[0.06] overflow-hidden">
                 {total > 0 && isPastOrToday && (
                   <div
                     className={`h-full rounded-full ${
@@ -4217,7 +4217,7 @@ export default function ScheduleApp() {
 
               {/* Progress bar */}
               {dayProgress.total > 0 && (
-                <ProgressBar pct={dayProgress.pct} height={6} className="mt-3" />
+                <ProgressBar pct={dayProgress.pct} className="mt-3" />
               )}
               <SignInPrompt className="mt-3" />
               {activeVacation && (

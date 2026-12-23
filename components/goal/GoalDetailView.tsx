@@ -84,7 +84,7 @@ export default function GoalDetailView({
             </div>
           )}
           {target && target.pct !== null && (
-            <ProgressBar pct={target.pct} height={6} className="mt-3" fillClassName={HEALTH_FILL[progress.health]} />
+            <ProgressBar pct={target.pct} className="mt-3" fillClassName={HEALTH_FILL[progress.health]} />
           )}
           {goal.targetDate && <p className="mt-2 text-[13px] text-neutral-600 dark:text-neutral-400">By {formatDateShort(goal.targetDate)}</p>}
           {hasWork && <p className="mt-3 text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</p>}

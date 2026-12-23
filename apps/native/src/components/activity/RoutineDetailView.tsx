@@ -312,7 +312,7 @@ export default function RoutineDetailView({
                   {unit}
                 </Text>
               </View>
-              {ritual.target ? <ProgressBar pct={Math.min(100, Math.round((progress.value / ritual.target) * 100))} height={6} fillClassName="bg-green-500" /> : null}
+              {ritual.target ? <ProgressBar pct={Math.min(100, Math.round((progress.value / ritual.target) * 100))} fillClassName="bg-green-500" /> : null}
               <View className="flex-row flex-wrap items-center gap-1.5">
                 {progress.value > 0 && (
                   <IconButton

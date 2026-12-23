@@ -779,7 +779,7 @@ export default function PlanDetailView({
                 averages; a completed milestone's tick already says 100. */}
             {rowPct !== null && !isCompleted && (
               <View className="mt-2.5 flex-row items-center gap-3">
-                <ProgressBar pct={rowPct} height={6} fillClassName="bg-emerald-500" className="flex-1" />
+                <ProgressBar pct={rowPct} size="sm" fillClassName="bg-emerald-500" className="flex-1" />
                 <Text className="w-10 text-right text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-400">{rowPct}%</Text>
               </View>
             )}
@@ -844,7 +844,7 @@ export default function PlanDetailView({
           </View>
           <Text className="readout text-[22px] font-semibold text-neutral-950 dark:text-white">{overallPct}%</Text>
         </View>
-        <ProgressBar pct={overallPct} height={8} fillClassName="bg-green-600" />
+        <ProgressBar pct={overallPct} size="lg" fillClassName="bg-green-600" />
         {running && verdict.reason ? (
           <Text className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{verdict.reason}</Text>
         ) : null}
@@ -1322,7 +1322,7 @@ export default function PlanDetailView({
                       </View>
                     )}
                     {health.overallProgress !== null && (
-                      <ProgressBar pct={health.overallProgress} height={6} fillClassName={isCompleted ? 'bg-green-500' : 'bg-emerald-500'} />
+                      <ProgressBar pct={health.overallProgress} fillClassName={isCompleted ? 'bg-green-500' : 'bg-emerald-500'} />
                     )}
                     {health.metricMovedWrongDirection && (
                       <Text className="text-[14px] font-medium text-rose-600 dark:text-rose-400">This has moved away from your target since you started.</Text>

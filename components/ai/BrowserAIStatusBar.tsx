@@ -46,7 +46,7 @@ export function BrowserAIStatusBar({ variant = "bar" }: Props) {
   if (variant === "inline") {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-        <span className="inline-block w-20 h-1 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+        <span className="inline-block w-20 h-2 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
           <span
             className="block h-full rounded-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${progress}%` }}
@@ -67,7 +67,7 @@ export function BrowserAIStatusBar({ variant = "bar" }: Props) {
           {progress}%
         </span>
       </div>
-      <div className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+      <div className="h-2.5 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
         <div
           className="h-full rounded-full bg-emerald-500 transition-all duration-300 ease-out"
           style={{ width: `${progress}%` }}

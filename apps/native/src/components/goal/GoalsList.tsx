@@ -51,7 +51,7 @@ function GoalCard({ group, schedule, onOpenGoal, onOpenPlan, onOpenRoutine }: { 
         {target ? <Text className={`tabular-nums ${DETAIL}`}>{target.text}</Text> : null}
         {target && target.pct !== null ? (
           <View className="mb-1.5 mt-3">
-            <ProgressBar pct={target.pct} height={5} fillClassName={HEALTH_FILL[progress.health]} />
+            <ProgressBar pct={target.pct} size="sm" fillClassName={HEALTH_FILL[progress.health]} />
           </View>
         ) : null}
         {merged ? <Text className={DETAIL}>{planNextLine(schedule, merged)}</Text> : null}

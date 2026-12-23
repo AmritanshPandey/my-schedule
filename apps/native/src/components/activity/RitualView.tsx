@@ -486,7 +486,7 @@ export default function RitualView({
               </Text>
             </View>
             <View className="mt-2.5">
-              <ProgressBar pct={pct} height={6} fillClassName="bg-green-500" />
+              <ProgressBar pct={pct} fillClassName="bg-green-500" />
             </View>
           </View>
         )}

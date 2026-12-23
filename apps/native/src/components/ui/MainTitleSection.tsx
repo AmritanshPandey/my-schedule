@@ -88,7 +88,7 @@ function MainTitleSectionInner({
         {actions && <View className="shrink-0 flex-row items-center gap-2">{actions}</View>}
       </View>
       {progressBar !== undefined && (
-        <ProgressBar pct={progressBar.pct} height={4} rounded="rounded-[2px]" fillClassName="bg-green-500" className="mt-[10px]" />
+        <ProgressBar pct={progressBar.pct} size="sm" fillClassName="bg-green-500" className="mt-[10px]" />
       )}
     </View>
   );
