@@ -28,7 +28,8 @@ export default function TrackerChart({ stat, path }: { stat: TrackerStat; path: 
   const step = (by: number) => setPicked(Math.min(line.length - 1, Math.max(0, (active ?? line.length - 1) + by)));
 
   return (
-    <View>
+    // Room for the reading, which sits above the plot, clear of the verdict.
+    <View className="mt-3">
       <Pressable
         disabled={line.length === 0}
         accessibilityRole={line.length > 0 ? 'adjustable' : 'image'}
@@ -51,7 +52,7 @@ export default function TrackerChart({ stat, path }: { stat: TrackerStat; path: 
             )}
             {chart.line.length > 1 && <Path d={chartPath(chart.line)} fill="none" stroke={ink} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" />}
             {active !== null && <Line x1={shown.x} x2={shown.x} y1={0} y2={HEIGHT} stroke={dark ? '#737373' : '#A3A3A3'} strokeWidth={1} />}
-            {shown && <Circle cx={shown.x} cy={shown.y} r={5} fill={ink} stroke={dark ? '#111514' : '#FFFFFF'} strokeWidth={2} />}
+            {shown && <Circle cx={shown.x} cy={shown.y} r={5} fill={ink} stroke={dark ? '#060807' : '#F0F3F2'} strokeWidth={2} />}
           </Svg>
           </View>
         )}

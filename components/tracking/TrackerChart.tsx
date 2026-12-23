@@ -38,7 +38,8 @@ export default function TrackerChart({ stat, path }: { stat: TrackerStat; path: 
   const logged = chart.line.length > 0;
   const shown = chart.line[cursor.active ?? chart.line.length - 1];
   return (
-    <div>
+    // Room for the reading, which sits above the plot, clear of the verdict.
+    <div className="mt-3">
       <div
         ref={box}
         {...(logged ? cursor.props : { role: "img", "aria-label": chart.summary })}
@@ -54,7 +55,7 @@ export default function TrackerChart({ stat, path }: { stat: TrackerStat; path: 
               <path d={chartPath(chart.line)} className="stroke-neutral-950 dark:stroke-white" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" />
             )}
             {cursor.active !== null && <line x1={shown.x} x2={shown.x} y1={0} y2={HEIGHT} className="stroke-neutral-400 dark:stroke-neutral-500" />}
-            {shown && <circle cx={shown.x} cy={shown.y} r={5} strokeWidth={2} className="fill-neutral-950 stroke-white dark:fill-white dark:stroke-neutral-900" />}
+            {shown && <circle cx={shown.x} cy={shown.y} r={5} strokeWidth={2} className="fill-neutral-950 stroke-ground dark:fill-white" />}
           </svg>
         )}
         {cursor.active !== null && <ChartTip x={shown.x} top={6} width={width} value={figure(cursor.active)} note={formatDateShort(stat.points[cursor.active].date)} />}
