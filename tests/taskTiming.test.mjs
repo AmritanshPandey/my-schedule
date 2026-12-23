@@ -167,3 +167,49 @@ test("today and tomorrow are a date, when the caller knows what day it is", () =
   for (const s of ["Plan for tomorrow", "Read The Day After tomorrow's news", "Tomorrow"]) assert.equal(parseTaskTiming(s, on), null, s);
   assert.equal(parseTaskTiming("Call home tomorrow", ctx), null);
 });
+
+test("days and a time the way people say them", () => {
+  const gym = (s) => {
+    const p = parseTaskTiming(s, ctx);
+    return p && [p.title, ...time(p), p.days];
+  };
+  for (const s of [
+    "gym Monday, Wednesday, Friday at 7",
+    "gym Monday, Wednesday, Friday 7",
+    "gym Monday, Wednesday, Friday at 7am",
+    "gym Monday, Wednesday, Friday 7 am",
+    "gym Monday, Wednesday, Friday 7:00",
+    "gym Monday, Wednesday and Friday at 7am",
+    "gym every Monday, Wednesday and Friday at 7",
+    "gym on Mondays, Wednesdays & Fridays at 7am",
+    "gym Monday, Wednesday, Friday at 7 in the morning",
+    "gym Monday, Wednesday and Friday at seven in the morning",
+    "gym at 7 every Monday, Wednesday, Friday",
+    "gym at 7am, Monday, Wednesday, Friday",
+    "gym MWF at 7",
+  ])
+    assert.deepEqual(gym(s), ["gym", "07:00 AM", "07:30 AM", MWF], s);
+  assert.deepEqual(parseTaskTiming("Stretch every day at 7am", ctx).days, ALL);
+  assert.deepEqual(gym("Run Sat and Sun"), ["Run", undefined, undefined, ["saturday", "sunday"]]);
+});
+
+test("a bare hour after 'at' or a day is the likelier half of the day", () => {
+  const start = (s, c = ctx) => parseTaskTiming(s, c)?.startTime;
+  assert.equal(start("Gym at 7"), "07:00 AM");
+  assert.equal(start("Call home at 3"), "03:00 PM");
+  assert.equal(start("Lunch at 12"), "12:00 PM");
+  assert.equal(start("Dinner at 7"), "07:00 PM");
+  assert.equal(start("Read at 9 in the evening"), "09:00 PM");
+  assert.equal(start("Read at 10 at night"), "10:00 PM");
+  // Outside the user's waking day, the other half is likelier.
+  assert.equal(start("Gym at 7", { dayStartTime: "09:00 AM" }), "07:00 PM");
+  const p = parseTaskTiming("Dentist tomorrow at 3", { ...ctx, todayISO: "2026-11-30" });
+  assert.deepEqual([p.title, p.dateISO, p.startTime], ["Dentist", "2026-12-01", "03:00 PM"]);
+});
+
+test("numbers and joining words that aren't about when stay in the title", () => {
+  for (const s of ["Read chapter 7", "Beat 4:30", "Read John 3:16", "Study for SAT 7", "Review SAT 7", "Salt and pepper", "Read in the morning", "Buy 7", "Look at houses", "Rock and Sun", "Call at"])
+    assert.equal(parseTaskTiming(s, ctx)?.startTime, undefined, s);
+  // Every other week isn't every week, and this can't say so.
+  assert.equal(parseTaskTiming("Gym every other Monday at 7am", ctx), null);
+});

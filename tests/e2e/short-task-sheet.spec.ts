@@ -97,6 +97,18 @@ test("typed days and a time fill in When, and stay out of the name", async ({ pa
   await expect.poll(() => savedTask(page, "Stretch")).toMatchObject({ startTime: "07:00 AM", endTime: "07:30 AM", days: ["tuesday", "thursday"] });
 });
 
+test("a sentence said out loud sets the days and the time", async ({ page }) => {
+  await open(page, seed());
+  await newTask(page);
+  await name(page).pressSequentially("gym Monday, Wednesday, Friday at 7", { delay: 20 });
+  await expect(sheet(page).getByText("7:00–7:30 AM · Mo We Fr")).toBeVisible();
+  await add(page);
+  await expect.poll(async () => (await savedTask(page, "gym"))?.days).toEqual(["monday", "wednesday", "friday"]);
+  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: /^Mon/ }).first().click();
+  await expect(page.getByText("gym", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+});
+
 test("a task added from a goal belongs to it, repeating or not", async ({ page }) => {
   await tab(page, "Goals");
   const plan = page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Get fit", exact: true }) });
