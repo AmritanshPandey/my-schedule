@@ -37,7 +37,8 @@ interface MainPageProps {
   titleInitial: string;
   titleRef: RefObject<TextInputRef | null>;
   onTitleChange: (title: string) => void;
-  onTitleEnter: () => void;
+  /** Return, with the text the field holds: it can be ahead of the last onTitleChange. */
+  onTitleEnter: (text: string) => void;
   /** Under the title: the typed-timing chip, the existing-block offer, the guess note. */
   titleExtras?: ReactNode;
   /** Edit of a dated occurrence: "All days" / "This day only". */
@@ -161,7 +162,7 @@ export default function MainPage(p: MainPageProps) {
           ref={p.titleRef}
           defaultValue={p.titleInitial}
           onChangeText={p.onTitleChange}
-          onSubmitEditing={p.onTitleEnter}
+          onSubmitEditing={(e) => p.onTitleEnter(e.nativeEvent.text)}
           placeholder="What are you working on?"
           autoComplete="off"
           returnKeyType="done"

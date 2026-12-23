@@ -547,13 +547,19 @@ export function TaskSheet({
   const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue };
   const clearTiming = (d: TaskDraft, t: NonNullable<typeof timing>) => applyTiming(d, null, t.before, guessBeforeRef.current).draft;
 
+  /** As `put`: the next key can arrive before the next render. */
+  const putTiming = (t: typeof timing) => {
+    timingRef.current = t;
+    setTiming(t);
+  };
+
   function handleTitleChange(next: string) {
     let d: TaskDraft = { ...draftRef.current, title: next };
     if (!isCreate) return put(d);
     const current = timingRef.current;
     if (!next.trim()) {
       if (current) d = clearTiming(d, current);
-      setTiming(null);
+      putTiming(null);
       setTimingOff(false);
       return put(d);
     }
@@ -562,13 +568,13 @@ export function TaskSheet({
     if (!parsed) {
       if (current) {
         d = clearTiming(d, current);
-        setTiming(null);
+        putTiming(null);
       }
       return put(d);
     }
     const r = applyTiming(d, parsed, current?.before ?? null, guessBeforeRef.current);
     put(r.draft);
-    if (r.before) setTiming({ parsed, before: r.before });
+    if (r.before) putTiming({ parsed, before: r.before });
   }
 
   /**
@@ -794,6 +800,31 @@ export function TaskSheet({
     onSave(buildTaskSave({ ...draft, title }, scheduleLike, { todayISO: todayISOValue, taskId, loaded: loadedRef.current }));
   }
 
+  /**
+   * Return can come before the last keys have been rendered, so the draft takes
+   * the field's own text first. Saving waits for that render: whether it can
+   * save, and what, is then read from the final name.
+   */
+  const [returns, setReturns] = useState(0);
+  function submitTitle(text: string) {
+    if (text !== draftRef.current.title) handleTitleChange(text);
+    // A guess still in force from an earlier name goes, unless this name makes the same one.
+    const name = timingRef.current ? timingRef.current.parsed.title : draftRef.current.title.trim();
+    const guessFor = (title: string) => JSON.stringify(guessTaskDefaults(scheduleLike, title, todayISOValue));
+    if (guessBeforeRef.current && name !== settledTitle && guessFor(name) !== guessFor(settledTitle)) {
+      put(undoFill(draftRef.current, guessBeforeRef.current));
+      guessBeforeRef.current = null;
+      lastGuessSourceRef.current = null;
+      setGuessNote(null);
+    }
+    setReturns((n) => n + 1);
+  }
+  useEffect(() => {
+    if (returns === 0) return;
+    if (canSave) handleSave();
+    else focusMissing();
+  }, [returns]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** "Add days or times": the picked days (or extra times on days it runs) join this task. */
   function confirmAddTimes(days: DayKey[], slots: EditableSlot[]) {
     if (!task || !onAddTimes || days.length === 0) return;
@@ -948,7 +979,7 @@ export function TaskSheet({
           titleInitial={titleField.initial}
           titleRef={titleRef}
           onTitleChange={handleTitleChange}
-          onTitleEnter={() => (canSave ? handleSave() : focusMissing())}
+          onTitleEnter={submitTitle}
           titleExtras={titleExtras}
           scope={
             canScopeToOccurrence

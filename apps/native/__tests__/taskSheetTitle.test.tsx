@@ -61,6 +61,16 @@ function render(element: React.ReactElement) {
 const titleInput = (root: ReactTestRenderer.ReactTestRenderer) =>
   root.root.find((node) => node.props.accessibilityLabel === 'Task name' && typeof node.props.onChangeText === 'function');
 
+/** Return hands over the text the native field holds. */
+const pressReturn = (root: ReactTestRenderer.ReactTestRenderer, text: string) => titleInput(root).props.onSubmitEditing({ nativeEvent: { text } });
+/** The last key and Return arrive together, before the form renders again. */
+const typeAndReturn = (root: ReactTestRenderer.ReactTestRenderer, reported: string, held: string) =>
+  ReactTestRenderer.act(() => {
+    const field = titleInput(root);
+    field.props.onChangeText(reported);
+    field.props.onSubmitEditing({ nativeEvent: { text: held } });
+  });
+
 test('the title field is uncontrolled while typing', () => {
   const root = render(<TaskSheet {...props()} />);
   const before = titleInput(root);
@@ -82,7 +92,7 @@ test('the typed title is what gets saved', () => {
   // No time words in it: the form turns "at 7-8pm" into the task's time and
   // keeps "Meet" as the title, which is a different behaviour from this one.
   ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Meet Sam for coffee'));
-  ReactTestRenderer.act(() => titleInput(root).props.onSubmitEditing());
+  ReactTestRenderer.act(() => pressReturn(root, 'Meet Sam for coffee'));
   expect(onSave.mock.calls[0][0].taskDraft.title).toBe('Meet Sam for coffee');
 });
 
@@ -111,7 +121,7 @@ test('removing a typed time never brings back another title’s guessed time', (
   type('Gym 6-7pm'); // a typed time takes over
   type('Run 6-7pm'); // a different title: the Gym guess is dropped
   type('Run'); // the typed time goes: back to the blank time, not Gym's
-  ReactTestRenderer.act(() => titleInput(root).props.onSubmitEditing());
+  ReactTestRenderer.act(() => pressReturn(root, 'Run'));
   const saved = onSave.mock.calls[0]?.[0]?.taskDraft;
   expect(saved?.startTime).not.toBe('06:00 AM');
 });
@@ -132,4 +142,67 @@ test('"Fill in from title" needs no model, and ✕ puts the form back', () => {
   press((n) => n.props.accessibilityLabel === 'Undo fill from title');
   expect(titleInput(root).props.defaultValue).toBe('gym tomorrow 7am for an hour');
   expect(shown()).toContain('Fill in from title');
+});
+
+describe('Return right after the last key', () => {
+  const today = new Date(2026, 11, 23, 9);
+  beforeEach(() => jest.setSystemTime(today));
+  const create = (over: Partial<TaskSheetProps> = {}) => {
+    const onSave = jest.fn();
+    return { onSave, root: render(<TaskSheet {...props({ onSave, activeDay: 'wednesday', ...over })} />) };
+  };
+  const saved = (onSave: jest.Mock) => onSave.mock.calls[0][0].taskDraft;
+
+  test('saves the whole name, and the day in it', () => {
+    const { root, onSave } = create();
+    typeAndReturn(root, 'Call the bank tomorro', 'Call the bank tomorrow');
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(saved(onSave)).toMatchObject({ title: 'Call the bank', recurrence: { type: 'once', dateISO: '2026-12-24' } });
+  });
+
+  test('saves the time and the repeat in it', () => {
+    const { root, onSave } = create();
+    typeAndReturn(root, 'Stretch Mon Fri 7a', 'Stretch Mon Fri 7am');
+    expect(saved(onSave)).toMatchObject({ title: 'Stretch', startTime: '07:00 AM', endTime: '07:30 AM' });
+    expect(onSave.mock.calls[0][0].repeatDays).toEqual(['monday', 'friday']);
+  });
+
+  test('a day no longer in the name is not kept', () => {
+    const { root, onSave } = create();
+    typeAndReturn(root, 'Plan tomorrow', 'Plan tomorrows');
+    expect(saved(onSave)).toMatchObject({ title: 'Plan tomorrows', recurrence: { dateISO: '2026-12-23' } });
+  });
+
+  test('a name that was just cleared saves nothing', () => {
+    const { root, onSave } = create();
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Call'));
+    typeAndReturn(root, 'C', '');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  test('a reading that was dismissed stays dismissed', () => {
+    const { root, onSave } = create();
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Call tomorrow'));
+    ReactTestRenderer.act(() => root.root.find((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === 'Undo time from title').props.onPress());
+    typeAndReturn(root, 'Call mum tomorro', 'Call mum tomorrow');
+    expect(saved(onSave)).toMatchObject({ title: 'Call mum tomorrow', recurrence: { dateISO: '2026-12-23' } });
+  });
+
+  test('a guess made for an earlier name is not saved', () => {
+    const gym = { id: 'gym', title: 'Gym', planId: 'p1', startTime: '06:00 AM', endTime: '07:00 AM', subtasks: [] };
+    const { root, onSave } = create({ activities: { monday: [gym], wednesday: [gym] } as unknown as TaskSheetProps['activities'] });
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Gym'));
+    ReactTestRenderer.act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    typeAndReturn(root, 'Buy mil', 'Buy milk');
+    expect(saved(onSave)).toMatchObject({ title: 'Buy milk', planId: '', allDay: true });
+  });
+
+  test('editing a task saves the whole name', () => {
+    const task = { id: 't1', planId: 'p1', title: 'Long run', startTime: '7:00 AM', endTime: '8:00 AM' } as unknown as TaskSheetProps['task'];
+    const { root, onSave } = create({ mode: 'edit', task });
+    typeAndReturn(root, 'Long run tomorro', 'Long run tomorrow');
+    expect(saved(onSave).title).toBe('Long run tomorrow');
+  });
 });

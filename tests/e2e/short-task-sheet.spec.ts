@@ -190,3 +190,15 @@ test("a guess that ends too soon is dropped, not a reason to stop", async ({ pag
   await add(page);
   await expect.poll(() => savedTask(page, "Book dentist")).toMatchObject({ planId: "", recurrence: { dateISO: "2026-12-20" } });
 });
+
+test("Enter right after the last key saves the whole name and its day", async ({ page }) => {
+  await newTask(page);
+  // The last key and Enter land in one go, with no frame between them.
+  await name(page).fill("Call the bank tomorro");
+  await name(page).evaluate((el: HTMLInputElement) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "Call the bank tomorrow");
+    el.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  await expect.poll(() => savedTask(page, "Call the bank")).toMatchObject({ recurrence: { type: "once", dateISO: "2026-12-01" } });
+});
