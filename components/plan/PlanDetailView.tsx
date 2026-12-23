@@ -329,7 +329,7 @@ export default function PlanDetailView({
       return {
         id,
         label: t.title,
-                meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} subtasks` : ""}`,
+                meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} steps` : ""}`,
         badge: t.icon,
       };
     });
@@ -361,7 +361,7 @@ export default function PlanDetailView({
       return {
         id,
         label: t.title,
-        meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} subtasks` : ""}`,
+        meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} steps` : ""}`,
         badge: t.icon,
       };
     });
@@ -867,7 +867,7 @@ export default function PlanDetailView({
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {hasTime && (
               <p className="text-[13px] font-medium shrink-0 text-neutral-500 dark:text-neutral-400">
-                {task.allDay ? "All day" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
+                {task.allDay ? "Any time" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
                 {duration && ` · ${duration}`}
               </p>
             )}
@@ -2594,7 +2594,7 @@ export default function PlanDetailView({
                   <div className="flex items-center gap-3">
                     <IconClock size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
                     <span className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
-                      {task.allDay ? "All day" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
+                      {task.allDay ? "Any time" : <>{formatDisplayTime(task.startTime)}{task.endTime && ` – ${formatDisplayTime(task.endTime)}`}</>}
                       {duration && (
                         <span className="ml-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">· {duration}</span>
                       )}
@@ -2646,7 +2646,7 @@ export default function PlanDetailView({
               {subtaskCount > 0 && (
                 <div className="mb-6">
                   <p className="mb-2.5 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
-                    Subtasks · {subtaskCount}
+                    Steps · {subtaskCount}
                   </p>
                   <div className="space-y-1.5">
                     {taskItems.map((st) => (

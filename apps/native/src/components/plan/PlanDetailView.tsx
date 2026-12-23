@@ -516,7 +516,7 @@ export default function PlanDetailView({
     const until = task.activeUntil && task.activeUntil !== plan.endDate ? task.activeUntil : undefined;
     const facts = [
       dayWords(activeDays),
-      task.allDay ? 'All day' : task.startTime ? formatDisplayTime(task.startTime) : '',
+      task.allDay ? 'Any time' : task.startTime ? formatDisplayTime(task.startTime) : '',
       duration ?? '',
     ].filter(Boolean).join(' · ');
 
@@ -1609,7 +1609,7 @@ export default function PlanDetailView({
                     <View className="flex-row items-center gap-3">
                       <Icon icon={IconClock} size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
                       <Text className="text-[17px] font-medium text-neutral-700 dark:text-neutral-300">
-                        {task.allDay ? 'All day' : formatDisplayTime(task.startTime)}
+                        {task.allDay ? 'Any time' : formatDisplayTime(task.startTime)}
                         {!task.allDay && task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
                         {duration ? <Text className="text-[14px] text-neutral-500 dark:text-neutral-400"> · {duration}</Text> : null}
                       </Text>
@@ -1658,7 +1658,7 @@ export default function PlanDetailView({
                 {/* Subtasks */}
                 {subtaskCount > 0 && (
                   <View className="mb-6">
-                    <Text className={`mb-2.5 ${EYEBROW}`}>Subtasks · {subtaskCount}</Text>
+                    <Text className={`mb-2.5 ${EYEBROW}`}>Steps · {subtaskCount}</Text>
                     <View className="gap-1.5">
                       {taskItems.map((st) => (
                         <View key={st.id} className="flex-row items-center gap-2.5 rounded-xl bg-neutral-50 px-3.5 py-2.5 dark:bg-white/[0.04]">

@@ -36,7 +36,7 @@ const ROW_INPUT = `${FORM_CONTROL_BASE} bg-white px-3 text-[17px] focus:bg-white
  * drag library has no native counterpart in this app.
  */
 function SubtaskDraftRow(props: SubtaskDraftRowProps) {
-  const { draft, open, onToggle, noun = 'subtask' } = props;
+  const { draft, open, onToggle, noun = 'step' } = props;
   const name = draft.title.trim() || 'Untitled';
   const summary = subtaskSummary(draft);
 

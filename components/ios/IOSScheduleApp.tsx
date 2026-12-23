@@ -28,7 +28,7 @@ import {
   IconTemplate,
   IconTrash,
 } from "@tabler/icons-react";
-import type { TaskSaveData } from "@/lib/taskDraft";
+import { placeForNewTask, saveTask, type TaskSave } from "@/lib/taskPlace";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
@@ -81,15 +81,12 @@ import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { valueForDate } from "@/lib/metricEntries";
 import {
   applyTaskDelete,
-  createTask,
   addTimesToTask,
   createTaskDeleteSnapshot,
   getSlots,
   removeTaskSlot,
   deleteTimeOptions,
   uid,
-  updateTaskDays,
-  updateTaskPerDay,
   swapDays,
   duplicateDay,
   clearDay,
@@ -104,7 +101,7 @@ import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTask
 import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
-import { defaultPlanForNewTask } from "@/lib/firstPlan";
+import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
 import { cascadeMilestoneDates, moveMilestone, normalizeMilestoneTimeline } from "@/lib/roadmapDates";
@@ -301,7 +298,7 @@ function IOSHeader({
   if (brand) {
     return (
       <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-        <div className="flex h-14 items-center justify-between gap-3">
+        <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between gap-3">
           <h1 className="sr-only">{title}</h1>
           <PlanrWordmark className="pl-1" />
           {onMenu && (
@@ -325,7 +322,7 @@ function IOSHeader({
     // Dropping the full-width backdrop blur is also the cheaper option: blur
     // is only paid for on the two small capsules.
     <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-      <div className="flex h-12 items-center justify-between gap-3">
+      <div className="mx-auto flex h-12 max-w-[720px] items-center justify-between gap-3">
         <div className="min-w-0">
           {onBack ? (
             <button
@@ -457,7 +454,10 @@ export default function IOSScheduleApp() {
   // whole Today list (the desktop isolates this to a leaf layer; the mobile list
   // is small enough to re-render).
   const nowMinutes = useNowMinutes();
-  const [activeTab, setActiveTab] = useState(4);
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = recallPlace()?.tab;
+    return tab !== undefined && [0, 1, 2, 4, 5, 6, 8].includes(tab) ? tab : 4;
+  });
   // The tracker or category open inside Tracking; leaving the tab closes it.
   const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
   useEffect(() => {
@@ -509,8 +509,9 @@ export default function IOSScheduleApp() {
     }
   }, []);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => recallPlace()?.planId ?? null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(() => recallPlace()?.goalId ?? null);
+  useEffect(() => rememberPlace({ tab: activeTab, planId: selectedPlanId, goalId: selectedGoalId }), [activeTab, selectedPlanId, selectedGoalId]);
   /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
   const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
   /** The goal a new plan or routine is being added to. */
@@ -522,6 +523,7 @@ export default function IOSScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
+  const [taskSheetGoalId, setTaskSheetGoalId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>("task");
@@ -836,12 +838,16 @@ export default function IOSScheduleApp() {
   }, [schedule, todayKey]);
 	  const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
-  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null) {
-    setTaskSheetPlanId(initialPlanId ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
+  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null, initialGoalId?: string | null) {
+    // Opened from nowhere in particular: the only goal there is, while nothing is scheduled yet.
+    const start = initialPlanId || initialRoutineId || initialGoalId ? {} : placeForNewTask(scheduleRef.current);
+    setTaskSheetPlanId(initialPlanId ?? start.planId ?? null);
+    setTaskSheetGoalId(initialGoalId ?? start.goalId ?? null);
+    // From Today, a task starts on the day in view; anywhere else, today.
+    setTaskSheetDateISO(activeTab === 0 && activeDateISO > todayISO() ? activeDateISO : todayISO());
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
-    setTaskSheetDateISO("");
     setTaskSheetInitialType(initialType);
     setTaskSheetOpen(true);
   }
@@ -880,11 +886,12 @@ export default function IOSScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
+    setTaskSheetGoalId(null);
     setTaskSheetDateISO("");
     setTaskSheetInitialPage(undefined);
   }
 
-  function handleTaskSheetSave(data: TaskSaveData) {
+  function handleTaskSheetSave(data: TaskSave) {
     if (data.taskId && data.scope === "occurrence" && taskSheetDateISO && taskSheetTask) {
       const patch = diffException(taskSheetTask, {
         title: data.taskDraft.title,
@@ -896,20 +903,7 @@ export default function IOSScheduleApp() {
       closeTaskSheet();
       return;
     }
-    if (data.taskId) {
-      if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
-      } else {
-        setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
-      }
-    } else {
-      setSchedule((prev) => {
-        const next = createTask(data.taskDraft, data.repeatDays, data.planItems)(prev);
-        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
-        const planId = data.taskDraft.planId;
-        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
-      });
-    }
+    setSchedule(saveTask(data));
     closeTaskSheet();
   }
 
@@ -1861,6 +1855,7 @@ export default function IOSScheduleApp() {
                 onDelete={() => handleDeleteGoal(selectedGoal.id)}
                 onOpenPlan={setSelectedPlanId}
                 onOpenRoutine={openGoalRoutine}
+                onAddTask={() => openCreateSheet(null, "task", null, selectedGoal.id)}
                 onAddPlan={() => addPlanTo(selectedGoal.id)}
                 onAddRoutine={() => setAddRoutineGoalId(selectedGoal.id)}
               />
@@ -2099,7 +2094,7 @@ export default function IOSScheduleApp() {
           }
         />
       )}
-      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950" : "pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
+      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950 [&>*]:mx-auto [&>*]:max-w-[752px]" : "mx-auto max-w-[752px] pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
 
       <DayActionsSheet
         open={dayActionsOpen}
@@ -2244,6 +2239,8 @@ export default function IOSScheduleApp() {
             isOpen={taskSheetOpen}
             initialPlanId={taskSheetPlanId}
             initialRoutineId={taskSheetRoutineId}
+            initialGoalId={taskSheetGoalId}
+            goals={schedule.goals ?? []}
             routines={schedule.routines ?? []}
             initialTaskType={taskSheetInitialType}
             occurrenceDateISO={taskSheetDateISO}
@@ -2266,7 +2263,7 @@ export default function IOSScheduleApp() {
             onResetOccurrence={taskSheetTask && taskSheetDateISO ? () => setSchedule(clearTaskException(taskSheetTask.id, taskSheetDateISO)) : undefined}
             onCopySubtaskToTasks={(entry, targetTaskIds) => {
               setSchedule(addSubtaskToTasks(targetTaskIds, entry));
-              setToast(`Subtask copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
+              setToast(`Step copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
             }}
             onMergeTask={(taskId, partnerId) => {
               setSchedule(mergeTasks(taskId, partnerId));

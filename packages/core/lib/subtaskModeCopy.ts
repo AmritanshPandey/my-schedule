@@ -1,11 +1,11 @@
-/** Wording for Checklist / Steps and partly done work, shared by every shell. */
+/** Wording for the two kinds of step (start fresh each time, or stay done) and partly done work, shared by every shell. */
 
 import type { SubtaskMode } from "./subtaskMode";
 
-export const SUBTASK_MODE_LABEL: Record<SubtaskMode, string> = { checklist: "Checklist", steps: "Steps" };
+export const SUBTASK_MODE_LABEL: Record<SubtaskMode, string> = { checklist: "Start fresh", steps: "Stay done" };
 
 export const SUBTASK_MODE_HINT: Record<SubtaskMode, string> = {
-  checklist: "Starts fresh each time.",
+  checklist: "Every step is unticked again each time.",
   steps: "Finished steps stay done and the rest carry forward.",
 };
 

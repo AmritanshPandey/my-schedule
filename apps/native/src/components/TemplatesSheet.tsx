@@ -78,7 +78,7 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: (t: Temp
         <Pill label={durationLabel(template.durationDays)} />
         <Pill label={`${template.tasks.length} task${template.tasks.length > 1 ? 's' : ''}`} glyph={IconLayoutList} />
         <Pill label={`${template.milestones.length} milestones`} glyph={IconFlag} />
-        {template.subtasks.length > 0 && <Pill label={`${template.subtasks.length} subtasks`} glyph={IconCheck} />}
+        {template.subtasks.length > 0 && <Pill label={`${template.subtasks.length} steps`} glyph={IconCheck} />}
       </View>
 
       {/* Milestone preview */}

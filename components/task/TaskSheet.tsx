@@ -15,12 +15,14 @@ import CategorySheet from "@/components/category/CategorySheet";
 import BuilderHints from "@/components/intelligence/BuilderHints";
 import { haptic } from "@/lib/haptics";
 import { getReminderSettings } from "@/lib/reminders";
-import type { DayKey, Plan, ProgressTracker, Schedule, Task, TaskCategory, TaskSlot, TaskTypeValue } from "@/lib/useScheduleDB";
+import type { DayKey, Goal, Plan, ProgressTracker, Schedule, Task, TaskCategory, TaskSlot, TaskTypeValue } from "@/lib/useScheduleDB";
 import type { Routine } from "@planr/core/lib/scheduleTypes";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
 import { findAvailableSlots, suggestSlots } from "@/lib/availableSlots";
 import { mergeCandidates, findMergePartner } from "@/lib/taskMerge";
 import { DAYS, DAY_FULL_LABELS, dayKeyOfISO } from "@/lib/scheduleConstants";
+import { buildTaskSave, goalOfDraft, goalOptions, pickPlace, placeCheck, placeChips, placeValue, withFittingGuess, withGoal, type TaskSave } from "@/lib/taskPlace";
+import { subtaskWords } from "@/lib/subtaskLine";
 import { localISODate } from "@/lib/dateUtils";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
 import { newTimesForTask } from "@/lib/taskMutations";
@@ -41,22 +43,27 @@ import {
   draftFromTask,
   draftToSave,
   emptyDraft,
+  guessNote as guessNoteText,
   moreChips,
+  optionsWithValue,
+  pastEndText,
   planChips,
-  scheduleChips,
+  stopsText,
   subtaskChips,
   undoFill,
   validateDraft,
+  type DraftSchedule,
   type DraftSlot,
   type FillSnapshot,
   type TaskDraft,
-  type TaskSaveData,
 } from "@/lib/taskDraft";
 import TimingChip from "./TimingChip";
 import ExistingBlockOffer from "./ExistingBlockOffer";
 import { SheetPager } from "./sheet/SheetPager";
 import MainPage, { type MainPageRows, type SubPage } from "./sheet/MainPage";
-import PlanCategoryPage from "./sheet/PlanCategoryPage";
+import CategoryPage from "./sheet/CategoryPage";
+import GoalPage from "./sheet/GoalPage";
+import WhenRow from "./sheet/WhenRow";
 import AllDayRow from "./sheet/AllDayRow";
 import DayAllocationPage, { type DayAllocationEnv } from "./sheet/DayAllocationPage";
 import DetailsPage from "./sheet/DetailsPage";
@@ -67,14 +74,15 @@ import { nextDateOn, slotMinutes } from "./sheet/slots";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type { TaskSaveData };
+export type { TaskSave };
 
 export interface TaskSheetProps {
   mode: "create" | "edit";
   task?: Task | null;
   plans: Plan[];
-  /** Routines, for the Routine picker. */
   routines?: Routine[];
+  /** What a task can be for; see lib/taskPlace.ts for where it is then kept. */
+  goals?: Goal[];
   /** Owns every task's icon and colour; see lib/taskCategories.ts. */
   categories: TaskCategory[];
   /** Every tracker, for a Finance task's "Log amount to" (filtered to the plan). */
@@ -93,6 +101,8 @@ export interface TaskSheetProps {
   initialPlanId?: string | null;
   /** Opened from a routine: a new task starts in it. */
   initialRoutineId?: string | null;
+  /** Opened from a goal: the task is for it, and the sheet says so. */
+  initialGoalId?: string | null;
   initialTaskType?: TaskTypeValue;
   /** Pre-fill start time on create (HH:MM 24-hour format, e.g. "09:30"). */
   initialStartTime?: string;
@@ -103,14 +113,14 @@ export interface TaskSheetProps {
   /** Whether editing just this occurrence is allowed (today/future only). */
   canEditOccurrence?: boolean;
   onClose: () => void;
-  onSave: (data: TaskSaveData) => void;
+  onSave: (data: TaskSave) => void;
   /**
    * Add days or times to an existing task, keeping it one task — the edit
    * form's "Add days or times" and the new-task form's existing-block offer.
    */
   onAddTimes?: (taskId: string, additions: Partial<Record<DayKey, TaskSlot[]>>) => void;
   /** A genuinely separate copy ("Copy of …"), a new task. */
-  onMakeCopy?: (data: TaskSaveData) => void;
+  onMakeCopy?: (data: TaskSave) => void;
   /** Switch the form to editing an existing task ("Open it"). */
   onOpenTask?: (task: Task) => void;
   /**
@@ -175,6 +185,7 @@ export function TaskSheet({
   task,
   plans,
   routines = [],
+  goals = [],
   categories,
   trackers = [],
   onCreateCategory,
@@ -186,6 +197,7 @@ export function TaskSheet({
   isOpen,
   initialPlanId,
   initialRoutineId,
+  initialGoalId,
   initialTaskType,
   initialStartTime,
   initialEndTime,
@@ -217,20 +229,26 @@ export function TaskSheet({
   const todayISOValue = localISODate(new Date());
   // A new task lands on the viewed date: the occurrence's, else the next date on the active weekday.
   const baseDateISO = occurrenceDateISO || nextDateOn([activeDay], todayISOValue);
-  const [draft, setDraft] = useState<TaskDraft>(() => emptyDraft({ activeDay, todayISO: baseDateISO }));
+  const [draft, setDraft] = useState<TaskDraft>(() => emptyDraft({ activeDay, todayISO: baseDateISO, anyTime: true }));
+  /** The draft as an edit opened it: a save moves a task between plan and routine only when what it asks for changed. */
+  const loadedRef = useRef<TaskDraft | undefined>(undefined);
   const [page, setPage] = useState<Page>("main");
   const [editScope, setEditScope] = useState<"all" | "occurrence">("all");
   const titleRef = useRef<HTMLInputElement>(null);
   /** The page last opened from the main page, whose row gets focus back on return. */
   const [returnTo, setReturnTo] = useState<SubPage | "addTimes" | null>(null);
+  /** Whether More options is open: it stays as it was across a visit to another page. */
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const openPage = (next: SubPage | "addTimes") => {
     setReturnTo(next);
+    // The row just left stays in view even if it was emptied.
+    if (next !== "schedule" && next !== "addTimes") setOptionsOpen(true);
     setPage(next);
   };
   const defaultLead = useMemo(() => (isOpen ? getReminderSettings().leadMinutes ?? 0 : 0), [isOpen]);
 
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
-  /** Picks a category created from the Plan & category page on that page. */
+  /** Picks a category created from the Category page on that page. */
   const selectNewCategoryRef = useRef<((id: string) => void) | null>(null);
   /** The subtask being copied into other tasks (a snapshot: the page it came from may hold unsaved ones). */
   const [copySubtask, setCopySubtask] = useState<SubtaskDraft | null>(null);
@@ -246,7 +264,7 @@ export function TaskSheet({
   /** Fields changed by hand. Guesses and the offer respect them. */
   const touchedRef = useRef<Set<string>>(new Set());
   const [touchedTick, setTouchedTick] = useState(0);
-  const [guessNote, setGuessNote] = useState<string | null>(null);
+  const [guessNote, setGuessNote] = useState<Parameters<typeof guessNoteText>[1] | null>(null);
   /** The first guess's `before`, kept across successive guesses; null once none is in force. */
   const guessBeforeRef = useRef<FillSnapshot | null>(null);
   const lastGuessSourceRef = useRef<string | null>(null);
@@ -263,11 +281,16 @@ export function TaskSheet({
   const canScopeToOccurrence = mode === "edit" && !!occurrenceDateISO && canEditOccurrence;
   const isOccurrenceScope = canScopeToOccurrence && editScope === "occurrence";
 
+  // ── The schedule as the shared helpers read it ─────────────────────────────
+  const source = useMemo(() => ({ goals, plans, routines }), [goals, plans, routines]);
+
   function loadFromTask(t: Task): TaskDraft {
     const days = activeDays && activeDays.length > 0 ? activeDays : [activeDay];
     const copies = Object.fromEntries(days.map((d) => [d, activities?.[d]?.find((x) => x.id === t.id) ?? t])) as Partial<Record<DayKey, Task>>;
     // The real today: a start that only looks "in the future" because the sheet was opened from a later date would hide the task's past.
-    return draftFromTask(t, copies, todayISOValue, plans);
+    const d = withGoal(draftFromTask(t, copies, todayISOValue, plans), source);
+    loadedRef.current = d;
+    return d;
   }
 
   // ── Initialise on open ─────────────────────────────────────────────────────
@@ -277,9 +300,11 @@ export function TaskSheet({
     if (mode === "edit" && task) {
       setDraft(loadFromTask(task));
     } else {
+      loadedRef.current = undefined;
       // Opened from a plan: that plan. Otherwise none; a task doesn't need one.
       const planId = initialPlanId ?? "";
-      const d = emptyDraft({ activeDay: dayKeyOfISO(baseDateISO), todayISO: baseDateISO, planId });
+      const timed = !!initialStartTime && isInputTime(initialStartTime);
+      const d = emptyDraft({ activeDay: dayKeyOfISO(baseDateISO), todayISO: baseDateISO, planId, anyTime: !timed });
       d.taskType = initialTaskType ?? "task";
       // Seed from the category matching the plan's icon, as the first plan does.
       const seedIcon = plans.find((p) => p.id === planId)?.emoji || "";
@@ -297,12 +322,17 @@ export function TaskSheet({
         d.routineId = initialRoutineId;
         touchedRef.current.add("plan");
       }
-      setDraft(d);
+      if (initialGoalId && !initialPlanId && !initialRoutineId) {
+        d.goalId = initialGoalId;
+        touchedRef.current.add("plan");
+      }
+      setDraft(withGoal(d, source));
     }
     // "Add details" on the task page lands on that page; Back goes to the main page.
     const startOn = mode === "edit" && initialPage === "details" ? initialPage : null;
     setPage(startOn ?? "main");
     setReturnTo(startOn);
+    setOptionsOpen(!!startOn);
     setEditScope("all");
     setTiming(null);
     setTimingOff(false);
@@ -339,7 +369,6 @@ export function TaskSheet({
   const s = draft.schedule;
   const fieldTemplate = useMemo(() => (draft.categoryId ? taskFieldTemplate({ categoryId: draft.categoryId }, categories) : null), [draft.categoryId, categories]);
   const categorySubtaskFields = useMemo(() => subtaskFieldsFor(categories.find((c) => c.id === draft.categoryId)), [categories, draft.categoryId]);
-  const selectedPlan = plans.find((p) => p.id === draft.planId) ?? null;
 
   const allottedMinutes = useMemo(() => {
     if (s.mode === "custom" || s.allDay) return null;
@@ -348,7 +377,9 @@ export function TaskSheet({
   }, [s.mode, s.allDay, s.slots]);
   const subtaskCheck = subtaskTimeCheck(draft.subtasks, draft.taskType, draft.stepBuffer, allottedMinutes);
 
-  const validation = validateDraft(draft);
+  const validation = validateDraft(draft, loadedRef.current);
+  /** The draft with the place it will really be saved in: a guess that ends too soon is left out. */
+  const placed = withFittingGuess(draft, source, todayISOValue);
   const timeError = useMemo(() => {
     const lists = s.mode === "custom" ? s.groups.filter((g) => !g.allDay).map((g) => g.slots) : s.allDay ? [] : [s.slots];
     for (const list of lists) {
@@ -361,9 +392,10 @@ export function TaskSheet({
 
   const occurrenceSlot = s.slots[0];
   const occurrenceOk = s.allDay || (!!occurrenceSlot && parseTimeToMinutes(occurrenceSlot.startTime) !== null && parseTimeToMinutes(occurrenceSlot.endTime) !== null);
+  const place = isOccurrenceScope ? { past: null, stops: null } : placeCheck(draft, source, todayISOValue, loadedRef.current);
   const canSave = isOccurrenceScope
     ? draft.title.trim().length > 0 && occurrenceOk
-    : validation.ok && !timeError && !subtaskCheck.error;
+    : validation.ok && !timeError && !subtaskCheck.error && !place.past;
 
   // Why the button is off, said next to it; a tap goes to what's missing.
   const saveHint = canSave
@@ -379,12 +411,16 @@ export function TaskSheet({
               ? "The range has to end after it starts."
               : validation.missing === "end"
                 ? "The repeat has to end after it starts."
-                : "Add a time slot to save."
+                : validation.missing === "time"
+                  ? "Set the time to hold."
+                  : "Add a time slot to save."
           : timeError
             ? timeError.message
             : subtaskCheck.error
-              ? "Subtask times run past the task's time."
-              : null;
+              ? "Step times run past the task's time."
+              : place.past
+                ? "Move the end, or pick an earlier day."
+                : null;
 
   function focusMissing() {
     if (!draft.title.trim()) {
@@ -397,6 +433,7 @@ export function TaskSheet({
     if (isOccurrenceScope) return;
     if (!validation.ok || timeError) openPage("schedule");
     else if (subtaskCheck.error) openPage("subtasks");
+    else if (place.past) document.getElementById("task-past-end")?.focus();
   }
 
   // ── Builder intelligence (lib/intelligence/builderChecks.ts) ───────────────
@@ -446,7 +483,7 @@ export function TaskSheet({
   };
 
   // ── Typed times and days ───────────────────────────────────────────────────
-  const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours };
+  const timingContext = { dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue };
   const clearTiming = (d: TaskDraft, t: NonNullable<typeof timing>) => applyTiming(d, null, t.before, guessBeforeRef.current).draft;
 
   function handleTitleChange(next: string) {
@@ -481,8 +518,8 @@ export function TaskSheet({
 
   // ── Guesses from the user's own blocks ─────────────────────────────────────
   const scheduleLike = useMemo(
-    () => ({ activities: activities ?? {}, plans, categories, preferences }) as unknown as Schedule,
-    [activities, plans, categories, preferences],
+    () => ({ activities: activities ?? {}, goals, plans, routines, categories, preferences }) as unknown as Schedule,
+    [activities, goals, plans, routines, categories, preferences],
   );
 
   useEffect(() => {
@@ -521,16 +558,12 @@ export function TaskSheet({
     guessBeforeRef.current = prev ?? r.before;
     lastGuessSourceRef.current = guess.source;
     setDraft(r.draft);
-    const g = r.draft.guessed;
-    setGuessNote(
-      !(g.has("plan") || g.has("category") || g.has("time") || g.has("days"))
-        ? null
-        : guess.source === "match"
-          ? `Suggested from your "${match?.task.title.trim() ?? settledTitle}" block`
-          : guess.source === "similar"
-            ? "Plan and category suggested from a similar block"
-            : "Suggested: the plan you last added to",
-    );
+    setGuessNote({
+      source: guess.source,
+      title: match?.task.title.trim() ?? settledTitle,
+      place: placeChips(r.draft, source).at(-1)?.label,
+      category: categories.find((c) => c.id === r.draft.categoryId)?.title,
+    });
   }, [settledTitle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The existing-block offer ───────────────────────────────────────────────
@@ -561,41 +594,56 @@ export function TaskSheet({
   }, [match, onAddTimes, onOpenTask, s, draft.taskType, scheduleLike, touchedTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Sub-page commits ───────────────────────────────────────────────────────
-  function commitPlan(next: TaskDraft) {
-    const fields: ("plan" | "category")[] = [];
-    if (next.planId !== draft.planId || next.routineId !== draft.routineId) fields.push("plan");
-    if (next.categoryId !== draft.categoryId) fields.push("category");
-    if (fields.length) {
-      markTouched(...fields);
+  function commitGoal(value: string) {
+    const next = pickPlace(draft, value, source);
+    if (next !== draft) {
+      markTouched("plan");
       setGuessNote(null);
+      setDraft(next);
+    } else if (draft.guessed.has("plan")) {
+      // Picking what was guessed makes it theirs.
+      markTouched("plan");
+      setDraft({ ...draft, guessed: without(draft.guessed, "plan") });
     }
-    setDraft({ ...next, guessed: without(next.guessed, ...fields) });
     setPage("main");
   }
 
-  function commitSchedule(next: TaskDraft) {
+  function commitCategory(next: TaskDraft) {
+    if (next.categoryId !== draft.categoryId) {
+      markTouched("category");
+      setGuessNote(null);
+      setDraft({ ...next, guessed: without(next.guessed, "category") });
+    }
+    setPage("main");
+  }
+
+  function changeSchedule(b: DraftSchedule) {
     const a = draft.schedule;
-    const b = next.schedule;
     const timeChanged = !sameJSON([a.slots, a.allDay, a.groups], [b.slots, b.allDay, b.groups]);
-    const daysChanged = a.mode !== b.mode || !sameJSON(a.days, b.days) || a.rangeWeekdaysOn !== b.rangeWeekdaysOn;
+    const daysChanged = a.mode !== b.mode || a.dateISO !== b.dateISO || !sameJSON([a.days, a.every], [b.days, b.every]) || a.rangeWeekdaysOn !== b.rangeWeekdaysOn;
     const fields: ("time" | "days")[] = [];
     if (timeChanged) fields.push("time");
     if (daysChanged) fields.push("days");
+    let title = draft.title;
     if (fields.length) {
-      // A time or day set by hand wins; the typed text then stays in the title.
       markTouched(...fields);
+      // What was typed is in the When row now, so it leaves the title: "Gym 7am" moved to 8 must not still say 7am.
+      if (timing) title = timing.parsed.title || title;
       setTiming(null);
       setTimingOff(true);
     }
-    setDraft({ ...next, guessed: without(next.guessed, ...fields) });
+    setDraft({ ...draft, title, schedule: b, guessed: without(draft.guessed, ...fields) });
+  }
+
+  function commitSchedule(next: TaskDraft) {
+    changeSchedule(next.schedule);
     setPage("main");
   }
 
   function setType(taskType: TaskTypeValue) {
     markTouched("type");
-    // A held block has no plan; becoming a task gives it the first, as a new one gets.
-    // A block has no plan, and becoming a task doesn't give it one.
-    setDraft((d) => ({ ...d, taskType, planId: taskType === "commitment" ? "" : d.planId, routineId: taskType === "commitment" ? undefined : d.routineId }));
+    // Held time is for nothing (placeForTask); its goal is only put aside, in case it turns back into a task.
+    setDraft((d) => ({ ...d, taskType }));
   }
 
   function commitDetails(next: TaskDraft) {
@@ -622,19 +670,19 @@ export function TaskSheet({
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
-  const saveCtx = { plans, categories, dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue };
-
   function handleSave() {
     if (!canSave) return;
     // The time typed in the title leaves it only now.
     const title = timing ? timing.parsed.title : draft.title.trim();
-    const data = draftToSave({ ...draft, title }, { ...saveCtx, taskId: mode === "edit" ? task?.id : undefined });
-    if (isOccurrenceScope && task?.allDay && occurrenceDateISO) {
-      // The day bounds an all-day task stores are not an edit: send them back as they were.
-      const src = resolveOccurrence(task, occurrenceDateISO);
-      return onSave({ ...data, taskDraft: { ...data.taskDraft, startTime: src.startTime, endTime: src.endTime }, scope: "occurrence" });
+    const taskId = mode === "edit" ? task?.id : undefined;
+    if (isOccurrenceScope && task && occurrenceDateISO) {
+      const data = draftToSave({ ...draft, title }, { plans, categories, dayStartTime: preferences?.dayStartTime, sleepHours: preferences?.sleepHours, todayISO: todayISOValue, taskId });
+      // The day bounds an any-time task stores are not an edit: send them back as they were.
+      const src = task.allDay ? resolveOccurrence(task, occurrenceDateISO) : null;
+      const taskDraft = src ? { ...data.taskDraft, startTime: src.startTime, endTime: src.endTime } : data.taskDraft;
+      return onSave({ ...data, taskDraft, id: task.id, scope: "occurrence" });
     }
-    onSave(isOccurrenceScope ? { ...data, scope: "occurrence" } : data);
+    onSave(buildTaskSave({ ...draft, title }, scheduleLike, { todayISO: todayISOValue, taskId, loaded: loadedRef.current }));
   }
 
   /** "Add days or times": the picked days (or extra times on days it runs) join this task. */
@@ -648,17 +696,16 @@ export function TaskSheet({
 
   function confirmMakeCopy(days: DayKey[]) {
     if (!onMakeCopy || !draft.title.trim()) return;
-    const data = draftToSave(draft, saveCtx);
+    const data = buildTaskSave({ ...draft, title: `Copy of ${draft.title.trim()}` }, scheduleLike, { todayISO: todayISOValue });
     onMakeCopy({
+      ...data,
       taskDraft: {
         ...data.taskDraft,
-        title: `Copy of ${draft.title.trim()}`,
         // A copy is new work: nothing in it is finished yet.
         subtasks: data.taskDraft.subtasks?.map(withoutMark),
         // Picked days replace the schedule's own, so its rule no longer applies.
         recurrence: days.length > 0 ? undefined : data.taskDraft.recurrence,
       },
-      taskId: undefined,
       repeatDays: days.length > 0 ? days : data.repeatDays,
       planItems: null,
       // Picked days replace the schedule's own, so per-day times only carry over when the days are the schedule's.
@@ -691,7 +738,7 @@ export function TaskSheet({
     if (!draft.title.trim()) return;
     const hints = [goal.trim(), ...picks].filter(Boolean).join(". ");
     const taskLabel = hints ? `${draft.title.trim()} — ${hints}` : draft.title.trim();
-    yield* ai.streamSubtasks(taskLabel, selectedPlan?.title);
+    yield* ai.streamSubtasks(taskLabel, placeChips(placed, source).at(-1)?.label);
   }
 
   // ── Merge ("Occurs with") ──────────────────────────────────────────────────
@@ -703,10 +750,8 @@ export function TaskSheet({
 
   // ── Rendering ──────────────────────────────────────────────────────────────
   const rows: MainPageRows = {
-    // A commitment has no plan, so its row shows the category alone.
-    plan: planChips(draft, draft.taskType === "commitment" ? [] : plans, categories, draft.taskType === "commitment" ? [] : routines),
-    schedule: scheduleChips(draft),
-    scheduleSet: s.touched,
+    goal: placeChips(placed, source),
+    category: planChips(draft, [], categories),
     details: fieldTemplate && fieldTemplate.fields.length > 0 ? detailChips(draft, fieldTemplate) : null,
     subtasks: subtaskChips(draft),
     more: moreChips(draft),
@@ -720,11 +765,12 @@ export function TaskSheet({
     return ex && (ex.title !== undefined || ex.startTime !== undefined || ex.endTime !== undefined || ex.description !== undefined);
   })());
 
+  const noteText = guessNote && guessNoteText(placed, guessNote);
   const titleExtras = (
     <>
       {isCreate && timing && <TimingChip label={formatTimingChip(timing.parsed)} onUndo={undoTiming} />}
       {offer && <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} />}
-      {guessNote && <p className="mt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</p>}
+      {noteText && <p className="mt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{noteText}</p>}
     </>
   );
 
@@ -747,6 +793,26 @@ export function TaskSheet({
         spellCheck
         aria-label="Task note"
       />
+    </div>
+  );
+
+  const goalId = goalOfDraft(placed, source);
+  // A goal's trackers sit on its plans.
+  const trackerPlanIds = goalId ? plans.filter((p) => p.goalId === goalId).map((p) => p.id) : placed.planId ? [placed.planId] : null;
+  const placeName = placeChips(placed, source).at(-1)?.label ?? "";
+  const past = place.past && pastEndText(place.past);
+  const when = (
+    <div className="space-y-3">
+      <WhenRow schedule={s} env={dayEnv} typed={timing?.parsed.matched} onChange={changeSchedule} onOpenSchedule={() => openPage("schedule")} />
+      {past && (
+        <div role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-50 p-3.5 dark:border-amber-400/30 dark:bg-amber-400/[0.08]">
+          <p className="text-[14px] font-medium leading-snug text-neutral-900 dark:text-white">{past.message}</p>
+          <Button id="task-past-end" variant="secondary" size="md" className="mt-2.5" onClick={() => setDraft((d) => ({ ...d, extendEndISO: place.past!.lastISO }))}>
+            {past.action}
+          </Button>
+        </div>
+      )}
+      {place.stops && <p className="text-[13px] text-neutral-600 dark:text-neutral-400">{stopsText(placeName, place.stops)}</p>}
     </div>
   );
 
@@ -787,11 +853,16 @@ export function TaskSheet({
                 : undefined
             }
             occurrenceFields={occurrenceFields}
+            when={when}
             rows={rows}
+            shown={optionsWithValue(placed, { merged: !!mergePartner })}
+            stepsTitle={subtaskWords(fieldTemplate).heading}
             onOpen={openPage}
             returnFocusTo={returnTo}
+            optionsOpen={optionsOpen}
+            onOptionsOpen={setOptionsOpen}
             hints={<BuilderHints hints={builderHints} onAction={applyBuilderHint} />}
-            saveLabel={mode === "create" ? "Create task" : isOccurrenceScope ? "Save this day" : "Save changes"}
+            saveLabel={mode === "create" ? "Add task" : isOccurrenceScope ? "Save this day" : "Save changes"}
             canSave={canSave}
             saveHint={saveHint}
             onSave={handleSave}
@@ -801,14 +872,15 @@ export function TaskSheet({
             onClose={onClose}
           />
         )}
-        {page === "plan" && (
-          <PlanCategoryPage
+        {page === "goal" && (
+          <GoalPage options={goalOptions(source, placed)} value={placeValue(placed, source)} onPick={commitGoal} onBack={back} presentation={presentation} />
+        )}
+        {page === "category" && (
+          <CategoryPage
             draft={draft}
-            plans={plans}
-            routines={routines}
             categories={categories}
             onNewCategory={(select) => { selectNewCategoryRef.current = select; setCategorySheetOpen(true); }}
-            onCommit={commitPlan}
+            onCommit={commitCategory}
             onBack={back}
             presentation={presentation}
           />
@@ -818,7 +890,7 @@ export function TaskSheet({
           <DetailsPage
             draft={draft}
             template={fieldTemplate}
-            trackers={trackers.filter((t) => !selectedPlan || t.planId === selectedPlan.id)}
+            trackers={trackers.filter((t) => !trackerPlanIds || trackerPlanIds.includes(t.planId ?? ""))}
             onCommit={commitDetails}
             onBack={back}
             presentation={presentation}
@@ -873,7 +945,7 @@ export function TaskSheet({
     </>
   );
 
-  // Creating a category without leaving the task; it is picked on the Plan & category page.
+  // Creating a category without leaving the task; it is picked on the Category page.
   const categorySheet = (
     <CategorySheet
       open={categorySheetOpen}
@@ -893,8 +965,8 @@ export function TaskSheet({
   const copySubtaskSheet = (
     <BottomSheet open={copySubtask !== null} onClose={() => setCopySubtask(null)}>
       <div className="flex flex-col px-5 pb-6 pt-4">
-        <SheetHeader eyebrow="Copy subtask" title="Add to other tasks" onClose={() => setCopySubtask(null)} />
-        <p className="mb-3 mt-3 text-[13px] text-neutral-600 dark:text-neutral-400">Pick the tasks that should also get this subtask.</p>
+        <SheetHeader eyebrow="Copy step" title="Add to other tasks" onClose={() => setCopySubtask(null)} />
+        <p className="mb-3 mt-3 text-[13px] text-neutral-600 dark:text-neutral-400">Pick the tasks that should also get this step.</p>
         <div className="mb-5 max-h-[46vh] space-y-2 overflow-y-auto">
           {copyCandidates.length === 0 ? (
             <p className="py-6 text-center text-[13px] text-neutral-600 dark:text-neutral-400">No other tasks to copy into yet.</p>

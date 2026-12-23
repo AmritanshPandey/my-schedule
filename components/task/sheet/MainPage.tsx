@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { IconCalendarEvent, IconClipboardList, IconCopyPlus, IconDots, IconListCheck, IconListDetails, IconTrash } from "@tabler/icons-react";
+import { IconBell, IconChevronDown, IconCopyPlus, IconListCheck, IconListDetails, IconTag, IconTargetArrow, IconTrash } from "@tabler/icons-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Toggle from "@/components/ui/Toggle";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import type { TaskTypeValue } from "@/lib/useScheduleDB";
-import type { Chip } from "@/lib/taskDraft";
+import type { Chip, SheetOption } from "@/lib/taskDraft";
 import RowCard from "./RowCard";
 import { SheetPage } from "./SheetPager";
 
-export type SubPage = "plan" | "schedule" | "details" | "subtasks" | "more";
+export type SubPage = "goal" | "category" | "schedule" | "details" | "subtasks" | "more";
 
 const SCOPE_OPTIONS = [
   { value: "all", label: "All days" },
@@ -19,9 +19,8 @@ const SCOPE_OPTIONS = [
 ] as const satisfies readonly { value: "all" | "occurrence"; label: string }[];
 
 export interface MainPageRows {
-  plan: Chip[];
-  schedule: Chip[];
-  scheduleSet: boolean;
+  goal: Chip[];
+  category: Chip[];
   /** null when the category has no fields (no Details row). */
   details: Chip[] | null;
   subtasks: Chip[];
@@ -47,10 +46,18 @@ interface MainPageProps {
   };
   /** In "This day only", what a single date can change, in place of the rows. */
   occurrenceFields?: ReactNode;
+  /** The day, the time and how it repeats. */
+  when: ReactNode;
   rows: MainPageRows;
+  /** The options that hold something: they show without opening More options. */
+  shown: ReadonlySet<SheetOption>;
+  /** What the category calls its steps ("Exercises"). */
+  stepsTitle: string;
   onOpen: (page: SubPage) => void;
   /** The page just popped back from: its row (or button) gets focus again. */
   returnFocusTo?: SubPage | "addTimes" | null;
+  optionsOpen: boolean;
+  onOptionsOpen: (open: boolean) => void;
   hints?: ReactNode;
   saveLabel: string;
   canSave: boolean;
@@ -62,7 +69,7 @@ interface MainPageProps {
   onClose: () => void;
 }
 
-/** The sheet's first page: type, name, and one row per part of the task. */
+/** The sheet's first page: a name and when it happens. Everything else waits behind More options, unless it is already set. */
 export default function MainPage(p: MainPageProps) {
   const isCommitment = p.taskType === "commitment";
   const inOccurrence = p.scope?.value === "occurrence";
@@ -75,6 +82,25 @@ export default function MainPage(p: MainPageProps) {
   useEffect(() => {
     if (p.returnFocusTo) rowRefs.current[p.returnFocusTo]?.focus({ preventScroll: false });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = p.optionsOpen;
+  const options = (
+    [
+      !isCommitment && { key: "goal", icon: <IconTargetArrow size={22} strokeWidth={1.9} />, title: "Goal", subtitle: "What this is for", chips: p.rows.goal },
+      { key: "category", icon: <IconTag size={22} strokeWidth={1.9} />, title: "Category", subtitle: "Color, icon and extra fields", chips: p.rows.category },
+      !isCommitment && p.rows.details && { key: "details", icon: <IconListDetails size={22} strokeWidth={1.9} />, title: "Details", subtitle: "Fill in this category's fields", chips: p.rows.details },
+      !isCommitment && { key: "steps", page: "subtasks", icon: <IconListCheck size={22} strokeWidth={1.9} />, title: p.stepsTitle, subtitle: "Break it into smaller steps", chips: p.rows.subtasks },
+      { key: "more", icon: <IconBell size={22} strokeWidth={1.9} />, title: isCommitment ? "Note and reminder" : "Note, reminder and streak", subtitle: isCommitment ? "Context, and a nudge before it starts" : "Context, a nudge, and days in a row", chips: p.rows.more },
+    ] as (false | null | { key: Exclude<SheetOption, "hold">; page?: SubPage; icon: ReactNode; title: string; subtitle: string; chips: Chip[] })[]
+  ).filter((o) => !!o);
+  const holdShown = open || p.shown.has("hold");
+  const canExpand = !p.shown.has("hold") || options.some((o) => !p.shown.has(o.key));
+  const rows = options
+    .filter((o) => open || p.shown.has(o.key))
+    .map((o) => {
+      const page = (o.page ?? o.key) as SubPage;
+      return <RowCard key={o.key} ref={bind(page)} icon={o.icon} title={o.title} subtitle={o.subtitle} chips={o.chips} onClick={() => p.onOpen(page)} />;
+    });
 
   return (
       <SheetPage
@@ -126,9 +152,7 @@ export default function MainPage(p: MainPageProps) {
         )}
 
         <div>
-          <label htmlFor="task-title" className="mb-2 block text-[15px] font-semibold text-neutral-900 dark:text-white">
-            Task name<span aria-hidden="true">*</span>
-          </label>
+          <label htmlFor="task-title" className="sr-only">Task name</label>
           <Input
             id="task-title"
             ref={p.titleRef}
@@ -150,66 +174,37 @@ export default function MainPage(p: MainPageProps) {
           {p.titleExtras}
         </div>
 
-        <hr className="border-neutral-200 dark:border-white/[0.08]" />
-
         {inOccurrence ? (
           p.occurrenceFields
         ) : (
-          <div className="space-y-3">
-            {/* A commitment has no plan: its row is the category alone. */}
-            <RowCard
-              ref={bind("plan")}
-              icon={<IconClipboardList size={22} strokeWidth={1.9} />}
-              title={isCommitment ? "Category" : "Plan & category"}
-              subtitle={isCommitment ? "Organise this block" : "Link to a plan and organise"}
-              chips={p.rows.plan}
-              onClick={() => p.onOpen("plan")}
-            />
-            <RowCard
-              ref={bind("schedule")}
-              icon={<IconCalendarEvent size={22} strokeWidth={1.9} />}
-              title={p.rows.scheduleSet ? "Schedule" : "Day allocation"}
-              subtitle="When should this happen"
-              chips={p.rows.scheduleSet ? p.rows.schedule : []}
-              onClick={() => p.onOpen("schedule")}
-            />
-            {!isCommitment && p.rows.details && (
-              <RowCard
-                ref={bind("details")}
-                icon={<IconListDetails size={22} strokeWidth={1.9} />}
-                title="Details"
-                subtitle="Fill in this category's fields"
-                chips={p.rows.details}
-                onClick={() => p.onOpen("details")}
-              />
-            )}
-            {!isCommitment && (
-              <RowCard
-                ref={bind("subtasks")}
-                icon={<IconListCheck size={22} strokeWidth={1.9} />}
-                title="Subtasks"
-                subtitle="Break it into smaller steps"
-                chips={p.rows.subtasks}
-                onClick={() => p.onOpen("subtasks")}
-              />
-            )}
-            <RowCard
-              ref={bind("more")}
-              icon={<IconDots size={22} strokeWidth={1.9} />}
-              title="More"
-              subtitle="Note, reminder and more"
-              chips={p.rows.more}
-              onClick={() => p.onOpen("more")}
-            />
-            {/* A block (commute, office hours): holds time on the calendar, never checked off or counted. */}
-            <div className="flex min-h-[44px] items-center justify-between gap-3 px-1 pt-1">
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Block</p>
-                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</p>
+          <>
+            {p.when}
+            {(rows.length > 0 || holdShown) && (
+              <div className="space-y-2.5">
+                {rows}
+                {holdShown && (
+                  <div className="flex min-h-[56px] items-center justify-between gap-3 px-1">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Just hold this time</p>
+                      <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Keeps it free, like a commute. Never checked off or counted.</p>
+                    </div>
+                    <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Just hold this time" />
+                  </div>
+                )}
               </div>
-              <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Block" />
-            </div>
-          </div>
+            )}
+            {canExpand && (
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => p.onOptionsOpen(!open)}
+                className="-mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] font-semibold text-neutral-700 outline-none hover:text-neutral-950 focus-visible:ring-2 focus-visible:ring-[#008236] dark:text-neutral-300 dark:hover:text-white dark:focus-visible:ring-[#2FD46E]"
+              >
+                {open ? "Fewer options" : "More options"}
+                <IconChevronDown size={18} strokeWidth={2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+              </button>
+            )}
+          </>
         )}
 
         {p.hints}

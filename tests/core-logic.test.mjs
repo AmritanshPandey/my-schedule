@@ -120,7 +120,7 @@ const {
   findDailyNote,
 } = await import("../lib/notes/dailyCapture.ts");
 const { describeSyncStatus, relativeTime } = await import("../lib/syncStatus.ts");
-const { isPhoneViewportDimensions } = await import("../lib/iosSafeMode.ts");
+const { usesPhoneLayout } = await import("../lib/iosSafeMode.ts");
 const { normalizeCustomDays, resolveCustomVisibleDates } = await import("../lib/customView.ts");
 const { ScheduleSchema, validateSchedule, schedulePayloadBytes } = await import("../lib/scheduleSchema.ts");
 const { parseBackup } = await import("../lib/backup.ts");
@@ -929,13 +929,16 @@ test("routine completion toggles only the selected date", () => {
   assert.deepEqual(completions, [{ ritualId: "r1", date: tuesday }]);
 });
 
-test("phone-sized viewports use the lightweight shell dimensions", () => {
-  assert.equal(isPhoneViewportDimensions(390, 844), true);
-  assert.equal(isPhoneViewportDimensions(844, 390), true);
-  assert.equal(isPhoneViewportDimensions(430, 932), true);
-  assert.equal(isPhoneViewportDimensions(932, 430), true);
-  assert.equal(isPhoneViewportDimensions(768, 1024), false);
-  assert.equal(isPhoneViewportDimensions(1280, 800), false);
+test("phones, tablets and narrow windows share the phone layout; 1024px and up is desktop", () => {
+  assert.equal(usesPhoneLayout(390, 844), true);
+  assert.equal(usesPhoneLayout(844, 390), true);
+  assert.equal(usesPhoneLayout(430, 932), true);
+  assert.equal(usesPhoneLayout(932, 430), true);
+  assert.equal(usesPhoneLayout(768, 1024), true);
+  assert.equal(usesPhoneLayout(900, 900), true);
+  assert.equal(usesPhoneLayout(1023, 700), true);
+  assert.equal(usesPhoneLayout(1024, 768), false);
+  assert.equal(usesPhoneLayout(1280, 800), false);
 });
 
 test("iOS startup shell keeps heavy desktop modules out of first-load files", () => {

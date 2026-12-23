@@ -141,8 +141,8 @@ function buildStatusMessage(
     return `All ${milestoneTotal} milestone${milestoneTotal === 1 ? "" : "s"} done. Mark the goal complete when you're ready.`;
   }
 
-  // Judged on its plans' work or its own figure, with no milestones to count.
-  if (milestoneTotal === 0) return `${reason} Add milestones to measure progress.${targetClause}`;
+  // Judged on its work or its own figure, with no milestones to count. Milestones need a running plan.
+  if (milestoneTotal === 0) return `${reason}${planCount > state.pausedPlanCount ? " Add milestones to measure progress." : ""}${targetClause}`;
 
   const next = nextMilestone ? ` Next up: "${nextMilestone.milestone.title}".` : "";
   if (health === "not_started") return `Nothing started yet.${next}${targetClause}`;

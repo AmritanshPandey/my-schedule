@@ -31,6 +31,7 @@ export default function GoalDetailView({
   onEdit,
   onOpenPlan,
   onOpenRoutine,
+  onAddTask,
   onAddPlan,
   onAddRoutine,
 }: {
@@ -40,6 +41,8 @@ export default function GoalDetailView({
   onEdit: () => void;
   onOpenPlan: (planId: string) => void;
   onOpenRoutine: (routineId: string) => void;
+  /** A new task for this goal; where it is kept is worked out from how it repeats. */
+  onAddTask: () => void;
   onAddPlan: () => void;
   onAddRoutine: () => void;
 }) {
@@ -83,10 +86,11 @@ export default function GoalDetailView({
           <GoalWork schedule={schedule} goal={goal} plans={plans} routines={routines} onOpenPlan={onOpenPlan} onOpenRoutine={onOpenRoutine} />
         ) : (
           <Text className="px-4 pb-3 text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">
-            A plan has an end date and milestones. A routine repeats for as long as you like.
+            Add a task and it counts toward this goal. A plan adds an end date and milestones.
           </Text>
         )}
         <View className="flex-row flex-wrap gap-2 border-t border-neutral-100 p-3 dark:border-white/[0.06]">
+          <Button size="md" icon={<Icon icon={IconPlus} size={16} strokeWidth={2.2} className={BUTTON_TEXT.primary} />} onPress={onAddTask}>Add task</Button>
           <Button size="md" variant="secondary" icon={plus} onPress={onAddPlan}>Add plan</Button>
           <Button size="md" variant="secondary" icon={plus} onPress={onAddRoutine}>Add routine</Button>
         </View>

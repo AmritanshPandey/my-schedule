@@ -450,7 +450,7 @@ export function TodayCard({ tasks }: { tasks: Task[] }) {
   return (
     <View className={`${CARD} px-4 py-1`}>
       {tasks.slice(0, 8).map((t, i) => (
-        <Row key={`${t.id}-${i}`} title={`${t.completed ? '✓ ' : ''}${t.title}`} detail={t.allDay ? 'All day' : `${t.startTime.replace(/^0/, '')}–${t.endTime.replace(/^0/, '')}`} last={i === Math.min(tasks.length, 8) - 1} />
+        <Row key={`${t.id}-${i}`} title={`${t.completed ? '✓ ' : ''}${t.title}`} detail={t.allDay ? 'Any time' : `${t.startTime.replace(/^0/, '')}–${t.endTime.replace(/^0/, '')}`} last={i === Math.min(tasks.length, 8) - 1} />
       ))}
     </View>
   );

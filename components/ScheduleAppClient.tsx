@@ -13,13 +13,28 @@ const IOSScheduleApp = dynamic(() => import("@/components/ios/IOSScheduleApp"), 
   ssr: false,
 });
 
+/** A half-filled form or a field being typed in would be lost with the layout it's in. */
+function isEditing(): boolean {
+  const el = document.activeElement;
+  return !!document.querySelector('[role="dialog"]') || !!el?.matches("input, textarea, select, [contenteditable='true']");
+}
+
 export default function ScheduleAppClient() {
   const [useIOSAppShell, setUseIOSAppShell] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let shown: boolean | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const updateShellMode = () => {
+      clearTimeout(retry);
       const next = shouldUseIOSAppShell();
-      setUseIOSAppShell((current) => (current === next ? current : next));
+      if (next === shown) return;
+      if (shown !== null && isEditing()) {
+        retry = setTimeout(updateShellMode, 500);
+        return;
+      }
+      shown = next;
+      setUseIOSAppShell(next);
     };
 
     updateShellMode();
@@ -28,6 +43,7 @@ export default function ScheduleAppClient() {
     window.visualViewport?.addEventListener("resize", updateShellMode);
 
     return () => {
+      clearTimeout(retry);
       window.removeEventListener("resize", updateShellMode);
       window.removeEventListener("orientationchange", updateShellMode);
       window.visualViewport?.removeEventListener("resize", updateShellMode);

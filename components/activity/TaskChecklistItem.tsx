@@ -93,7 +93,7 @@ export default function TaskChecklistItem({
         state={state}
         checked={isDone}
         readOnly={readOnly}
-        label={isDone ? "Mark subtask not done" : "Mark subtask done"}
+        label={isDone ? "Mark step not done" : "Mark step done"}
         onClick={onToggle}
       />
       <span className="min-w-0 flex-1">

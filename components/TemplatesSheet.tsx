@@ -76,7 +76,7 @@ function TemplateCard({ template, onUse }: TemplateCardProps) {
         <Pill label={`${template.tasks.length} task${template.tasks.length > 1 ? "s" : ""}`} Icon={IconLayoutList} />
         <Pill label={`${template.milestones.length} milestones`} Icon={IconFlag} />
         {template.subtasks.length > 0 && (
-          <Pill label={`${template.subtasks.length} subtasks`} Icon={IconCheck} />
+          <Pill label={`${template.subtasks.length} steps`} Icon={IconCheck} />
         )}
       </div>
 

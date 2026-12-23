@@ -17,7 +17,8 @@ import { addDays, endAfterToUntil } from "./summary";
 import { groupsFromPerDay, perDayFromGroups } from "./groups";
 import type { DraftSchedule, SaveContext, TaskDraft, TaskSaveData } from "./types";
 
-export function emptyDraft(opts: { activeDay: DayKey; todayISO: string; planId?: string }): TaskDraft {
+/** `anyTime`: the task sheet's start, a task that needs no time. */
+export function emptyDraft(opts: { activeDay: DayKey; todayISO: string; planId?: string; anyTime?: boolean }): TaskDraft {
   return {
     taskType: "task",
     title: "",
@@ -30,7 +31,7 @@ export function emptyDraft(opts: { activeDay: DayKey; todayISO: string; planId?:
       rangeWeekdaysOn: false,
       every: { unit: "week", interval: 1 },
       end: { kind: "never" },
-      allDay: false,
+      allDay: opts.anyTime === true,
       slots: [],
       groups: [],
       touched: false,

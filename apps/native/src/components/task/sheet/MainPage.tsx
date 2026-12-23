@@ -1,18 +1,18 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { AccessibilityInfo, findNodeHandle, Pressable, View } from 'react-native';
-import { IconCalendarEvent, IconClipboardList, IconCopyPlus, IconDots, IconListCheck, IconListDetails, IconTrash } from '@tabler/icons-react-native';
+import { AccessibilityInfo, findNodeHandle, Keyboard, Pressable, View } from 'react-native';
+import { IconBell, IconChevronDown, IconChevronUp, IconCopyPlus, IconListCheck, IconListDetails, IconTag, IconTargetArrow, IconTrash } from '@tabler/icons-react-native';
 import type { TaskTypeValue } from '@planr/core/lib/scheduleTypes';
-import type { Chip } from '@planr/core/lib/taskDraft/index';
+import type { Chip, SheetOption } from '@planr/core/lib/taskDraft/index';
 import ActionBar from '../../ui/ActionBar';
 import Input from '../../ui/Input';
 import SegmentedControl from '../../ui/SegmentedControl';
-import { Icon } from '../../ui/Icon';
+import { Icon, type TablerIcon } from '../../ui/Icon';
 import Toggle from '../../ui/Toggle';
 import { Text, type TextInputRef } from '../../ui/Text';
 import RowCard from './RowCard';
 import { SheetPage } from './SheetPager';
 
-export type SubPage = 'plan' | 'schedule' | 'details' | 'subtasks' | 'more';
+export type SubPage = 'goal' | 'category' | 'schedule' | 'details' | 'subtasks' | 'more';
 
 const SCOPE_OPTIONS = [
   { value: 'all', label: 'All days' },
@@ -20,9 +20,8 @@ const SCOPE_OPTIONS = [
 ] as const satisfies readonly { value: 'all' | 'occurrence'; label: string }[];
 
 export interface MainPageRows {
-  plan: Chip[];
-  schedule: Chip[];
-  scheduleSet: boolean;
+  goal: Chip[];
+  category: Chip[];
   /** null when the category has no fields (no Details row). */
   details: Chip[] | null;
   subtasks: Chip[];
@@ -49,10 +48,18 @@ interface MainPageProps {
   };
   /** In "This day only", what a single date can change, in place of the rows. */
   occurrenceFields?: ReactNode;
+  /** The day, the time and how it repeats. */
+  when: ReactNode;
   rows: MainPageRows;
+  /** The options that hold something: they show without opening More options. */
+  shown: ReadonlySet<SheetOption>;
+  /** What the category calls its steps ("Exercises"). */
+  stepsTitle: string;
   onOpen: (page: SubPage) => void;
   /** The page just popped back from: its row (or button) gets focus again. */
   returnFocusTo?: SubPage | 'addTimes' | null;
+  optionsOpen: boolean;
+  onOptionsOpen: (open: boolean) => void;
   hints?: ReactNode;
   saveLabel: string;
   canSave: boolean;
@@ -64,7 +71,7 @@ interface MainPageProps {
   onClose: () => void;
 }
 
-/** The sheet's first page: type, name, and one row per part of the task. */
+/** The sheet's first page: a name and when it happens. Everything else waits behind More options, unless it is already set. */
 export default function MainPage(p: MainPageProps) {
   const isCommitment = p.taskType === 'commitment';
   const inOccurrence = p.scope?.value === 'occurrence';
@@ -102,6 +109,42 @@ export default function MainPage(p: MainPageProps) {
     </>
   );
 
+  const open = p.optionsOpen;
+  const options = (
+    [
+      !isCommitment && { key: 'goal', icon: IconTargetArrow, title: 'Goal', subtitle: 'What this is for', chips: p.rows.goal },
+      { key: 'category', icon: IconTag, title: 'Category', subtitle: 'Color, icon and extra fields', chips: p.rows.category },
+      !isCommitment && p.rows.details && { key: 'details', icon: IconListDetails, title: 'Details', subtitle: "Fill in this category's fields", chips: p.rows.details },
+      !isCommitment && { key: 'steps', page: 'subtasks', icon: IconListCheck, title: p.stepsTitle, subtitle: 'Break it into smaller steps', chips: p.rows.subtasks },
+      {
+        key: 'more',
+        icon: IconBell,
+        title: isCommitment ? 'Note and reminder' : 'Note, reminder and streak',
+        subtitle: isCommitment ? 'Context, and a nudge before it starts' : 'Context, a nudge, and days in a row',
+        chips: p.rows.more,
+      },
+    ] as (false | null | { key: Exclude<SheetOption, 'hold'>; page?: SubPage; icon: TablerIcon; title: string; subtitle: string; chips: Chip[] })[]
+  ).filter((o) => !!o);
+  const holdShown = open || p.shown.has('hold');
+  const canExpand = !p.shown.has('hold') || options.some((o) => !p.shown.has(o.key));
+  const rows = options
+    .filter((o) => open || p.shown.has(o.key))
+    .map((o) => {
+      const page = (o.page ?? o.key) as SubPage;
+      return (
+        <RowCard
+          key={o.key}
+          ref={bind(page)}
+          testID={`row-${page}`}
+          icon={<Icon icon={o.icon} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
+          title={o.title}
+          subtitle={o.subtitle}
+          chips={o.chips}
+          onPress={() => p.onOpen(page)}
+        />
+      );
+    });
+
   return (
     <SheetPage title={p.mode === 'create' ? 'New task' : 'Edit task'} eyebrow={p.mode === 'create' ? 'Add' : 'Edit'} leading="close" onLeading={p.onClose} footer={footer}>
       {p.scope ? (
@@ -112,7 +155,6 @@ export default function MainPage(p: MainPageProps) {
       ) : null}
 
       <View>
-        <Text className="mb-2 text-[16px] font-semibold text-neutral-900 dark:text-white">Task name*</Text>
         {/* Uncontrolled: handed its text only when the sheet sets it (see TaskSheet). */}
         <Input
           key={p.titleKey}
@@ -129,71 +171,41 @@ export default function MainPage(p: MainPageProps) {
         {p.titleExtras}
       </View>
 
-      <View className="h-px bg-neutral-200 dark:bg-white/[0.08]" />
-
       {inOccurrence ? (
         p.occurrenceFields
       ) : (
-        <View className="gap-3">
-          {/* A commitment has no plan: its row is the category alone. */}
-          <RowCard
-            ref={bind('plan')}
-            testID="row-plan"
-            icon={<Icon icon={IconClipboardList} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-            title={isCommitment ? 'Category' : 'Plan & category'}
-            subtitle={isCommitment ? 'Organise this block' : 'Link to a plan and organise'}
-            chips={p.rows.plan}
-            onPress={() => p.onOpen('plan')}
-          />
-          <RowCard
-            ref={bind('schedule')}
-            testID="row-schedule"
-            icon={<Icon icon={IconCalendarEvent} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-            title={p.rows.scheduleSet ? 'Schedule' : 'Day allocation'}
-            subtitle="When should this happen"
-            chips={p.rows.scheduleSet ? p.rows.schedule : []}
-            onPress={() => p.onOpen('schedule')}
-          />
-          {!isCommitment && p.rows.details ? (
-            <RowCard
-              ref={bind('details')}
-              testID="row-details"
-              icon={<Icon icon={IconListDetails} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-              title="Details"
-              subtitle="Fill in this category's fields"
-              chips={p.rows.details}
-              onPress={() => p.onOpen('details')}
-            />
-          ) : null}
-          {!isCommitment ? (
-            <RowCard
-              ref={bind('subtasks')}
-              testID="row-subtasks"
-              icon={<Icon icon={IconListCheck} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-              title="Subtasks"
-              subtitle="Break it into smaller steps"
-              chips={p.rows.subtasks}
-              onPress={() => p.onOpen('subtasks')}
-            />
-          ) : null}
-          <RowCard
-            ref={bind('more')}
-            testID="row-more"
-            icon={<Icon icon={IconDots} size={22} strokeWidth={1.9} className="text-neutral-800 dark:text-neutral-200" />}
-            title="More"
-            subtitle="Note, reminder and more"
-            chips={p.rows.more}
-            onPress={() => p.onOpen('more')}
-          />
-          {/* A block (commute, office hours): holds time on the calendar, never checked off or counted. */}
-          <View className="min-h-[44px] flex-row items-center justify-between gap-3 px-1 pt-1">
-            <View className="min-w-0 flex-1">
-              <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Block</Text>
-              <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</Text>
+        <>
+          {p.when}
+          {rows.length > 0 || holdShown ? (
+            <View className="gap-3">
+              {rows}
+              {holdShown ? (
+                <View className="min-h-[56px] flex-row items-center justify-between gap-3 px-1">
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">Just hold this time</Text>
+                    <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Keeps it free, like a commute. Never checked off or counted.</Text>
+                  </View>
+                  <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? 'commitment' : 'task')} label="Just hold this time" />
+                </View>
+              ) : null}
             </View>
-            <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? 'commitment' : 'task')} label="Block" />
-          </View>
-        </View>
+          ) : null}
+          {canExpand ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={open ? 'Fewer options' : 'More options'}
+              onPress={() => {
+                Keyboard.dismiss();
+                p.onOptionsOpen(!open);
+              }}
+              className="-mt-2 min-h-11 flex-row items-center gap-1.5 self-start px-1 active:opacity-60"
+            >
+              <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-300">{open ? 'Fewer options' : 'More options'}</Text>
+              <Icon icon={open ? IconChevronUp : IconChevronDown} size={18} strokeWidth={2} className="text-neutral-700 dark:text-neutral-300" />
+            </Pressable>
+          ) : null}
+        </>
       )}
 
       {p.hints}

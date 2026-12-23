@@ -194,7 +194,7 @@ export default function TaskDetailView({
 
   // Held time offers no completion actions — only rescheduling and editing.
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (tracked ? "Task" : "Block");
+  const eyebrow = linkedPlan?.title ?? (tracked ? "Task" : "Held time");
   const skipToggle = onSkip && canSkip ? (
     <Button
       variant="secondary"
@@ -230,7 +230,7 @@ export default function TaskDetailView({
             Done buttons below completed all of them at once. Phases now get
             their own row and their own checkbox (rendered under this header). */}
         {task.allDay ? (
-          <span className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</span>
+          <span className="text-[16px] font-bold text-neutral-900 dark:text-white">Any time</span>
         ) : (task.startTime || task.endTime) && !phases.isMultiPhase && (
           <span className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}{task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ""}

@@ -84,6 +84,13 @@ export interface TaskDraft {
   stepBuffer?: number;
   /** Carried through an edit untouched: the sheet doesn't edit these yet, and must not drop them. */
   routineId?: string;
+  /**
+   * The goal the task is for. Which plan or routine holds it is worked out on
+   * save (lib/taskPlace.ts); `planId` or `routineId` beside it is where it is now.
+   */
+  goalId?: string;
+  /** The user agreed to move the goal's or plan's end to this date, so the task fits. */
+  extendEndISO?: string;
   amount?: TaskAmount;
   guessed: Set<"plan" | "category" | "time" | "days" | "list">;
 }

@@ -218,7 +218,7 @@ export default function TaskDetailView({
   ) : null;
 
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (tracked ? 'Task' : 'Block');
+  const eyebrow = linkedPlan?.title ?? (tracked ? 'Task' : 'Held time');
 
 
   const skipToggle =
@@ -298,7 +298,7 @@ export default function TaskDetailView({
       {!phases.isMultiPhase && (
       <View className="flex-row items-center gap-3">
         {task.allDay ? (
-          <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">All day</Text>
+          <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">Any time</Text>
         ) : (task.startTime || task.endTime) && !phases.isMultiPhase ? (
           <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}
