@@ -2452,7 +2452,8 @@ export default function IOSScheduleApp() {
           {toastState.actionLabel && toastState.onAction && (
             <button
               type="button"
-              onClick={toastState.onAction}
+              // Close first, so an action that shows its own message keeps it.
+              onClick={() => { const act = toastState.onAction; setToast(null); act?.(); }}
               className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[13px] font-bold text-white transition-colors active:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:active:bg-neutral-900/20"
             >
               {toastState.actionLabel}

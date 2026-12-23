@@ -30,14 +30,18 @@ test("an answer becomes a plan with one thing to do today", async ({ page }) => 
   const step = card.getByLabel("One small step for today");
   await expect(step).toBeFocused();
   await expect(step).toHaveValue("List what you want to learn");
-  await card.getByRole("checkbox", { name: /Evening Review/ }).uncheck();
+  await expect(card.getByRole("checkbox", { name: /Study session/ })).toBeChecked();
+  await expect(card.getByRole("checkbox", { name: /Quick review/ })).not.toBeChecked();
+  await expect(card).toContainText("7:00 – 7:25 PM");
+  await card.getByRole("button", { name: "Morning" }).click();
+  await expect(card).toContainText("8:00 – 8:25 AM");
   await step.fill("Pick a beginner course");
   await card.getByRole("button", { name: "Start plan" }).click();
 
   await expect(card).toHaveCount(0);
   const overview = page.getByTestId("overview-dashboard");
   await expect(overview).toContainText("Pick a beginner course");
-  await expect(overview).not.toContainText("Deep Study Session");
+  await expect(overview).not.toContainText("Study session");
 
   await page.getByRole("button", { name: "Goals", exact: true }).first().click();
   await expect(page.locator("body")).toContainText("Learn Spanish");
@@ -105,4 +109,34 @@ test("a page's tour waits for an open sheet to close", async ({ page }, testInfo
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(tour).toBeAttached({ timeout: 5_000 });
+});
+
+test("coming back after days away is one choice, and it can be undone", async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes("mobile"), "Missed tasks are on the phone's Overview");
+  await page.clock.setFixedTime(new Date("2027-01-04T20:30:00"));
+  const card = await fresh(page);
+  await card.getByRole("button", { name: "Learn something new" }).click();
+  await card.getByRole("button", { name: "Start plan" }).click();
+  const overview = page.getByTestId("overview-dashboard");
+  await overview.getByRole("button", { name: "Mark done" }).click();
+  await expect(overview).toContainText("Day done");
+  await page.waitForTimeout(1_500); // let it save
+
+  await page.clock.setFixedTime(new Date("2027-01-08T12:00:00"));
+  await page.reload();
+  await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 5_000 }).catch(() => {});
+  const comeback = page.getByTestId("overview-comeback");
+  await expect(comeback).toContainText("3 tasks slipped while you were away", { timeout: 20_000 });
+  await expect(page.getByTestId("overview-needs-attention")).toHaveCount(0);
+  await expect(overview).not.toContainText("Off track");
+  await page.screenshot({ path: testInfo.outputPath("comeback.png") });
+
+  await comeback.getByRole("button", { name: "Start from today" }).click();
+  await expect(comeback).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(comeback).toBeVisible();
+  // Gone on the tap, well before it would time out by itself.
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 1_000 });
+  await comeback.getByRole("button", { name: "Review them" }).click();
+  await expect(page.getByTestId("overview-needs-attention")).toContainText("Study session");
 });
