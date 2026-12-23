@@ -648,7 +648,7 @@ export default function IOSScheduleApp() {
 
   const reopenFocus = focus.reopen;
   // Taps on the home-screen / Lock Screen widget: planr://task/<id>?date=…
-  // opens that task's detail, planr://today opens Today. The focus timer's is
+  // opens that task's detail (or the run's: its row carries the session id), planr://today opens Today. The focus timer's is
   // planr://focus, which shows the running session again.
   useEffect(() => {
     if (!ready) return undefined;
@@ -666,6 +666,10 @@ export default function IOSScheduleApp() {
       const day = JS_DAYS[new Date(`${dateISO}T00:00:00`).getDay()];
       const taskId = decodeURIComponent(id);
       setActiveDay(day);
+      if (scheduleRef.current.sessions?.some((session) => session.id === taskId)) {
+        setSessionDetailId(taskId);
+        return;
+      }
       // The widget may predate a delete: a task that's gone just lands on Today.
       if (!scheduleRef.current.activities[day]?.some((task) => task.id === taskId)) return;
       setSubtasksRef({ id: taskId, day, dateISO });

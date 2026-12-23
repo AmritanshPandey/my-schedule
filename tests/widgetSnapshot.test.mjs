@@ -163,3 +163,55 @@ test("the snapshot carries today and tomorrow, so the widget turns the day itsel
   // Plain JSON: the widget decodes it with Codable.
   assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
 });
+
+// ── Planned runs ─────────────────────────────────────────────────────────────
+
+const run = (id, overrides = {}) => ({
+  id, planId: "p1", title: id, dateISO: SATURDAY, tasks: [], status: "planned", createdAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-01T00:00:00.000Z", ...overrides,
+});
+
+/** The widget's counts, state and first item against the Overview's. */
+function assertMatchesOverview(s) {
+  const day = selectWidgetDay(s, SATURDAY);
+  const next = selectNextUp(s, SATURDAY, "saturday");
+  assert.equal(day.done, next.done);
+  assert.equal(day.total, next.total);
+  assert.equal(day.items[0]?.id, next.task?.id ?? next.session?.id);
+  return day;
+}
+
+test("planned runs count and take their place by time, as on the Overview", () => {
+  const activities = emptyActivities();
+  activities.saturday = [task("early", { completed: true }), task("noon", { startTime: "12:00 PM", endTime: "12:30 PM" })];
+  const sessions = [run("anytime"), run("long", { startTime: "09:00", estimatedMinutes: 90 }), run("skipped", { status: "skipped" }), run("other day", { dateISO: SUNDAY })];
+  const day = assertMatchesOverview(schedule({ activities, sessions }));
+  assert.equal(day.total, 4);
+  assert.deepEqual(day.items.map((i) => i.id), ["long", "noon", "anytime"]);
+  assert.deepEqual(day.agenda.map((i) => [i.id, i.status]), [["early", "done"], ["long", "open"], ["noon", "open"], ["anytime", "open"]]);
+  assert.deepEqual(
+    { start: day.items[0].startMinutes, end: day.items[0].endMinutes, plan: day.items[0].planTitle, icon: day.items[0].icon },
+    { start: 540, end: 630, plan: "Get lean", icon: "run" },
+  );
+  assert.equal(day.items[2].startMinutes, undefined);
+});
+
+test("a task goes before a run at the same time, as on the Overview", () => {
+  const activities = emptyActivities();
+  activities.saturday = [task("a", { startTime: "9:00 AM", endTime: "10:00 AM" })];
+  assert.equal(assertMatchesOverview(schedule({ activities, sessions: [run("r", { startTime: "09:00" })] })).items[0].id, "a");
+});
+
+test("the day isn't done while a run is left, and is once it's ticked", () => {
+  const activities = emptyActivities();
+  activities.saturday = [task("a", { completed: true })];
+  assert.equal(assertMatchesOverview(schedule({ activities, sessions: [run("r")] })).state, "task");
+  const finished = assertMatchesOverview(schedule({ activities, sessions: [run("r", { status: "done" })] }));
+  assert.equal(finished.state, "day-done");
+  assert.equal(finished.done, 2);
+});
+
+test("a day with only a run isn't empty", () => {
+  const day = assertMatchesOverview(schedule({ sessions: [run("r")] }));
+  assert.equal(day.state, "task");
+  assert.equal(day.total, 1);
+});

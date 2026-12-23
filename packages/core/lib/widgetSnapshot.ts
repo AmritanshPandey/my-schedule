@@ -4,7 +4,7 @@
  *
  * The widget runs in its own process and can't run this code, so it only
  * draws: every rule lives here, and it is the Overview's own rule. The first
- * item is selectNextUp's task, the counts are its counts, so the widget and
+ * item is selectNextUp's task or run, the counts are its counts, so the widget and
  * the app can never disagree about what's next.
  *
  * Today and tomorrow are both included, so the widget turns the day at
@@ -14,13 +14,14 @@
  * Pure and React-free so it can be unit-tested directly.
  */
 
-import type { DayKey, Plan, Schedule, Task } from "./scheduleTypes";
+import type { DayKey, Plan, Schedule, Session, Task } from "./scheduleTypes";
 import { addDaysToISO } from "./dateUtils";
 import { parseTimeToMinutes } from "./timeUtils";
 import { getSlots } from "./taskMutations";
 import { categoryHex } from "./colorSystem";
 import { getTaskSubtaskSummary, isTaskCompleted, isTaskResolved } from "./taskCompletion";
 import { selectTodayTasks } from "./todayTasks";
+import { sessionsForDate } from "./sessions";
 import { calculateExecutionStreak } from "./consistency/calculateExecutionStreak";
 
 export const WIDGET_SNAPSHOT_VERSION = 1;
@@ -32,6 +33,8 @@ export const WIDGET_MAX_ITEMS = 4;
 export const WIDGET_MAX_AGENDA = 12;
 
 export interface WidgetItem {
+  /** The task's id, or the session's for a planned run. The app looks up both
+   *  when the widget sends it back (a Done tap or the deep link). */
   id: string;
   /** The date this occurrence is on, for the deep link. */
   dateISO: string;
@@ -51,7 +54,7 @@ export interface WidgetItem {
   slotIndex?: number;
 }
 
-/** One stop on the medium widget's mini timeline: every task of the day,
+/** One stop on the medium widget's mini timeline: every task and run of the day,
  *  done or not, so the widget reads like the Today tab in miniature. */
 export interface WidgetAgendaItem extends WidgetItem {
   status: "open" | "done" | "missed";
@@ -62,7 +65,7 @@ export interface WidgetDay {
   state: "task" | "day-done" | "empty";
   done: number;
   total: number;
-  /** Open tasks in Today's order; the first is Next up. */
+  /** Open tasks and runs in Today's order; the first is Next up. */
   items: WidgetItem[];
   /** The whole day in time order (open, done and missed), for the mini
    *  timeline. Absent on an empty day. Older widgets ignore it. */
@@ -108,8 +111,27 @@ function toItem(task: Task, plan: Plan | null, dateISO: string, schedule: Schedu
   };
 }
 
+/** A planned run, with the app's own neutral run icon. No time = any time that day. */
+function sessionItem(session: Session, plan: Plan | null, dateISO: string): WidgetItem {
+  const start = session.startTime ? parseTimeToMinutes(session.startTime) : null;
+  return {
+    id: session.id,
+    dateISO,
+    title: session.title,
+    ...(plan ? { planTitle: plan.title } : {}),
+    ...(start !== null ? { startMinutes: start } : {}),
+    ...(start !== null && session.estimatedMinutes ? { endMinutes: Math.min(start + session.estimatedMinutes, 24 * 60 - 1) } : {}),
+    icon: "run",
+  };
+}
+
 export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay {
-  const { tasks, done, total } = selectTodayTasks(schedule, dateISO, dayKeyForISO(dateISO));
+  const today = selectTodayTasks(schedule, dateISO, dayKeyForISO(dateISO));
+  const { tasks } = today;
+  // Runs sit alongside tasks, as in selectNextUp; a skipped one is off the list.
+  const sessions = sessionsForDate(schedule, dateISO).filter((s) => s.status !== "skipped");
+  const done = today.done + sessions.filter((s) => s.status === "done").length;
+  const total = today.total + sessions.length;
   if (total === 0) return { dateISO, state: "empty", done: 0, total: 0, items: [] };
 
   const plansById = new Map(schedule.plans.map((plan) => [plan.id, plan]));
@@ -118,12 +140,7 @@ export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay 
   const resolved = (task: Task) => isTaskResolved(task, getTaskSubtaskSummary(task, planFor(task)).totalCount);
   const completed = (task: Task) => isTaskCompleted(task, getTaskSubtaskSummary(task, planFor(task)).totalCount);
 
-  // Every block of every task, in time order: a split task's blocks each get
-  // a row, so ticking the morning block leaves the afternoon one next.
-  const rows = tasks
-    .flatMap((task) => slotRows(task).map((slot) => ({ task, slot })))
-    .sort((a, b) => (parseTimeToMinutes(a.slot.startTime) ?? 24 * 60) - (parseTimeToMinutes(b.slot.startTime) ?? 24 * 60));
-  const statusOf = ({ task, slot }: (typeof rows)[number]): WidgetAgendaItem["status"] => {
+  const statusOf = (task: Task, slot: { index?: number }): WidgetAgendaItem["status"] => {
     if (slot.index !== undefined) {
       if ((task.completedSlotIndices ?? []).includes(slot.index)) return "done";
       if ((task.missedSlotIndices ?? []).includes(slot.index)) return "missed";
@@ -131,11 +148,24 @@ export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay 
     return task.missed ? "missed" : completed(task) ? "done" : "open";
   };
 
-  const agenda = rows.slice(0, WIDGET_MAX_AGENDA).map((row): WidgetAgendaItem => ({
-    ...toItem(row.task, planFor(row.task), dateISO, schedule, row.slot),
-    status: statusOf(row),
-  }));
-  const open = rows.filter((row) => !resolved(row.task) && statusOf(row) === "open");
+  // Every block of every task, then the runs, in time order: a split task's
+  // blocks each get a row, so ticking the morning block leaves the afternoon
+  // one next. The sort is stable, so a task goes before a run at the same time.
+  const rows = [
+    ...tasks.flatMap((task) =>
+      slotRows(task).map((slot) => {
+        const status = statusOf(task, slot);
+        return { item: toItem(task, planFor(task), dateISO, schedule, slot), status, open: status === "open" && !resolved(task) };
+      }),
+    ),
+    ...sessions.map((session) => {
+      const open = session.status === "planned";
+      return { item: sessionItem(session, plansById.get(session.planId) ?? null, dateISO), status: open ? ("open" as const) : ("done" as const), open };
+    }),
+  ].sort((a, b) => (a.item.startMinutes ?? 24 * 60) - (b.item.startMinutes ?? 24 * 60));
+
+  const agenda = rows.slice(0, WIDGET_MAX_AGENDA).map(({ item, status }): WidgetAgendaItem => ({ ...item, status }));
+  const open = rows.filter((row) => row.open);
   if (open.length === 0) return { dateISO, state: "day-done", done, total, items: [], agenda };
 
   return {
@@ -143,7 +173,7 @@ export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay 
     state: "task",
     done,
     total,
-    items: open.slice(0, WIDGET_MAX_ITEMS).map((row) => toItem(row.task, planFor(row.task), dateISO, schedule, row.slot)),
+    items: open.slice(0, WIDGET_MAX_ITEMS).map((row) => row.item),
     agenda,
   };
 }

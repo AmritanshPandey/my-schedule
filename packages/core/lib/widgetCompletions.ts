@@ -9,7 +9,8 @@
  * A tap only ever completes: if the task was already done or marked missed
  * in the app since, nothing changes, so a stale tap can never un-tick a task.
  * A tap from a day that has since rolled over lands in that day's history, in
- * place of the miss the rollover recorded for it.
+ * place of the miss the rollover recorded for it. A planned run's row carries
+ * its session id as `taskId`, and a tap marks that run done.
  *
  * Pure and React-free so it can be unit-tested directly.
  */
@@ -20,8 +21,10 @@ import { getSlots } from "./taskMutations";
 import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTaskResolved, isTrackedTask, toggleSlotCompleteForDate } from "./taskCompletion";
 import { toggleSlotOn, toggleTaskOn } from "./taskActions";
 import { markMissedDone } from "./missedRecovery";
+import { markSessionDone } from "./sessions";
 
 export interface WidgetCompletion {
+  /** A task's id, or a session's for a planned run. */
   taskId: string;
   /** The date the widget showed the task on. */
   dateISO: string;
@@ -55,6 +58,12 @@ export function parseWidgetCompletions(json: string | null | undefined): WidgetC
 export function applyWidgetCompletion(schedule: Schedule, tap: WidgetCompletion, todayISO: string): Schedule {
   // Today's widget never shows a day that hasn't started.
   if (tap.dateISO > todayISO) return schedule;
+  // Only while it's still planned for the day the widget showed.
+  const session = schedule.sessions?.find((s) => s.id === tap.taskId);
+  if (session) {
+    if (session.status !== "planned" || session.dateISO !== tap.dateISO) return schedule;
+    return markSessionDone(schedule, session.id, new Date().toISOString());
+  }
   const day = dayKeyForISO(tap.dateISO);
   const task = schedule.activities[day]?.find((t) => t.id === tap.taskId);
   if (!task || !isTrackedTask(task)) return schedule;

@@ -135,3 +135,24 @@ test("a split task gives the widget one row per block, so the next block follows
   assert.deepEqual(day.items.map((i) => i.slotIndex), [1]);
   assert.deepEqual(day.agenda.map((a) => [a.slotIndex, a.status]), [[0, "done"], [1, "open"]]);
 });
+
+const withRun = (o = {}) => ({
+  ...schedule(),
+  sessions: [{ id: "r", planId: "p", title: "Long run", dateISO: TODAY, tasks: [], status: "planned", createdAt: at(TODAY), updatedAt: at(TODAY), ...o }],
+});
+
+test("a tap on a planned run marks it done, once", () => {
+  const tap = { taskId: "r", dateISO: TODAY };
+  const next = applyWidgetCompletions(withRun(), [tap, tap], TODAY);
+  assert.equal(next.sessions[0].status, "done");
+  assert.equal(next.sessionLogs.filter((l) => l.sessionId === "r").length, 1);
+});
+
+test("a tap leaves a run alone when it was skipped or moved since, or hasn't come yet", () => {
+  for (const o of [{ status: "skipped" }, { dateISO: "2099-01-01" }]) {
+    const s = withRun(o);
+    assert.equal(applyWidgetCompletions(s, [{ taskId: "r", dateISO: TODAY }], TODAY), s);
+  }
+  const later = withRun({ dateISO: "2099-01-01" });
+  assert.equal(applyWidgetCompletions(later, [{ taskId: "r", dateISO: "2099-01-01" }], TODAY), later);
+});
