@@ -661,9 +661,9 @@ export default function IOSScheduleApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2200);
+    const id = window.setTimeout(() => setToast(null), toastState?.actionLabel ? 5000 : 2200);
     return () => window.clearTimeout(id);
-  }, [toast, setToast]);
+  }, [toastState, toast, setToast]);
 
   const plansById = useMemo(() => new Map(schedule.plans.map((plan) => [plan.id, plan])), [schedule.plans]);
 

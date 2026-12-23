@@ -133,7 +133,8 @@ test("coming back after days away is one choice, and it can be undone", async ({
 
   await comeback.getByRole("button", { name: "Start from today" }).click();
   await expect(comeback).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.waitForTimeout(3_500); // Undo stays long enough to read and reach
+  await page.getByRole("button", { name: "Undo" }).click({ timeout: 500 });
   await expect(comeback).toBeVisible();
   // Gone on the tap, well before it would time out by itself.
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 1_000 });

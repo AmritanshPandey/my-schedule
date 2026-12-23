@@ -1160,7 +1160,7 @@ export default function ScheduleApp() {
 
   useEffect(() => {
     if (!toastState) return;
-    const t = setTimeout(() => setToastMessage(null), 2500);
+    const t = setTimeout(() => setToastMessage(null), toastState.actionLabel ? 5000 : 2500);
     return () => clearTimeout(t);
   }, [toastState]);
 
