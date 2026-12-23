@@ -44,8 +44,10 @@ test('a plan is paused and resumed from its page on the phone', async () => {
   };
   const saved = () => JSON.parse(storage.getString(RECORD)!).plans[0].status;
 
-  await press('Plans');
-  await press(/Summer cut/);
+  await press('Goals');
+  // The plan's card is read by its own words, so it has no label to press by.
+  const card = root.root.findAll((n) => typeof n.props.onPress === 'function' && n.findAll((c) => c.props.children === 'Summer cut').length > 0);
+  await ReactTestRenderer.act(async () => card[card.length - 1].props.onPress());
   expect(buttons('Resume plan')).toHaveLength(0);
   await press('Pause plan');
   expect(saved()).toBe('paused');

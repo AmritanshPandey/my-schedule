@@ -39,13 +39,13 @@ export const TOUR_STEPS: Record<TourId, CoachMarkStep[]> = {
   plans: [
     {
       target: "plans-list",
-      title: "Plans hold the structure",
-      body: "Group related tasks, milestones, and trackers under one goal, so progress stays visible.",
+      title: "Goals say what you want",
+      body: "Each goal lists the plans and routines that get you there, so you can see what is moving it.",
     },
     {
       target: "new-item-button",
-      title: "Start a new plan",
-      body: "Build one from scratch, or describe a goal and let AI draft the tasks and milestones.",
+      title: "Start with a goal",
+      body: "Say what you want, then add a plan or a routine for it. A plan on its own works too.",
     },
   ],
   routine: [

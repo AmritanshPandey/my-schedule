@@ -44,11 +44,11 @@ export function formatFigure(value: number, places = 2): string {
   return (rounded === 0 ? 0 : rounded).toLocaleString(undefined, { maximumFractionDigits: places });
 }
 
-/** What the headline figure is measured against: "of 2,000", or "goal 75" when less is better. */
+/** What the headline figure is measured against: "of 2,000", or "target 75" when less is better. */
 export function targetLabel(stat: TrackerStat, direction: GoalDirection | undefined): string | null {
   const target = stat.isDaily ? stat.targetValue : stat.overallTarget;
   if (target === null) return null;
-  return `${!stat.isDaily && direction === "decrease_good" ? "goal" : "of"} ${formatFigure(target, figurePlaces(stat))}`;
+  return `${!stat.isDaily && direction === "decrease_good" ? "target" : "of"} ${formatFigure(target, figurePlaces(stat))}`;
 }
 
 /** The one verdict on the figure itself: against the plan, today's target, or the last entry. */
@@ -97,7 +97,7 @@ export interface TrackerChart {
   line: Array<{ x: number; y: number }>;
   /** The dashed reference: the planned path, or a flat line at the target. Empty without one. */
   reference: Array<{ x: number; y: number }>;
-  referenceLabel: "Plan" | "Goal" | "Target" | null;
+  referenceLabel: "Plan" | "Target" | null;
   /** The ends of the time axis. `end` is null when the whole chart is a single day. */
   start: string;
   end: string | null;
@@ -140,7 +140,7 @@ export function trackerChart(
   const logged = points.length === 0
     ? "nothing logged yet"
     : points.length === 1 ? reading(points[0]) : `from ${reading(points[0])} to ${reading(points[points.length - 1])}`;
-  const referenceLabel = plan ? "Plan" : target === null ? null : stat.isDaily ? "Target" : "Goal";
+  const referenceLabel = plan ? "Plan" : target === null ? null : "Target";
   const aim = plan ? `. Plan: ${reading(plan[plan.length - 1])}` : target !== null ? `. ${referenceLabel}: ${formatFigure(target, places)}${unit}` : "";
 
   return {

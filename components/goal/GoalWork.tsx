@@ -1,42 +1,56 @@
-import type { Schedule } from "@/lib/useScheduleDB";
-import { plansForGoal } from "@/lib/goalMutations";
-import { routinesForGoal } from "@/lib/planTasks";
-import { todayISO } from "@/lib/dateUtils";
-import { typography } from "@/components/ui/Typography";
+"use client";
 
-/** The plans and routines working toward a goal. Read-only: each is linked from its own form. */
-export default function GoalWork({ schedule, goalId }: { schedule: Schedule; goalId: string }) {
-  const groups = [
-    { label: "Plans", items: plansForGoal(schedule, goalId) },
-    { label: "Routines", items: routinesForGoal(schedule, goalId, todayISO()) },
-  ].filter((g) => g.items.length > 0);
-  if (groups.length === 0) {
-    return (
-      <div>
-        <p className={`mb-2 ${typography.eyebrow}`}>Plans</p>
-        <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
-          No plans linked yet — link one from a Plan&apos;s Goal field.
-        </p>
-      </div>
-    );
-  }
+import { IconChevronRight, IconRepeat } from "@tabler/icons-react";
+import type { Goal, Plan, Schedule } from "@/lib/useScheduleDB";
+import { planNextLine, planRowLabel, routineRowLabel, type GoalGroup } from "@/lib/goalGroups";
+import { SECTION_ICONS } from "@/components/SectionIcons";
+
+/** A plan's own icon, the one its page and tasks carry. */
+export function planIcon(plan: Plan) {
+  return (SECTION_ICONS.find((entry) => entry.name === plan.emoji) ?? SECTION_ICONS[0]).icon;
+}
+
+function WorkRow({ Icon, label, detail, onClick }: { Icon: React.ElementType; label: string; detail: string; onClick: () => void }) {
   return (
-    <div className="space-y-4">
-      {groups.map((group) => (
-        <div key={group.label}>
-          <p className={`mb-2 ${typography.eyebrow}`}>{group.label}</p>
-          <ul className="space-y-1.5">
-            {group.items.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] font-medium text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300"
-              >
-                {item.title}
-              </li>
-            ))}
-          </ul>
-        </div>
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-neutral-50 lg:hover:bg-neutral-50 dark:active:bg-white/[0.03] dark:lg:hover:bg-white/[0.03]"
+      >
+        <Icon size={20} strokeWidth={1.7} aria-hidden className="shrink-0 text-neutral-500 dark:text-neutral-400" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-medium text-neutral-950 dark:text-white">{label}</span>
+          <span className="mt-0.5 block truncate text-[13px] text-neutral-600 dark:text-neutral-400">{detail}</span>
+        </span>
+        <IconChevronRight size={16} strokeWidth={2.2} aria-hidden className="shrink-0 text-neutral-400 dark:text-neutral-500" />
+      </button>
+    </li>
+  );
+}
+
+/** The plans and routines that serve a goal, each opening its own page. */
+export default function GoalWork({
+  schedule,
+  goal,
+  plans,
+  routines,
+  onOpenPlan,
+  onOpenRoutine,
+}: Pick<GoalGroup, "plans" | "routines"> & {
+  schedule: Schedule;
+  goal: Goal;
+  onOpenPlan: (planId: string) => void;
+  onOpenRoutine: (routineId: string) => void;
+}) {
+  return (
+    <ul className="divide-y divide-neutral-100 dark:divide-white/[0.06]">
+      {plans.map((plan) => (
+        <WorkRow key={plan.id} Icon={planIcon(plan)} label={planRowLabel(goal, plan)} detail={planNextLine(schedule, plan)} onClick={() => onOpenPlan(plan.id)} />
       ))}
-    </div>
+      {routines.map((routine) => (
+        <WorkRow key={routine.id} Icon={IconRepeat} label={routineRowLabel(goal, routine)} detail="Ongoing, no end date" onClick={() => onOpenRoutine(routine.id)} />
+      ))}
+    </ul>
   );
 }

@@ -14,13 +14,16 @@
  */
 
 import { isOffTracking, trackingScope } from "./vacation";
-import type { DayKey, Milestone, Plan, Ritual, Schedule, Session, Task } from "./scheduleTypes";
+import type { DayKey, Goal, Milestone, Plan, Ritual, Schedule, Session, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { addDaysToISO, localISODate } from "./dateUtils";
 import { formatDisplayTime, parseTimeToMinutes } from "./timeUtils";
 import { headline, sessionState, sessionsForDate, type SessionState } from "./sessions";
 import { isPlanRunning } from "./planLifecycle";
 import { listedPlans } from "./goalTarget";
+import { goalTargetReading, mergedPlan, milestoneLine } from "./goalGroups";
+import { plansForGoal } from "./goalMutations";
+import { routinesForGoal } from "./planTasks";
 import { getPlanCardStats } from "./planInsights";
 import { getSlots } from "./taskMutations";
 import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
@@ -31,7 +34,7 @@ import { collectOccurrences, occurrenceKey } from "./taskProgress";
 import { calculateExecutionStreak, type ExecutionStreak } from "./consistency/calculateExecutionStreak";
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { completedRitualIdsOn, isSentinelRow } from "./consistency/ritualDayStatus";
-import { HEALTH_LABEL, HEALTH_RANK, healthFromMilestone, milestoneStateOf, needsAttention, planHealth, type HealthReading } from "./health";
+import { goalHealth, HEALTH_LABEL, HEALTH_RANK, healthFromMilestone, milestoneStateOf, needsAttention, planHealth, type HealthReading } from "./health";
 import type { MilestoneState } from "./milestoneHealth";
 import { taskDurationMinutes } from "./intelligence/taskStats";
 import { categoriesById, taskIdentity } from "./taskIdentity";
@@ -357,12 +360,23 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
 // ── Goals ────────────────────────────────────────────────────────────────────
 
 export interface GoalPaceRow {
+  /** The goal's name, or the plan's when it serves none. */
+  title: string;
+  /** The goal this row is for. Null for a plan with no goal. */
+  goal: Goal | null;
+  /** Whether a tap opens the goal. False when the goal and its only plan are one item. */
+  opensGoal: boolean;
+  /** The plan with no goal, or the goal's plan doing worst: whose milestone this is. */
   plan: Plan;
-  /** The plan's verdict, the one its card and page show (lib/health.ts). */
+  /** The goal's verdict, or the plan's when it has no goal (lib/health.ts). */
   health: HealthReading;
   /** The milestone holding the plan back, else the earliest unfinished one in roadmap order. Null = none left / none at all. */
   milestone: Milestone | null;
   state: MilestoneState | null;
+  /** The milestone in one line, as the Goals tab words it. */
+  next: string | null;
+  /** The goal's target, as on the Goals tab; without one to measure, the milestone's own progress, and the label says so. */
+  progress: { pct: number; label: string } | null;
   milestonesDone: number;
   milestonesTotal: number;
   /** % of days with at least one task done (calculateConsistency). */
@@ -379,9 +393,13 @@ export interface GoalPaceRow {
   callout: { text: string; milestoneId: string } | null;
 }
 
+const worstFirst = (a: GoalPaceRow, b: GoalPaceRow) =>
+  HEALTH_RANK[a.health.health] - HEALTH_RANK[b.health.health] || a.consistency - b.consistency;
+
 /**
- * One row per running plan: its verdict (planHealth, which the plan's card and
- * page also show) and the milestone behind it. `withMilestoneOnly` drops plans with nothing left
+ * One row per goal with a running plan, and one per running plan with no goal:
+ * its verdict, the same one the Goals tab shows, and the milestone behind it. A
+ * goal speaks through its plan doing worst. `withMilestoneOnly` drops those with nothing left
  * to pace (mobile shows only milestones; desktop shows every plan).
  */
 export function selectGoalPace(
@@ -392,7 +410,12 @@ export function selectGoalPace(
   const todayKey = DAYS[(now.getDay() + 6) % 7];
   const allMilestones = schedule.milestones ?? [];
 
-  const rows = listedPlans(schedule.plans)
+  const goalsById = new Map(
+    // A finished goal is no longer being paced; a plan still running under it speaks for itself.
+    (schedule.goals ?? []).filter((g) => g.status !== "completed" && g.status !== "archived").map((g) => [g.id, g]),
+  );
+
+  const planRows = listedPlans(schedule.plans)
     .filter((plan) => isPlanRunning(plan))
     .map((plan): GoalPaceRow => {
       const milestones = allMilestones
@@ -421,7 +444,13 @@ export function selectGoalPace(
       const callout = slipping
         ? { text: (gapSaysBehind ? paceNarrative(gap) : null) ?? state!.statusMessage, milestoneId: milestone!.id }
         : null;
+      const milestonePct = state?.overallProgress ?? null;
       return {
+        next: milestone ? milestoneLine(milestone, localISODate(now)) : null,
+        progress: milestonePct === null ? null : { pct: milestonePct, label: `${Math.round(milestonePct)}% of milestone` },
+        title: plan.title,
+        goal: goalsById.get(plan.goalId ?? "") ?? null,
+        opensGoal: false,
         plan,
         health,
         milestone,
@@ -434,7 +463,20 @@ export function selectGoalPace(
       };
     })
     .filter((row) => !options.withMilestoneOnly || row.milestone !== null)
-    .sort((a, b) => HEALTH_RANK[a.health.health] - HEALTH_RANK[b.health.health] || a.consistency - b.consistency);
+    .sort(worstFirst);
+
+  // Worst first, so the first plan met for a goal is the one it speaks through.
+  const seen = new Set<string>();
+  const rows = planRows
+    .filter(({ goal }) => !goal || (!seen.has(goal.id) && !!seen.add(goal.id)))
+    .map((row): GoalPaceRow => {
+      if (!row.goal) return row;
+      const opensGoal = !mergedPlan(row.goal, plansForGoal(schedule, row.goal.id), routinesForGoal(schedule, row.goal.id, localISODate(now)));
+      const pct = goalTargetReading(schedule, row.goal.id, now)?.pct ?? null;
+      const progress = pct === null ? row.progress : { pct, label: `${Math.round(pct)}%` };
+      return { ...row, title: row.goal.title, opensGoal, progress, health: goalHealth(schedule, row.goal, now) };
+    })
+    .sort(worstFirst);
 
   return {
     rows: options.limit !== undefined ? rows.slice(0, options.limit) : rows,

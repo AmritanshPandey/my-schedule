@@ -91,21 +91,20 @@ test("a plan gets the same verdict everywhere it is shown", async ({ page }, tes
   await tab(page, "Overview").click();
   const overview = page.getByTestId("overview-goal-pace");
   for (const [title, verdict] of VERDICTS) {
-    await expect(overview.getByRole("button").filter({ hasText: title }), `${title} on the Overview`).toContainText(verdict);
+    await expect(overview.getByRole("button").filter({ hasText: title === "Write a book" ? "Publish a novel" : title }), `${title} on the Overview`).toContainText(verdict);
   }
 
-  await tab(page, "Plans").click();
+  await tab(page, "Goals").click();
+  const card = (title: string) => page.getByRole("button").filter({ has: page.getByRole("heading", { name: title }) });
+  // A plan with a goal is judged on the goal's card, once.
   for (const [title, verdict] of VERDICTS) {
-    await expect(page.getByRole("button").filter({ has: page.getByRole("heading", { name: title }) }), `${title}'s card`).toContainText(verdict);
+    await expect(card(title === "Write a book" ? "Publish a novel" : title), `${title}'s card`).toContainText(verdict);
   }
   await expect(page.locator("body")).toContainText("2 need focus");
 
-  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
-  const goal = page.getByRole("button").filter({ hasText: "Publish a novel" });
-  await expect(goal, "the goal of the plan that is behind").toContainText("Behind");
-  await goal.click();
+  await card("Publish a novel").click();
   await expect(page.getByText("6 of 12 done in the last 2 weeks.", { exact: false }).last(), "why, in the goal").toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).last().click();
 
   await page.getByRole("heading", { name: "Run a 10K" }).click();
   await expect(page.getByText("Plan progress").locator("..")).toContainText("Off track");

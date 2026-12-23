@@ -26,7 +26,7 @@ export function emptySchedule(): Schedule {
     ...d,
     plans: [], goals: [], goalConnections: [],
     activities: Object.fromEntries(DAYS.map((x) => [x, []])) as unknown as Schedule["activities"],
-    progressTrackers: [], metricEntries: [], milestones: [], rituals: [], ritualCompletions: [], notes: [], events: [],
+    progressTrackers: [], metricEntries: [], milestones: [], routines: [], rituals: [], ritualCompletions: [], notes: [], events: [],
     preferences: { dayStartTime: "06:00" },
   };
 }
@@ -95,7 +95,7 @@ export async function quiet(page: Page) {
   for (const name of ["Maybe later", "Dismiss"]) await page.getByRole("button", { name, exact: true }).first().click({ timeout: 1200 }).catch(() => {});
 }
 
-export const tab = (page: Page, name: "Overview" | "Today" | "Plans") => page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name, exact: true });
+export const tab = (page: Page, name: "Overview" | "Today" | "Goals") => page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name, exact: true });
 
 export async function openMenu(page: Page, item: string) {
   await page.getByRole("button", { name: "Menu" }).first().click();

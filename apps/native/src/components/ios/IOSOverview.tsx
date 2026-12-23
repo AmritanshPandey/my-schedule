@@ -22,7 +22,7 @@ import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
 import WeekDraftCard, { useWeekDraft } from '../overview/WeekDraftCard';
 
-/** Goal rows on the phone: enough to see what's slipping, not a second Plans tab. */
+/** Goal rows on the phone: enough to see what's slipping, not a second Goals tab. */
 const MOBILE_GOAL_ROWS = 3;
 /** Trackers on the phone; the rest are a tap away on Tracking. */
 const MOBILE_TRACKER_ROWS = 2;
@@ -46,6 +46,7 @@ export default function IOSOverview({
   onToggleSession,
   onRun5k,
   onOpenPlan,
+  onOpenGoal,
   onMarkDone,
   onToggleSlot,
   onHandleMissed,
@@ -76,6 +77,7 @@ export default function IOSOverview({
   /** Opens the "Run a 5K" setup, one of the first plan's choices. */
   onRun5k: () => void;
   onOpenPlan: (planId: string) => void;
+  onOpenGoal: (goalId: string) => void;
   onMarkDone: (taskId: string, checkableIds: string[]) => void;
   onToggleSlot: (taskId: string, slotIndex: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
@@ -148,7 +150,7 @@ export default function IOSOverview({
 
       <WeekBarsCard status={weekStatus} onOpenDay={(dateISO) => onReviewDay(DAYS[(new Date(`${dateISO}T00:00:00`).getDay() + 6) % 7])} />
 
-      <GoalPaceMobileCard rows={goalPace.rows} onOpenPlan={onOpenPlan} />
+      <GoalPaceMobileCard rows={goalPace.rows} onOpenPlan={onOpenPlan} onOpenGoal={onOpenGoal} />
 
       {weekDraft ? <WeekDraftCard draft={weekDraft} setSchedule={setSchedule} onOpen={onOpenWeekDraft} /> : null}
 

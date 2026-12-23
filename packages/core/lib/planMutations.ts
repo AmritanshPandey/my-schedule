@@ -63,7 +63,7 @@ export function planGoalChangeNote(schedule: Schedule, planId: string, nextGoalI
     if (goal.target?.kind !== "metric" || !losesFinishLine(goal, moving, nextGoalId || undefined)) continue;
     const { trackerId } = goal.target;
     const tracker = moving.find((t) => t.id === trackerId);
-    return `Saving clears the finish line on "${goal.title}", because this plan's "${tracker?.title}" tracker measures it.`;
+    return `Saving clears the target on "${goal.title}", because this plan's "${tracker?.title}" tracker measures it.`;
   }
   return null;
 }

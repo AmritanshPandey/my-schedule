@@ -380,11 +380,11 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                       <input
                         inputMode="decimal"
                         autoComplete="off"
-                        aria-label="Goal"
+                        aria-label="Target"
                         {...(saveTried && targetError ? { "aria-invalid": true, "aria-describedby": targetErrorId } : {})}
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
-                        placeholder="Goal"
+                        placeholder="Target"
                         className="h-11 w-24 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[16px] font-semibold text-neutral-900 outline-none placeholder:text-neutral-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600"
                       />
                       <input

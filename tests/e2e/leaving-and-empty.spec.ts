@@ -75,10 +75,10 @@ test("words typed in a note just before a reload are kept", async ({ page }, inf
   await expect.poll(() => stored(page)).toContain("and more");
 });
 
-test("empty Today and Plans tabs say what to do next", async ({ page }, info) => {
+test("empty Today and Goals tabs say what to do next", async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("mobile"), "the desktop has its own empty Today");
   await open(page, empty);
-  for (const [tab, text] of [["Today", /^(Nothing scheduled|No tasks)/], ["Plans", /^No plans yet/]] as const) {
+  for (const [tab, text] of [["Today", /^(Nothing scheduled|No tasks)/], ["Goals", /^No goals yet/]] as const) {
     await page.getByRole("button", { name: tab, exact: true }).first().click();
     const message = page.getByText(text).first();
     await expect(message).toBeVisible();

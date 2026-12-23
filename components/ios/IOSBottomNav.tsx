@@ -29,8 +29,7 @@
 import {
   IconCalendarEvent,
   IconCalendarEventFilled,
-  IconClipboardData,
-  IconClipboardDataFilled,
+  IconTargetArrow,
   IconLayoutDashboard,
   IconLayoutDashboardFilled,
 } from "@tabler/icons-react";
@@ -46,7 +45,7 @@ interface IOSBottomNavProps {
 const TABS = [
   { tab: 4, label: "Overview", Icon: IconLayoutDashboard, ActiveIcon: IconLayoutDashboardFilled },
   { tab: 0, label: "Today", Icon: IconCalendarEvent, ActiveIcon: IconCalendarEventFilled },
-  { tab: 1, label: "Plans", Icon: IconClipboardData, ActiveIcon: IconClipboardDataFilled },
+  { tab: 1, label: "Goals", Icon: IconTargetArrow, ActiveIcon: IconTargetArrow },
 ] as const;
 
 export default function IOSBottomNav({ activeTab, onTabChange }: IOSBottomNavProps) {

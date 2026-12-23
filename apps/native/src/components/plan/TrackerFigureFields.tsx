@@ -39,7 +39,7 @@ export default function TrackerFigureFields({
       {goalNote ? (
         <Text className="text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{goalNote}</Text>
       ) : (
-        field('goalValue', 'Goal value', 'Optional')
+        field('goalValue', 'Target', 'Optional')
       )}
       {field('startingValue', 'Starting value', 'Optional, defaults to your first log')}
       {/* A per-day amount, distinct from the goal value: this one resets every

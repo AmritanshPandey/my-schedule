@@ -40,8 +40,8 @@ test('tapping the plan chart reads the nearest entry, and tapping it again lets 
   ] as unknown as MetricEntry[];
   const root = render(<ProgressChart entries={entries} color="orange" metric={{ name: 'Long run', unit: 'km' }} goalValue={35} />);
   layout(root);
-  expect(chartOf(root).props.accessibilityLabel).toBe('Long run chart, goal 35 km');
-  expect(text()).toContain('Goal 35');
+  expect(chartOf(root).props.accessibilityLabel).toBe('Long run chart, target 35 km');
+  expect(text()).toContain('Target 35');
   expect(text()).not.toContain('"24.5 km"');
 
   tap(root, 180);

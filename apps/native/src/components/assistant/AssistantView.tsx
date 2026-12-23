@@ -174,7 +174,7 @@ function load(): Convo {
 const FAILURE: Record<AskFailure, string> = {
   stopped: 'Stopped. Tap Try that again to pick it back up.',
   timeout: 'That took too long. Try again, or say it a little differently.',
-  unavailable: "The on-device model isn't available right now. You can still do this by hand from the Plans tab.",
+  unavailable: "The on-device model isn't available right now. You can still do this by hand from the Goals tab.",
   declined: "The on-device model wouldn't draft that. Try putting it another way.",
   unusable: "I couldn't make a good draft from that. Try again, or say it a little differently.",
 };

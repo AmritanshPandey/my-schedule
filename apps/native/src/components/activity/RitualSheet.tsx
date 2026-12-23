@@ -417,11 +417,11 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                     <View className="flex-row gap-2">
                       <TextInput
                         keyboardType="decimal-pad"
-                        accessibilityLabel="Goal"
+                        accessibilityLabel="Target"
                         {...(saveTried && targetError ? { accessibilityHint: targetError } : {})}
                         value={target}
                         onChangeText={setTarget}
-                        placeholder="Goal"
+                        placeholder="Target"
                         className={`h-11 w-24 px-3 text-[17px] font-semibold ${fieldBase}`}
                       />
                       <TextInput

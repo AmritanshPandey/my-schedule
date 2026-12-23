@@ -98,7 +98,7 @@ const milestoneDates = async (page: Page) =>
 const formShows = (page: Page, title: string) => expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
 
 async function editPlan(page: Page) {
-  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
   await page.getByText("Sample race").first().click();
   await page.getByRole("button", { name: "Edit plan" }).first().click();
   await formShows(page, "Sample race");
@@ -135,7 +135,7 @@ test("a plan changed elsewhere never replaces what is typed in its form", async 
 
 test("a milestone changed elsewhere never replaces what is typed in its form", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
   await page.getByText("Sample race").first().click();
   if (isPhone(page)) await page.getByRole("button", { name: "Milestones", exact: true }).click();
   await page.getByRole("button", { name: /^Base week/ }).click();
@@ -168,11 +168,11 @@ test("a routine's goal and its logged amounts take a comma for decimals", async 
   await expect(page.getByLabel("Logged today")).toContainText("7.5 l");
 
   await page.getByRole("button", { name: "Edit routine" }).first().click();
-  await page.getByLabel("Goal", { exact: true }).fill("10,000");
+  await page.getByLabel("Target", { exact: true }).fill("10,000");
   await page.getByRole("button", { name: "Save routine" }).click();
   await expect(page.getByText("Enter a plain number")).toBeVisible();
-  await expect(page.getByLabel("Goal", { exact: true })).toBeFocused();
-  await page.getByLabel("Goal", { exact: true }).fill("7,5");
+  await expect(page.getByLabel("Target", { exact: true })).toBeFocused();
+  await page.getByLabel("Target", { exact: true }).fill("7,5");
   await page.getByRole("button", { name: "Save routine" }).click();
   await expect(page.getByRole("button", { name: /^Sample water .*7\.5 of 7\.5 l logged/ })).toBeVisible();
 });

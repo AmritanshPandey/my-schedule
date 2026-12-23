@@ -57,7 +57,20 @@ export function GoalChips({ goals, value, onChange }: { goals: Goal[]; value: st
  * optional progress trackers. (The web's "Build this with AI" entry is part
  * of the AI scope and isn't offered here.)
  */
-export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }: { open: boolean; onClose: () => void; setSchedule: SetScheduleFn; goals?: Goal[] }) {
+export default function AddPlanSheet({
+  open,
+  onClose,
+  setSchedule,
+  goals = [],
+  initialGoalId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  setSchedule: SetScheduleFn;
+  goals?: Goal[];
+  /** The goal the plan is being added to, chosen to begin with. */
+  initialGoalId?: string | null;
+}) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -66,7 +79,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, goals = [] }:
   const [color, setColor] = useState<AccentColor>(() => colorFromIcon('brain'));
   const [metaFields, setMetaFields] = useState<string[]>([]);
   const [metaInput, setMetaInput] = useState('');
-  const [goalId, setGoalId] = useState('');
+  const [goalId, setGoalId] = useState(initialGoalId ?? '');
   const [saveTried, setSaveTried] = useState(false);
   const dateError = planEndDateError(startDate, endDate);
   const shownDateError = saveTried ? dateError : null;

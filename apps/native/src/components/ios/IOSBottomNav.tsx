@@ -5,8 +5,7 @@ import { useColorScheme } from 'nativewind';
 import {
   IconCalendarEvent,
   IconCalendarEventFilled,
-  IconClipboardData,
-  IconClipboardDataFilled,
+  IconTargetArrow,
   IconLayoutDashboard,
   IconLayoutDashboardFilled,
 } from '@tabler/icons-react-native';
@@ -29,7 +28,7 @@ interface IOSBottomNavProps {
 const TABS = [
   { tab: 4, label: 'Overview', icon: IconLayoutDashboard, activeIcon: IconLayoutDashboardFilled },
   { tab: 0, label: 'Today', icon: IconCalendarEvent, activeIcon: IconCalendarEventFilled },
-  { tab: 1, label: 'Plans', icon: IconClipboardData, activeIcon: IconClipboardDataFilled },
+  { tab: 1, label: 'Goals', icon: IconTargetArrow, activeIcon: IconTargetArrow },
 ] as const;
 
 /** Horizontal inset of the track inside the capsule (web: px-1.5). */
@@ -38,7 +37,7 @@ const INSET = 6;
 /**
  * Native port of components/ios/IOSBottomNav.tsx — three equal destinations on
  * a floating capsule. The bar only navigates: creating lives where the thing
- * is made (Today's header adds a task, Plans' header adds a plan, Routine has
+ * is made (Today's header adds a task, Goals' header adds a goal, Routine has
  * its own "Add routine", Notes composes).
  *
  * The active tab is one pill that glides between the equal columns

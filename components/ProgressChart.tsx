@@ -31,7 +31,7 @@ export default function ProgressChart({ entries, color, metric, goalValue }: {
   const unit = metric.unit ? ` ${metric.unit}` : "";
   const figure = (i: number) => `${formatFigure(entries[i].value)}${unit}`;
   const cursor = useChartCursor(chart?.points ?? [], {
-    label: `${metric.name} chart${goalValue === undefined ? "" : `, goal ${formatFigure(goalValue)}${unit}`}`,
+    label: `${metric.name} chart${goalValue === undefined ? "" : `, target ${formatFigure(goalValue)}${unit}`}`,
     describe: (i) => (entries[i] ? `${figure(i)} on ${formatDateShort(entries[i].date)}` : ""),
   });
 
@@ -82,7 +82,7 @@ export default function ProgressChart({ entries, color, metric, goalValue }: {
               <line x1={BOX.left} x2={right} y1={goalY} y2={goalY} className="stroke-neutral-500 dark:stroke-neutral-400" strokeWidth={1.5} strokeDasharray="6 4" />
               {cursor.active === null && (
                 <text x={goalAtStart ? BOX.left : right} y={goalY - 8} textAnchor={goalAtStart ? "start" : "end"} fontSize={12} className="fill-neutral-700 font-medium dark:fill-neutral-300">
-                  Goal {formatFigure(goalValue!)}
+                  Target {formatFigure(goalValue!)}
                 </text>
               )}
             </>

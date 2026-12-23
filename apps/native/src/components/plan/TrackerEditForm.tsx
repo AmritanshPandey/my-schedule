@@ -20,7 +20,7 @@ export function GoalDirectionPicker({ value, onChange }: { value: GoalDirection;
   ];
   return (
     <View>
-      <Text className={`mb-1.5 ${typography.eyebrow}`}>Goal direction</Text>
+      <Text className={`mb-1.5 ${typography.eyebrow}`}>Good direction</Text>
       <View className="flex-row gap-1.5">
         {opts.map((opt) => {
           const sel = value === opt.value;

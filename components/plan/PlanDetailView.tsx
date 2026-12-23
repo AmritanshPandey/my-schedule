@@ -35,6 +35,7 @@ import BottomSheet from "@/components/ui/BottomSheet";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { healthFromMilestone, planHealth } from "@/lib/health";
 import HealthBadge from "@/components/ui/HealthBadge";
+import WorksToward from "@/components/goal/WorksToward";
 import SheetHeader from "@/components/ui/SheetHeader";
 import Button from "@/components/ui/Button";
 import { typography } from "@/components/ui/Typography";
@@ -251,6 +252,8 @@ interface PlanDetailViewProps {
   // Run sessions (a plan built by the 5K template): open one, answer a
   // suggestion, change run days. The section shows only when plan.generator is set.
   onOpenSession?: (sessionId: string) => void;
+  /** Opens the goal this plan serves. */
+  onOpenGoal?: (goalId: string) => void;
   onDecideAdjustment?: (adjustmentId: string, decision: "accepted" | "held") => void;
   onUpdateRunInputs?: (planId: string, patch: { runDays?: DayKey[]; startTime?: string; targetPaceSecPerKm?: number }) => void;
 }
@@ -262,6 +265,7 @@ export default function PlanDetailView({
   schedule,
   milestones,
   hideHeader = false,
+  onOpenGoal,
   onDeletePlan,
   onEditPlan,
   onTogglePlanPaused,
@@ -405,7 +409,7 @@ export default function PlanDetailView({
       return targetPlan.coachMessages;
     }
     return ai.available
-      ? [{ role: "assistant", content: `I'm here to help you build out "${targetPlan.title}". What's your main goal for this plan?` }]
+      ? [{ role: "assistant", content: `I'm here to help you build out "${targetPlan.title}". What should this plan get done?` }]
       : [];
   };
   const [coachMessages, setCoachMessages] = useState<ChatMessage[]>(() => initialCoachMessages(plan));
@@ -558,7 +562,7 @@ export default function PlanDetailView({
   // Greet once AI becomes available mid-session (e.g. the user just signed in)
   useEffect(() => {
     if (ai.available && coachMessages.length === 0) {
-      setCoachMessages([{ role: "assistant", content: `I'm here to help you build out "${plan.title}". What's your main goal for this plan?` }]);
+      setCoachMessages([{ role: "assistant", content: `I'm here to help you build out "${plan.title}". What should this plan get done?` }]);
     }
   }, [ai.available]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -731,7 +735,7 @@ export default function PlanDetailView({
         const updated = [...prev];
         updated[msgIdx] = milestones.length > 0
           ? { role: "assistant", content: `Here are ${milestones.length} milestone suggestions for "${plan.title}":`, suggestedMilestones: milestones }
-          : { role: "assistant", content: "Couldn't generate milestones. Try describing your plan goals in the chat." };
+          : { role: "assistant", content: "Couldn't generate milestones. Try describing what the plan should get done in the chat." };
         return updated;
       });
     } catch (err) {
@@ -967,7 +971,7 @@ export default function PlanDetailView({
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
                 <p className="mt-2 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <span className="font-semibold text-green-600 dark:text-green-400">Green</span> means moving toward your goal
+                  <span className="font-semibold text-green-600 dark:text-green-400">Green</span> means moving toward your target
                 </p>
               </>
             ) : (
@@ -1702,7 +1706,7 @@ export default function PlanDetailView({
             onClose={() => setGenSheetOpen(false)}
             title="Plan tasks"
             contextLabel={`for ${plan.title}`}
-            inputPlaceholder="What's your main goal? e.g. Pass GMAT by June, build a daily habit…"
+            inputPlaceholder="What should it get done? e.g. Pass GMAT by June, build a daily habit…"
             quickPicks={[
               "Morning sessions",
               "Spread across the week",
@@ -1966,6 +1970,7 @@ export default function PlanDetailView({
             )}
           </div>
         </div>
+        {onOpenGoal && <WorksToward schedule={schedule} plan={plan} onOpenGoal={onOpenGoal} />}
         {(plan.description || dateRange) && (
           <div className="space-y-1">
             {plan.description && (
@@ -2520,7 +2525,7 @@ export default function PlanDetailView({
                   </p>
                 ) : (
                   <p className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                    No targets yet. In Edit, give a tracker a target or set a consistency goal, and this milestone completes itself once they&apos;re met.
+                    No targets yet. In Edit, give a tracker a target or set a consistency target, and this milestone completes itself once they&apos;re met.
                   </p>
                 )}
                 {criteriaAllMet && m.autoComplete === false && !isCompleted && (

@@ -89,7 +89,7 @@ export function updateTracker(schedule: Schedule, trackerId: string, input: Upda
 export function deleteTrackerNote(schedule: Schedule, trackerId: string): string {
   const goal = schedule.goals.find((g) => names(g, trackerId));
   const entries = "All logged entries for this tracker will also be deleted.";
-  return goal ? `${entries} It also clears the finish line on "${goal.title}".` : entries;
+  return goal ? `${entries} It also clears the target on "${goal.title}".` : entries;
 }
 
 /** Deletes trackers and their entries, and clears any goal target naming one. */

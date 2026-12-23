@@ -420,8 +420,8 @@ async function expectOverviewDashboard(page: Page) {
 }
 
 async function exerciseDesktopHighImpactRoutes(page: Page) {
-  await page.getByRole("button", { name: "Plans" }).click();
-  await expect(page.getByText("My Plans").first()).toBeVisible();
+  await page.getByRole("button", { name: "Goals" }).click();
+  await expect(page.getByRole("heading", { name: "Goals", exact: true })).toBeVisible();
   await expectNoBannedVisualEffects(page);
   await page.getByRole("button", { name: /Cardio/ }).first().click();
   await expect(page.getByText("Planned Tasks").first()).toBeVisible();
@@ -458,8 +458,8 @@ async function exerciseDesktopHighImpactRoutes(page: Page) {
 }
 
 async function exerciseMobileHighImpactRoutes(page: Page) {
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Plans" }).click();
-  await expect(page.getByText("Plans").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Goals" }).click();
+  await expect(page.getByText("Goals").first()).toBeVisible();
   await expectNoBannedVisualEffects(page);
   await page.getByRole("button", { name: /Cardio/ }).first().click();
   await expect(page.getByText("Planned Tasks").first()).toBeVisible();
@@ -503,7 +503,7 @@ async function expectDesktopSchedule(page: Page) {
 
   await page.getByText("Overview", { exact: true }).first().click();
   await expect(page.getByText("Overview").first()).toBeVisible();
-  await expect(page.locator("body")).toContainText("Goals & milestones");
+  await expect(page.locator("body")).toContainText("Goals");
   await expectOverviewDashboard(page);
 
   await expectNoDocumentOverflow(page);
@@ -576,7 +576,7 @@ test("a plan can be paused and resumed from its page", async ({ page }, testInfo
 
   await openSeededApp(page, isMobile ? "/?mobileShell=1" : "/");
   const nav = isMobile ? page.getByRole("navigation", { name: "Main navigation" }) : page;
-  await nav.getByRole("button", { name: "Plans" }).first().click();
+  await nav.getByRole("button", { name: "Goals" }).first().click();
   await page.getByRole("button", { name: /Cardio/ }).first().click();
 
   const held = page.getByText("Its tasks aren't expected while it's paused");

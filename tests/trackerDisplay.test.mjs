@@ -96,8 +96,8 @@ test("without a plan the last change is told, green only when it's the good way"
   assert.equal(D.trackerRowStatus(stat({}, once), checkIn({}, once), null).text, "Logged this week");
 });
 
-test("a target reads as a goal when less is better", () => {
-  assert.equal(D.targetLabel(stat({ goalValue: 75 }, [entry("2026-12-18", 81.2)]), "decrease_good"), "goal 75");
+test("a target reads as something to come down to when less is better", () => {
+  assert.equal(D.targetLabel(stat({ goalValue: 75 }, [entry("2026-12-18", 81.2)]), "decrease_good"), "target 75");
   assert.equal(D.targetLabel(stat({ goalValue: 35 }, [entry("2026-12-18", 30.8)]), "increase_good"), "of 35");
   assert.equal(D.targetLabel(stat({}, [entry("2026-12-18", 8)]), undefined), null);
 });

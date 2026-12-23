@@ -47,6 +47,7 @@ interface OverviewDashboardProps {
   onOpenSubtasks?: (taskId: string) => void;
   /** Opens one plan's detail (Goals & milestones rows). Falls back to the Plans tab. */
   onOpenPlan?: (planId: string) => void;
+  onOpenGoal?: (goalId: string) => void;
   completedRitualIds: Set<string>;
   onLogTracker: (tracker: ProgressTracker) => void;
   /** Today's routine ring: mark done (fully followed) or take the mark back. */
@@ -148,6 +149,7 @@ export default function OverviewDashboard({
   onToggleSlot,
   onOpenSubtasks,
   onOpenPlan,
+  onOpenGoal,
   completedRitualIds,
   onLogTracker,
   onMarkRitualDone,
@@ -295,6 +297,7 @@ export default function OverviewDashboard({
                     rows={goalPace.rows}
                     totalCount={goalPace.totalCount}
                     onOpenPlan={openPlan}
+                    onOpenGoal={(goalId) => (onOpenGoal ? onOpenGoal(goalId) : onNavigate(1))}
                     onSeeAll={() => onNavigate(1)}
                     onAdaptMilestone={onAdaptMilestone}
                   />

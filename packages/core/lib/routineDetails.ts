@@ -58,7 +58,7 @@ export function routineGoalLabel(ritual: Pick<Ritual, "trackingType" | "target" 
   const t = ritual.trackingType;
   if (t !== "quantity" && t !== "duration" && t !== "count") return null;
   if (typeof ritual.target !== "number" || ritual.target <= 0) return null;
-  return `Goal ${formatAmount(ritual.target)}${ritual.unit ? ` ${ritual.unit}` : ""}`;
+  return `Target ${formatAmount(ritual.target)}${ritual.unit ? ` ${ritual.unit}` : ""}`;
 }
 
 /**

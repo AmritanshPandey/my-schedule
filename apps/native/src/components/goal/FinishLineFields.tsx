@@ -42,16 +42,16 @@ export default function FinishLineFields({
   return (
     <View className="gap-5">
       <View>
-        <Text className={`mb-2 ${typography.eyebrow}`}>Finish line</Text>
+        <Text className={`mb-2 ${typography.eyebrow}`}>Target</Text>
         <SegmentedControl
-          ariaLabel="Finish line"
+          ariaLabel="Target"
           options={FINISH_KINDS}
           value={draft.kind}
           onChange={(kind) => onChange(chooseFinishKind(schedule, goalId, draft, kind))}
         />
         {draft.kind === '' && (
           <Text className="mt-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
-            No finish line yet. Pick how you'll know this goal is done.
+            No target yet. Pick how you'll know this goal is done.
           </Text>
         )}
         {draft.kind === 'done' && (
@@ -139,7 +139,7 @@ export default function FinishLineFields({
       {draft.kind !== '' && (
         <View className="self-start">
           <Button variant="ghost" size="md" onPress={() => onChange({ ...draft, kind: '' })}>
-            Clear finish line
+            Clear target
           </Button>
         </View>
       )}

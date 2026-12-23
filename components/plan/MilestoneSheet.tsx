@@ -597,13 +597,13 @@ export default function MilestoneSheet({
             <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency goal</p>
+                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency target</p>
                   <p className="text-[12px] text-neutral-500 dark:text-neutral-400">Share of these dates&apos; tasks to get done</p>
                 </div>
                 <Toggle
                   on={draft.consistencyOn}
                   onChange={(on) => setDraft((d) => ({ ...d, consistencyOn: on }))}
-                  label="Consistency goal"
+                  label="Consistency target"
                 />
               </div>
               {draft.consistencyOn && (
@@ -613,7 +613,7 @@ export default function MilestoneSheet({
                     min="1"
                     max="100"
                     inputMode="numeric"
-                    aria-label="Consistency goal, percent"
+                    aria-label="Consistency target, percent"
                     value={draft.consistencyValue}
                     onChange={(e) => setDraft((d) => ({ ...d, consistencyValue: e.target.value }))}
                     className="h-11 w-24 rounded-xl border border-neutral-200 bg-white px-3 text-right text-[16px] text-neutral-900 outline-none focus:border-neutral-300 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-white/20"

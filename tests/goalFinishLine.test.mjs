@@ -671,8 +671,8 @@ test("only trackers on a listed plan have a plan page to be edited on", () => {
 
 test("deleting a tracker says first whose finish line goes", () => {
   const s = schedule();
-  assert.match(deleteTrackerNote(s, "w"), /entries.*clears the finish line on "Get lean"/);
-  assert.doesNotMatch(deleteTrackerNote(s, "s"), /finish line/);
+  assert.match(deleteTrackerNote(s, "w"), /entries.*clears the target on "Get lean"/);
+  assert.doesNotMatch(deleteTrackerNote(s, "s"), /clears the target/);
   assert.equal(goalOf(deleteTrackers(s, ["w"]), "g1").target, undefined);
 });
 

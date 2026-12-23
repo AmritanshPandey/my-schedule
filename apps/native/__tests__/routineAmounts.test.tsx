@@ -56,12 +56,12 @@ test("a routine's goal takes a comma for decimals, and asks again for what it ca
   const onSave = jest.fn();
   render(<RitualSheet open initial={ritual} onClose={none} onSave={onSave} />);
   for (const bad of ['10,000', 'abc', '0']) {
-    type('Goal', bad);
+    type('Target', bad);
     press('Save routine');
     expect(onSave).not.toHaveBeenCalled();
     expect(textOf(root.root)).toContain(bad === '0' ? 'Enter an amount above 0.' : 'Enter a plain number');
   }
-  type('Goal', '7,5');
+  type('Target', '7,5');
   expect(textOf(root.root)).not.toContain('Enter a');
   press('Save routine');
   expect(onSave.mock.calls[0][0].target).toBe(7.5);
@@ -70,10 +70,10 @@ test("a routine's goal takes a comma for decimals, and asks again for what it ca
 test('a goal left blank, or hidden by another kind of tracking, never blocks the save', () => {
   const onSave = jest.fn();
   render(<RitualSheet open initial={ritual} onClose={none} onSave={onSave} />);
-  type('Goal', '');
+  type('Target', '');
   press('Save routine');
   expect(onSave.mock.calls[0][0].target).toBeUndefined();
-  type('Goal', 'abc');
+  type('Target', 'abc');
   press('Just mark done');
   press('Save routine');
   expect(onSave).toHaveBeenCalledTimes(2);

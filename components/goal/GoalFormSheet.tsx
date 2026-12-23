@@ -12,8 +12,9 @@ import BuilderHints from "@/components/intelligence/BuilderHints";
 import { reviewGoalDraft } from "@/lib/intelligence/builderChecks";
 import DateInput from "@/components/ui/DateInput";
 import { focusFirstInvalid } from "@/components/ui/focusInvalid";
+import { uid } from "@/lib/id";
+import { setPlanGoal } from "@/lib/planMutations";
 import FinishLineFields from "./FinishLineFields";
-import GoalWork from "./GoalWork";
 
 type SetScheduleFn = (updater: (prev: Schedule) => Schedule) => void;
 
@@ -26,6 +27,12 @@ interface GoalFormSheetProps {
   setSchedule: SetScheduleFn;
   /** Present = edit this Goal. Absent/null = create a new one. */
   goal?: Goal | null;
+  /** A new goal's id, once it is saved. */
+  onCreated?: (goalId: string) => void;
+  /** The plan a new goal is being made for. It joins the goal on save. */
+  forPlanId?: string | null;
+  /** Offered on a new goal: make a plan that serves none. */
+  onPlanOnly?: () => void;
 }
 
 /**
@@ -33,7 +40,7 @@ interface GoalFormSheetProps {
  * dates, finish line) are simple enough that, unlike Plans, one form covers
  * both modes.
  */
-export default function GoalFormSheet({ open, onClose, schedule, setSchedule, goal }: GoalFormSheetProps) {
+export default function GoalFormSheet({ open, onClose, schedule, setSchedule, goal, onCreated, forPlanId, onPlanOnly }: GoalFormSheetProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -73,16 +80,32 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
       focusFirstInvalid(formRef.current);
       return;
     }
-    setSchedule((prev) =>
-      saveGoal(prev, goal?.id ?? null, opened, { title, description, startDate, targetDate, finish }),
-    );
+    const newId = goal ? undefined : uid();
+    setSchedule((prev) => {
+      const saved = saveGoal(prev, goal?.id ?? null, opened, { title, description, startDate, targetDate, finish }, newId);
+      return newId && forPlanId ? setPlanGoal(saved, forPlanId, newId) : saved;
+    });
     onClose();
+    if (newId) onCreated?.(newId);
   }
 
   return (
     <BottomSheet open={open} onClose={onClose} className="scroll-pb-24">
       <div ref={formRef} className="space-y-7 px-5 pt-5">
         <SheetHeader eyebrow={goal ? "Edit" : "New"} title={goal ? "Edit goal" : "Create goal"} onClose={onClose} />
+
+        {!goal && (
+          <div className="-mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="max-w-[46ch] text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
+              {forPlanId ? "Say what this plan is for. It joins the goal when you save." : "Say what you want. You add the plans and routines for it next."}
+            </p>
+            {onPlanOnly && !forPlanId && (
+              <Button variant="ghost" size="md" onClick={onPlanOnly} className="-ml-3.5">
+                Add a plan without a goal
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="space-y-5">
           <div>
@@ -124,8 +147,6 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
           onChange={setFinish}
           errors={saveTried ? checkFinishDraft(finish).errors : {}}
         />
-
-        {goal && <GoalWork schedule={schedule} goalId={goal.id} />}
 
         <BuilderHints hints={hints} />
 

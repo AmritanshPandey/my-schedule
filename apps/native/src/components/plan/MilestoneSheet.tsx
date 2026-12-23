@@ -531,15 +531,15 @@ export default function MilestoneSheet({
             <View className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="min-w-0 shrink">
-                  <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency goal</Text>
+                  <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency target</Text>
                   <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Share of these dates' tasks to get done</Text>
                 </View>
-                <Toggle on={draft.consistencyOn} onChange={(on) => setDraft((d) => ({ ...d, consistencyOn: on }))} label="Consistency goal" />
+                <Toggle on={draft.consistencyOn} onChange={(on) => setDraft((d) => ({ ...d, consistencyOn: on }))} label="Consistency target" />
               </View>
               {draft.consistencyOn && (
                 <View className="mt-3 flex-row items-center gap-2">
                   <TextInput
-                    accessibilityLabel="Consistency goal, percent"
+                    accessibilityLabel="Consistency target, percent"
                     keyboardType="number-pad"
                     value={draft.consistencyValue}
                     onChangeText={(v) => setDraft((d) => ({ ...d, consistencyValue: v }))}

@@ -47,6 +47,7 @@ export default function IOSOverview({
   onToggleSession,
   onRun5k,
   onOpenPlan,
+  onOpenGoal,
   onMarkDone,
   onToggleSlot,
   onHandleMissed,
@@ -76,6 +77,7 @@ export default function IOSOverview({
   /** Opens the "Run a 5K" setup, one of the first plan's choices. */
   onRun5k: () => void;
   onOpenPlan: (planId: string) => void;
+  onOpenGoal: (goalId: string) => void;
   onMarkDone: (taskId: string, checkableIds: string[]) => void;
   onToggleSlot: (taskId: string, slotIndex: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
@@ -162,6 +164,7 @@ export default function IOSOverview({
         totalCount={goalPace.totalCount}
         compact
         onOpenPlan={onOpenPlan}
+        onOpenGoal={onOpenGoal}
         onSeeAll={() => onNavigate(1)}
         onAdaptMilestone={onAdaptMilestone}
       />

@@ -231,10 +231,10 @@ test("timed items read in time order, untimed ones after", () => {
   assert.equal(routineDetailLine(r), "Oats 8:00 AM · Lunch: dal, rice, salad 1:00 PM · Notes");
 });
 
-test("a measured routine leads with its goal", () => {
+test("a measured routine leads with its target", () => {
   const r = ritual({ trackingType: "quantity", target: 2500, unit: "ml", steps: [{ id: "a", label: "Bottle at desk" }] });
-  assert.equal(routineDetailLine(r), "Goal 2,500 ml · Bottle at desk");
-  assert.equal(routineDetailLine(ritual({ trackingType: "quantity", target: 120, unit: "g" })), "Goal 120 g");
+  assert.equal(routineDetailLine(r), "Target 2,500 ml · Bottle at desk");
+  assert.equal(routineDetailLine(ritual({ trackingType: "quantity", target: 120, unit: "g" })), "Target 120 g");
 });
 
 test("when-labels: anytime, or a set time", () => {

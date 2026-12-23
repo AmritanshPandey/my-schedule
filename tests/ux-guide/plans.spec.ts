@@ -4,8 +4,8 @@ import { Capture, demo, open, pausedPlan, sheet, tab } from "./helpers";
 test("plans / busy", async ({ page }) => {
   await open(page, demo(), { waitFor: "Next up" });
   const c = new Capture(page, "plans", "busy");
-  await tab(page, "Plans").click();
-  await c.shot("Plans", "Every plan with its icon, start date and task count.");
+  await tab(page, "Goals").click();
+  await c.shot("Goals", "Every goal with its target, how it is going and what comes next.");
   await page.getByRole("button", { name: /Marathon Training/ }).first().click();
   await page.waitForTimeout(500);
   await c.shot("Plan detail", "What the plan is for, its dates, and its planned tasks with their days.");
@@ -24,7 +24,7 @@ test("plans / busy", async ({ page }) => {
 test("plans / paused", async ({ page }) => {
   await open(page, pausedPlan(), { waitFor: "Next up" });
   const c = new Capture(page, "plans", "paused");
-  await tab(page, "Plans").click();
+  await tab(page, "Goals").click();
   await c.shot("A paused plan", "A paused plan stays in the list but drops out of Today and the numbers.");
   await page.getByRole("button", { name: /Spanish Fluency/ }).first().click();
   await page.waitForTimeout(500);

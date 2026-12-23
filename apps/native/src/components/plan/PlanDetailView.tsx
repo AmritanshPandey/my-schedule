@@ -46,6 +46,7 @@ import BottomSheet from '../ui/BottomSheet';
 import ProgressBar from '../ui/ProgressBar';
 import { healthFromMilestone, planHealth } from '@planr/core/lib/health';
 import HealthBadge from '../ui/HealthBadge';
+import WorksToward from '../goal/WorksToward';
 import SheetHeader from '../ui/SheetHeader';
 import ActionBar from '../ui/ActionBar';
 import Button, { BUTTON_TEXT } from '../ui/Button';
@@ -251,6 +252,8 @@ interface PlanDetailViewProps {
   onSetMilestoneLink?: (milestoneId: string, kind: MilestoneLinkKind, itemId: string, linked: boolean) => void;
   // Run sessions (a plan built by the 5K template); shown only when plan.generator is set.
   onOpenSession?: (sessionId: string) => void;
+  /** Opens the goal this plan serves. */
+  onOpenGoal?: (goalId: string) => void;
   onDecideAdjustment?: (adjustmentId: string, decision: 'accepted' | 'held') => void;
   onUpdateRunInputs?: (planId: string, patch: { runDays?: DayKey[]; startTime?: string; targetPaceSecPerKm?: number }) => void;
 }
@@ -272,6 +275,7 @@ export default function PlanDetailView({
   schedule,
   milestones,
   hideHeader = false,
+  onOpenGoal,
   onDeletePlan,
   onEditPlan,
   onTogglePlanPaused,
@@ -627,7 +631,7 @@ export default function PlanDetailView({
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
                 <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your goal
+                  <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your target
                 </Text>
               </>
             ) : (
@@ -1068,6 +1072,7 @@ export default function PlanDetailView({
             </View>
           </View>
         )}
+        {onOpenGoal && <WorksToward schedule={schedule} plan={plan} onOpenGoal={onOpenGoal} />}
         {plan.description || dateRange ? (
           <View className="gap-1">
             {plan.description ? <Text className="text-[17px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
@@ -1527,7 +1532,7 @@ export default function PlanDetailView({
                     </Text>
                   ) : (
                     <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                      No targets yet. In Edit, give a tracker a target or set a consistency goal, and this milestone completes itself once they're met.
+                      No targets yet. In Edit, give a tracker a target or set a consistency target, and this milestone completes itself once they're met.
                     </Text>
                   )}
                   {criteriaAllMet && m.autoComplete === false && !isCompleted && (

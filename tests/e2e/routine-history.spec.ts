@@ -58,7 +58,7 @@ async function openRoutines(page: Page) {
 async function setGoal(page: Page, goal: string) {
   await page.getByRole("button", { name: "Open Sample water" }).first().click();
   await page.getByRole("button", { name: "Edit routine" }).first().click();
-  await page.getByLabel("Goal", { exact: true }).fill(goal);
+  await page.getByLabel("Target", { exact: true }).fill(goal);
   await page.getByRole("button", { name: "Save routine" }).click();
 }
 

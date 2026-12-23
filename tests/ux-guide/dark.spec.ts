@@ -17,7 +17,7 @@ test("dark-mode / busy", async ({ page }) => {
   await c.shot("Task form", "The form in dark.");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
-  await tab(page, "Plans").click().catch(() => {});
+  await tab(page, "Goals").click().catch(() => {});
   await page.getByRole("button", { name: /Marathon Training/ }).first().click();
   await page.waitForTimeout(500);
   await c.shot("Plan detail", "Plan detail in dark.");

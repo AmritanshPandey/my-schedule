@@ -20,17 +20,16 @@ test("more-screens / busy", async ({ page }) => {
   await page.waitForTimeout(600);
   await c.shot("A past day", "Past days are read-only, with what got done in green.");
 
-  await tab(page, "Plans").click();
-  await page.getByRole("button", { name: "Goals" }).click();
+  await tab(page, "Goals").click();
   await page.waitForTimeout(600);
-  await c.shot("Goals", "Goals sit above plans and link to the plans that serve them.");
-  await page.getByRole("button", { name: "New goal" }).click().catch(() => {});
+  await c.shot("Goals", "Each goal, with the plans and routines that serve it inside.");
+  await page.getByRole("button", { name: "New goal" }).first().click().catch(() => {});
   await page.waitForTimeout(500);
-  await c.shot("New goal", "A goal needs a title; plans can be linked now or later.");
+  await c.shot("New goal", "A goal needs a title; its plans and routines come next.");
   await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await tab(page, "Today").click();
-  await tab(page, "Plans").click();
+  await tab(page, "Goals").click();
   await page.waitForTimeout(400);
   await page.getByRole("button", { name: "Browse templates" }).first().click();
   if (await page.getByRole("dialog").last().isVisible({ timeout: 3000 }).catch(() => false)) {

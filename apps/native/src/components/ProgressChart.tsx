@@ -48,7 +48,7 @@ export default function ProgressChart({ entries, color, metric, goalValue }: {
   return (
     <Pressable
       accessibilityRole="adjustable"
-      accessibilityLabel={`${metric.name} chart${goalValue === undefined ? '' : `, goal ${formatFigure(goalValue)}${unit}`}`}
+      accessibilityLabel={`${metric.name} chart${goalValue === undefined ? '' : `, target ${formatFigure(goalValue)}${unit}`}`}
       accessibilityValue={{ text: reading(active ?? points.length - 1) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
@@ -85,7 +85,7 @@ export default function ProgressChart({ entries, color, metric, goalValue }: {
                 <Line x1={BOX.left} x2={right} y1={goalY} y2={goalY} stroke={muted} strokeWidth={1.5} strokeDasharray="6 4" />
                 {active === null && (
                   <SvgText x={goalAtStart ? BOX.left : right} y={goalY - 8} textAnchor={goalAtStart ? 'start' : 'end'} fontSize={12} fontFamily="Geist" fill={dark ? '#D4D4D4' : '#404040'}>
-                    {`Goal ${formatFigure(goalValue!)}`}
+                    {`Target ${formatFigure(goalValue!)}`}
                   </SvgText>
                 )}
               </>

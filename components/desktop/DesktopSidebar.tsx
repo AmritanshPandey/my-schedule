@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   IconCalendarEvent,
   IconChartLine,
-  IconClipboardData,
+  IconTargetArrow,
   IconFileImport,
   IconLayoutDashboard,
   IconLayoutSidebar,
@@ -31,7 +31,7 @@ interface DesktopSidebarProps {
   onTabChange: (tab: number) => void;
   onToggleCollapse: () => void;
   onCreateTask: () => void;
-  onCreatePlan: () => void;
+  onCreateGoal: () => void;
   onCreateRitual: () => void;
   onBulkImport?: () => void;
   onOpenSettings: () => void;
@@ -42,7 +42,7 @@ interface DesktopSidebarProps {
 const NAV_ITEMS = [
   { tab: 4, label: "Overview", Icon: IconLayoutDashboard },
   { tab: 0, label: "Today",    Icon: IconCalendarEvent },
-  { tab: 1, label: "Plans",    Icon: IconClipboardData },
+  { tab: 1, label: "Goals",    Icon: IconTargetArrow },
   { tab: 2, label: "Routine",  Icon: IconRepeat },
   { tab: 8, label: "Tracking", Icon: IconChartLine },
 ] as const;
@@ -81,7 +81,7 @@ export default function DesktopSidebar({
   onTabChange,
   onToggleCollapse,
   onCreateTask,
-  onCreatePlan,
+  onCreateGoal,
   onCreateRitual,
   onBulkImport,
   onOpenSettings,
@@ -106,7 +106,7 @@ export default function DesktopSidebar({
   function handleCreate() {
     haptic("medium");
     if (activeTab === 0) onCreateTask();
-    else if (activeTab === 1) onCreatePlan();
+    else if (activeTab === 1) onCreateGoal();
     else if (activeTab === 2) onCreateRitual();
     // tab 3 (Review) has no create action; nor does 8 (Tracking), which logs
     // against trackers created on a plan rather than creating anything itself
@@ -206,13 +206,13 @@ export default function DesktopSidebar({
             type="button"
             data-tour="new-item-button"
             onClick={handleCreate}
-            title={collapsed ? (activeTab === 1 ? "New plan" : activeTab === 2 ? "New routine" : "New task") : undefined}
+            title={collapsed ? (activeTab === 1 ? "New goal" : activeTab === 2 ? "New routine" : "New task") : undefined}
             className={`flex h-11 w-full items-center rounded-full bg-neutral-950 text-white transition-colors hover:bg-neutral-800 active:scale-[0.97] dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 ${collapsed ? "justify-center px-0" : "gap-2 px-4"} ${BUTTON_FOCUS_RING}`}
           >
             <IconPlus size={15} strokeWidth={2.5} />
             {!collapsed && (
               <span className="text-[14px] font-semibold">
-                {activeTab === 1 ? "New plan" : activeTab === 2 ? "New routine" : "New task"}
+                {activeTab === 1 ? "New goal" : activeTab === 2 ? "New routine" : "New task"}
               </span>
             )}
           </button>

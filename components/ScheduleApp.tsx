@@ -20,7 +20,10 @@ import Skeleton from "@/components/ui/Skeleton";
 import type { TaskSaveData } from "@/lib/taskDraft";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import type { CreateTaskFromNoteInput } from "@/components/notes/NotesView";
-import { PlanCard } from "@/components/plan/PlanCard";
+import { addRoutineToGoal, routineTaskId } from "@/lib/goalGroups";
+import GoalsList from "@/components/goal/GoalsList";
+import GoalDetailView from "@/components/goal/GoalDetailView";
+import GoalFormSheet from "@/components/goal/GoalFormSheet";
 import AppHeader from "@/components/AppHeader";
 import BottomNav from "@/components/BottomNav";
 import DesktopSidebar from "@/components/desktop/DesktopSidebar";
@@ -106,7 +109,6 @@ import {
 import { taskIdentity, categoriesById } from "@/lib/taskIdentity";
 import { categoryForIcon, ensureCategoryIn } from "@/lib/taskCategories";
 import { constrainTaskToPlanWindow } from "@/lib/planTaskWindow";
-import { SECTION_ICONS } from "@/components/SectionIcons";
 import {
   IconDotsVertical,
   IconChevronLeft,
@@ -115,7 +117,6 @@ import {
   IconChecklist,
   IconDeviceFloppy,
   IconChevronRight,
-  IconClipboardList,
   IconEdit,
   IconLayoutList,
   IconMinus,
@@ -231,16 +232,14 @@ import { SCHEDULE_DAY_HANDOVER_MINUTES, taskContinuations } from "@/lib/timeline
 import { findMergePairs, mergeTasks, unmergeTask, mergeCandidates } from "@/lib/taskMerge";
 import { toggleTaskOn, toggleSubtaskOn, toggleSlotOn, markMissedOn, finishTaskAfter } from "@/lib/taskActions";
 import { doneSubtaskIds, stepsLeft } from "@/lib/subtaskMode";
-import { todayISO, daysBetween as daysBetweenUtil, formatDate, formatDayNoteLabel, addDaysToISO, localISODate } from "@/lib/dateUtils";
+import { todayISO, daysBetween as daysBetweenUtil, formatDayNoteLabel, addDaysToISO, localISODate } from "@/lib/dateUtils";
 import { recentEntries, type TrackingPage } from "@/lib/trackerDisplay";
-import { planHealth, plansSignal } from "@/lib/health";
-import { getPlanCardStats } from "@/lib/planInsights";
+import { plansSignal } from "@/lib/health";
 import { MainTitleSection, IconActionButton, CtaActionButton } from "@/components/ui/MainTitleSection";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { normalizeMilestoneTimeline, cascadeMilestoneDates, moveMilestone } from "@/lib/roadmapDates";
 import AddPlanSheet from "@/components/plan/AddPlanSheet";
 import EditPlanSheet from "@/components/plan/EditPlanSheet";
-import GoalListSheet from "@/components/goal/GoalListSheet";
 import { deleteGoal } from "@/lib/goalMutations";
 import { addTracker, deleteTrackerNote, deleteTrackers, updateTracker } from "@/lib/trackerMutations";
 import { isPlanRunning, togglePlanPaused } from "@/lib/planLifecycle";
@@ -306,8 +305,6 @@ function NoopPresence({ children }: { children: ReactNode; mode?: string; initia
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-const formatPlanDate = formatDate;
 
 const formatTaskDuration = formatDuration;
 
@@ -943,6 +940,12 @@ export default function ScheduleApp() {
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
+  const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
+  /** The goal a new plan or routine is being added to. */
+  const [addPlanGoalId, setAddPlanGoalId] = useState<string | null>(null);
+  const [addRoutineGoalId, setAddRoutineGoalId] = useState<string | null>(null);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
   // Quick log for a counted task tapped in the Any time strip.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
@@ -972,7 +975,6 @@ export default function ScheduleApp() {
   } | null>(null);
 
   const [addingPlan, setAddingPlan] = useState(false);
-  const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
   const [adaptingMilestoneId, setAdaptingMilestoneId] = useState<string | null>(null);
   // Resolved from the live schedule rather than captured at open time, so the
   // sheet reflects any edit made underneath it.
@@ -2247,11 +2249,42 @@ export default function ScheduleApp() {
     }));
   }
 
+  /** Back to the list of goals, from a goal or a plan. */
+  function showGoalsList() {
+    setSelectedPlanId(null);
+    setSelectedGoalId(null);
+  }
+
+  function openGoal(goalId: string) {
+    setSelectedPlanId(null);
+    setSelectedGoalId(goalId);
+    setActiveTab(1);
+  }
+
+  /** A goal's routine opens the page of its first task. */
+  function openGoalRoutine(routineId: string) {
+    const taskId = routineTaskId(schedule, routineId);
+    if (taskId) setDetailRitualId(taskId);
+  }
+
+  /** A plan with no goal: pick one it can join, or make the first. */
+  function addGoalToPlan(planId: string) {
+    if ((schedule.goals ?? []).length > 0) setEditingPlanId(planId);
+    else setGoalForm({ forPlanId: planId });
+  }
+
+  function addPlanTo(goalId: string | null) {
+    setGoalForm(null);
+    setAddPlanGoalId(goalId);
+    setAddingPlan(true);
+  }
+
   /** Open a plan's page. A plan converted to a routine has none, so its routine opens instead. */
   function openPlan(planId: string) {
     const plan = plansById.get(planId);
     const hidden = !!plan && !isListedPlan(plan);
     setActiveTab(hidden ? 2 : 1);
+    setSelectedGoalId(null);
     setSelectedPlanId(hidden ? null : planId);
   }
 
@@ -2422,8 +2455,14 @@ export default function ScheduleApp() {
 
   function openAddPlan() {
     setActiveTab(1);
-    setSelectedPlanId(null);
-    setAddingPlan(true);
+    showGoalsList();
+    addPlanTo(null);
+  }
+
+  function openAddGoal() {
+    setActiveTab(1);
+    showGoalsList();
+    setGoalForm({});
   }
 
   function createPlanFromAIAction(data: import("@/components/plan/AIPlanCreatorSheet").AIPlanCreatorData) {
@@ -2441,6 +2480,7 @@ export default function ScheduleApp() {
       items: [],
       metaFields: [],
       summary: [],
+      goalId: addPlanGoalId ?? undefined,
     };
     // AI-created plans use the same validation, de-duplication, and overlap
     // resolution path as tasks generated for an existing plan.
@@ -2500,6 +2540,7 @@ export default function ScheduleApp() {
       setNotePlanSeed(null);
     }
     setAiPlanCreating(false);
+    setAddPlanGoalId(null);
   }
 
   function handleTurnNoteIntoPlan(note: Note) {
@@ -3247,6 +3288,7 @@ export default function ScheduleApp() {
   }, [activeDay, calendarView, customDays, weekDates]);
 
 
+  const selectedGoal = (schedule.goals ?? []).find((g) => g.id === selectedGoalId) ?? null;
   const selectedPlan = useMemo(
     // A plan converted to a routine has no page, so it can't be the open one.
     () => listedPlans(schedule.plans).find((p) => p.id === selectedPlanId) ?? null,
@@ -3273,15 +3315,6 @@ export default function ScheduleApp() {
     },
     [schedule.activities]
   );
-
-  function formatPlanRange(plan: Plan): string {
-    if (!plan.startDate && !plan.endDate) return "No date range";
-    if (plan.startDate && plan.endDate)
-      return `${formatPlanDate(plan.startDate)} – ${formatPlanDate(plan.endDate)}`;
-    if (plan.startDate) return `Starts ${formatPlanDate(plan.startDate)}`;
-    return `Ends ${formatPlanDate(plan.endDate ?? "")}`;
-  }
-
 
   /** Persist a category created from inside the task sheet; returns its id. */
   const handleCreateCategory = useCallback((draft: CategoryDraft) => {
@@ -3625,15 +3658,11 @@ export default function ScheduleApp() {
 
   // ─── Plan list ─────────────────────────────────────────────────────────────
 
-  function renderPlanList() {
+  function renderGoalsTab() {
     const planRows = listedPlans(schedule.plans).map((plan) => {
       const uniqueTasks = getUniquePlanTasks(plan.id);
       const trackerCount = schedule.progressTrackers.filter((t) => t.planId === plan.id).length;
-      const planIconEntry = SECTION_ICONS.find((e) => e.name === plan.emoji) ?? SECTION_ICONS[0];
-      const stats = getPlanCardStats(plan, schedule.activities, todayKey, trackingScope(schedule.preferences), schedule.milestones);
-      const dateRange = plan.startDate || plan.endDate ? formatPlanRange(plan) : null;
-      const firstTracker = schedule.progressTrackers.find((t) => t.planId === plan.id);
-      return { plan, uniqueTasks, trackerCount, planIconEntry, stats, dateRange, firstTracker };
+      return { plan, uniqueTasks, trackerCount };
     });
     // Reads the same verdicts as the cards, so this tally can never claim a
     // plan needs focus while its own card stays silent.
@@ -3644,6 +3673,7 @@ export default function ScheduleApp() {
       (sum, row) => sum + row.uniqueTasks.filter(({ task }) => isTrackedTask(task)).length,
       0,
     );
+    const hasGoalsOrPlans = planRows.length > 0 || (schedule.goals ?? []).length > 0;
     const totalTrackers = planRows.reduce((sum, row) => sum + row.trackerCount, 0);
 
     return (
@@ -3651,36 +3681,29 @@ export default function ScheduleApp() {
         <div className="mx-auto w-full max-w-[1500px]">
           {/* Header */}
           <MainTitleSection
-            title="My plans"
+            title="Goals"
             actions={
-              <div className="flex items-center gap-2">
-                <CtaActionButton
-                  label="Goals"
-                  icon={<IconTargetArrow size={14} strokeWidth={2.5} />}
-                  onClick={() => setGoalsSheetOpen(true)}
-                />
-                <CtaActionButton
-                  label="Add new plan"
-                  icon={<IconPlus size={14} strokeWidth={2.5} />}
-                  onClick={() => setAddingPlan(true)}
-                />
-              </div>
+              <CtaActionButton
+                label="New goal"
+                icon={<IconPlus size={14} strokeWidth={2.5} />}
+                onClick={() => setGoalForm({})}
+              />
             }
             className="mb-6"
           />
 
           {/* Empty state */}
-          {planRows.length === 0 && (
+          {!hasGoalsOrPlans && (
             <EmptyState
-              icon={IconClipboardList}
-              title="No plans yet"
-              description="Start from scratch or pick a template with tasks and milestones ready to go."
-              action={{ label: "New plan", onClick: () => setAddingPlan(true) }}
+              icon={IconTargetArrow}
+              title="No goals yet"
+              description="Say what you want, then add the plans and routines that get you there."
+              action={{ label: "New goal", onClick: () => setGoalForm({}) }}
               secondaryAction={{ label: "Browse templates", onClick: () => setTemplatesOpen(true), icon: IconTemplate }}
             />
           )}
 
-          {planRows.length > 0 && (
+          {hasGoalsOrPlans && (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
               <section className="min-w-0">
                 <button
@@ -3691,23 +3714,13 @@ export default function ScheduleApp() {
                   + Browse example templates
                 </button>
 
-                <div className="grid gap-3 lg:grid-cols-2">
-                  {planRows.map(({ plan, uniqueTasks, trackerCount, planIconEntry, stats, dateRange, firstTracker }) => (
-                    <PlanCard
-                      key={plan.id}
-                      plan={plan}
-                      PlanIcon={planIconEntry.icon}
-                      taskCount={uniqueTasks.length}
-                      trackerCount={trackerCount}
-                      dayState={stats.dayState}
-                      health={planHealth(schedule, plan)}
-                      dateRange={dateRange}
-                      onSelect={() => { haptic("light"); setSelectedPlanId(plan.id); }}
-                      onQuickLog={firstTracker ? () => setEntryTracker(firstTracker) : undefined}
-                      onDelete={() => handleDeletePlan(plan.id)}
-                    />
-                  ))}
-                </div>
+                <GoalsList
+                    schedule={schedule}
+                    onOpenGoal={openGoal}
+                    onOpenPlan={setSelectedPlanId}
+                    onOpenRoutine={openGoalRoutine}
+                    onAddGoalToPlan={addGoalToPlan}
+                  />
               </section>
 
               <aside className="hidden min-w-0 space-y-3 xl:block">
@@ -3780,14 +3793,14 @@ export default function ScheduleApp() {
         <DesktopSidebar
           activeTab={activeTab}
           collapsed={sidebarCollapsed}
-          onTabChange={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+          onTabChange={(tab) => { setActiveTab(tab); showGoalsList(); }}
           onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
           onCreateTask={() => openCreateSheet()}
-          onCreatePlan={openAddPlan}
+          onCreateGoal={openAddGoal}
           onCreateRitual={openCreateRitual}
           onBulkImport={() => setBulkImportOpen(true)}
           onOpenSettings={() => setActiveTab(5)}
-          onOpenNotes={() => { setSelectedPlanId(null); setActiveTab(6); }}
+          onOpenNotes={() => { showGoalsList(); setActiveTab(6); }}
           onOpenWallpaper={() => { haptic("light"); setWallpaperOpen(true); }}
         />
       )}
@@ -3799,7 +3812,7 @@ export default function ScheduleApp() {
       <div className="lg:hidden">
         {showMobileTaskDetailPage ? null : selectedPlan ? (
           <AppHeader
-            back={{ label: "Plans", onBack: () => setSelectedPlanId(null) }}
+            back={{ label: selectedGoal ? selectedGoal.title : "Goals", onBack: () => setSelectedPlanId(null) }}
             actions={[
               {
                 icon: isPlanRunning(selectedPlan) ? IconPlayerPause : IconPlayerPlay,
@@ -3820,6 +3833,14 @@ export default function ScheduleApp() {
                 destructive: true,
                 onClick: () => handleDeletePlan(selectedPlan.id),
               },
+            ]}
+          />
+        ) : selectedGoal && activeTab === 1 ? (
+          <AppHeader
+            back={{ label: "Goals", onBack: showGoalsList }}
+            actions={[
+              { icon: IconEdit, label: "Edit goal", onClick: () => setGoalForm({ goalId: selectedGoal.id }) },
+              { icon: IconTrash, label: "Delete goal", destructive: true, onClick: () => handleDeleteGoal(selectedGoal.id) },
             ]}
           />
         ) : (
@@ -4559,7 +4580,7 @@ export default function ScheduleApp() {
         {ready && activeTab === 1 && (
           <m.div
             key="tab-plans"
-            data-tour={selectedPlan ? undefined : "plans-list"}
+            data-tour={selectedPlan || selectedGoal ? undefined : "plans-list"}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.12, ease: "easeOut" }}
@@ -4570,6 +4591,7 @@ export default function ScheduleApp() {
           {selectedPlan ? (
             <ErrorBoundary section name="Plans">
             <PlanDetailView
+              onOpenGoal={openGoal}
               onOpenSession={setSessionDetailId}
               onDecideAdjustment={(id, decision) =>
                 setSchedule((prev) => decideAdjustment(prev, id, decision, todayISO(), new Date().toISOString()))
@@ -4619,7 +4641,22 @@ export default function ScheduleApp() {
               onUpdateCoachMessages={handleUpdateCoachMessages}
             />
             </ErrorBoundary>
-          ) : renderPlanList()}
+          ) : selectedGoal ? (
+            <ErrorBoundary section name="Goals">
+              <GoalDetailView
+                goal={selectedGoal}
+                schedule={schedule}
+                setSchedule={setSchedule}
+                onBack={showGoalsList}
+                onEdit={() => setGoalForm({ goalId: selectedGoal.id })}
+                onDelete={() => handleDeleteGoal(selectedGoal.id)}
+                onOpenPlan={setSelectedPlanId}
+                onOpenRoutine={openGoalRoutine}
+                onAddPlan={() => addPlanTo(selectedGoal.id)}
+                onAddRoutine={() => setAddRoutineGoalId(selectedGoal.id)}
+              />
+            </ErrorBoundary>
+          ) : renderGoalsTab()}
           </div>
           </m.div>
         )}
@@ -4698,7 +4735,7 @@ export default function ScheduleApp() {
                 todayTasks={todayTasksView}
                 plansById={plansById}
                 authLabel={authLabel}
-                onNavigate={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+                onNavigate={(tab) => { setActiveTab(tab); showGoalsList(); }}
                 onToggleTask={(task) => handleToggleTaskComplete(task.id, taskEffectiveItemIds(task), todayKey, todayISO())}
                 onToggleSubtask={(id, subtaskId) => handleToggleSubtask(id, subtaskId, todayKey, todayISO())}
                 onToggleSlot={(id, slotIndex) => handleToggleSlot(id, slotIndex, todayKey, todayISO())}
@@ -4709,11 +4746,12 @@ export default function ScheduleApp() {
                 onOpenSession={setSessionDetailId}
                 schedule={schedule}
                 todayKey={todayKey}
-                onNavigate={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+                onNavigate={(tab) => { setActiveTab(tab); showGoalsList(); }}
                 onMarkTaskDone={(id, subtaskIds) => handleToggleTaskComplete(id, subtaskIds, todayKey)}
                 onToggleSlot={(id, slotIndex) => handleToggleSlot(id, slotIndex, todayKey, todayISO())}
                 onOpenSubtasks={(id) => setSubtasksRef({ id, day: todayKey, dateISO: todayISO() })}
                 onOpenPlan={openPlan}
+                onOpenGoal={openGoal}
                 completedRitualIds={completedRitualIds}
                 onLogTracker={(tracker) => setEntryTracker(tracker)}
                 onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
@@ -4730,7 +4768,7 @@ export default function ScheduleApp() {
                 onRun5k={() => setRunSetupOpen(true)}
                 onToast={setToastMessage}
                 onReviewTask={(task) => openEditSheet(task)}
-                onReviewDay={(day) => { setActiveDay(day); setActiveTab(0); setSelectedPlanId(null); }}
+                onReviewDay={(day) => { setActiveDay(day); setActiveTab(0); showGoalsList(); }}
                 onCreateTaskAtTime={(day, startMinutes, endMinutes) => openCreateSheetWithTime(startMinutes, endMinutes, day)}
               />
             )}
@@ -4821,18 +4859,29 @@ export default function ScheduleApp() {
               />
             )}
 
-      <GoalListSheet
-        open={goalsSheetOpen}
-        onClose={() => setGoalsSheetOpen(false)}
+      <GoalFormSheet
+        open={!!goalForm}
+        onClose={() => setGoalForm(null)}
         schedule={schedule}
         setSchedule={setSchedule}
-        onDeleteGoal={handleDeleteGoal}
+        goal={(schedule.goals ?? []).find((g) => g.id === goalForm?.goalId) ?? null}
+        forPlanId={goalForm?.forPlanId}
+        onCreated={openGoal}
+        onPlanOnly={() => addPlanTo(null)}
       />
+      {addRoutineGoalId && (
+        <RitualSheet
+          open
+          onClose={() => setAddRoutineGoalId(null)}
+          onSave={(data) => setSchedule(addRoutineToGoal(data, addRoutineGoalId))}
+        />
+      )}
       {/* ── Add Plan Bottom Sheet ───────────────────────────────────────────── */}
       {addingPlan && (
         <AddPlanSheet
           open={addingPlan}
-          onClose={() => setAddingPlan(false)}
+          onClose={() => { setAddingPlan(false); setAddPlanGoalId(null); }}
+          initialGoalId={addPlanGoalId}
           setSchedule={setSchedule}
           onUseAI={
             aiAvailable
@@ -4847,7 +4896,7 @@ export default function ScheduleApp() {
       {aiEnabled && aiAvailable && !iosSafeMode && (
         <AIPlanCreatorSheet
           open={aiPlanCreating}
-          onClose={() => { setAiPlanCreating(false); setNotePlanSeed(null); }}
+          onClose={() => { setAiPlanCreating(false); setNotePlanSeed(null); setAddPlanGoalId(null); }}
           onCreatePlan={handleCreateAIPlan}
           existingPlans={listedPlans(schedule.plans).map((p) => ({ title: p.title, category: p.category, description: p.description }))}
           schedule={schedule}
@@ -4862,7 +4911,7 @@ export default function ScheduleApp() {
         <div className="lg:hidden">
           <BottomNav
             activeTab={activeTab}
-            onTabChange={(tab) => { setActiveTab(tab); setSelectedPlanId(null); }}
+            onTabChange={(tab) => { setActiveTab(tab); showGoalsList(); }}
             onCreateTask={() => openCreateSheet()}
             onCreatePlan={openAddPlan}
             onCreateRitual={openCreateRitual}

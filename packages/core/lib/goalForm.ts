@@ -180,14 +180,15 @@ function changedFields(goal: Goal, opened: GoalForm, form: GoalForm): UpdateGoal
 
 /**
  * Saves the goal form in one edit: the goal, a new tracker if it needs one, and
- * its finish line. `goalId` null makes a new goal. Returns `schedule` itself
+ * its finish line. `goalId` null makes a new goal, with `newId` when the caller
+ * needs to know it. Returns `schedule` itself
  * while the form has something to fix, or when nothing was changed in it.
  *
  * `opened` is what the form opened with. Only what differs from it is written:
  * the rest may have synced in meanwhile, and nobody edited it here. It also
  * keeps a direction nobody chose from being saved as a choice.
  */
-export function saveGoal(schedule: Schedule, goalId: string | null, opened: GoalForm, form: GoalForm): Schedule {
+export function saveGoal(schedule: Schedule, goalId: string | null, opened: GoalForm, form: GoalForm, newId?: string): Schedule {
   const { finish: draft, ...fields } = form;
   const { errors, value, starting } = checkFinishDraft(draft);
   if (!fields.title.trim() || Object.keys(errors).length > 0) return schedule;
@@ -199,7 +200,7 @@ export function saveGoal(schedule: Schedule, goalId: string | null, opened: Goal
     const patch = changedFields(goal, opened, form);
     saved = Object.keys(patch).length > 0 ? updateGoal(schedule, goal.id, patch) : schedule;
   } else {
-    saved = createGoal(schedule, fields);
+    saved = createGoal(schedule, fields, newId);
   }
   const id = goal?.id ?? saved.goals[saved.goals.length - 1].id;
 

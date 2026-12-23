@@ -22,12 +22,12 @@ export interface CreateGoalInput {
 }
 
 /** Only `title` is mandatory. Returns `schedule` unchanged if title is blank. */
-export function createGoal(schedule: Schedule, input: CreateGoalInput): Schedule {
+export function createGoal(schedule: Schedule, input: CreateGoalInput, id: string = uid()): Schedule {
   const title = input.title.trim();
   if (!title) return schedule;
   const now = new Date().toISOString();
   const goal: Goal = {
-    id: uid(),
+    id,
     title,
     description: input.description?.trim() || undefined,
     status: "active",

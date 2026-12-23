@@ -39,7 +39,7 @@ test("an answer becomes a plan with one thing to do today", async ({ page }) => 
   await expect(overview).toContainText("Pick a beginner course");
   await expect(overview).not.toContainText("Deep Study Session");
 
-  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
   await expect(page.locator("body")).toContainText("Learn Spanish");
 });
 
@@ -73,8 +73,9 @@ test("using AI asks before downloading the model, and downloads nothing by itsel
   });
   const card = await fresh(page);
   await card.getByRole("button", { name: "I'll do this later" }).click();
-  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
-  await page.getByRole("button", { name: /new plan|add plan|create.*plan/i }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
+  await page.getByRole("button", { name: "New goal" }).first().click();
+  await page.getByRole("button", { name: "Add a plan without a goal" }).click();
   await page.getByRole("button", { name: /with AI/i }).first().click();
   await page.getByPlaceholder(/half marathon/).fill("Learn to swim");
   await page.getByRole("button", { name: /Generate Plan/ }).click();
@@ -92,8 +93,9 @@ test("a page's tour waits for an open sheet to close", async ({ page }, testInfo
   test.skip(testInfo.project.name.includes("mobile"), "The sheet's button is desktop chrome; the hook is shared");
   const card = await fresh(page);
   await card.getByRole("button", { name: "I'll do this later" }).click();
-  await page.getByRole("button", { name: "Plans", exact: true }).first().click();
-  await page.getByRole("button", { name: /new plan|add plan|create.*plan/i }).first().click();
+  await page.getByRole("button", { name: "Goals", exact: true }).first().click();
+  await page.getByRole("button", { name: "New goal" }).first().click();
+  await page.getByRole("button", { name: "Add a plan without a goal" }).click();
   const sheet = page.getByRole("dialog").filter({ hasText: "Create plan" });
   await expect(sheet).toBeVisible();
   // The tour is due about a second after the page opens.

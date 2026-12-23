@@ -145,7 +145,7 @@ export function reviewGoalDraft(draft: GoalDraft, now: Date = new Date()): Build
     hints.push({
       id: "goal-vague",
       tone: "tip",
-      message: `"${vague}" has no finish line. Name the result that would prove it — "Run 5K in under 30 min" beats "get fitter".`,
+      message: `"${vague}" has no target. Name the result that would prove it — "Run 5K in under 30 min" beats "get fitter".`,
     });
   } else if (!checkable) {
     hints.push({
@@ -206,7 +206,7 @@ export function reviewMilestoneDraft(
     hints.push({
       id: "ms-vague",
       tone: "tip",
-      message: `Make the finish line checkable — "Run 5K without stopping" rather than "${vague}".`,
+      message: `Make the target checkable — "Run 5K without stopping" rather than "${vague}".`,
     });
   }
 

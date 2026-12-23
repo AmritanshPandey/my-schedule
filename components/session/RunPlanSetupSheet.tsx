@@ -102,9 +102,9 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
           </div>
           {paceFields("Easy pace", easyMin, setEasyMin, easySec, setEasySec)}
           <div>
-            <span className={FORM_LABEL}>Goal</span>
+            <span className={FORM_LABEL}>Aim for</span>
             <SegmentedControl
-              ariaLabel="Goal"
+              ariaLabel="Aim for"
               options={[{ value: "finish", label: "Just finish" }, { value: "pace", label: "Target pace" }] as const}
               value={goalMode}
               onChange={setGoalMode}

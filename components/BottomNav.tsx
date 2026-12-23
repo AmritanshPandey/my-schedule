@@ -8,7 +8,7 @@ import {
   IconChartLine,
   IconCalendarEvent,
   IconChartBar,
-  IconClipboardData,
+  IconTargetArrow,
   IconCalendarPlus,
   IconClipboardPlus,
   IconLayoutDashboard,
@@ -222,11 +222,11 @@ export default function BottomNav({
               type="button"
               onClick={() => handleTabChange(1)}
               className={tabClass(activeTab === 1)}
-              aria-label="Plans"
+              aria-label="Goals"
               aria-current={activeTab === 1 ? "page" : undefined}
             >
-              <IconClipboardData size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Plans</span>
+              <IconTargetArrow size={20} strokeWidth={2} />
+              <span className="text-[11px] font-medium leading-none">Goals</span>
             </button>
 
             <button

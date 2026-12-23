@@ -39,18 +39,18 @@ export default function FinishLineFields({
   const inUnit = unit ? ` (${unit})` : "";
 
   return (
-    <section aria-label="Finish line" className="space-y-5">
+    <section aria-label="Target" className="space-y-5">
       <div>
-        <p className={`mb-2 ${typography.eyebrow}`}>Finish line</p>
+        <p className={`mb-2 ${typography.eyebrow}`}>Target</p>
         <SegmentedControl
-          ariaLabel="Finish line"
+          ariaLabel="Target"
           options={FINISH_KINDS}
           value={draft.kind}
           onChange={(kind) => onChange(chooseFinishKind(schedule, goalId, draft, kind))}
         />
         {draft.kind === "" && (
           <p className="mt-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
-            No finish line yet. Pick how you&apos;ll know this goal is done.
+            No target yet. Pick how you&apos;ll know this goal is done.
           </p>
         )}
         {draft.kind === "done" && (
@@ -131,7 +131,7 @@ export default function FinishLineFields({
 
       {draft.kind !== "" && (
         <Button variant="ghost" size="md" onClick={() => onChange({ ...draft, kind: "" })}>
-          Clear finish line
+          Clear target
         </Button>
       )}
     </section>

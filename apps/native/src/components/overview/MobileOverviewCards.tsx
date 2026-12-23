@@ -656,45 +656,42 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
 
 // ── Goal on pace ────────────────────────────────────────────────────────────
 
-function shortDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-export function GoalPaceMobileCard({ rows, onOpenPlan }: { rows: GoalPaceRow[]; onOpenPlan: (planId: string) => void }) {
+export function GoalPaceMobileCard({ rows, onOpenPlan, onOpenGoal }: { rows: GoalPaceRow[]; onOpenPlan: (planId: string) => void; onOpenGoal: (goalId: string) => void }) {
   if (rows.length === 0) return null;
   return (
     <View testID="overview-goal-pace" className={CARD}>
       <CardTitle title="Goals" />
       <View className="mt-2">
-        {rows.map(({ plan, health, milestone, state }, index) => (
+        {rows.map(({ title, goal, opensGoal, plan, health, next, progress }, index) => (
           <Pressable
             key={plan.id}
             accessibilityRole="button"
             onPress={() => {
               haptic('light');
-              onOpenPlan(plan.id);
+              if (goal && opensGoal) onOpenGoal(goal.id);
+              else onOpenPlan(plan.id);
             }}
             className={`py-4 active:opacity-70 ${index > 0 ? 'border-t border-neutral-100 dark:border-white/[0.07]' : ''}`}
           >
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-[17px] font-medium text-neutral-950 dark:text-white">
-                  {milestone ? milestone.title : plan.title}
+                  {title}
                 </Text>
               </View>
               <HealthBadge health={health.health} />
             </View>
-            {milestone ? (
+            {next ? (
               <Text numberOfLines={1} className="mt-0.5 text-[15px] text-neutral-500 dark:text-neutral-400">
-                {`${plan.title} · due ${shortDate(milestone.plannedEndDate)}`}
+                {next}
               </Text>
             ) : null}
-            {state && state.overallProgress !== null && (
+            {progress && (
               <View className="mt-3 flex-row items-center gap-4">
                 <View className="flex-1">
-                  <ProgressBar pct={state.overallProgress} height={6} fillClassName={HEALTH_FILL[health.health]} />
+                  <ProgressBar pct={progress.pct} height={6} fillClassName={HEALTH_FILL[health.health]} />
                 </View>
-                <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{state.overallProgress}%</Text>
+                <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{progress.label}</Text>
               </View>
             )}
           </Pressable>

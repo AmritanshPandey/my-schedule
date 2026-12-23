@@ -27,9 +27,9 @@ export function GoalDirectionPicker({
   return (
     <div>
       <p className={`mb-1.5 ${typography.eyebrow}`}>
-        Goal direction
+        Good direction
       </p>
-      <div role="group" aria-label="Goal direction" className="grid grid-cols-2 gap-1.5">
+      <div role="group" aria-label="Good direction" className="grid grid-cols-2 gap-1.5">
         {opts.map((opt) => {
           const sel = value === opt.value;
           return (

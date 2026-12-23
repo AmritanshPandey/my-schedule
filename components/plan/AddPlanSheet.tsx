@@ -63,9 +63,11 @@ interface AddPlanSheetProps {
   /** First-class Goals available to optionally link this Plan to. Omitted /
    * empty simply hides the picker — the relationship is always optional. */
   goals?: Goal[];
+  /** The goal the plan is being added to, chosen to begin with. */
+  initialGoalId?: string | null;
 }
 
-export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goals = [] }: AddPlanSheetProps) {
+export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goals = [], initialGoalId }: AddPlanSheetProps) {
   const aiEnabled = useAIEnabled();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -75,7 +77,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
   const [color, setColor] = useState<AccentColor>(() => colorFromIcon("brain"));
   const [metaFields, setMetaFields] = useState<string[]>([]);
   const [metaInput, setMetaInput] = useState("");
-  const [goalId, setGoalId] = useState("");
+  const [goalId, setGoalId] = useState(initialGoalId ?? "");
   const [saveTried, setSaveTried] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   const dateError = planEndDateError(startDate, endDate);

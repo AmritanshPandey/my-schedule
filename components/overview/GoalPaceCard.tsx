@@ -15,9 +15,9 @@ function formatShortDate(iso: string): string {
 }
 
 /**
- * "Are my goals moving?": each running plan's next milestone and its pace,
- * worst first. The badge is the plan's verdict (lib/health.ts), the same one
- * its card and its page show.
+ * "Are my goals moving?": each goal, and each plan with none, with its next
+ * milestone and pace, worst first. The badge is the goal's verdict
+ * (lib/health.ts), the same one the Goals tab shows.
  *
  * `compact` (mobile) lists milestones only, a few rows deep. The full
  * variant (desktop review) adds progress against expected, the status
@@ -28,6 +28,7 @@ export default function GoalPaceCard({
   totalCount,
   compact = false,
   onOpenPlan,
+  onOpenGoal,
   onSeeAll,
   onAdaptMilestone,
 }: {
@@ -35,6 +36,7 @@ export default function GoalPaceCard({
   totalCount: number;
   compact?: boolean;
   onOpenPlan: (planId: string) => void;
+  onOpenGoal: (goalId: string) => void;
   onSeeAll?: () => void;
   /** "Update plan" on a slipping milestone: opens the adapt-milestone sheet. */
   onAdaptMilestone?: (milestoneId: string) => void;
@@ -43,10 +45,10 @@ export default function GoalPaceCard({
     if (compact) return null;
     return (
       <section data-testid="overview-goal-pace" className={`${CARD} p-4`}>
-        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals &amp; milestones</p>
+        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals</p>
         <div className="mt-3 rounded-xl border border-dashed border-neutral-200 px-4 py-5 text-center dark:border-white/[0.09]">
           <IconTarget size={22} strokeWidth={2} className="mx-auto text-neutral-400" aria-hidden />
-          <p className="mt-2 text-[13px] text-neutral-600 dark:text-neutral-400">No active plans. Create a plan with milestones to see its pace here.</p>
+          <p className="mt-2 text-[13px] text-neutral-600 dark:text-neutral-400">Nothing under way. Add a plan to a goal to see its pace here.</p>
           {onSeeAll && (
             <Button
               variant="secondary"
@@ -55,7 +57,7 @@ export default function GoalPaceCard({
               trailingIcon={<IconArrowRight size={16} strokeWidth={2.5} />}
               className="mt-3"
             >
-              Open plans
+              Open goals
             </Button>
           )}
         </div>
@@ -70,7 +72,7 @@ export default function GoalPaceCard({
     return (
       <section data-testid="overview-goal-pace" aria-labelledby="overview-goal-title" className={MOBILE_CARD}>
         <div className="flex items-center justify-between gap-3">
-          <h2 id="overview-goal-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">Goal on pace</h2>
+          <h2 id="overview-goal-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">Goals</h2>
           {onSeeAll && totalCount > rows.length ? (
             <Button variant="ghost" size="sm" onClick={() => { haptic("light"); onSeeAll(); }} className="-my-2">
               See all {totalCount}
@@ -82,26 +84,22 @@ export default function GoalPaceCard({
           )}
         </div>
         <ul className="mt-2 divide-y divide-neutral-100 dark:divide-white/[0.07]">
-          {rows.map(({ plan, health, milestone, state }) => (
+          {rows.map(({ title, goal, opensGoal, plan, health, next, progress }) => (
             <li key={plan.id}>
               <button
                 type="button"
-                onClick={() => { haptic("light"); onOpenPlan(plan.id); }}
+                onClick={() => { haptic("light"); if (goal && opensGoal) onOpenGoal(goal.id); else onOpenPlan(plan.id); }}
                 className="w-full py-4 text-left active:opacity-70"
               >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[17px] font-medium text-neutral-950 dark:text-white">{milestone ? milestone.title : plan.title}</span>
-                    <span className="mt-0.5 block truncate text-[14px] text-neutral-500 dark:text-neutral-400">
-                      {milestone ? `${plan.title} · due ${formatShortDate(milestone.plannedEndDate)}` : plan.title}
-                    </span>
-                  </span>
+                  <span className="min-w-0 truncate text-[17px] font-medium text-neutral-950 dark:text-white">{title}</span>
                   <HealthBadge health={health.health} />
                 </span>
-                {state && state.overallProgress !== null && (
+                {next && <span className="mt-0.5 block truncate text-[14px] text-neutral-500 dark:text-neutral-400">{next}</span>}
+                {progress && (
                   <span className="mt-3 flex items-center gap-4">
-                    <ProgressBar pct={state.overallProgress} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
-                    <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{state.overallProgress}%</span>
+                    <ProgressBar pct={progress.pct} height={6} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
+                    <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{progress.label}</span>
                   </span>
                 )}
               </button>
@@ -115,7 +113,7 @@ export default function GoalPaceCard({
   return (
     <section data-testid="overview-goal-pace" className={`${CARD} ${compact ? "px-2 pb-1 pt-3" : "p-4"}`}>
       <div className={`flex items-center justify-between gap-3 ${compact ? "px-2" : ""}`}>
-        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals &amp; milestones</p>
+        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals</p>
         {onSeeAll && totalCount > rows.length && (
           <Button variant="ghost" size="sm" onClick={() => { haptic("light"); onSeeAll(); }} className="-my-2">
             See all {totalCount}
@@ -124,11 +122,11 @@ export default function GoalPaceCard({
       </div>
 
       <ul className={`${compact ? "mt-1" : "mt-2"} divide-y divide-neutral-100 dark:divide-white/[0.06]`}>
-        {rows.map(({ plan, health, milestone, state, milestonesDone, milestonesTotal, startDate, callout }) => (
+        {rows.map(({ title, goal, opensGoal, plan, health, next, progress, state, milestonesDone, milestonesTotal, startDate, callout }) => (
           <li key={plan.id}>
             <button
               type="button"
-              onClick={() => { haptic("light"); onOpenPlan(plan.id); }}
+              onClick={() => { haptic("light"); if (goal && opensGoal) onOpenGoal(goal.id); else onOpenPlan(plan.id); }}
               className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl text-left transition-colors active:bg-neutral-50 lg:hover:bg-neutral-50/80 dark:active:bg-white/[0.03] dark:lg:hover:bg-white/[0.03] ${
                 compact ? "px-2 py-2.5" : "-mx-2 w-[calc(100%+16px)] px-2 py-3"
               }`}
@@ -137,30 +135,28 @@ export default function GoalPaceCard({
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate text-[15px] font-bold text-neutral-950 dark:text-white">
-                    {compact && milestone ? milestone.title : plan.title}
+                    {title}
                   </span>
                 </span>
                 <span className="mt-0.5 block truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-                  {milestone
-                    ? compact
-                      ? `${plan.title} · due ${formatShortDate(milestone.plannedEndDate)}`
-                      : `${milestone.title} · due ${formatShortDate(milestone.plannedEndDate)} · ${milestonesDone} of ${milestonesTotal} milestones`
+                  {next
+                    ? `${opensGoal && plan.title !== title ? `${plan.title} · ` : ""}${next} · ${milestonesDone} of ${milestonesTotal} milestones`
                     : milestonesTotal > 0
                       ? `All ${milestonesTotal} milestones done`
                       : ["No milestones yet", health.reason].filter(Boolean).join(" · ")}
                 </span>
-                {state && (
+                {(state || progress) && (
                   <>
-                    {state.overallProgress !== null && (
+                    {progress && (
                       <span className="mt-2 flex items-center gap-2">
                         <ProgressBar
-                          pct={state.overallProgress}
+                          pct={progress.pct}
                           height={5}
                           className="flex-1"
                           fillClassName={HEALTH_FILL[health.health]}
                         />
-                        <span className="w-9 shrink-0 text-right text-[11.5px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
-                          {state.overallProgress}%
+                        <span className="min-w-9 shrink-0 text-right text-[11.5px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
+                          {progress.label}
                         </span>
                       </span>
                     )}
