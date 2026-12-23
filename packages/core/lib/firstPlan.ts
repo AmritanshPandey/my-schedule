@@ -1,6 +1,7 @@
 /**
  * A new user's first minute. One question, "What do you want to get done?",
- * becomes a plan with work already in it and one small step for today.
+ * becomes a goal, with a plan inside it that already has work in it and one small
+ * step for today. The two share a name, so the Goals tab shows them as one item.
  *
  * That step is untimed and dated today, so it can be done whatever the hour or
  * the weekday. The starter's own tasks begin tomorrow: a morning workout added at
@@ -13,6 +14,7 @@ import type { DayKey, Plan, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { colorFromIcon } from "./colorSystem";
 import { addDaysToISO, localISODate } from "./dateUtils";
+import { createGoal } from "./goalMutations";
 import { uid } from "./id";
 import { isPlanRunning } from "./planLifecycle";
 import { inputToDisplayTime, minutesToInputTime } from "./timeUtils";
@@ -210,10 +212,12 @@ export interface FirstPlanInput {
   now?: Date;
 }
 
-/** A Schedule updater that adds the plan, its tasks and today's first step. */
+/** A Schedule updater that adds the goal, its plan and tasks, and today's first step. */
 export function startFirstPlan(input: FirstPlanInput): (prev: Schedule) => Schedule {
   const now = input.now ?? new Date();
   const todayISO = localISODate(now);
+  // Made once, out here: React may run the updater twice.
+  const goalId = uid();
   const planId = uid();
   const title = input.title.trim();
   const starter = FIRST_PLAN_STARTERS.find((s) => s.id === input.starterId) ?? null;
@@ -244,14 +248,16 @@ export function startFirstPlan(input: FirstPlanInput): (prev: Schedule) => Sched
       };
 
   return (prev) => {
-    const next = addPlan(prev);
+    // No target date: the user hasn't set one.
+    const next = addPlan(createGoal(prev, { title }, goalId));
+    const plans = next.plans.map((p) => (p.id === planId ? { ...p, goalId } : p));
     const activities = { ...next.activities };
     for (const day of stepDays) activities[day] = [...(activities[day] ?? []), step];
     // The record starts today. Left to the first rollover, a first visit shorter
     // than a minute would leave the days after it unrecorded, and the week
     // would read 100%.
     const preferences = { ...next.preferences, lastRolloverISO: next.preferences?.lastRolloverISO ?? todayISO };
-    return { ...next, activities, preferences };
+    return { ...next, plans, activities, preferences };
   };
 }
 

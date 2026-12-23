@@ -25,7 +25,7 @@ import Toggle from '../ui/Toggle';
 
 /**
  * Native twin of components/onboarding/FirstPlanCard.tsx: the first thing a
- * new user sees. One question becomes a plan with work in it and one step for
+ * new user sees. One question becomes a goal with work in it and one step for
  * today (@planr/core/lib/firstPlan). Keep the two in step.
  */
 export default function FirstPlanCard({
@@ -96,7 +96,7 @@ export default function FirstPlanCard({
         <>
           <Text accessibilityRole="header" className={heading}>What do you want to get done?</Text>
           <Text className="mb-4 mt-1.5 text-[15px] font-medium text-neutral-600 dark:text-neutral-400">
-            Name one thing. It becomes a plan, with something to do today.
+            Name one thing. It becomes a goal, with something to do today.
           </Text>
           {/* Keyed apart: sharing one native field carries the goal's text into the step. */}
           <Input
@@ -223,7 +223,7 @@ export default function FirstPlanCard({
             {`Runs until ${formatDateShort(firstPlanEndISO(starter))}. You can change any of this later.`}
           </Text>
           <View className="mt-4 flex-row items-center gap-2">
-            <Button onPress={submitPlan} className="flex-1">Start plan</Button>
+            <Button onPress={submitPlan} className="flex-1">Start</Button>
             <Button
               variant="ghost"
               onPress={() => {
