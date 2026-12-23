@@ -128,6 +128,7 @@ import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { planForNoteTask } from "@/lib/planTasks";
 import { selectDayTasks } from "@/lib/dayTasks";
 import { listedPlans } from "@/lib/goalTarget";
+import { catchUpDoneLine, moveMissedToToday, selectCatchUp } from "@planr/core/lib/catchUp";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
 import { calculateMilestoneState, type MilestoneState } from "@/lib/milestoneHealth";
@@ -1148,6 +1149,18 @@ export default function IOSScheduleApp() {
     });
   }
 
+  /** Move every missed task to today, as one change with one Undo. */
+  function handleCatchUp() {
+    const catchUp = selectCatchUp(schedule, needsAttention.missedTasks, todayISO());
+    if (!catchUp) return;
+    setSchedule((prev) => moveMissedToToday(prev, needsAttention.missedTasks, todayISO(), new Date()));
+    setToast({
+      message: catchUpDoneLine(catchUp),
+      actionLabel: "Undo",
+      onAction: () => { undo(); haptic("light"); },
+    });
+  }
+
   /**
    * Save from the quick retime sheet — a per-date exception, same mechanism
    * TaskSheet itself uses for an occurrence-scoped time edit (see the
@@ -1698,6 +1711,7 @@ export default function IOSScheduleApp() {
             onAdaptMilestone={setAdaptingMilestoneId}
             onReviewUnreliableSlot={(row) => openEditSheet(row.task)}
             onClearAttention={handleClearAttention}
+            onCatchUp={handleCatchUp}
             onDismissAttentionOne={handleDismissAttentionOne}
             onLogTracker={(tracker) => setEntryTracker(tracker)}
             onMissedTask={(taskId, ids) => handleMarkTaskMissed(taskId, ids, todayKey, todayISO())}
@@ -2444,7 +2458,7 @@ export default function IOSScheduleApp() {
       })()}
       {confirmState && <ConfirmOverlay state={confirmState} onClose={() => setConfirmState(null)} />}
       {toastState && (
-        <div className="fixed bottom-28 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 text-[14px] font-semibold text-white dark:border-white/[0.10] dark:bg-white dark:text-neutral-900">
+        <div className="fixed bottom-28 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 text-[14px] font-semibold text-white dark:border-white/[0.10] dark:bg-white dark:text-neutral-900">
           <span>{toastState.message}</span>
           {toastState.actionLabel && toastState.onAction && (
             <button

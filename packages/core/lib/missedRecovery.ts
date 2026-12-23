@@ -26,6 +26,7 @@ import { parseTimeToMinutes, minutesToInputTime, inputToDisplayTime } from "./ti
 import { uid } from "./id";
 import { isStepsTask, subtaskModeOf } from "./subtaskMode";
 import { stepsWithMarks } from "./stepMarks";
+import { resolveWakingWindow } from "./timeline/sleepWindow";
 
 /** The stable key identifying one missed occurrence. */
 export function missKey(taskId: string, dateISO: string): string {
@@ -51,9 +52,29 @@ export function acknowledgeMiss(schedule: Schedule, taskId: string, dateISO: str
   };
 }
 
+/** The task's own length, starting at `startMinutes`. */
+function timedAt(task: Task, startMinutes: number): Pick<Task, "startTime" | "endTime" | "slots"> {
+  const first = getSlots(task)[0];
+  const srcStart = parseTimeToMinutes(first?.startTime ?? "") ?? startMinutes;
+  let srcEnd = parseTimeToMinutes(first?.endTime ?? "") ?? srcStart;
+  if (srcEnd < srcStart) srcEnd += 24 * 60; // overnight
+  const startTime = inputToDisplayTime(minutesToInputTime(startMinutes));
+  const endTime = inputToDisplayTime(minutesToInputTime(startMinutes + Math.max(0, srcEnd - srcStart)));
+  return { startTime, endTime, slots: [{ startTime, endTime }] };
+}
+
+/** Any time: the waking day as its bounds, as the task sheet saves it. */
+function anyTime({ preferences }: Schedule): Pick<Task, "startTime" | "endTime" | "slots" | "allDay"> {
+  const waking = resolveWakingWindow(preferences?.dayStartTime, preferences?.sleepHours);
+  const startTime = inputToDisplayTime(minutesToInputTime(waking.startMinutes));
+  const endTime = inputToDisplayTime(minutesToInputTime(waking.endMinutes));
+  return { startTime, endTime, slots: [{ startTime, endTime }], allDay: true };
+}
+
 /**
  * Reschedule a missed task: add a fresh one-off occurrence on `targetDateISO`
- * starting at `startMinutes` (preserving the original duration), and dismiss the
+ * starting at `startMinutes` (preserving the original duration), or at any time
+ * that day when it's null, and dismiss the
  * original miss (`missedDateISO`). The clone keeps identity (title, category,
  * plan, subtasks, kind) but resets all completion state — except finished steps,
  * which are never done twice.
@@ -63,24 +84,15 @@ export function rescheduleMissedTaskOnce(
   task: Task,
   missedDateISO: string,
   targetDateISO: string,
-  startMinutes: number,
+  startMinutes: number | null,
 ): Schedule {
   // The stored task, not the caller's: a detail page holds a copy with one
   // date's state spread over it, and a list may be a render behind.
   task = schedule.activities[weekdayKeyOf(missedDateISO)]?.find((t) => t.id === task.id) ?? task;
-  const first = getSlots(task)[0];
-  const srcStart = parseTimeToMinutes(first?.startTime ?? "") ?? startMinutes;
-  let srcEnd = parseTimeToMinutes(first?.endTime ?? "") ?? srcStart;
-  if (srcEnd < srcStart) srcEnd += 24 * 60; // overnight
-  const duration = Math.max(0, srcEnd - srcStart);
-
-  const startDisp = inputToDisplayTime(minutesToInputTime(startMinutes));
-  const endDisp = inputToDisplayTime(minutesToInputTime(startMinutes + duration));
-
   // An all-day task stays all-day on the new date, with its own day bounds.
   const timing = task.allDay
     ? { startTime: task.startTime, endTime: task.endTime, slots: task.slots }
-    : { startTime: startDisp, endTime: endDisp, slots: [{ startTime: startDisp, endTime: endDisp }] };
+    : startMinutes === null ? anyTime(schedule) : timedAt(task, startMinutes);
   const clone: Task = {
     ...task,
     id: uid(),

@@ -22,6 +22,7 @@ import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
 import ComebackCard from '../overview/ComebackCard';
 import ReminderOffer from '../overview/ReminderOffer';
+import { selectCatchUp } from '@planr/core/lib/catchUp';
 import { selectComeback, startFromToday, withoutMissedTasks } from '@planr/core/lib/comeback';
 import WeekDraftCard, { useWeekDraft } from '../overview/WeekDraftCard';
 
@@ -56,6 +57,7 @@ export default function IOSOverview({
   onAdaptMilestone,
   onReviewUnreliableSlot,
   onClearAttention,
+  onCatchUp,
   onDismissAttentionOne,
   onLogTracker,
   onToast,
@@ -87,6 +89,8 @@ export default function IOSOverview({
   onAdaptMilestone: (milestoneId: string) => void;
   onReviewUnreliableSlot: (row: UnreliableSlotTask) => void;
   onClearAttention: () => void;
+  /** Move every missed task to today. */
+  onCatchUp: () => void;
   onDismissAttentionOne: (key: string) => void;
   onLogTracker: (tracker: ProgressTracker) => void;
   /** Today's routine ring: mark done (fully followed) or take the mark back. */
@@ -119,6 +123,7 @@ export default function IOSOverview({
   const [reviewingMissed, setReviewingMissed] = useState(false);
   const comeback = useMemo(() => selectComeback(schedule, needsAttention, todayISO), [schedule, needsAttention, todayISO]);
   const foldMissed = comeback !== null && !reviewingMissed;
+  const catchUp = useMemo(() => selectCatchUp(schedule, needsAttention.missedTasks, todayISO), [schedule, needsAttention, todayISO]);
   function handleStartFromToday() {
     const previous = schedule.preferences;
     setSchedule((prev) => startFromToday(prev, needsAttention));
@@ -159,6 +164,8 @@ export default function IOSOverview({
 
       <AttentionCard
         data={foldMissed ? withoutMissedTasks(needsAttention) : needsAttention}
+        catchUp={foldMissed ? null : catchUp}
+        onCatchUp={onCatchUp}
         onNavigate={onNavigate}
         onHandleMissed={onHandleMissed}
         onAdaptMilestone={onAdaptMilestone}
