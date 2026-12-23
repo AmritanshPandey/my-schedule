@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { Capture, closeSheet, demo, open, openRow, sheet, tab } from "./helpers";
 
 test("add-task / busy", async ({ page }) => {
@@ -19,7 +19,11 @@ test("add-task / busy", async ({ page }) => {
   await page.waitForTimeout(400);
   await c.shot("More options", "Goal, category, steps, note and reminder. Once one is set it stays in view, without opening this again.");
   await sheet(page).getByRole("button", { name: /^Goal/ }).click();
-  await page.waitForTimeout(400);
+  // The page fades in, slowly in a headless browser: wait until it is fully there.
+  const goal = sheet(page).getByRole("button", { name: /Marathon Training/ }).first();
+  await expect
+    .poll(() => goal.evaluate((el) => { let o = 1; for (let e: Element | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; }))
+    .toBe(1);
   await c.shot("Pick a goal", "One tap says what the task is for. PlanR works out where to keep it.");
   await sheet(page).getByRole("button", { name: "Back", exact: true }).click();
   await page.waitForTimeout(400);
