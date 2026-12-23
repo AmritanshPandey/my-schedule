@@ -10,6 +10,7 @@
  */
 import type { DayKey } from "./scheduleConstants";
 import { DAYS } from "./scheduleConstants";
+import { addDaysToISO } from "./dateUtils";
 import { inputToDisplayTime } from "./timeUtils";
 import { resolveWakingWindow } from "./timeline/sleepWindow";
 
@@ -20,6 +21,9 @@ export interface ParsedTiming {
   startTime?: string;
   endTime?: string;
   days?: DayKey[];
+  /** "today" or "tomorrow", as a date. Never beside `days`, which repeat. */
+  dateISO?: string;
+  dateWord?: "Today" | "Tomorrow";
   /** The exact substring matched, for showing and for restoring. */
   matched: string;
 }
@@ -27,9 +31,13 @@ export interface ParsedTiming {
 export interface TimingContext {
   dayStartTime?: string;
   sleepHours?: number;
+  /** Lets "today" and "tomorrow" be read. */
+  todayISO?: string;
 }
 
 const DAY_MIN = 24 * 60;
+/** How long "Gym 7am" runs: the length a new task gets everywhere else. */
+const LONE_START_MINUTES = 30;
 /** With no preference, a day runs 6am–11pm (spec). */
 const DEFAULT_WINDOW = { startMinutes: 6 * 60, endMinutes: 23 * 60 };
 /** A bare range read longer than this is a misreading, not a block. */
@@ -173,6 +181,7 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
   let i = tokens.length;
   let days: DayKey[] | undefined;
   let range: { start: number; end: number } | undefined;
+  let date: Pick<ParsedTiming, "dateISO" | "dateWord"> | undefined;
 
   while (i > 1) {
     const tok = tokens[i - 1];
@@ -198,9 +207,25 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
           continue;
         }
       }
+      // "7am", "18:00". With no am or pm, "3:16" could be a verse or a score, and so could "14:27".
+      const c = clock(tok);
+      if (c && (c.suffix || (c.twentyFour && tok.includes(":") && c.m % 5 === 0))) {
+        const start = readings(c)[0];
+        range = { start, end: start + LONE_START_MINUTES };
+        i -= 1;
+        continue;
+      }
     }
 
-    if (tok.toLowerCase() === "day" && prevLower === "every" && i > 2) {
+    const word = tok.toLowerCase();
+    if (ctx?.todayISO && !date && !days && (word === "today" || word === "tomorrow") && !["for", "the", "of"].includes(prevLower ?? "")) {
+      date = word === "today" ? { dateISO: ctx.todayISO, dateWord: "Today" } : { dateISO: addDaysToISO(ctx.todayISO, 1), dateWord: "Tomorrow" };
+      i -= 1;
+      continue;
+    }
+
+    if (date) break;
+    if (word === "day" && prevLower === "every" && i > 2) {
       days = [...DAYS];
       i -= 2;
       continue;
@@ -226,6 +251,7 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
     title: kept,
     ...(range ? { startTime: inputToDisplayTime(toInput(range.start)), endTime: inputToDisplayTime(toInput(range.end)) } : {}),
     ...(days ? { days: DAYS.filter((d) => days!.includes(d)) } : {}),
+    ...date,
     matched: tokens.slice(i).join(" "),
   };
 }
@@ -236,7 +262,7 @@ const SHORT: Record<DayKey, string> = {
 
 /** "6:00–7:00 AM · Mo We Fr" */
 export function formatTimingChip(p: ParsedTiming): string {
-  const parts: string[] = [];
+  const parts: string[] = p.dateWord ? [p.dateWord] : [];
   if (p.startTime && p.endTime) {
     const unpad = (t: string) => t.replace(/^0(\d)/, "$1");
     const [s, sSuf] = unpad(p.startTime).split(" ");

@@ -6,3 +6,5 @@ export * from "./validate";
 export * from "./smartFill";
 export * from "./repeatEvery";
 export * from "./schedule";
+export * from "./when";
+export * from "./sheetText";

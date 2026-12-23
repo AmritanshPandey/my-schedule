@@ -56,7 +56,7 @@ const ROW_INPUT =
   `${FORM_CONTROL_BASE} bg-white px-3 text-[16px] focus:bg-white dark:bg-white/[0.04] dark:focus:bg-white/[0.07]`;
 
 function SubtaskDraftRow(props: SubtaskDraftRowProps) {
-  const { draft, open, onToggle, noun = "subtask" } = props;
+  const { draft, open, onToggle, noun = "step" } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: draft.id });
   const lineRef = useRef<HTMLButtonElement>(null);
   const name = draft.title.trim() || "Untitled";

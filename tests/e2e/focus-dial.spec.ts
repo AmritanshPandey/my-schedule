@@ -36,7 +36,7 @@ async function startFocus(page: Page, desktop: boolean) {
   } else {
     // On desktop the Overview's "Next up" card opens the task's page.
     await page.getByRole("button", { name: "Overview" }).first().click();
-    await page.getByRole("button", { name: /^Open subtasks/ }).first().click();
+    await page.getByRole("button", { name: /^Open steps/ }).first().click();
   }
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(focus(page)).toBeVisible();

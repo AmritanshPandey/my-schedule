@@ -150,10 +150,10 @@ test('pasted lines are read', () => {
   for (const l of ['Edit Milk, 2 · 4', 'Edit Bread', 'Edit flour, 2 cups']) expect(labelled(root, l).length).toBeGreaterThan(0);
 });
 
-test('without a category they are subtasks', () => {
+test('without a category they are steps', () => {
   const root = open(undefined);
-  type(root, 'Add subtask', 'Call the bank 10min');
-  submit(root, 'Add subtask');
+  type(root, 'Add step', 'Call the bank 10min');
+  submit(root, 'Add step');
   expect(labelled(root, 'Edit Call the bank, 10m').length).toBeGreaterThan(0);
 });
 

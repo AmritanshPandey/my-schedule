@@ -14,7 +14,7 @@ import { inWeekOrder, slotRange } from './slots';
 
 function groupTitle(g: DayGroup): string {
   const days = inWeekOrder(g.days).map((d) => DAY_FULL_LABELS[d].slice(0, 3)).join(', ') || 'No days yet';
-  const times = g.allDay ? 'All day' : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? 'No time yet' : `${g.slots.length} time slots`;
+  const times = g.allDay ? 'Any time' : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? 'No time yet' : `${g.slots.length} time slots`;
   return `${days} · ${times}`;
 }
 

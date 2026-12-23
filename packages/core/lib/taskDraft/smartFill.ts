@@ -14,7 +14,7 @@
  * the matched text) is only for saving, which stays with the sheets.
  */
 
-import type { DayKey } from "../scheduleConstants";
+import { dayKeyOfISO, type DayKey } from "../scheduleConstants";
 import type { Plan, TaskCategory } from "../scheduleTypes";
 import type { SubtaskDraft } from "../subtaskDraft";
 import { entryToSubtaskDraft } from "../subtaskDraft";
@@ -131,6 +131,15 @@ export function applyTiming(
     schedule.days = [...parsed.days];
     schedule.mode = repeatsOnDays(schedule.mode);
     guessed.delete("days");
+  }
+  if (parsed.dateISO) {
+    // One day named is one day: it stops repeating, whatever a guess had it do.
+    if (schedule.mode === "custom") schedule.groups = [];
+    schedule.mode = "once";
+    schedule.dateISO = parsed.dateISO;
+    schedule.days = [dayKeyOfISO(parsed.dateISO)];
+    guessed.delete("days");
+    changed = true;
   }
   if (changed) schedule.touched = true;
 

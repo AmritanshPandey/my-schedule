@@ -178,9 +178,15 @@ test("a goal whose only plan is hidden counts its routine, not a plan, and doesn
   assert.equal(state.routineCount, 1);
   assert.deepEqual(plansForGoal(s, "g1"), []);
   assert.deepEqual(routinesForGoal(s, "g1", TODAY).map((r) => r.title), ["Diet"]);
-  assert.equal(state.statusMessage, "1 ongoing routine working toward this goal. Link a plan with milestones to measure progress.");
+  assert.equal(state.health, "off_track", "its routine's work is judged like a plan's");
+  assert.equal(state.statusMessage, "0 of 13 done in the last 2 weeks.");
   assert.equal(goalWorkLabel(state), "1 routine");
-  assert.equal(showsGoalHealth(state), false, "it must not say Not set up");
+  assert.equal(showsGoalHealth(state), true);
+  // With nothing recorded or due yet there is no verdict, and it must not say Not set up.
+  const fresh = { ...s, activities: Object.fromEntries(DAYS.map((d) => [d, s.activities[d].map((t) => ({ ...t, activeFrom: undefined, completionHistory: [] }))])) };
+  const unjudged = calculateGoalProgress(fresh, goal(fresh), NOON);
+  assert.equal(unjudged.statusMessage, "1 ongoing routine working toward this goal. Link a plan with milestones to measure progress.");
+  assert.equal(showsGoalHealth(unjudged), false);
   assert.equal(weeklyLoadMinutes(s, "g1"), 7 * 60);
 });
 
@@ -203,7 +209,7 @@ test("a kept plan's routine isn't counted on top of the plan", () => {
 test("a routine beside a paused plan still counts as work", () => {
   const both = pausePlan({ ...s, plans: s.plans.map((p) => (p.id === "p2" ? { ...p, goalId: "g1" } : p)) }, "p2");
   const state = calculateGoalProgress(both, goal(both), NOON);
-  assert.equal(state.statusMessage, "1 ongoing routine working toward this goal. Its only plan is paused.");
+  assert.equal(state.statusMessage, "0 of 13 done in the last 2 weeks.");
   assert.equal(goalWorkLabel(state), "1 plan · 1 routine");
 });
 

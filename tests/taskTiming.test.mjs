@@ -134,3 +134,27 @@ test("a run of day letters out of week order is a word, not days", () => {
   assert.deepEqual(parseTaskTiming("Gym MTuWThF", ctx).days, ["monday", "tuesday", "wednesday", "thursday", "friday"]);
   assert.deepEqual(parseTaskTiming("Gym TTh", ctx).days, ["tuesday", "thursday"]);
 });
+
+test("a lone clock time is half an hour from then, before or after the days", () => {
+  for (const s of ["Gym Mon Wed Fri 7am", "Gym 7am Mon Wed Fri", "Gym 7am mwf"]) {
+    const p = parseTaskTiming(s, ctx);
+    assert.deepEqual([p.title, ...time(p), p.days], ["Gym", "07:00 AM", "07:30 AM", MWF], s);
+  }
+  assert.deepEqual(time(parseTaskTiming("Dinner at 7:30pm", ctx)), ["07:30 PM", "08:00 PM"]);
+  assert.equal(parseTaskTiming("Dinner at 7:30pm", ctx).title, "Dinner");
+  assert.deepEqual(time(parseTaskTiming("Swim 18:00", ctx)), ["06:00 PM", "06:30 PM"]);
+  // No am or pm, nothing to go on: verses, scores and counts stay in the title.
+  for (const s of ["Read John 3:16", "Read John 14:27", "Read chapter 7", "Beat 4:30"]) assert.equal(parseTaskTiming(s, ctx), null, s);
+});
+
+test("today and tomorrow are a date, when the caller knows what day it is", () => {
+  const on = { ...ctx, todayISO: "2026-11-30" };
+  const p = parseTaskTiming("Call home tomorrow 5pm", on);
+  assert.deepEqual([p.title, p.dateISO, ...time(p), p.days], ["Call home", "2026-12-01", "05:00 PM", "05:30 PM", undefined]);
+  assert.equal(formatTimingChip(p), "Tomorrow · 5:00–5:30 PM");
+  assert.deepEqual([parseTaskTiming("Call home 5pm today", on).dateISO, parseTaskTiming("Call home Tomorrow", on).title], ["2026-11-30", "Call home"]);
+  // A weekday repeats, so it can't also be one date.
+  assert.equal(parseTaskTiming("Plan tomorrow Fri", on).title, "Plan tomorrow");
+  for (const s of ["Plan for tomorrow", "Read The Day After tomorrow's news", "Tomorrow"]) assert.equal(parseTaskTiming(s, on), null, s);
+  assert.equal(parseTaskTiming("Call home tomorrow", ctx), null);
+});

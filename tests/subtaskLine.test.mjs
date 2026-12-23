@@ -85,7 +85,7 @@ test("every hint is read by its own category", () => {
 test("words", () => {
   assert.deepEqual(subtaskWords(TASK_FIELD_TEMPLATES.fitness), { heading: "Exercises", one: "exercise", many: "exercises" });
   assert.deepEqual(subtaskWords(TASK_FIELD_TEMPLATES.travel), { heading: "Packing list", one: "item", many: "items" });
-  assert.deepEqual(subtaskWords(null), { heading: "Subtasks", one: "subtask", many: "subtasks" });
+  assert.deepEqual(subtaskWords(null), { heading: "Steps", one: "step", many: "steps" });
 });
 test("withSubtaskField starts from the defaults and keeps menu order", () => {
   const cat = { id: "c", title: "Reading", icon: "book", color: "blue" };

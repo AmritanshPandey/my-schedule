@@ -28,7 +28,7 @@ import {
   IconTemplate,
   IconTrash,
 } from "@tabler/icons-react";
-import type { TaskSaveData } from "@/lib/taskDraft";
+import { placeForNewTask, saveTask, type TaskSave } from "@/lib/taskPlace";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
@@ -81,15 +81,12 @@ import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { valueForDate } from "@/lib/metricEntries";
 import {
   applyTaskDelete,
-  createTask,
   addTimesToTask,
   createTaskDeleteSnapshot,
   getSlots,
   removeTaskSlot,
   deleteTimeOptions,
   uid,
-  updateTaskDays,
-  updateTaskPerDay,
   swapDays,
   duplicateDay,
   clearDay,
@@ -104,7 +101,6 @@ import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTask
 import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
-import { defaultPlanForNewTask } from "@/lib/firstPlan";
 import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
@@ -527,6 +523,7 @@ export default function IOSScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
+  const [taskSheetGoalId, setTaskSheetGoalId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>("task");
@@ -841,12 +838,16 @@ export default function IOSScheduleApp() {
   }, [schedule, todayKey]);
 	  const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
-  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null) {
-    setTaskSheetPlanId(initialPlanId ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
+  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null, initialGoalId?: string | null) {
+    // Opened from nowhere in particular: the only goal there is, while nothing is scheduled yet.
+    const start = initialPlanId || initialRoutineId || initialGoalId ? {} : placeForNewTask(scheduleRef.current);
+    setTaskSheetPlanId(initialPlanId ?? start.planId ?? null);
+    setTaskSheetGoalId(initialGoalId ?? start.goalId ?? null);
+    // From Today, a task starts on the day in view; anywhere else, today.
+    setTaskSheetDateISO(activeTab === 0 && activeDateISO > todayISO() ? activeDateISO : todayISO());
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
-    setTaskSheetDateISO("");
     setTaskSheetInitialType(initialType);
     setTaskSheetOpen(true);
   }
@@ -885,11 +886,12 @@ export default function IOSScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
+    setTaskSheetGoalId(null);
     setTaskSheetDateISO("");
     setTaskSheetInitialPage(undefined);
   }
 
-  function handleTaskSheetSave(data: TaskSaveData) {
+  function handleTaskSheetSave(data: TaskSave) {
     if (data.taskId && data.scope === "occurrence" && taskSheetDateISO && taskSheetTask) {
       const patch = diffException(taskSheetTask, {
         title: data.taskDraft.title,
@@ -901,20 +903,7 @@ export default function IOSScheduleApp() {
       closeTaskSheet();
       return;
     }
-    if (data.taskId) {
-      if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
-      } else {
-        setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
-      }
-    } else {
-      setSchedule((prev) => {
-        const next = createTask(data.taskDraft, data.repeatDays, data.planItems)(prev);
-        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
-        const planId = data.taskDraft.planId;
-        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
-      });
-    }
+    setSchedule(saveTask(data));
     closeTaskSheet();
   }
 
@@ -1866,6 +1855,7 @@ export default function IOSScheduleApp() {
                 onDelete={() => handleDeleteGoal(selectedGoal.id)}
                 onOpenPlan={setSelectedPlanId}
                 onOpenRoutine={openGoalRoutine}
+                onAddTask={() => openCreateSheet(null, "task", null, selectedGoal.id)}
                 onAddPlan={() => addPlanTo(selectedGoal.id)}
                 onAddRoutine={() => setAddRoutineGoalId(selectedGoal.id)}
               />
@@ -2249,6 +2239,8 @@ export default function IOSScheduleApp() {
             isOpen={taskSheetOpen}
             initialPlanId={taskSheetPlanId}
             initialRoutineId={taskSheetRoutineId}
+            initialGoalId={taskSheetGoalId}
+            goals={schedule.goals ?? []}
             routines={schedule.routines ?? []}
             initialTaskType={taskSheetInitialType}
             occurrenceDateISO={taskSheetDateISO}
@@ -2271,7 +2263,7 @@ export default function IOSScheduleApp() {
             onResetOccurrence={taskSheetTask && taskSheetDateISO ? () => setSchedule(clearTaskException(taskSheetTask.id, taskSheetDateISO)) : undefined}
             onCopySubtaskToTasks={(entry, targetTaskIds) => {
               setSchedule(addSubtaskToTasks(targetTaskIds, entry));
-              setToast(`Subtask copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
+              setToast(`Step copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
             }}
             onMergeTask={(taskId, partnerId) => {
               setSchedule(mergeTasks(taskId, partnerId));

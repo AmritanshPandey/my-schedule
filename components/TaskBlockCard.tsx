@@ -298,7 +298,7 @@ export function TaskBlockCard({
           {subtaskPill?.hasItems && (
             <button
               type="button"
-              aria-label="Open subtasks"
+              aria-label="Open steps"
               onClick={(e) => { e.stopPropagation(); onOpenSubtasks?.(); }}
               className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-neutral-700 dark:border-white/20 dark:text-neutral-200"
             >
@@ -361,7 +361,7 @@ export function TaskBlockCard({
         className={`whitespace-nowrap font-extrabold tabular-nums ${isList ? styles.time : "text-neutral-600 dark:text-neutral-400"} ${isList ? "text-[14px]" : compact ? "text-[10px]" : "text-[11px]"}`}
       >
         {task.allDay
-          ? "All day"
+          ? "Any time"
           : displaySlots
           .map((s) => `${formatDisplayTime(s.startTime)}${s.endTime ? ` – ${formatDisplayTime(s.endTime)}` : ""}`)
           .join("  ·  ")}

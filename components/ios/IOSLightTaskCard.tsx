@@ -98,7 +98,7 @@ export default function IOSLightTaskCard({
             haptic("light");
             onOpenSubtasks();
           }}
-          aria-label={hasItems ? "Open subtasks" : "Open task details"}
+          aria-label={hasItems ? "Open steps" : "Open task details"}
           icon={hasItems ? <IconListCheck size={15} strokeWidth={2} /> : undefined}
           trailingIcon={<IconArrowUpRight size={15} strokeWidth={2.2} />}
           className="tabular-nums"

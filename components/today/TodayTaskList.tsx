@@ -176,7 +176,7 @@ function TodayTaskRow({
                 : isMultiSlot
                 ? slots.map((slot) => formatTaskTime(slot.startTime)).join(", ")
                 : task.allDay
-                ? "All day"
+                ? "Any time"
                 : task.startTime && formatTaskTime(task.startTime)}
             </span>
             {(task.startTime || task.allDay) && plan && " · "}
@@ -208,7 +208,7 @@ function TodayTaskRow({
             onOpenSubtasks(task.id);
           }}
           aria-label={
-            subTotal > 0 ? `Open subtasks (${subDone} of ${subTotal} done)` : "Open task details"
+            subTotal > 0 ? `Open steps (${subDone} of ${subTotal} done)` : "Open task details"
           }
           icon={subTotal > 0 ? <IconListCheck size={15} strokeWidth={2} /> : undefined}
           trailingIcon={<IconArrowUpRight size={15} strokeWidth={2.2} />}

@@ -29,7 +29,7 @@ async function openTask(page: Page, desktop: boolean) {
     return;
   }
   await page.getByRole("button", { name: "Overview" }).first().click();
-  await page.getByRole("button", { name: /^Open subtasks/ }).first().click();
+  await page.getByRole("button", { name: /^Open steps/ }).first().click();
 }
 
 /** The session clock is wall time: move the page's clock on. */

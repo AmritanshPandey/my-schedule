@@ -74,14 +74,14 @@ async function openDetail(page: Page, title: string) {
   } else {
     await tab(page, "Overview").click();
     // Rows are in time order: Portfolio, then Gym.
-    const chips = page.getByTestId("overview-dashboard").getByRole("button", { name: /^Open (subtasks|task details)/ });
+    const chips = page.getByTestId("overview-dashboard").getByRole("button", { name: /^Open (steps|task details)/ });
     await chips.nth(title === "Portfolio" ? 0 : 1).click();
   }
-  await expect(page.getByRole("button", { name: /subtask (not )?done$/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /step (not )?done$/ }).first()).toBeVisible();
 }
 
 const tick = (page: Page, text: string) =>
-  page.getByRole("button", { name: new RegExp(text) }).getByRole("button", { name: /Mark subtask done/ }).click();
+  page.getByRole("button", { name: new RegExp(text) }).getByRole("button", { name: /Mark step done/ }).click();
 
 async function closeDetail(page: Page) {
   const close = page.getByRole("button", { name: "Close", exact: true }).first();
@@ -170,10 +170,10 @@ test("the form says what a tick means, once there is something to tick", async (
   await open(page);
   await openDetail(page, "Gym");
   await page.getByRole("button", { name: "Edit task" }).click();
-  // Checklist or Steps lives on the form's Subtasks page.
-  await page.getByRole("button", { name: /^Subtasks/ }).click();
+  // What a tick means lives on the form's steps page, named by the category.
+  await page.getByRole("button", { name: /^(Steps|Exercises|Checklist)/ }).click();
   const mode = page.getByTestId("subtask-mode");
-  await expect(mode).toContainText("Starts fresh each time.");
-  await mode.getByRole("radio", { name: "Steps" }).click();
+  await expect(mode).toContainText("Every step is unticked again each time.");
+  await mode.getByRole("radio", { name: "Stay done" }).click();
   await expect(mode).toContainText("Finished steps stay done");
 });

@@ -130,7 +130,7 @@ export function collectRemindersFor(
         const dayStart = getConfiguredDayStartMinutes(prefs?.dayStartTime) ?? resolveWakingWindow(prefs?.dayStartTime, prefs?.sleepHours).startMinutes;
         const atMs = msAt(todayISO, dayStart);
         if (atMs > earliestMs) {
-          out.push({ atMs, tag: `planr-task-${task.id}-${todayISO}-0`, title: occ.title, body: "All day" });
+          out.push({ atMs, tag: `planr-task-${task.id}-${todayISO}-0`, title: occ.title, body: "Any time" });
         }
         continue;
       }
