@@ -9,7 +9,7 @@ test("routines / busy", async ({ page }) => {
   await c.shot("Menu", "Routine, Tracking, Notes, Wallpaper and Settings live behind the menu; the tabs stay for daily use.");
   await page.getByRole("menu", { name: "More" }).getByRole("menuitem", { name: "Routine" }).click();
   await page.waitForTimeout(600);
-  await c.shot("Routines", "The month at a glance, then today's routines with their runs.");
+  await c.shot("Routines", "The week at a glance, then today's routines with their runs.");
   await page.getByRole("button", { name: /^Mark (?!.*not done$).+ done$/ }).first().click();
   await page.waitForTimeout(500);
   await c.shot("Checked off", "One tap logs it for today and extends the run.");

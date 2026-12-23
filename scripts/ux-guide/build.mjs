@@ -16,9 +16,9 @@ const FLOWS = [
   { id: "do-the-day", title: "Do the day", goal: "The core loop: see what's next, open it, work through it, mark it done." },
   { id: "when-things-slip", title: "When things slip", goal: "Moving, skipping or missing a task, and dealing with what slipped yesterday." },
   { id: "add-task", title: "Adding a task", goal: "Creating and editing a task, with the shortcuts that save typing." },
-  { id: "task-types", title: "Task types", goal: "Tasks, sessions and commitments; one-off and multi-week schedules; exercises; tasks in several slots." },
+  { id: "task-types", title: "Task types", goal: "Tasks, and blocks that only hold time; one-off and multi-week schedules; exercises; tasks in several slots." },
   { id: "subtasks", title: "Steps", goal: "Breaking a task into steps: on the row, in the task, ticking them off and editing them." },
-  { id: "plans", title: "Plans", goal: "Longer goals: a plan's tasks, its milestones and how it's tracking." },
+  { id: "plans", title: "Goals and plans", goal: "Each goal holds its plans and routines: a plan's tasks, its milestones and how it's tracking." },
   { id: "routines", title: "Routines", goal: "Daily habits, checked off in one tap, with runs and amounts." },
   { id: "tracking", title: "Tracking", goal: "Numbers that measure progress, logged as check-ins." },
   { id: "time-off", title: "Time off", goal: "Booking a break so nothing is expected and streaks hold." },
@@ -30,11 +30,12 @@ const FLOWS = [
 
 /** The seeded situation each scenario starts from. */
 const SCENARIOS = {
-  fresh: { label: "New user", about: "An empty schedule, with the getting-started card showing." },
-  busy: { label: "Busy day", about: "The demo schedule part-way through Sunday morning: one task done, two to go." },
+  fresh: { label: "New user", about: "An empty schedule, starting from one question." },
+  busy: { label: "Busy day", about: "The demo schedule part-way through Sunday morning: three of seven tasks done." },
   "from-overview": { label: "From Overview", about: "The same day, finished straight from the Overview card without opening Today." },
   "day-done": { label: "Day done", about: "Every task for today is complete." },
   "missed-yesterday": { label: "Missed yesterday", about: "Saturday's tasks were all missed, so Overview has things to deal with." },
+  "inside-a-goal": { label: "Several plans", about: "Spanish Fluency has two plans and a routine working toward it." },
   paused: { label: "Paused plan", about: "Spanish Fluency is on hold." },
   "on-vacation": { label: "On a break", about: "Time off runs from today to Saturday 5 December." },
 };

@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { Capture, closeSheet, demo, open, openMenu, sheet, tab } from "./helpers";
 
 test("more-screens / busy", async ({ page }) => {
@@ -22,7 +22,7 @@ test("more-screens / busy", async ({ page }) => {
 
   await tab(page, "Goals").click();
   await page.waitForTimeout(600);
-  await c.shot("Goals", "Each goal, with the plans and routines that serve it inside.");
+  await c.shot("Goals", "Every goal with its target and one status.");
   await page.getByRole("button", { name: "New goal" }).first().click().catch(() => {});
   await page.waitForTimeout(500);
   await c.shot("New goal", "A goal needs a title; its plans and routines come next.");
@@ -32,10 +32,9 @@ test("more-screens / busy", async ({ page }) => {
   await tab(page, "Goals").click();
   await page.waitForTimeout(400);
   await page.getByRole("button", { name: "Browse templates" }).first().click();
-  if (await page.getByRole("dialog").last().isVisible({ timeout: 3000 }).catch(() => false)) {
-    await page.waitForTimeout(800);
-    await c.shot("Templates", "Ready-made plans to start from, each with its tasks and milestones.");
-  }
+  await expect(page.getByText("Example templates")).toBeInViewport();
+  await page.waitForTimeout(800);
+  await c.shot("Templates", "Ready-made plans to start from.");
   await page.keyboard.press("Escape"); await page.waitForTimeout(400);
 
   await openMenu(page, "Routine");
@@ -45,7 +44,7 @@ test("more-screens / busy", async ({ page }) => {
   await c.shot("Routine month", "The month view shows how closely each day's routines were followed.");
   await page.getByRole("button", { name: "Add routine" }).click();
   await page.waitForTimeout(500);
-  await c.shot("Add a routine", "Name, time, days and an optional daily amount, like 3,000 ml of water.");
+  await c.shot("Add a routine", "Start from a common routine, or make your own.");
   await closeSheet(page);
 
   await page.getByRole("button", { name: /^Back/ }).first().click();

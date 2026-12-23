@@ -8,7 +8,7 @@ test("do-the-day / busy", async ({ page }) => {
   await tab(page, "Today").click();
   await c.shot("Today", "The day as a timeline. Done rows turn green; the dot and duration say what kind of time it is.");
   await openRow(page, "Weekly planning");
-  await c.shot("Task detail", "Steps to tick, a note for today, and four ways forward: focus, done, later, or skip.");
+  await c.shot("Task detail", "Steps to tick, a note for today, and Start or Done. Later, skip and missed are behind the ⋯ button.");
   await page.getByRole("button", { name: "Mark subtask done" }).first().click();
   await c.shot("Tick a step", "Ticking a step moves the progress bar; the task stays open until it's done.");
   await page.getByRole("button", { name: "Start", exact: true }).click();

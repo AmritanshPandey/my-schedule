@@ -149,6 +149,16 @@ export function pausedPlan(): Schedule {
   return s;
 }
 
+/** Spanish Fluency with a second plan and a routine, so the goal has several things inside it. */
+export function goalWithWork(): Schedule {
+  const s = demo();
+  const plan = s.plans.find((p) => p.title === "Spanish Fluency")!;
+  s.plans = [...s.plans, { ...plan, id: "speaking", title: "Speaking practice", endDate: "2027-03-20" }] as Schedule["plans"];
+  s.routines = [...(s.routines ?? []), { id: "rt_reading", title: "Read before bed", goalId: plan.goalId }] as Schedule["routines"];
+  for (const d of DAYS) s.activities[d] = [...s.activities[d], { id: "reading", title: "Read before bed", routineId: "rt_reading", planId: "", startTime: "10:00 PM", endTime: "10:20 PM" } as Task];
+  return s;
+}
+
 /** Open a Today row's detail by its title. */
 export async function openRow(page: Page, title: string) {
   await page.getByRole("button", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
