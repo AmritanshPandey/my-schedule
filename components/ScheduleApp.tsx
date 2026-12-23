@@ -1091,11 +1091,12 @@ export default function ScheduleApp() {
   // force-flushes to the cloud and confirms, for reassurance after a batch of
   // drag edits. For guests flushNow() is a no-op, so we confirm the local write.
   async function handleTimelineSave() {
-    if (savingTimeline) return;
+    // Until it is ready, the schedule here can still be the last account's.
+    if (savingTimeline || !ready) return;
     haptic("light");
     setSavingTimeline(true);
     try {
-      await flushNow(scheduleRef.current);
+      await flushNow(scheduleRef.current, user?.uid ?? null);
       setToastMessage(isGuest ? "Saved on this device" : "Saved & synced");
     } catch {
       setToastMessage("Saved locally — cloud sync will retry");

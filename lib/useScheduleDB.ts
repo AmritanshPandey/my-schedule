@@ -6,7 +6,7 @@ import { mergeCloudIfNewer, queueSync, noteLatestSchedule, type CloudSnapshot } 
 import { isAppOutdated, noteModelVersion, onAppOutdatedChange, premigrationBackupKey } from "@/lib/modelVersion";
 import { onPageLeave } from "@/lib/onPageLeave";
 import { dropUnsaved, keepUnsaved, readUnsaved } from "@/lib/unsavedChange";
-import { getLocalLastUpdated, writeLocalLastUpdated } from "@/lib/localMeta";
+import { clearLocalBaseRev, getLocalLastUpdated, writeLocalLastUpdated } from "@/lib/localMeta";
 import { logError } from "@/lib/errorLog";
 import { useAuth } from "@/contexts/AuthProvider";
 import { bootLog } from "@/lib/iosSafeMode";
@@ -148,11 +148,13 @@ function readDB(db: IDBDatabase, key: string): Promise<Schedule | null> {
     // Seed the revision this tab is now up to date with, in the same
     // transaction, so the first write after boot doesn't look like a conflict.
     const revReq = store.get(localRevKey(key));
-    revReq.onsuccess = () => {
+    // Not before both have arrived: saveUnsaved puts an older revision in its place.
+    tx.oncomplete = () => {
       _seenLocalRev.set(key, typeof revReq.result === "number" ? revReq.result : 0);
+      resolve(req.result ?? null);
     };
-    req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -181,7 +183,7 @@ function writeDB(db: IDBDatabase, key: string, data: Schedule, uid?: string | nu
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
-    let nextRev = 1;
+    let nextRev: number | null = null;
 
     const commit = (payload: Schedule, storedRev: number) => {
       nextRev = storedRev + 1;
@@ -201,6 +203,9 @@ function writeDB(db: IDBDatabase, key: string, data: Schedule, uid?: string | nu
       }
       const currentReq = store.get(key);
       currentReq.onsuccess = () => {
+        // Cleared since this tab read it (removeAccountRecord): a late save must not bring it back.
+        // The clear raised the revision. A store the browser emptied has none, and is written again.
+        if (uid && expected !== undefined && storedRev > expected && currentReq.result === undefined) return;
         commit(
           resolveLocalWrite({
             mine,
@@ -217,6 +222,7 @@ function writeDB(db: IDBDatabase, key: string, data: Schedule, uid?: string | nu
     };
 
     tx.oncomplete = () => {
+      if (nextRev === null) return resolve();
       _seenLocalRev.set(key, nextRev);
       // Announce after the transaction commits, so a tab that re-reads on the
       // message is guaranteed to see this write.
@@ -287,6 +293,39 @@ function deleteDBKey(db: IDBDatabase, key: string): Promise<void> {
   });
 }
 
+/** Delete a cleared account's record. Its revision goes up, so a tab that still
+ *  shows the account sees that its own copy is out of date (writeDB). */
+function removeAccountRecord(db: IDBDatabase, key: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    store.delete(key);
+    const revReq = store.get(localRevKey(key));
+    revReq.onsuccess = () => {
+      store.put((typeof revReq.result === "number" ? revReq.result : 0) + 1, localRevKey(key));
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Delete the copies kept of this record before updates (backupBeforeMigration),
+ *  whatever version they were made from. The whole key must match: nobody else's go. */
+function removePremigrationBackups(db: IDBDatabase, key: string): Promise<void> {
+  const prefix = `${key}:premigrate:v`;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const keysReq = store.getAllKeys();
+    keysReq.onsuccess = () => {
+      for (const k of keysReq.result) {
+        if (typeof k === "string" && k.startsWith(prefix) && /^\d+$/.test(k.slice(prefix.length))) store.delete(k);
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
 
 // Defined in lib/colorSystem.ts so pure modules can reach it without pulling in
 // this hook (and, through it, contexts/AuthProvider). Re-exported here because
@@ -341,6 +380,10 @@ export function useScheduleDB() {
   // identity can never be written under another's key (or while auth is still
   // resolving). This replaces the order-dependent isFirstRender guard.
   const loadedKeyRef = useRef<string | null>(null);
+  // The storage key whose load has ended, well or not. Until then a cloud copy
+  // would be merged into the last account's schedule, or lost when the load
+  // replaces it. Not loadedKeyRef: a load that failed must still let the cloud in.
+  const loadEndedKeyRef = useRef<string | null>(null);
   // The schedule storage already holds: just hydrated from disk/cloud, or last
   // written. The write effect doesn't re-persist it with a new timestamp. It
   // names that exact schedule: an edit landing before the same render makes a
@@ -361,7 +404,7 @@ export function useScheduleDB() {
     writeDB(db, key, snap, uid)
       .then(() => {
         writeLocalLastUpdated(now, uid); // update local timestamp for cloud comparison
-        queueSync(snap);                 // queue cloud backup (no-op for guests)
+        queueSync(snap, uid);            // queue cloud backup (no-op for guests, or if the account has changed)
         if (alreadySavedRef.current === snap) dropUnsaved(key);
       })
       .catch((error) => {
@@ -380,6 +423,7 @@ export function useScheduleDB() {
 
   // ── Load from IndexedDB whenever the resolved auth identity changes ───────
   useEffect(() => {
+    loadEndedKeyRef.current = null;
     if (!storageKey) {
       setReady(false);
       return;
@@ -415,6 +459,7 @@ export function useScheduleDB() {
         const hasLocalData = !!stored || !!legacyGuestStored;
         // Mark which identity the in-memory schedule now belongs to.
         loadedKeyRef.current = activeStorageKey;
+        loadEndedKeyRef.current = activeStorageKey;
 
         // A record a newer build wrote (another tab, or a rollback): show it, never write it.
         noteModelVersion(stored);
@@ -448,6 +493,11 @@ export function useScheduleDB() {
         if (!activeUid) setSynced(true);
 
         if (activeUid) {
+          if (!stored) {
+            // Nothing here, so the markers are wrong if they say this device holds the cloud's copy.
+            writeLocalLastUpdated(0, activeUid);
+            clearLocalBaseRev(activeUid);
+          }
           const cloudResult = await mergeCloudIfNewer(activeUid, getLocalLastUpdated(activeUid));
           if (cancelled) return;
           setSynced(true);
@@ -478,7 +528,7 @@ export function useScheduleDB() {
               setIsFirstLaunch(false);
               await writeDB(db, activeStorageKey, migrated, activeUid).catch(() => {});
               writeLocalLastUpdated(now, activeUid);
-              queueSync(migrated); // back the adopted data up to this user's cloud
+              queueSync(migrated, activeUid); // back the adopted data up to this user's cloud
               await deleteDBKey(db, GUEST_RECORD_KEY).catch(() => {}); // moved into the account
               await deleteDBKey(db, LEGACY_RECORD_KEY).catch(() => {});
             } else {
@@ -493,6 +543,7 @@ export function useScheduleDB() {
         // Don't crash — fall back to an empty in-memory schedule so the app
         // still renders even if IndexedDB is unavailable (private mode, quota).
         replaceSchedule(emptyEmpty());
+        loadEndedKeyRef.current = activeStorageKey;
         setReady(true);
         bootLog("LOCAL_DB_READY");
       });
@@ -514,6 +565,8 @@ export function useScheduleDB() {
       const detail = (e as CustomEvent<CloudSnapshot>).detail;
       const { uid, schedule: cloudSchedule, lastUpdated, pushed } = detail;
       if (uid !== storageUid) return;
+      // Too early. The pull at the end of the load, or the next one, brings it.
+      if (loadEndedKeyRef.current !== activeStorageKey) return;
 
       const migrated = safeMigrate(cloudSchedule);
       if (!migrated) return; // corrupt cloud snapshot — keep current local state
@@ -550,7 +603,7 @@ export function useScheduleDB() {
       // Local already covered everything in the merge, so no state change and
       // therefore no write effect — but if the cloud copy is behind, nobody
       // else will publish the difference.
-      if (storageUid && !pushed && !schedulesEqual(migrated, merged)) queueSync(merged);
+      if (storageUid && !pushed && !schedulesEqual(migrated, merged)) queueSync(merged, storageUid);
     }
     window.addEventListener("cloud-sync-merge", handleCloudMerge);
     return () => window.removeEventListener("cloud-sync-merge", handleCloudMerge);
@@ -565,6 +618,7 @@ export function useScheduleDB() {
   // replica, which is what the cloud compare-and-swap always assumed.
   useEffect(() => {
     if (!storageKey || !ready) return;
+    let cancelled = false;
     const activeStorageKey = storageKey;
 
     async function absorbLocalRecord() {
@@ -573,7 +627,8 @@ export function useScheduleDB() {
       // readDB re-seeds this tab's revision marker, so the next local write
       // won't see a phantom conflict.
       const stored = await readDB(db, activeStorageKey).catch(() => null);
-      if (!stored) return;
+      // The account can change during the read, and what it read is the last one's.
+      if (!stored || cancelled || loadedKeyRef.current !== activeStorageKey) return;
       // Another tab runs a newer build: stop here, this one goes read-only.
       if (noteModelVersion(stored)) return;
       const migrated = safeMigrate(stored);
@@ -604,6 +659,7 @@ export function useScheduleDB() {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      cancelled = true;
       unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -626,7 +682,7 @@ export function useScheduleDB() {
     const db = dbRef.current;
     // Keep the sync singleton's latest-snapshot fresh on every edit so a
     // logout/app-close flush never loses the last debounce window of changes.
-    if (storageUid) noteLatestSchedule(schedule);
+    if (storageUid) noteLatestSchedule(schedule, storageUid);
     writeTimer.current = setTimeout(() => {
       // Not the schedule this timer was set for: a merge may have landed since,
       // and the record's revision is already marked as seen, so writeDB would
@@ -646,7 +702,7 @@ export function useScheduleDB() {
       const snap = scheduleRef.current;
       if (!db || loadedKeyRef.current !== storageKey || alreadySavedRef.current === snap) return;
       if (writeTimer.current) clearTimeout(writeTimer.current);
-      if (storageUid) noteLatestSchedule(snap);
+      if (storageUid) noteLatestSchedule(snap, storageUid);
       // The save below may not outlive the page; the next start picks this up.
       keepUnsaved(storageKey, { schedule: snap, at: Date.now(), rev: _seenLocalRev.get(storageKey) });
       persist(db, storageKey, snap, storageUid);
@@ -758,15 +814,29 @@ export function useScheduleDB() {
 
   async function clearData(): Promise<void> {
     if (isAppOutdated()) return;
+    // The account can have changed since this was asked for: deleting an account
+    // ends its sign-in first. What is in memory is then someone else's to keep.
+    const isInMemory = (loadEndedKeyRef.current ?? loadedKeyRef.current) === storageKey;
     // Same reasoning as restoreData: the wipe has to be expressed as deletions,
     // or the other device simply refills everything on the next merge.
-    const empty = stampSchedule(scheduleRef.current, emptyEmpty());
-    replaceSchedule(empty);
-    if (dbRef.current && storageKey) {
-      // Surface a failed wipe (don't pretend it succeeded). Cloud deletion is
-      // paired by the caller (SettingsView → deleteCloudData).
-      await writeDB(dbRef.current, storageKey, empty, storageUid).catch((err) => logError("indexeddb:clear", err));
+    const empty = isInMemory ? stampSchedule(scheduleRef.current, emptyEmpty()) : null;
+    if (empty) replaceSchedule(empty);
+    if (!storageKey) return;
+    const db = dbRef.current;
+    const backupsGone = db && removePremigrationBackups(db, storageKey).catch((err) => logError("indexeddb:clear", err));
+    // Surface a failed wipe (don't pretend it succeeded). Cloud deletion is
+    // paired by the caller (SettingsView → deleteCloudData).
+    if (empty && loadedKeyRef.current === storageKey) {
+      if (db) await writeDB(db, storageKey, empty, storageUid).catch((err) => logError("indexeddb:clear", err));
+      await backupsGone;
+      return;
     }
+    // Without the account's own schedule at hand an empty one can't say what it
+    // removed, and would be merged with the record. So the record itself goes.
+    dropUnsaved(storageKey);
+    if (db) await removeAccountRecord(db, storageKey).catch((err) => logError("indexeddb:clear", err));
+    if (empty) _seenLocalRev.delete(storageKey); // still on screen, so its next save counts
+    await backupsGone;
   }
 
   return { schedule, setSchedule, ready, synced, clearData, restoreData, isFirstLaunch, undo, canUndo, outdated };
