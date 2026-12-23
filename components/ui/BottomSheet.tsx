@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import MotionProvider from "@/components/MotionProvider";
 import { stopTextEditKeyPropagation } from "@/lib/keyboardEvents";
 
 interface BottomSheetProps {
@@ -115,7 +116,10 @@ export default function BottomSheet({
     ? { "--sheet-vh": `${viewportFrame.height}px`, height: `${viewportFrame.height}px`, top: `${viewportFrame.offsetTop}px` }
     : { "--sheet-vh": "100dvh", height: "100dvh" }) as unknown as CSSProperties;
 
+  // The sheet brings its own provider: the phone shell has none around the whole
+  // tree, and without one the panel stays off-screen under an invisible scrim.
   const sheet = (
+    <MotionProvider>
     <AnimatePresence>
       {open && (
         isDesktop ? (
@@ -197,6 +201,7 @@ export default function BottomSheet({
         )
       )}
     </AnimatePresence>
+    </MotionProvider>
   );
 
   if (!mounted) return null;
