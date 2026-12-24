@@ -572,9 +572,13 @@ export default function IOSScheduleApp() {
     });
   }
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
-  const openTracker =
-    activeTab === 8 && trackingPage?.kind === "tracker" ? schedule.progressTrackers.find((t) => t.id === trackingPage.id) : undefined;
-  /** Edit goes back to the tracker, the tracker to the list. */
+  const openTracking =
+    activeTab !== 8 || !trackingPage
+      ? undefined
+      : trackingPage.kind === "tracker"
+        ? schedule.progressTrackers.find((t) => t.id === trackingPage.id)
+        : schedule.categories.find((c) => c.id === trackingPage.id);
+  /** Edit goes back to the tracker; a tracker or category goes back to the list. */
   const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === "tracker" && p.editing ? { kind: "tracker", id: p.id } : null));
   // Quick log for a counted task tapped in the Any time strip.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
@@ -1999,6 +2003,7 @@ export default function IOSScheduleApp() {
             <div data-tour="tracking-view">
               <TrackingView
                 phoneShell
+                schedule={schedule}
                 milestones={schedule.milestones}
                 trackers={schedule.progressTrackers}
                 goals={schedule.goals}
@@ -2013,7 +2018,7 @@ export default function IOSScheduleApp() {
                 onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
                 onDeleteTracker={handleDeleteTracker}
                 onNavigateToPlans={() => setActiveTab(1)}
-                page={openTracker ? trackingPage : null}
+                page={openTracking ? trackingPage : null}
                 onPage={setTrackingPage}
               />
             </div>
@@ -2034,10 +2039,10 @@ export default function IOSScheduleApp() {
     <main className="min-h-dvh shrink-0 bg-ground text-neutral-900 dark:text-white">
       {!subtasksRef && activeTab !== 6 && (
         <IOSHeader
-          title={selectedPlan ? selectedPlan.title : selectedGoal && activeTab === 1 ? selectedGoal.title : openTracker ? openTracker.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Goals" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
+          title={selectedPlan ? selectedPlan.title : selectedGoal && activeTab === 1 ? selectedGoal.title : openTracking ? openTracking.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Goals" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
           brand={isMainTab && !selectedPlan && !(selectedGoal && activeTab === 1)}
           onMenu={() => { haptic("light"); setMenuOpen(true); }}
-          onBack={selectedPlan ? () => setSelectedPlanId(null) : selectedGoal && activeTab === 1 ? showGoalsList : openTracker ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
+          onBack={selectedPlan ? () => setSelectedPlanId(null) : selectedGoal && activeTab === 1 ? showGoalsList : openTracking ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
           actions={
             selectedPlan
               ? [
@@ -2072,7 +2077,7 @@ export default function IOSScheduleApp() {
                   { icon: IconTrash, label: "Delete goal", destructive: true, onClick: () => { haptic("light"); handleDeleteGoal(selectedGoal.id); } },
                   { icon: IconEdit, label: "Edit goal", onClick: () => { haptic("light"); setGoalForm({ goalId: selectedGoal.id }); } },
                 ]
-              : openTracker && trackingPage?.kind === "tracker" && !trackingPage.editing
+              : openTracking && trackingPage?.kind === "tracker" && !trackingPage.editing
               ? [
                   {
                     icon: IconTrash,
@@ -2080,7 +2085,7 @@ export default function IOSScheduleApp() {
                     destructive: true,
                     onClick: () => {
                       haptic("light");
-                      handleDeleteTracker(openTracker.id);
+                      handleDeleteTracker(openTracking.id);
                     },
                   },
                   {
@@ -2088,7 +2093,7 @@ export default function IOSScheduleApp() {
                     label: "Edit tracker",
                     onClick: () => {
                       haptic("light");
-                      setTrackingPage({ kind: "tracker", id: openTracker.id, editing: true });
+                      setTrackingPage({ kind: "tracker", id: openTracking.id, editing: true });
                     },
                   },
                 ]
