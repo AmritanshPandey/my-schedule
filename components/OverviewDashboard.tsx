@@ -121,7 +121,7 @@ function CapacityCheck({ load, heaviest }: { load: LoadVerdict | null; heaviest:
       />
       <div className="min-w-0">
         <p
-          className={`text-[12.5px] leading-relaxed ${
+          className={`text-[14px] leading-relaxed ${
             load.level === "unrealistic"
               ? "text-amber-900 dark:text-amber-200"
               : "text-neutral-600 dark:text-neutral-300"
@@ -132,7 +132,7 @@ function CapacityCheck({ load, heaviest }: { load: LoadVerdict | null; heaviest:
         {/* Lumpiness is a different failure from a heavy week: 20h is fine
             spread out and impossible if 9h lands on one day. */}
         {heaviest && (
-          <p className="mt-0.5 text-[11.5px] text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[12px] text-neutral-500 dark:text-neutral-400">
             {DAY_LABELS_FULL[heaviest.day]} is the tightest — {formatHoursShort(heaviest.plannedMinutes)} against your usual {formatHoursShort(heaviest.usualMinutes)}.
           </p>
         )}

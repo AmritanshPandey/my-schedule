@@ -86,7 +86,7 @@ export default function AccuracyCalendar({
         <View className="mb-3 h-10 w-10 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06]">
           <Icon icon={IconLayoutGrid} size={24} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
         </View>
-        <Text className="mb-1 text-[15px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
+        <Text className="mb-1 text-[14px] font-semibold text-neutral-900 dark:text-white">No linked tasks yet</Text>
         <Text className="mb-4 max-w-[200px] text-center text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
           Link activities to this plan to start tracking accuracy.
         </Text>
@@ -109,7 +109,7 @@ export default function AccuracyCalendar({
         <View className={`h-3 w-3 shrink-0 items-center justify-center rounded-[4px] ${look.box} ${look.edge ?? ''}`}>
           {look.dot ? <View className={`h-1 w-1 rounded-full ${look.dot}`} /> : null}
         </View>
-        <Text className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{label}</Text>
+        <Text className="text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{label}</Text>
       </View>
     </View>
   );
@@ -134,7 +134,7 @@ export default function AccuracyCalendar({
             <IconButton label="Previous month" variant="ghost" size="lg" className="-ml-2" onPress={prevMonth}>
               <Icon icon={IconChevronLeft} size={20} strokeWidth={2} className={ICON_BUTTON_TONE.ghost} />
             </IconButton>
-            <Text className="text-[17px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
+            <Text className="text-[16px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
               {MONTHS[month]} {year}
             </Text>
             <IconButton label="Next month" variant="ghost" size="lg" className="-mr-2" onPress={nextMonth}>
@@ -145,7 +145,7 @@ export default function AccuracyCalendar({
           <View className="mb-2 flex-row">
             {DOW_LABELS.map((label) => (
               <View key={label} style={CELL}>
-                <Text className="py-1 text-center text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
+                <Text className="py-1 text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
               </View>
             ))}
           </View>

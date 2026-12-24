@@ -88,7 +88,7 @@ export default function MainPage(p: MainPageProps) {
     <>
       {p.saveHint ? (
         <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" onPress={p.onFocusMissing} className="min-h-[24px] w-full items-center justify-center">
-          <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{p.saveHint}</Text>
+          <Text className="text-center text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{p.saveHint}</Text>
         </Pressable>
       ) : null}
       {/* Not `disabled`: a tap on the unready button takes you to what's missing. */}

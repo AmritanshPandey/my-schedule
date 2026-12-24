@@ -59,7 +59,7 @@ export default function SignInPrompt({ className = '' }: { className?: string })
         <View className="min-w-0 flex-1">
           {/* The sign-in buttons say what to do; Apple's and Google's own
               buttons stay as they are, so only the sentence goes. */}
-          <Text accessibilityLabel="Not backed up. Sign in to sync across devices." className="text-[15px] font-bold text-neutral-900 dark:text-white">Not backed up</Text>
+          <Text accessibilityLabel="Not backed up. Sign in to sync across devices." className="text-[14px] font-bold text-neutral-900 dark:text-white">Not backed up</Text>
           {apple.isAppleSignInAvailable && (
             <View className={`mt-2.5 ${apple.signingIn ? 'opacity-60' : ''}`} pointerEvents={apple.signingIn ? 'none' : 'auto'}>
               <AppleSignInButton onPress={() => void apple.signIn()} />
@@ -70,7 +70,7 @@ export default function SignInPrompt({ className = '' }: { className?: string })
               <GoogleSignInButton onPress={() => void signIn()} signingIn={signingIn} />
             </View>
           )}
-          <AuthErrorNote message={error ?? apple.error} className="text-[13px]" />
+          <AuthErrorNote message={error ?? apple.error} className="text-[14px]" />
         </View>
       </View>
     </View>

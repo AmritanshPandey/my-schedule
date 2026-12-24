@@ -217,7 +217,7 @@ function Chip({ label, onPress, primary = false, destructive = false }: { label:
         destructive ? 'bg-[#E11D48] active:bg-[#BE123C]' : primary ? 'bg-neutral-950 active:bg-neutral-800 dark:bg-white dark:active:bg-neutral-200' : 'border border-neutral-200 bg-white active:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.06] dark:active:bg-white/[0.12]'
       }`}
     >
-      <Text className={`text-[15px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
+      <Text className={`text-[14px] font-semibold ${destructive ? 'text-white' : primary ? 'text-white dark:text-neutral-950' : 'text-neutral-800 dark:text-neutral-100'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -258,7 +258,7 @@ function AssistantMessage({
         </RiseIn>
       ) : null}
       {msg.sample ? (
-        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+        <Text style={{ paddingLeft: AVATAR_GUTTER }} className="text-[12px] font-semibold text-amber-700 dark:text-amber-400">
           Sample answer: the model doesn't run on the simulator.
         </Text>
       ) : null}
@@ -1315,9 +1315,9 @@ export default function AssistantView({
           {/* In the header, not by the composer: that floats over the messages, and some steps have none. */}
           <View className="flex-1 items-center px-2">
             <View accessibilityRole="header">
-              <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
+              <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">Assistant</Text>
             </View>
-            <Text className="text-center text-[13px] font-medium text-neutral-600 dark:text-neutral-400">Can make mistakes. Check its answers.</Text>
+            <Text className="text-center text-[12px] font-medium text-neutral-600 dark:text-neutral-400">Can make mistakes. Check its answers.</Text>
           </View>
           {c.messages.length > 1 && !busy ? (
             <IconButton label="New chat" size="lg" onPress={startOver}>

@@ -29,7 +29,7 @@ interface DayActionsSheetProps {
 }
 
 const SECTION_LABEL =
-  "text-[11px] font-bold text-neutral-600 dark:text-neutral-400";
+  "text-[12px] font-bold text-neutral-600 dark:text-neutral-400";
 
 /**
  * Day-level actions: swap two whole weekdays, duplicate a day onto others, or
@@ -100,7 +100,7 @@ export default function DayActionsSheet({
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[16px] font-bold text-neutral-900 dark:text-white">Swap with day…</span>
-                    <span className="block text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Exchange this day&apos;s whole schedule</span>
+                    <span className="block text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Exchange this day&apos;s whole schedule</span>
                   </span>
                 </button>
                 <button
@@ -113,7 +113,7 @@ export default function DayActionsSheet({
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[16px] font-bold text-neutral-900 dark:text-white">Duplicate day to…</span>
-                    <span className="block text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Copy these tasks onto other days</span>
+                    <span className="block text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Copy these tasks onto other days</span>
                   </span>
                 </button>
                 {/* Destructive, and last — the two reversible actions read
@@ -132,7 +132,7 @@ export default function DayActionsSheet({
                     </span>
                     <span className="min-w-0">
                       <span className="block text-[16px] font-bold text-rose-700 dark:text-rose-400">Clear every {DAY_FULL_LABELS[sourceDay]}</span>
-                      <span className="block text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                      <span className="block text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                         Delete all {taskCount} {taskCount === 1 ? "task" : "tasks"} from this weekday
                       </span>
                     </span>
@@ -154,7 +154,7 @@ export default function DayActionsSheet({
                 <IconButton label="Back" variant="secondary" size="md" onClick={() => setStep("menu")}>
                   <IconChevronLeft size={20} strokeWidth={2} />
                 </IconButton>
-                <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Swap {DAY_FULL_LABELS[sourceDay]} with</p>
+                <p className="text-[20px] font-bold text-neutral-900 dark:text-white">Swap {DAY_FULL_LABELS[sourceDay]} with</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {otherDays.map((day) => (
@@ -162,7 +162,7 @@ export default function DayActionsSheet({
                     key={day}
                     type="button"
                     onClick={() => handleSwap(day)}
-                    className="h-10 rounded-full border border-neutral-200 bg-white px-4 text-[13px] font-semibold text-neutral-700 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-200 dark:hover:border-white dark:hover:bg-white dark:hover:text-neutral-950"
+                    className="h-10 rounded-full border border-neutral-200 bg-white px-4 text-[14px] font-semibold text-neutral-700 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-200 dark:hover:border-white dark:hover:bg-white dark:hover:text-neutral-950"
                   >
                     {DAY_LABELS[day]}
                   </button>
@@ -183,7 +183,7 @@ export default function DayActionsSheet({
                 <IconButton label="Back" variant="secondary" size="md" onClick={() => setStep("menu")}>
                   <IconChevronLeft size={20} strokeWidth={2} />
                 </IconButton>
-                <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Copy {DAY_FULL_LABELS[sourceDay]} to</p>
+                <p className="text-[20px] font-bold text-neutral-900 dark:text-white">Copy {DAY_FULL_LABELS[sourceDay]} to</p>
               </div>
               <p className={`mb-2.5 ${SECTION_LABEL}`}>Target days</p>
               <div className="mb-6 flex flex-wrap gap-2">
@@ -196,7 +196,7 @@ export default function DayActionsSheet({
                       onClick={() =>
                         setDupDays((prev) => (sel ? prev.filter((d) => d !== day) : [...prev, day]))
                       }
-                      className={`h-10 rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                      className={`h-10 rounded-full px-4 text-[14px] font-semibold transition-colors ${
                         sel
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-950"
                           : "border border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-400"

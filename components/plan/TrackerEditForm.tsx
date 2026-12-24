@@ -38,7 +38,7 @@ export function GoalDirectionPicker({
               type="button"
               aria-pressed={sel}
               onClick={() => onChange(opt.value)}
-              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] font-semibold transition-all ${sel
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[14px] font-semibold transition-all ${sel
                 ? "border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                 : "border-neutral-200 bg-neutral-50 text-neutral-500 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-400 dark:hover:border-white/20"
                 }`}
@@ -52,7 +52,7 @@ export function GoalDirectionPicker({
       {/* Ties the abstract choice to what it actually changes below — the
           trend badge and entry-list arrows silently flip color on this without
           otherwise explaining themselves anywhere in the UI. */}
-      <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <p className="mt-1.5 text-[14px] text-neutral-500 dark:text-neutral-400">
         Going {value === "increase_good" ? "up" : "down"} will show{" "}
         <span className="font-semibold text-green-700 dark:text-green-400">green</span>
       </p>

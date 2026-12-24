@@ -837,7 +837,7 @@ export function TaskSheet({
         <AIFillButton busy={aiBusy} onPress={() => void fillFromTitle()} />
       ) : null}
       {offer ? <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} /> : null}
-      {guessNote ? <Text className="mt-2 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</Text> : null}
+      {guessNote ? <Text className="mt-2 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</Text> : null}
     </>
   );
 
@@ -889,7 +889,7 @@ export function TaskSheet({
                   value: editScope,
                   onChange: applyScope,
                   note: isOccurrenceScope ? (
-                    <Text className="mt-2 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">
+                    <Text className="mt-2 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
                       Changes apply only to {occurrenceDateLabel}: title, time & note.
                       {hasOccurrenceOverride && onResetOccurrence ? (
                         <Text
@@ -1048,9 +1048,9 @@ export function TaskSheet({
                     {sel ? <Icon icon={IconCheck} size={13} strokeWidth={3} className="text-white dark:text-neutral-900" /> : null}
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className={`truncate text-[15px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{c.title}</Text>
+                    <Text className={`truncate text-[14px] font-semibold ${sel ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{c.title}</Text>
                     {planTitle ? (
-                      <Text className={`truncate text-[13px] ${sel ? 'text-white/70 dark:text-neutral-900/70' : 'text-neutral-500 dark:text-neutral-400'}`}>{planTitle}</Text>
+                      <Text className={`truncate text-[14px] ${sel ? 'text-white/70 dark:text-neutral-900/70' : 'text-neutral-500 dark:text-neutral-400'}`}>{planTitle}</Text>
                     ) : null}
                   </View>
                 </Pressable>

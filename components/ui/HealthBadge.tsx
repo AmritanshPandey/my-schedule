@@ -66,7 +66,7 @@ export default function HealthBadge({
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 rounded-full font-bold ${cfg.className} ${
-        size === "md" ? "px-2.5 py-1 text-[12px]" : "px-2 py-0.5 text-[11px]"
+        size === "md" ? "px-2.5 py-1 text-[12px]" : "px-2 py-0.5 text-[12px]"
       }`}
     >
       <Icon size={size === "md" ? 14 : 12} strokeWidth={2.2} className="shrink-0" aria-hidden="true" />

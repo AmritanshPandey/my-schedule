@@ -79,7 +79,7 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
     );
   }
 
-  const heading = "text-[22px] font-extrabold leading-[1.15] tracking-[-0.02em] text-neutral-950 [text-wrap:balance] [overflow-wrap:anywhere] dark:text-white sm:text-[24px]";
+  const heading = "text-[20px] font-extrabold leading-[1.15] tracking-[-0.02em] text-neutral-950 [text-wrap:balance] [overflow-wrap:anywhere] dark:text-white sm:text-[24px]";
   const label = "mb-2 block text-[14px] font-semibold text-neutral-700 dark:text-neutral-300";
 
   return (
@@ -111,7 +111,7 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
             <Button type="submit" className="h-11 shrink-0">Continue</Button>
           </div>
 
-          <p className="mb-2 mt-5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">Or start with one of these</p>
+          <p className="mb-2 mt-5 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">Or start with one of these</p>
           <div className="flex flex-wrap gap-2">
             {FIRST_PLAN_STARTERS.map((s) => (
               <ChoiceChip key={s.id} active={false} label={s.label} onClick={() => choose(s.label, s)} />
@@ -160,8 +160,8 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
                       className="h-5 w-5 shrink-0 accent-[#00A63E]"
                     />
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-semibold text-neutral-950 dark:text-white">{task.title}</span>
-                      <span className="block text-[13px] tabular-nums text-neutral-600 dark:text-neutral-400">{starterTaskWhen(task)}</span>
+                      <span className="block text-[16px] font-semibold text-neutral-950 dark:text-white">{task.title}</span>
+                      <span className="block text-[14px] tabular-nums text-neutral-600 dark:text-neutral-400">{starterTaskWhen(task)}</span>
                     </span>
                   </label>
                 ))}
@@ -169,12 +169,12 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
             </fieldset>
           ) : (
             <div className="mt-4 flex min-h-11 items-center justify-between gap-3">
-              <span className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">Do this every day</span>
+              <span className="text-[16px] font-semibold text-neutral-800 dark:text-neutral-200">Do this every day</span>
               <Toggle on={everyDay} onChange={setEveryDay} label="Do this every day" />
             </div>
           )}
 
-          <p className="mt-4 text-[13px] text-neutral-600 dark:text-neutral-400">
+          <p className="mt-4 text-[14px] text-neutral-600 dark:text-neutral-400">
             Runs until {formatDateShort(firstPlanEndISO(starter))}. You can change any of this later.
           </p>
           <div className="mt-4 flex items-center gap-2">

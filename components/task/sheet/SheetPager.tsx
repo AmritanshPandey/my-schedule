@@ -88,7 +88,7 @@ export function SheetPage({ title, leading, onLeading, children, footer, present
         >
           {leading === "close" ? <IconX size={20} strokeWidth={2} /> : <IconChevronLeft size={22} strokeWidth={2} />}
         </IconButton>
-        <h2 ref={headingRef} tabIndex={-1} className="px-14 text-center outline-none text-[17px] font-bold text-neutral-900 dark:text-white">{title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="px-14 text-center outline-none text-[16px] font-bold text-neutral-900 dark:text-white">{title}</h2>
       </div>
 
       <div className="mt-3 space-y-6">{children}</div>
@@ -116,7 +116,7 @@ export function SectionRule() {
 
 /** A section heading inside a page ("Date", "Time slots"). */
 export function PageLabel({ children, htmlFor, id }: { children: ReactNode; htmlFor?: string; id?: string }) {
-  const cls = "block text-[15px] font-semibold text-neutral-900 dark:text-white";
+  const cls = "block text-[16px] font-semibold text-neutral-900 dark:text-white";
   return htmlFor ? (
     <label htmlFor={htmlFor} id={id} className={`mb-2 ${cls}`}>{children}</label>
   ) : (

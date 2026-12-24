@@ -22,8 +22,8 @@ export function PlanSelector({ plans, selectedId, onSelect }: { plans: Plan[]; s
   if (plans.length === 0) {
     return (
       <View className="items-center rounded-2xl border border-dashed border-neutral-200 p-5 dark:border-white/10">
-        <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-300">Create a plan first</Text>
-        <Text className="mt-1 text-[13px] text-neutral-500 dark:text-neutral-400">Tasks need a parent plan.</Text>
+        <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">Create a plan first</Text>
+        <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">Tasks need a parent plan.</Text>
       </View>
     );
   }
@@ -43,10 +43,10 @@ export function PlanSelector({ plans, selectedId, onSelect }: { plans: Plan[]; s
             <View className={`h-6 w-6 shrink-0 items-center justify-center rounded-lg ${accent.tint}`}>
               <Icon icon={SelectedIcon} size={13} strokeWidth={2} className={accent.icon} />
             </View>
-            <Text className="flex-1 truncate text-[15px] font-semibold text-neutral-900 dark:text-white">{selected.title}</Text>
+            <Text className="flex-1 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{selected.title}</Text>
           </>
         ) : (
-          <Text className="flex-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">Select a plan…</Text>
+          <Text className="flex-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Select a plan…</Text>
         )}
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
           <Icon icon={IconChevronDown} size={16} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
@@ -76,8 +76,8 @@ export function PlanSelector({ plans, selectedId, onSelect }: { plans: Plan[]; s
                     <Icon icon={PlanIcon} size={14} strokeWidth={2} className={accent.icon} />
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="truncate text-[15px] font-semibold text-neutral-900 dark:text-white">{plan.title}</Text>
-                    {plan.description ? <Text className="truncate text-[13px] text-neutral-500 dark:text-neutral-400">{plan.description}</Text> : null}
+                    <Text className="truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{plan.title}</Text>
+                    {plan.description ? <Text className="truncate text-[14px] text-neutral-500 dark:text-neutral-400">{plan.description}</Text> : null}
                   </View>
                   {sel && (
                     <View className={`h-4 w-4 shrink-0 items-center justify-center rounded-full ${accent.tint}`}>

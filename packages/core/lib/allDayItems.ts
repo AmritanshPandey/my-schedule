@@ -1,5 +1,5 @@
 import type { Plan, Routine, Task, TaskCategory } from "./scheduleTypes";
-import { getTaskSubtaskSummary, resolveTaskState, type TaskState } from "./taskCompletion";
+import { getTaskCheckableItems, getTaskSubtaskSummary, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
 import { taskIdentity } from "./taskIdentity";
 import { loggedOn } from "./routines";
 
@@ -18,6 +18,10 @@ export interface AllDayItem {
   state: TaskState;
   /** Set for a task with an amount, when the caller passed the day's date. */
   amount?: AllDayAmount;
+  /** Subtask ids, for the shell's mark-done handler. */
+  checkableIds?: string[];
+  /** Steps done so far, when the task has any. */
+  steps?: { done: number; total: number };
 }
 
 /** One routine's any-time items, or the loose ones (`routineId: null`). */
@@ -48,10 +52,13 @@ export function splitAllDay(
       continue;
     }
     const plan = task.planId ? plansById.get(task.planId) ?? null : null;
+    const summary = getTaskSubtaskSummary(task, plan);
     const item: AllDayItem = {
       task,
       category: taskIdentity(task, categoryMap).category,
-      state: resolveTaskState(task, getTaskSubtaskSummary(task, plan).totalCount),
+      state: resolveTaskState(task, summary.totalCount),
+      checkableIds: getTaskCheckableItems(task, plan).map((step) => step.id),
+      ...(summary.hasItems ? { steps: { done: summary.completedCount, total: summary.totalCount } } : {}),
     };
     if (task.amount && dateISO) {
       item.amount = {
@@ -104,12 +111,45 @@ export function groupAllDay(items: readonly AllDayItem[], routines: readonly Rou
   return groups;
 }
 
+export interface AnytimeRow {
+  item: AllDayItem;
+  /** The routine it belongs to, unless that would only repeat its own name. */
+  routineTitle: string | null;
+}
+
+export interface AnytimeList {
+  rows: AnytimeRow[];
+  /** Finished ones, folded behind "N done". */
+  folded: AnytimeRow[];
+  done: number;
+  total: number;
+}
+
+/**
+ * The Any time list on Today: loose tasks first, then each routine's together.
+ * Held time is listed but never counted. With `fold`, finished ones leave the
+ * rows; a day that's over keeps them in place (`fold` false).
+ */
+export function anytimeList(items: readonly AllDayItem[], routines: readonly Routine[], fold: boolean): AnytimeList {
+  const groups = groupAllDay(items, routines);
+  const all = [...groups.filter((g) => g.routineId === null), ...groups.filter((g) => g.routineId !== null)].flatMap((g) =>
+    g.items.map((item): AnytimeRow => ({ item, routineTitle: g.title === item.task.title ? null : g.title })),
+  );
+  const isDone = (row: AnytimeRow) => row.item.state === "completed";
+  return {
+    rows: fold ? all.filter((row) => !isDone(row)) : all,
+    folded: fold ? all.filter(isDone) : [],
+    done: all.filter(isDone).length,
+    total: all.filter((row) => isTrackedTask(row.item.task)).length,
+  };
+}
+
 function formatNumber(n: number): string {
   return String(Math.round(n * 10) / 10);
 }
 
-/** "750/2000 ml", "0.5/2 L", or "12 pages" when there's no target. */
+/** "750 of 2000 ml", "0.5 of 2 L", or "12 pages" when there's no target. */
 export function formatAmountProgress(amount: AllDayAmount): string {
-  const figures = amount.target === null ? formatNumber(amount.logged) : `${formatNumber(amount.logged)}/${formatNumber(amount.target)}`;
+  const figures = amount.target === null ? formatNumber(amount.logged) : `${formatNumber(amount.logged)} of ${formatNumber(amount.target)}`;
   return amount.unit ? `${figures} ${amount.unit}` : figures;
 }

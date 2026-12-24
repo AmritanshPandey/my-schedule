@@ -149,7 +149,7 @@ function TrendBadge({ trend }: { trend: TrendResult }) {
   const pctText = trend.pct !== null ? ` by ${Math.abs(trend.pct).toFixed(1)}%` : '';
   return (
     <View className="mt-1.5 flex-row items-center gap-0.5">
-      <Text className={`text-[13px] font-medium ${colorClass}`}>
+      <Text className={`text-[12px] font-medium ${colorClass}`}>
         Trending {isUp ? 'up' : 'down'}
         {pctText}
       </Text>
@@ -516,7 +516,7 @@ export default function PlanDetailView({
     const until = task.activeUntil && task.activeUntil !== plan.endDate ? task.activeUntil : undefined;
     const facts = [
       dayWords(activeDays),
-      task.allDay ? 'All day' : task.startTime ? formatDisplayTime(task.startTime) : '',
+      task.allDay ? 'Any time' : task.startTime ? formatDisplayTime(task.startTime) : '',
       duration ?? '',
     ].filter(Boolean).join(' · ');
 
@@ -531,9 +531,9 @@ export default function PlanDetailView({
       >
         <View className="min-w-0 flex-1">
           {/* Line 1: Title */}
-          <Text className="text-[17px] font-semibold leading-tight text-neutral-900 dark:text-white">{task.title}</Text>
-          <Text className="mt-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{facts}</Text>
-          {from || until ? <Text className="mt-0.5 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{activeRangeLabel(from, until)}</Text> : null}
+          <Text className="text-[16px] font-semibold leading-tight text-neutral-900 dark:text-white">{task.title}</Text>
+          <Text className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{facts}</Text>
+          {from || until ? <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{activeRangeLabel(from, until)}</Text> : null}
         </View>
         <Icon icon={IconChevronRight} size={16} strokeWidth={2} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
       </Pressable>
@@ -573,9 +573,9 @@ export default function PlanDetailView({
                 className={`shrink-0 ${entryTrend.state === 'positive' ? 'text-green-500' : 'text-rose-500'}`}
               />
             )}
-            <Text className="text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+            <Text className="text-[14px] font-semibold tabular-nums text-neutral-950 dark:text-white">
               {entry.value}
-              {tracker.unit ? <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400"> {tracker.unit}</Text> : null}
+              {tracker.unit ? <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400"> {tracker.unit}</Text> : null}
             </Text>
             <IconButton label="Delete entry" variant="destructive" size="xs" onPress={() => onDeleteEntry(entry.id)}>
               <Icon icon={IconTrash} size={14} strokeWidth={1.5} className={ICON_BUTTON_TONE.destructive} />
@@ -602,9 +602,9 @@ export default function PlanDetailView({
           ) : (
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1">
-                <Text accessibilityRole="header" className="text-[18px] font-bold leading-tight text-neutral-950 dark:text-white">
+                <Text accessibilityRole="header" className="text-[20px] font-bold leading-tight text-neutral-950 dark:text-white">
                   {tracker.title}
-                  {tracker.unit ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
+                  {tracker.unit ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400"> ({tracker.unit})</Text> : null}
                 </Text>
                 {trendResult !== null && trendResult.direction !== 'neutral' && <TrendBadge trend={trendResult} />}
               </View>
@@ -630,7 +630,7 @@ export default function PlanDetailView({
                 <ProgressChart entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
                 {/* The chart/trend-badge color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
-                <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                <Text className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                   <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your target
                 </Text>
               </>
@@ -661,7 +661,7 @@ export default function PlanDetailView({
                 ].map(({ label, value }, i) => (
                   <View key={label} className={`flex-1 px-4 py-3 ${i > 0 ? 'border-l border-neutral-100 dark:border-white/[0.06]' : ''}`}>
                     <Text className="text-center text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
-                    <Text className="mt-0.5 text-center text-[17px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
+                    <Text className="mt-0.5 text-center text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
                   </View>
                 ))}
               </View>
@@ -672,7 +672,7 @@ export default function PlanDetailView({
         {!isEditingThis && (
           <View className="border-t border-neutral-100 px-4 pb-2 dark:border-white/[0.06]">
             <View className="flex-row items-center justify-between py-2">
-              <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
                 {entries.length > 0 ? `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}` : 'Entries'}
               </Text>
               <Button variant="ghost" size="sm" className="-mr-3.5" onPress={() => onOpenAddEntry(tracker)} icon={<Icon icon={IconPlus} size={14} strokeWidth={2.2} className={BUTTON_TEXT.ghost} />}>
@@ -765,13 +765,13 @@ export default function PlanDetailView({
           {/* Body */}
           <View className="min-w-0 flex-1">
             <Text
-              className={`text-[17px] leading-snug ${
+              className={`text-[16px] leading-snug ${
                 isCompleted ? 'font-semibold text-neutral-500 dark:text-neutral-400' : 'font-bold text-neutral-950 dark:text-white'
               }`}
             >
               {m.title}
             </Text>
-            <Text className="mt-0.5 text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
               {standing ? <Text className={`font-semibold ${standingTone}`}>{standing}</Text> : null}
               {standing ? ` · ${dates}` : dates}
             </Text>
@@ -839,19 +839,19 @@ export default function PlanDetailView({
       <View className="rounded-2xl border border-neutral-200 bg-white p-[18px] dark:border-white/[0.08] dark:bg-neutral-900">
         <View className="mb-3 flex-row items-center justify-between">
           <View className="shrink flex-row flex-wrap items-center gap-2">
-            <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
+            <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">Plan progress</Text>
             {running && <HealthBadge health={verdict.health} size="md" />}
           </View>
-          <Text className="readout text-[22px] font-semibold text-neutral-950 dark:text-white">{overallPct}%</Text>
+          <Text className="readout text-[20px] font-semibold text-neutral-950 dark:text-white">{overallPct}%</Text>
         </View>
         <ProgressBar pct={overallPct} size="lg" fillClassName="bg-green-600" />
         {running && verdict.reason ? (
-          <Text className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{verdict.reason}</Text>
+          <Text className="mt-3 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">{verdict.reason}</Text>
         ) : null}
         {currentPhaseName ? (
           <Text className="mt-3 text-[16px] font-medium text-neutral-800 dark:text-neutral-200">Next: {currentPhaseName}</Text>
         ) : null}
-        {facts ? <Text className={`${currentPhaseName ? 'mt-0.5' : 'mt-3'} text-[15px] font-medium text-neutral-500 dark:text-neutral-400`}>{facts}</Text> : null}
+        {facts ? <Text className={`${currentPhaseName ? 'mt-0.5' : 'mt-3'} text-[14px] font-medium text-neutral-500 dark:text-neutral-400`}>{facts}</Text> : null}
       </View>
     );
   }
@@ -878,7 +878,7 @@ export default function PlanDetailView({
         <View className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
           {uniqueTasks.length === 0 ? (
             <View className="items-center py-10">
-              <Text className="max-w-[220px] text-center text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
+              <Text className="max-w-[220px] text-center text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 Link tasks to this plan to keep everything connected.
               </Text>
             </View>
@@ -918,7 +918,7 @@ export default function PlanDetailView({
 
         {trackers.length === 0 ? (
           <View className="items-center rounded-2xl border border-neutral-200 bg-white py-10 dark:border-white/[0.08] dark:bg-neutral-900">
-            <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">No progress trackers yet.</Text>
+            <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">No progress trackers yet.</Text>
             <Button
               variant="secondary"
               size="md"
@@ -991,7 +991,7 @@ export default function PlanDetailView({
 
         {planMilestones.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-neutral-200 py-12 dark:border-white/[0.08]">
-            <Text className="max-w-[220px] text-center text-[15px] font-medium text-neutral-500 dark:text-neutral-400">Add milestones to track your progress journey.</Text>
+            <Text className="max-w-[220px] text-center text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Add milestones to track your progress journey.</Text>
             <Button
               variant="secondary"
               size="md"
@@ -1026,7 +1026,7 @@ export default function PlanDetailView({
       <View className={`gap-4 px-4 ${hideHeader ? 'pt-0' : 'pt-3'}`}>
         {!hideHeader && (
           <View className="flex-row items-start justify-between gap-4">
-            <Text accessibilityRole="header" className="min-w-0 flex-1 text-[30px] font-semibold leading-tight tracking-[-1px] text-neutral-950 dark:text-white">
+            <Text accessibilityRole="header" className="min-w-0 flex-1 text-[24px] font-semibold leading-tight tracking-[-1px] text-neutral-950 dark:text-white">
               {plan.title}
             </Text>
             <View className="shrink-0 flex-row items-center gap-2">
@@ -1075,8 +1075,8 @@ export default function PlanDetailView({
         {onOpenGoal && <WorksToward schedule={schedule} plan={plan} onOpenGoal={onOpenGoal} />}
         {plan.description || dateRange ? (
           <View className="gap-1">
-            {plan.description ? <Text className="text-[17px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
-            {dateRange ? <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
+            {plan.description ? <Text className="text-[16px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{plan.description}</Text> : null}
+            {dateRange ? <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{dateRange}</Text> : null}
           </View>
         ) : null}
         {/* Held state, stated plainly. Neutral, never alarm-coloured. */}
@@ -1084,8 +1084,8 @@ export default function PlanDetailView({
           <View className="flex-row items-start gap-3 rounded-2xl bg-black/[0.04] p-4 dark:bg-white/[0.06]">
             <Icon icon={IconPlayerPause} size={18} strokeWidth={2} className="mt-px shrink-0 text-neutral-700 dark:text-neutral-300" />
             <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{planLifecycleLabel(plan)}</Text>
-              <Text className="text-[15px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
+              <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{planLifecycleLabel(plan)}</Text>
+              <Text className="text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
                 Its tasks aren't expected while it's {planLifecycleLabel(plan).toLowerCase()}, so nothing is marked missed and no streak breaks. Resume it any time.
               </Text>
             </View>
@@ -1177,7 +1177,7 @@ export default function PlanDetailView({
           <GoalDirectionPicker value={newTrackerGoalDirection} onChange={setNewTrackerGoalDirection} />
           <CadencePicker value={newTrackerCadence} onChange={setNewTrackerCadence} />
           <View className="rounded-2xl bg-neutral-50 px-4 py-3 dark:bg-white/[0.04]">
-            <Text className="mb-1.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Examples</Text>
+            <Text className="mb-1.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Examples</Text>
             <View className="flex-row flex-wrap gap-1.5">
               {(
                 [
@@ -1198,7 +1198,7 @@ export default function PlanDetailView({
                   }}
                   className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 dark:border-white/10 dark:bg-white/[0.04]"
                 >
-                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
                     {name} / {unit}
                   </Text>
                 </Pressable>
@@ -1269,7 +1269,7 @@ export default function PlanDetailView({
                           strokeWidth={2.5}
                           className={isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}
                         />
-                        <Text className={`text-[13px] font-bold ${isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>
+                        <Text className={`text-[12px] font-bold ${isDelayed ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>
                           {isCompleted ? 'Completed' : isDelayed ? 'Overdue' : 'In progress'}
                         </Text>
                       </View>
@@ -1282,7 +1282,7 @@ export default function PlanDetailView({
                 {/* Title */}
                 <Text
                   accessibilityRole="header"
-                  className={`mb-5 text-[22px] font-bold leading-snug ${isCompleted ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-900 dark:text-white'}`}
+                  className={`mb-5 text-[20px] font-bold leading-snug ${isCompleted ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-900 dark:text-white'}`}
                 >
                   {m.title}
                 </Text>
@@ -1291,7 +1291,7 @@ export default function PlanDetailView({
                 <View className="mb-5 gap-3">
                   <View className="flex-row items-center gap-3">
                     <Icon icon={IconCalendar} size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <Text className="flex-1 text-[17px] font-medium text-neutral-700 dark:text-neutral-300">
+                    <Text className="flex-1 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
                       {formatDate(m.startDate)} – {formatDate(m.plannedEndDate)}
                       <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">
                         {'  '}· {m.plannedDurationDays} day{m.plannedDurationDays === 1 ? '' : 's'}
@@ -1301,7 +1301,7 @@ export default function PlanDetailView({
                   {isCompleted && m.actualCompletedDate && (
                     <View className="flex-row items-center gap-3">
                       <Icon icon={IconCheck} size={16} strokeWidth={2} className="shrink-0 text-green-500" />
-                      <Text className="text-[17px] font-medium text-neutral-700 dark:text-neutral-300">Completed {formatDate(m.actualCompletedDate)}</Text>
+                      <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">Completed {formatDate(m.actualCompletedDate)}</Text>
                     </View>
                   )}
                 </View>
@@ -1311,7 +1311,7 @@ export default function PlanDetailView({
                   <View className="mb-5 gap-3">
                     {health.metricCurrentValue !== null && health.metricTargetValue !== null && (
                       <View className="flex-row items-baseline justify-between">
-                        <Text className="text-[22px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
+                        <Text className="text-[20px] font-bold tracking-[-0.3px] text-neutral-900 dark:text-white">
                           {fig(health.metricCurrentValue)}
                           {health.metricUnit ? ` ${health.metricUnit}` : ''}
                         </Text>
@@ -1338,16 +1338,16 @@ export default function PlanDetailView({
                         {health.progressSources.length > 1 &&
                           health.progressSources.map((src) => (
                             <View key={src.kind}>
-                              <Text className="text-[13px] font-bold text-neutral-500 dark:text-neutral-400">
+                              <Text className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
                                 {src.kind === 'metric' ? linkedTracker?.title ?? 'Metric' : src.kind === 'tasks' ? 'Tasks' : 'Routines'}
                               </Text>
-                              <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{src.pct}%</Text>
+                              <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{src.pct}%</Text>
                             </View>
                           ))}
                         {health.consistency !== null && (
                           <View>
-                            <Text className="text-[13px] font-bold text-neutral-500 dark:text-neutral-400">Consistency</Text>
-                            <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{health.consistency}%</Text>
+                            <Text className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">Consistency</Text>
+                            <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{health.consistency}%</Text>
                           </View>
                         )}
                       </View>
@@ -1393,7 +1393,7 @@ export default function PlanDetailView({
                 {m.description ? (
                   <View className="mb-5">
                     <Text className={`mb-1.5 ${EYEBROW}`}>Description</Text>
-                    <Text className="text-[17px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.description}</Text>
+                    <Text className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.description}</Text>
                   </View>
                 ) : null}
 
@@ -1401,7 +1401,7 @@ export default function PlanDetailView({
                 {m.notes ? (
                   <View className="mb-5">
                     <Text className={`mb-1.5 ${EYEBROW}`}>Notes</Text>
-                    <Text className="text-[17px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.notes}</Text>
+                    <Text className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">{m.notes}</Text>
                   </View>
                 ) : null}
 
@@ -1410,14 +1410,14 @@ export default function PlanDetailView({
                 {progress?.hasLinkedTasks && (
                   <View className="mb-5" testID="milestone-tasks">
                     <Text className={`mb-1 ${EYEBROW}`}>Tasks counted</Text>
-                    <Text className="mb-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">Every task in this plan due between these dates.</Text>
+                    <Text className="mb-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">Every task in this plan due between these dates.</Text>
                     <View className="gap-2">
                       {progress.taskBreakdown.map((t) => (
                         <View key={t.taskId} className="flex-row items-center justify-between gap-3">
-                          <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
+                          <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
                             {taskTitleById.get(t.taskId) ?? 'Deleted task'}
                           </Text>
-                          <Text className="shrink-0 text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                          <Text className="shrink-0 text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                             {t.completedCount}/{t.totalCount}
                           </Text>
                         </View>
@@ -1443,11 +1443,11 @@ export default function PlanDetailView({
                           );
                           return (
                             <View key={rid} className="min-h-11 flex-row items-center justify-between gap-3">
-                              <Text className="min-w-0 flex-1 truncate text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
+                              <Text className="min-w-0 flex-1 truncate text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
                                 {r?.title ?? 'Deleted routine'}
                               </Text>
                               <View className="shrink-0 flex-row items-center gap-2">
-                                <Text className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                                <Text className="text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                                   {follow ? `${follow.pct}% followed` : 'Not due yet'}
                                 </Text>
                                 <Pressable
@@ -1456,7 +1456,7 @@ export default function PlanDetailView({
                                   onPress={() => onSetMilestoneLink(m.id, 'ritual', rid, false)}
                                   className="min-h-11 justify-center px-1"
                                 >
-                                  <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Unlink</Text>
+                                  <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Unlink</Text>
                                 </Pressable>
                               </View>
                             </View>
@@ -1503,10 +1503,10 @@ export default function PlanDetailView({
                           className="flex-row items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.04]"
                         >
                           <View className="min-w-0 flex-1">
-                            <Text numberOfLines={1} className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">
+                            <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
                               {c.kind === 'tracker' ? c.title : `Consistency ${c.target}%`}
                             </Text>
-                            <Text className="text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                            <Text className="text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">
                               {c.kind === 'tracker'
                                 ? `${c.current === null ? 'Nothing logged' : formatCriterionFigure(c.current)} → ${formatCriterionFigure(c.target)}${c.unit ? ` ${c.unit}` : ''} ${c.decreasing ? '↓' : '↑'}`
                                 : c.expectedTotal > 0
@@ -1517,10 +1517,10 @@ export default function PlanDetailView({
                           {c.met ? (
                             <View className="shrink-0 flex-row items-center gap-1">
                               <Icon icon={IconCheck} size={14} strokeWidth={2.5} className="text-emerald-700 dark:text-emerald-400" />
-                              <Text className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400">Met</Text>
+                              <Text className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400">Met</Text>
                             </View>
                           ) : (
-                            <Text className="shrink-0 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Not yet</Text>
+                            <Text className="shrink-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Not yet</Text>
                           )}
                         </View>
                       ))}
@@ -1599,7 +1599,7 @@ export default function PlanDetailView({
               <View className="px-5 pb-8 pt-4">
 
                 {/* Title */}
-                <Text accessibilityRole="header" className="mb-5 text-[22px] font-bold leading-snug text-neutral-900 dark:text-white">
+                <Text accessibilityRole="header" className="mb-5 text-[20px] font-bold leading-snug text-neutral-900 dark:text-white">
                   {task.title}
                 </Text>
 
@@ -1608,8 +1608,8 @@ export default function PlanDetailView({
                   {(task.allDay || task.startTime || task.endTime) && (
                     <View className="flex-row items-center gap-3">
                       <Icon icon={IconClock} size={16} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                      <Text className="text-[17px] font-medium text-neutral-700 dark:text-neutral-300">
-                        {task.allDay ? 'All day' : formatDisplayTime(task.startTime)}
+                      <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">
+                        {task.allDay ? 'Any time' : formatDisplayTime(task.startTime)}
                         {!task.allDay && task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
                         {duration ? <Text className="text-[14px] text-neutral-500 dark:text-neutral-400"> · {duration}</Text> : null}
                       </Text>
@@ -1634,7 +1634,7 @@ export default function PlanDetailView({
                           key={`${slot.startTime}-${slot.endTime}-${slotIndex}`}
                           className="flex-row items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3.5 py-2 dark:bg-white/[0.04]"
                         >
-                          <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
+                          <Text className="text-[14px] font-medium text-neutral-700 dark:text-neutral-300">
                             {formatDisplayTime(slot.startTime)}
                             {slot.endTime ? ` - ${formatDisplayTime(slot.endTime)}` : ''}
                           </Text>
@@ -1663,7 +1663,7 @@ export default function PlanDetailView({
                       {taskItems.map((st) => (
                         <View key={st.id} className="flex-row items-center gap-2.5 rounded-xl bg-neutral-50 px-3.5 py-2.5 dark:bg-white/[0.04]">
                           <View className="h-4 w-4 shrink-0 rounded-[4px] border-[1.5px] border-neutral-300 dark:border-white/20" />
-                          <Text className="flex-1 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{st.task}</Text>
+                          <Text className="flex-1 text-[14px] font-medium text-neutral-700 dark:text-neutral-300">{st.task}</Text>
                         </View>
                       ))}
                     </View>

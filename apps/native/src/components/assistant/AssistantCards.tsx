@@ -98,7 +98,7 @@ export function Stepper({ label, value, onDec, onInc, canDec = true, canInc = tr
   );
   return (
     <View className="flex-row items-center gap-3" accessibilityLabel={`${label}: ${value}`}>
-      <Text className="flex-1 text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
+      <Text className="flex-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
       {btn(IconMinus, onDec, canDec, `Less ${label.toLowerCase()}`)}
       <Text className="min-w-[72px] text-center text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">{value}</Text>
       {btn(IconPlus, onInc, canInc, `More ${label.toLowerCase()}`)}
@@ -136,7 +136,7 @@ export function Toggle({ label, selected, onPress, a11y }: { label: string; sele
       }}
       className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-3 ${selected ? 'bg-neutral-950 dark:bg-white' : 'bg-neutral-100 dark:bg-white/[0.06]'}`}
     >
-      <Text className={`text-[15px] font-semibold ${selected ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
+      <Text className={`text-[14px] font-semibold ${selected ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
     </Pressable>
   );
 }
@@ -153,7 +153,7 @@ function Check({ on, label, detail, disabled, onPress }: { on: boolean; label: s
     >
       <Icon icon={on ? IconSquareCheckFilled : IconSquare} size={20} strokeWidth={2} className={on ? 'text-neutral-950 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'} />
       <View className="min-w-0 flex-1">
-        <Text className="text-[15px] font-medium text-neutral-900 dark:text-neutral-100">{label}</Text>
+        <Text className="text-[14px] font-medium text-neutral-900 dark:text-neutral-100">{label}</Text>
         {detail ? <Text className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
       </View>
     </Pressable>
@@ -196,7 +196,7 @@ export function GoalCard({ goal, measure, startISO, categoryTitle, editable, onC
           <Stepper label="Goal" value={`${fmt(measure.goal)} ${measure.unit}`} canDec={measure.goal - step >= 0} onDec={() => onChange(goal, { ...measure, goal: measure.goal - step })} onInc={() => onChange(goal, { ...measure, goal: measure.goal + step })} />
         </Row>
       ) : null}
-      {goal.summary ? <Text className="py-2.5 text-[15px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">{goal.summary}</Text> : null}
+      {goal.summary ? <Text className="py-2.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">{goal.summary}</Text> : null}
     </View>
   );
 }
@@ -269,7 +269,7 @@ export function MilestonesCard({ milestones, measure, weeks, startISO, editable,
           className="min-h-[44px] flex-row items-center gap-2"
         >
           <Icon icon={IconPlus} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
-          <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-200">Add milestone</Text>
+          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">Add milestone</Text>
         </Pressable>
       ) : null}
     </View>
@@ -359,7 +359,7 @@ export function PhasesCard({ phases, milestones, startISO, schedule, editable, o
           }}
           className="min-h-[44px] flex-row items-center border-t border-neutral-200/70 dark:border-white/[0.06]"
         >
-          <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-200">
+          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">
             {all ? 'Show the first weeks only' : `Show the build-up to week ${milestones[phases.length - 1]?.week ?? milestones[milestones.length - 1]?.week}`}
           </Text>
         </Pressable>
@@ -450,7 +450,7 @@ export function TodayCard({ tasks }: { tasks: Task[] }) {
   return (
     <View className={`${CARD} px-4 py-1`}>
       {tasks.slice(0, 8).map((t, i) => (
-        <Row key={`${t.id}-${i}`} title={`${t.completed ? '✓ ' : ''}${t.title}`} detail={t.allDay ? 'All day' : `${t.startTime.replace(/^0/, '')}–${t.endTime.replace(/^0/, '')}`} last={i === Math.min(tasks.length, 8) - 1} />
+        <Row key={`${t.id}-${i}`} title={`${t.completed ? '✓ ' : ''}${t.title}`} detail={t.allDay ? 'Any time' : `${t.startTime.replace(/^0/, '')}–${t.endTime.replace(/^0/, '')}`} last={i === Math.min(tasks.length, 8) - 1} />
       ))}
     </View>
   );
@@ -462,7 +462,7 @@ export function ActionCard({ card }: { card: ActionCardText }) {
     <View className={`${CARD} px-4 py-3`} accessible accessibilityLabel={[card.title, card.before ? `from ${card.before} to ${card.after}` : card.after, card.note].filter(Boolean).join('. ')}>
       <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">{card.title}</Text>
       {card.before ? <Text className="mt-1 text-[14px] font-medium tabular-nums text-neutral-500 line-through dark:text-neutral-400">{card.before}</Text> : null}
-      <Text className={`${card.before ? '' : 'mt-1 '}text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100`}>{card.after}</Text>
+      <Text className={`${card.before ? '' : 'mt-1 '}text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100`}>{card.after}</Text>
       {card.note ? <Text className={`mt-1.5 text-[14px] font-medium leading-snug ${card.clash ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-400'}`}>{card.note}</Text> : null}
     </View>
   );

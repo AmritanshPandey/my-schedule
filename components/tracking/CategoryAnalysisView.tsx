@@ -26,7 +26,7 @@ function Stat({ stat, points }: { stat: AnalysisStat; points: boolean }) {
   const up = (stat.delta ?? 0) > 0;
   return (
     <div className="min-w-0 px-3 py-2.5">
-      <dt className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{stat.label}</dt>
+      <dt className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{stat.label}</dt>
       <dd className="mt-0.5 readout truncate text-[20px] font-semibold text-neutral-950 dark:text-white">{stat.value}</dd>
       {delta && (
         <dd className={`text-[12px] font-semibold tabular-nums ${up ? "text-green-700 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
@@ -43,7 +43,7 @@ function ConsistencyStrip({ weeks }: { weeks: readonly AnalysisWeek[] }) {
   if (total === 0) return null;
   return (
     <section aria-labelledby="analysis-consistency" className={`${CARD} px-4 py-3`}>
-      <h2 id="analysis-consistency" className="text-[15px] font-semibold text-neutral-950 dark:text-white">Showed up</h2>
+      <h2 id="analysis-consistency" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Showed up</h2>
       <ul className="mt-2 flex flex-col gap-1.5">
         {weeks.map((w, i) => {
           const resolved = w.done + w.missed;
@@ -97,8 +97,8 @@ export default function CategoryAnalysisView({
 
       {analysis.empty ? (
         <div className={`${CARD} px-4 py-8 text-center`}>
-          <p className="text-[15px] font-semibold text-neutral-950 dark:text-white">Nothing logged yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-[13px] text-neutral-500 dark:text-neutral-400">
+          <p className="text-[16px] font-semibold text-neutral-950 dark:text-white">Nothing logged yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] text-neutral-500 dark:text-neutral-400">
             {kind === "strength"
               ? "Log sets in focus mode and your volume, lifts and records build up here."
               : kind === "cardio"
@@ -115,7 +115,7 @@ export default function CategoryAnalysisView({
           </dl>
 
           <section aria-labelledby="analysis-chart" className={`${CARD} px-4 pb-3 pt-3`}>
-            <h2 id="analysis-chart" className="mb-2 text-[15px] font-semibold text-neutral-950 dark:text-white">
+            <h2 id="analysis-chart" className="mb-2 text-[16px] font-semibold text-neutral-950 dark:text-white">
               {analysis.chart.label} per week
             </h2>
             <WeeklyBars weeks={analysis.weekly} unit={analysis.chart.unit} label={analysis.chart.label} />
@@ -123,7 +123,7 @@ export default function CategoryAnalysisView({
 
           {kind === "strength" && analysis.exercises.length > 0 && (
             <section aria-labelledby="analysis-list" className={`${CARD} px-4 py-3`}>
-              <h2 id="analysis-list" className="text-[15px] font-semibold text-neutral-950 dark:text-white">Lifts</h2>
+              <h2 id="analysis-list" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Lifts</h2>
               <ul className="mt-1 divide-y divide-neutral-100 dark:divide-white/[0.06]">
                 {analysis.exercises.map((e) => {
                   const diff = Math.round((e.latest - e.start) * 10) / 10;
@@ -133,19 +133,19 @@ export default function CategoryAnalysisView({
                         <p className="flex items-center gap-2 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">
                           <span className="truncate">{e.name}</span>
                           {e.records > 0 && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
                               <IconTrophy size={12} strokeWidth={2.25} aria-hidden />
                               {e.records > 1 ? `${e.records} PRs` : "PR"}
                               <span className="sr-only"> (personal record)</span>
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                        <p className="truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                           {e.taskTitle} · {e.series.length} {e.series.length === 1 ? "session" : "sessions"} · best {e.best} {e.unit}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">{e.latest} {e.unit}</p>
+                        <p className="text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">{e.latest} {e.unit}</p>
                         {e.series.length > 1 && (
                           <p className={`text-[12px] font-semibold tabular-nums ${diff > 0 ? "text-green-700 dark:text-green-400" : "text-neutral-500 dark:text-neutral-400"}`}>
                             {diff > 0 ? `+${diff}` : diff < 0 ? `−${Math.abs(diff)}` : "±0"} {e.unit}
@@ -161,15 +161,15 @@ export default function CategoryAnalysisView({
 
           {kind === "cardio" && analysis.cardio.length > 0 && (
             <section aria-labelledby="analysis-list" className={`${CARD} px-4 py-3`}>
-              <h2 id="analysis-list" className="text-[15px] font-semibold text-neutral-950 dark:text-white">Sessions</h2>
+              <h2 id="analysis-list" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Sessions</h2>
               <ul className="mt-1 divide-y divide-neutral-100 dark:divide-white/[0.06]">
                 {analysis.cardio.slice(0, 12).map((e, i) => (
                   <li key={`${e.dateISO}-${i}`} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{e.title}</p>
-                      <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{formatDateShort(e.dateISO)}</p>
+                      <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{formatDateShort(e.dateISO)}</p>
                     </div>
-                    <p className="shrink-0 text-right text-[13px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
+                    <p className="shrink-0 text-right text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
                       {[
                         e.distanceM ? formatDistance(e.distanceM) : null,
                         e.durationSec ? formatMinutes(e.durationSec / 60) : null,
@@ -184,19 +184,19 @@ export default function CategoryAnalysisView({
 
           {kind === "general" && analysis.tasks.length > 0 && (
             <section aria-labelledby="analysis-list" className={`${CARD} px-4 py-3`}>
-              <h2 id="analysis-list" className="text-[15px] font-semibold text-neutral-950 dark:text-white">Tasks</h2>
+              <h2 id="analysis-list" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Tasks</h2>
               <ul className="mt-1 divide-y divide-neutral-100 dark:divide-white/[0.06]">
                 {analysis.tasks.map((t) => (
                   <li key={t.taskId} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{t.title}</p>
-                      <p className="truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                      <p className="truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                         {t.currentRun > 1 ? `${t.currentRun} in a row` : t.resolved ? "Run starts next time" : "Nothing marked yet"}
                         {t.bestWeekday ? ` · Best on ${WEEKDAYS[t.bestWeekday]}` : ""}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">
+                      <p className="text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">
                         {t.rate != null ? `${Math.round(t.rate * 100)}%` : "–"}
                       </p>
                       <p className="text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{t.completed}/{t.resolved} done</p>

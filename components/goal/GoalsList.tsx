@@ -25,7 +25,7 @@ interface GoalsListProps {
 
 const HEAD =
   "block w-full p-4 text-left transition-colors active:bg-neutral-50 lg:hover:bg-neutral-50 dark:active:bg-white/[0.03] dark:lg:hover:bg-white/[0.03]";
-const TITLE = "min-w-0 text-[17px] font-semibold leading-snug text-neutral-950 [text-wrap:balance] dark:text-white";
+const TITLE = "min-w-0 text-[16px] font-semibold leading-snug text-neutral-950 [text-wrap:balance] dark:text-white";
 const DETAIL = "mt-1 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400";
 
 function GoalCard({ group, schedule, onOpenGoal, onOpenPlan, onOpenRoutine }: { group: GoalGroup } & Omit<GoalsListProps, "onAddGoalToPlan">) {
@@ -59,7 +59,7 @@ function GoalCard({ group, schedule, onOpenGoal, onOpenPlan, onOpenRoutine }: { 
   );
 }
 
-const SECTION = "mb-2 mt-6 px-1 text-[15px] font-semibold text-neutral-700 dark:text-neutral-300";
+const SECTION = "mb-2 mt-6 px-1 text-[16px] font-semibold text-neutral-700 dark:text-neutral-300";
 const GRID = "grid items-start gap-3 lg:grid-cols-2";
 
 /** Every goal with the plans and routines inside it, then the plans that serve no goal. */

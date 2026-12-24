@@ -268,7 +268,7 @@ test('type pills appear for a group with children', () => {
   expect(onSave.mock.calls[0][0].taskDraft.categoryId).toBe('c-yoga');
 });
 
-test('all day toggle hides time slots and enables Create', () => {
+test('any time toggle hides time slots and enables Create', () => {
   const onSave = jest.fn();
   const root = render(<TaskSheet {...props({ onSave })} />);
   typeTitle(root, 'Conference');
@@ -277,7 +277,7 @@ test('all day toggle hides time slots and enables Create', () => {
 
   press(root, 'row-schedule');
   expect(hasRow(root, 'Add new time slot')).toBe(true);
-  const toggle = () => byLabel(root, 'All day').find((n) => n.props.accessibilityRole === 'switch')!;
+  const toggle = () => byLabel(root, 'Any time').find((n) => n.props.accessibilityRole === 'switch')!;
   expect(toggle().props.accessibilityState.checked).toBe(false);
   ReactTestRenderer.act(() => toggle().props.onPress());
   settle();
@@ -285,14 +285,14 @@ test('all day toggle hides time slots and enables Create', () => {
   expect(hasRow(root, 'Add new time slot')).toBe(false);
 
   press(root, 'page-save');
-  expect(rowValue(root, 'Schedule')).toContain('All day');
+  expect(rowValue(root, 'Schedule')).toContain('Any time');
   expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
   ReactTestRenderer.act(() => saveButton(root).props.onPress());
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(onSave.mock.calls[0][0].taskDraft.allDay).toBe(true);
 });
 
-test("a Custom group's All day sets perDayAllDay for that group's days only", () => {
+test("a Custom group's Any time sets perDayAllDay for that group's days only", () => {
   const onSave = jest.fn();
   const root = render(<TaskSheet {...props({ onSave, preferences: {} as TaskSheetProps['preferences'] })} />);
   typeTitle(root, 'Mixed week');
@@ -312,7 +312,7 @@ test("a Custom group's All day sets perDayAllDay for that group's days only", ()
   ReactTestRenderer.act(() => tuesday[tuesday.length - 1].props.onPress());
   settle();
   // Wrapper layers repeat the props; count each switch once, outermost first.
-  const switches = byLabel(root, 'All day').filter((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && n.parent?.props.accessibilityLabel !== 'All day');
+  const switches = byLabel(root, 'Any time').filter((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && n.parent?.props.accessibilityLabel !== 'Any time');
   expect(switches).toHaveLength(2);
   ReactTestRenderer.act(() => switches[1].props.onPress());
   settle();
@@ -391,7 +391,7 @@ test('"This day only" on an all-day task stays all-day, with no slot and its sto
   const onSave = jest.fn();
   const root = render(<TaskSheet {...props({ mode: 'edit', task, occurrenceDateISO: iso, canEditOccurrence: true, onSave })} />);
   pressText(root, 'This day only');
-  expect(root.root.findAll((n) => n.props.accessibilityLabel === 'All day' && n.props.accessibilityState?.checked === true).length).toBeGreaterThan(0);
+  expect(root.root.findAll((n) => n.props.accessibilityLabel === 'Any time' && n.props.accessibilityState?.checked === true).length).toBeGreaterThan(0);
   expect(saveButton(root).props.accessibilityState.disabled).toBe(false);
   ReactTestRenderer.act(() => saveButton(root).props.onPress());
   const data = onSave.mock.calls[0][0];

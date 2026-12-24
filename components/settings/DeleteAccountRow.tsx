@@ -53,8 +53,8 @@ export default function DeleteAccountRow({
               <IconUserX size={14} strokeWidth={2} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Delete account</p>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</p>
+              <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Delete account</p>
+              <p className="text-[14px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</p>
             </div>
             <button type="button" onClick={() => {
               haptic("light");
@@ -62,7 +62,7 @@ export default function DeleteAccountRow({
               void prepareGoogleSignIn().catch(() => {});
               setConfirmOpen(true);
             }}
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/15">
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/15">
               Delete
             </button>
           </m.div>
@@ -70,11 +70,11 @@ export default function DeleteAccountRow({
         {phase === "deleting" && (
           <m.div key="deleting" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-200 border-t-neutral-600" />
-            <span className="text-[13px] font-medium text-neutral-500">Deleting account…</span>
+            <span className="text-[14px] font-medium text-neutral-500">Deleting account…</span>
           </m.div>
         )}
       </AnimatePresence>
-      {error && <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[14px] font-medium text-rose-600 dark:text-rose-400">{error}</p>}
       <ConfirmSheet
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}

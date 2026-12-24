@@ -80,15 +80,15 @@ export default function FirstPlanCard({
     );
   }
 
-  const heading = 'text-[23px] font-extrabold leading-[28px] tracking-[-0.02em] text-neutral-950 dark:text-white';
-  const label = 'mb-2 text-[15px] font-semibold text-neutral-700 dark:text-neutral-300';
+  const heading = 'text-[24px] font-extrabold leading-[32px] tracking-[-0.02em] text-neutral-950 dark:text-white';
+  const label = 'mb-2 text-[14px] font-semibold text-neutral-700 dark:text-neutral-300';
 
   return (
     <View testID="first-plan" className="rounded-2xl border border-emerald-600/15 bg-emerald-50/70 p-5 dark:border-emerald-400/15 dark:bg-emerald-400/[0.06]">
       {asked ? (
         <>
           <Text accessibilityRole="header" className={heading}>What do you want to get done?</Text>
-          <Text className="mb-4 mt-1.5 text-[15px] font-medium text-neutral-600 dark:text-neutral-400">
+          <Text className="mb-4 mt-1.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
             Name one thing. It becomes a plan, with something to do today.
           </Text>
           {/* Keyed apart: sharing one native field carries the goal's text into the step. */}

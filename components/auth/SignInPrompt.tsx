@@ -75,7 +75,7 @@ export default function SignInPrompt({ className = "" }: { className?: string })
           <IconX size={16} strokeWidth={2} />
         </IconButton>
       </div>
-      <AuthErrorNote message={error} id="signin-prompt-error" className="text-[11px]" />
+      <AuthErrorNote message={error} id="signin-prompt-error" className="text-[12px]" />
     </div>
   );
 }

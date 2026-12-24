@@ -61,11 +61,11 @@ function Stepper({ label, value, unit, step, onStep }: { label: string; value: n
     <div className="flex min-w-0 flex-1 items-center justify-between rounded-[22px] bg-neutral-100 p-2 dark:bg-white/[0.05]">
       {button(-step, "Less", <IconMinus size={18} strokeWidth={2.4} />)}
       <div className="min-w-0 flex-1 text-center" aria-live="polite">
-        <p className="whitespace-nowrap text-[22px] font-extrabold tabular-nums text-neutral-950 dark:text-white" aria-label={shown}>
+        <p className="whitespace-nowrap text-[20px] font-extrabold tabular-nums text-neutral-950 dark:text-white" aria-label={shown}>
           {fmt(value)}
           {showUnit && <span className="ml-0.5 text-[14px] font-bold text-neutral-500 dark:text-neutral-400">{unit}</span>}
         </p>
-        <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">{label}</p>
+        <p className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">{label}</p>
       </div>
       {button(step, "More", <IconPlus size={18} strokeWidth={2.4} />)}
     </div>
@@ -107,7 +107,7 @@ export default function FocusSetPanel({
         aria-label={`${rounds ? "All rounds" : "All sets"}: ${doneCount} of ${sets.length} done`}
         className="flex min-h-[44px] items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]"
       >
-        <span className="text-[15px] font-bold tabular-nums text-neutral-900 dark:text-white">{setLabel || (rounds ? "All rounds done" : "All sets done")}</span>
+        <span className="text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">{setLabel || (rounds ? "All rounds done" : "All sets done")}</span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-hidden="true">
           {sets.map((s, i) => (
             <span

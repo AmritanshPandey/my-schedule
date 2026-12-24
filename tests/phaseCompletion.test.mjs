@@ -23,7 +23,7 @@ registerHooks({
   },
 });
 
-const { phaseProgress, resolveSlotState } = await import("@/lib/taskCompletion.ts");
+const { phaseProgress, resolveSlotState, toggleSlotComplete, isTaskCompleted, primarySlotIndex, getTaskSubtaskSummary } = await import("@/lib/taskCompletion.ts");
 
 function task(overrides = {}) {
   return {
@@ -80,4 +80,47 @@ test("a stale index from a task edited down to fewer phases doesn't inflate prog
   assert.equal(p.done, 1, "the vanished phase must not count");
   assert.equal(p.allDone, false, "and must not make the task look finished");
   assert.equal(p.nextIndex, 1);
+});
+
+// ── Open steps don't hold a finished split task open ─────────────────────────
+
+const steps = [{ id: "s1", time: "", task: "Outline" }, { id: "s2", time: "", task: "Draft" }];
+const tick = (t, slot) => ({ ...t, ...toggleSlotComplete(t, slot, (t.subtasks ?? []).map((x) => x.id)) });
+
+test("ticking the last block finishes the task, open steps or not", () => {
+  const start = task({ subtasks: steps, subtaskMode: "checklist", completedSubtaskIds: ["s1"], completionHistory: [{ id: "e", taskId: "t1", completionType: "subtask", subtaskId: "s1", completedAt: new Date().toISOString() }] });
+  const first = tick(start, 0);
+  assert.equal(first.completed, false);
+  const both = tick(first, 1);
+  assert.equal(isTaskCompleted(both, 2), true);
+  assert.deepEqual(both.completedSubtaskIds, ["s1", "s2"]);
+  assert.equal(both.completionHistory.filter((e) => e.completionType === "task").length, 1);
+});
+
+test("undoing a block reopens the task and leaves its steps as they were", () => {
+  const both = tick(tick(task({ subtasks: steps, subtaskMode: "checklist", completedSubtaskIds: ["s1"], completionHistory: [{ id: "e", taskId: "t1", completionType: "subtask", subtaskId: "s1", completedAt: new Date().toISOString() }] }), 0), 1);
+  const undone = tick(both, 1);
+  assert.equal(isTaskCompleted(undone, 2), false);
+  assert.deepEqual(undone.completedSlotIndices, [0]);
+  assert.equal(getTaskSubtaskSummary(undone, null).completedCount, 1);
+  assert.equal(undone.completionHistory.some((e) => e.completionType === "task"), false);
+});
+
+test("a stale block index can't finish a task early", () => {
+  const t = tick(task({ completedSlotIndices: [5] }), 0);
+  assert.equal(t.completed, false);
+});
+
+test("Done acts on the next block, on the last one to undo, and never un-ticks an open task", () => {
+  assert.equal(primarySlotIndex(task({ slots: undefined })), undefined);
+  assert.equal(primarySlotIndex(task({ completedSlotIndices: [0] })), 1);
+  assert.equal(primarySlotIndex(task({ completedSlotIndices: [0, 1], completed: true })), 1);
+  assert.equal(primarySlotIndex(task({ completedSlotIndices: [0, 1], completed: false })), undefined);
+});
+
+test("a one-off Steps task finishes with its last block, and its steps keep their own marks", () => {
+  const t = task({ subtasks: steps, subtaskMode: "steps", recurrence: { type: "once", dateISO: "2026-12-23" } });
+  const both = tick(tick(t, 0), 1);
+  assert.equal(both.completed, true);
+  assert.equal(both.completedSubtaskIds, undefined);
 });

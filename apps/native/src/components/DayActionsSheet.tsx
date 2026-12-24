@@ -60,8 +60,8 @@ function MenuRow({
         />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className={`text-[17px] font-bold ${destructive ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-900 dark:text-white'}`}>{title}</Text>
-        <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{detail}</Text>
+        <Text className={`text-[16px] font-bold ${destructive ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-900 dark:text-white'}`}>{title}</Text>
+        <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{detail}</Text>
       </View>
     </Pressable>
   );
@@ -109,7 +109,7 @@ export default function DayActionsSheet({ open, sourceDay, onClose, onSwap, onDu
         <IconButton label="Back" variant="secondary" size="md" onPress={() => setStep('menu')}>
           <Icon icon={IconChevronLeft} size={20} strokeWidth={2} className={ICON_BUTTON_TONE.secondary} />
         </IconButton>
-        <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">{title}</Text>
+        <Text className="text-[20px] font-bold text-neutral-900 dark:text-white">{title}</Text>
       </View>
     );
   }

@@ -32,7 +32,7 @@ export function AccentBadge({ color, icon, children, className = '' }: { color: 
   return (
     <View className={`flex-row items-center gap-1 self-start rounded-full border px-2.5 py-0.5 ${ACCENT_CLASSES[color].box} ${className}`}>
       {icon}
-      <Text className={`text-[13px] font-semibold ${ACCENT_CLASSES[color].text}`}>{children}</Text>
+      <Text className={`text-[12px] font-semibold ${ACCENT_CLASSES[color].text}`}>{children}</Text>
     </View>
   );
 }
@@ -40,7 +40,7 @@ export function AccentBadge({ color, icon, children, className = '' }: { color: 
 export function Pill({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <View className={`flex-row items-center self-start rounded-full border border-neutral-200 px-2.5 py-0.5 dark:border-white/[0.08] ${className}`}>
-      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{children}</Text>
+      <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{children}</Text>
     </View>
   );
 }
@@ -52,7 +52,7 @@ export function DayPill({ label, active }: { label: string; active: boolean }) {
         active ? 'bg-black/[0.07] dark:bg-white/[0.12]' : ''
       }`}
     >
-      <Text className={`text-[13px] font-bold ${active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
+      <Text className={`text-[12px] font-bold ${active ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
         {label}
       </Text>
     </View>

@@ -38,7 +38,7 @@ export default function EndRepeat({ value, startISO, onChange }: { value: Repeat
                 active ? 'border-neutral-900 bg-neutral-900 dark:border-white dark:bg-white' : 'border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.04]'
               }`}
             >
-              <Text className={`text-[15px] font-semibold ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
+              <Text className={`text-[14px] font-semibold ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{label}</Text>
             </Pressable>
           );
         })}

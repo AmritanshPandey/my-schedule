@@ -8,10 +8,10 @@ struct NextUpEntry: TimelineEntry {
   let streak: Int
 }
 
-/// Nothing is recomputed here. The app's snapshot already says what's next;
-/// the timeline only adds an entry at every start and end time, so
-/// "Now · until 7:45" flips on time, and at midnight, so tomorrow takes over
-/// without the app being opened.
+/// The app's snapshot already says what's on the day; the timeline adds an entry
+/// at every start and end time, so "Now · until 7:45" flips on time, half an hour
+/// before each start, when timed work takes over from an any-time task, and at
+/// midnight, so tomorrow takes over without the app being opened.
 struct NextUpProvider: TimelineProvider {
   func placeholder(in context: Context) -> NextUpEntry {
     NextUpEntry(date: .now, day: .sample, streak: 4)
@@ -35,7 +35,8 @@ struct NextUpProvider: TimelineProvider {
     for day in snapshot?.days ?? [] {
       guard let start = Self.date(fromISO: day.dateISO) else { continue }
       for item in day.items {
-        for minutes in [item.startMinutes, item.endMinutes].compactMap({ $0 }) {
+        let takesOver = item.startMinutes.map { max(0, $0 - WidgetDay.nextUpLeadMinutes) }
+        for minutes in [takesOver, item.startMinutes, item.endMinutes].compactMap({ $0 }) {
           let at = start.addingTimeInterval(TimeInterval(minutes * 60))
           if at > now { dates.insert(at) }
         }
@@ -49,7 +50,7 @@ struct NextUpProvider: TimelineProvider {
   }
 
   private func entry(at date: Date, from snapshot: WidgetSnapshot?) -> NextUpEntry {
-    NextUpEntry(date: date, day: snapshot?.day(for: date), streak: snapshot?.streak ?? 0)
+    NextUpEntry(date: date, day: snapshot?.day(for: date)?.leading(at: date), streak: snapshot?.streak ?? 0)
   }
 
   static func date(fromISO iso: String) -> Date? {
@@ -60,6 +61,21 @@ struct NextUpProvider: TimelineProvider {
 }
 
 extension WidgetDay {
+  /// Keep in step with @planr/core todayTasks.ts NEXT_UP_LEAD_MINUTES.
+  static let nextUpLeadMinutes = 30
+
+  /// This day with Next up in front: the first any-time item while the next
+  /// timed one is more than half an hour off (@planr/core anytimeGoesFirst).
+  func leading(at date: Date) -> WidgetDay {
+    let clock = Calendar.current.dateComponents([.hour, .minute], from: date)
+    let now = (clock.hour ?? 0) * 60 + (clock.minute ?? 0)
+    guard let start = items.first?.startMinutes, start > now + Self.nextUpLeadMinutes,
+          let index = items.firstIndex(where: { $0.startMinutes == nil }) else { return self }
+    var reordered = items
+    reordered.insert(reordered.remove(at: index), at: 0)
+    return WidgetDay(dateISO: dateISO, state: state, done: done, total: total, items: reordered, agenda: agenda)
+  }
+
   static let sample = WidgetDay(
     dateISO: WidgetSnapshot.isoDate(.now),
     state: .task,

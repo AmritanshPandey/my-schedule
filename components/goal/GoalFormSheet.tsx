@@ -118,7 +118,7 @@ export default function GoalFormSheet({ open, onClose, schedule, setSchedule, go
               maxLength={GOAL_TITLE_MAX}
               onKeyDown={(e) => { if (e.key === "Enter" && title.trim()) handleSubmit(); }}
             />
-            <p className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-right text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {title.length}/{GOAL_TITLE_MAX}
             </p>
           </div>

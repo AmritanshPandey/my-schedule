@@ -71,8 +71,8 @@ export default function CategoryManager({ schedule, setSchedule }: CategoryManag
     <>
       {categories.length === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-200 px-4 py-6 text-center dark:border-white/[0.10]">
-          <p className="text-[13px] font-bold text-neutral-900 dark:text-white">No categories yet</p>
-          <p className="mt-1 text-[12px] text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] font-bold text-neutral-900 dark:text-white">No categories yet</p>
+          <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
             Add one to give your tasks a colour.
           </p>
         </div>

@@ -91,7 +91,7 @@ export default function AccuracyCalendar({
         <p className="text-[14px] font-semibold text-neutral-900 dark:text-white mb-1">
           No linked tasks yet
         </p>
-        <p className="text-[13px] text-neutral-500 dark:text-neutral-400 max-w-[200px] mx-auto leading-relaxed mb-4">
+        <p className="text-[14px] text-neutral-500 dark:text-neutral-400 max-w-[200px] mx-auto leading-relaxed mb-4">
           Link activities to this plan to start tracking accuracy.
         </p>
         <Button variant="secondary" size="md" onClick={onAddTask} icon={<IconPlus size={16} strokeWidth={2.5} />}>
@@ -111,7 +111,7 @@ export default function AccuracyCalendar({
           <SectionTitle as="h3">Accuracy</SectionTitle>
           {/* Scoped to the visible month, unlike Task Consistency (whole plan
               to date) on the Milestones tab — different numbers, on purpose. */}
-          <p className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {MONTHS[month]} · {scheduled === 0 ? (stats.upcoming > 0 ? "nothing due yet" : "nothing scheduled") : `${scheduled} scheduled day${scheduled === 1 ? "" : "s"}`}
           </p>
         </div>
@@ -148,7 +148,7 @@ export default function AccuracyCalendar({
             {DOW_LABELS.map((label) => (
               <div
                 key={label}
-                className="text-center text-[11px] font-medium text-neutral-500 dark:text-neutral-400 py-1"
+                className="text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400 py-1"
               >
                 {label}
               </div>
@@ -173,7 +173,7 @@ export default function AccuracyCalendar({
               {calDays.map(({ day, dateISO, status }) => (
                 <div
                   key={dateISO}
-                  className={`readout relative aspect-square rounded-[10px] flex items-center justify-center text-[13px] font-medium select-none ${CELL[status].box} ${dateISO === today ? "!ring-[1.5px] ring-inset !ring-neutral-950 dark:!ring-white" : ""}`}
+                  className={`readout relative aspect-square rounded-[10px] flex items-center justify-center text-[14px] font-medium select-none ${CELL[status].box} ${dateISO === today ? "!ring-[1.5px] ring-inset !ring-neutral-950 dark:!ring-white" : ""}`}
                   aria-current={dateISO === today ? "date" : undefined}
                   title={`${MONTHS[month]} ${day}: ${CELL[status].says}`}
                 >

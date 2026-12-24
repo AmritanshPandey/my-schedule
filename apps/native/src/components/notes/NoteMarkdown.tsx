@@ -38,7 +38,7 @@ export function renderInline(text: string): ReactNode {
       );
     if (p.startsWith('`') && p.endsWith('`') && p.length > 2)
       return (
-        <Text key={i} className="rounded-[5px] bg-neutral-100 text-[14.7px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" style={{ fontFamily: MONO }}>
+        <Text key={i} className="rounded-[5px] bg-neutral-100 text-[14px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" style={{ fontFamily: MONO }}>
           {p.slice(1, -1)}
         </Text>
       );
@@ -52,11 +52,11 @@ export function renderInline(text: string): ReactNode {
   });
 }
 
-const PROSE = 'text-[17px] leading-[28px] text-neutral-800 dark:text-neutral-50';
+const PROSE = 'text-[16px] leading-[24px] text-neutral-800 dark:text-neutral-50';
 const HEADING: Record<number, string> = {
-  1: 'text-[27px] font-bold leading-[32px] text-neutral-900 dark:text-white',
-  2: 'text-[21.6px] font-bold leading-[26px] text-neutral-900 dark:text-white',
-  3: 'text-[18.4px] font-bold leading-[22px] text-neutral-900 dark:text-white',
+  1: 'text-[24px] font-bold leading-[32px] text-neutral-900 dark:text-white',
+  2: 'text-[20px] font-bold leading-[28px] text-neutral-900 dark:text-white',
+  3: 'text-[16px] font-bold leading-[24px] text-neutral-900 dark:text-white',
 };
 
 const isListKind = (k: ParsedLine['kind']) => k === 'checklist' || k === 'bullet' || k === 'ordered';

@@ -105,7 +105,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                   }`}
                 />
                 <p
-                  className={`text-[12.5px] leading-relaxed ${
+                  className={`text-[14px] leading-relaxed ${
                     warn ? "text-amber-900 dark:text-amber-200" : "text-neutral-600 dark:text-neutral-300"
                   }`}
                 >
@@ -118,7 +118,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
       )}
 
       {rows.length === 0 && !adding && (
-        <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
+        <p className="text-[14px] text-neutral-500 dark:text-neutral-400">
           {linkable.length === 0
             ? "Create another goal to connect this one to."
             : "Not connected to anything yet — link a goal this one depends on, supports, or competes with."}
@@ -134,7 +134,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
             >
               <div className="flex min-w-0 items-center gap-2">
                 <IconArrowsSplit2 size={13} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                <p className="min-w-0 truncate text-[13px] text-neutral-700 dark:text-neutral-300">
+                <p className="min-w-0 truncate text-[14px] text-neutral-700 dark:text-neutral-300">
                   <span className="font-semibold">{perspectiveLabel(perspective)}</span>
                   {" "}
                   {other.title}
@@ -171,10 +171,10 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                     : "border-neutral-200 hover:border-neutral-300 dark:border-white/10 dark:hover:border-white/20"
                 }`}
               >
-                <span className="block text-[12.5px] font-bold text-neutral-900 dark:text-white">
+                <span className="block text-[14px] font-bold text-neutral-900 dark:text-white">
                   {option.label}
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                <span className="mt-0.5 block text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                   {option.hint}
                 </span>
               </button>

@@ -24,8 +24,8 @@ export default function ProgressionCard({
         <Icon icon={IconSparkles} size={14} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
         <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Ready to step up</Text>
       </View>
-      <Text className="mt-1.5 text-[17px] font-bold text-neutral-900 dark:text-white">{name}</Text>
-      <Text className="text-[17px] font-semibold text-neutral-800 dark:text-neutral-100" style={{ fontVariant: ['tabular-nums'] }}>
+      <Text className="mt-1.5 text-[16px] font-bold text-neutral-900 dark:text-white">{name}</Text>
+      <Text className="text-[16px] font-semibold text-neutral-800 dark:text-neutral-100" style={{ fontVariant: ['tabular-nums'] }}>
         {describeStep(suggestion.from, suggestion.to)}
       </Text>
       <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{describeEvidence(suggestion.consistency, cadence)}</Text>

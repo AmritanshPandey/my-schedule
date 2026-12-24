@@ -57,10 +57,10 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <IconCalendarWeek size={15} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-          <p className="truncate text-[13px] font-bold text-neutral-800 dark:text-neutral-200">Busiest hours</p>
+          <p className="truncate text-[14px] font-bold text-neutral-800 dark:text-neutral-200">Busiest hours</p>
         </div>
         {totalMinutes > 0 && (
-          <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-400">
+          <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[12px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-400">
             {formatMinutesCompact(totalMinutes)}/wk
           </span>
         )}
@@ -69,7 +69,7 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
       {totalMinutes === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-200 px-4 py-8 text-center dark:border-white/[0.09]">
           <p className="text-[16px] font-bold text-neutral-950 dark:text-white">Nothing scheduled yet</p>
-          <p className="mt-1 text-[12px] text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
             Block time across the week and the busy hours light up here.
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
               <span
                 key={d}
                 aria-hidden
-                className={`pb-1 text-center text-[11px] font-bold tabular-nums ${
+                className={`pb-1 text-center text-[12px] font-bold tabular-nums ${
                   d === todayIdx
                     ? "text-neutral-900 dark:text-white"
                     : "text-neutral-500 dark:text-neutral-400"
@@ -120,11 +120,11 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
 
           {/* Legend */}
           <div className="mt-3 flex items-center justify-end gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Low</span>
+            <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Low</span>
             {HEATMAP_RAMP.map((cls, i) => (
               <span key={i} aria-hidden className={`h-2.5 w-2.5 rounded-[3px] ${cls}`} />
             ))}
-            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">High</span>
+            <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">High</span>
           </div>
         </>
       )}
@@ -140,7 +140,7 @@ export default function WeeklyHeatmapCard({ activities, plans, todayKey, todayIS
 function FragmentRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <span className="flex items-center pr-1.5 text-right text-[11px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+      <span className="flex items-center pr-1.5 text-right text-[12px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
         {label}
       </span>
       {children}

@@ -24,13 +24,13 @@ export default function ProgressionCard({
 }) {
   return (
     <div className="rounded-[22px] bg-neutral-100 px-4 py-3.5 dark:bg-white/[0.05]">
-      <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+      <div className="flex items-center gap-1.5 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
         <IconSparkles size={14} strokeWidth={2.2} aria-hidden="true" />
         Ready to step up
       </div>
       <p className="mt-1.5 text-[16px] font-bold text-neutral-900 dark:text-white">{name}</p>
       <p className="text-[16px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">{describeStep(suggestion.from, suggestion.to)}</p>
-      <p className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{describeEvidence(suggestion.consistency, cadence)}</p>
+      <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{describeEvidence(suggestion.consistency, cadence)}</p>
       <div className="mt-3 flex gap-2">
         <Button variant="primary" size="md" className="flex-1" onClick={() => onDecide("accepted")}>
           Step up

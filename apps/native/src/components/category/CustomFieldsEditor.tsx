@@ -38,7 +38,7 @@ export default function CustomFieldsEditor({ fields, onChange }: { fields: Custo
   return (
     <View className="gap-3" testID="custom-fields-editor">
       {fields.length === 0 && (
-        <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">No fields yet. Add the things you want each task here to ask for.</Text>
+        <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">No fields yet. Add the things you want each task here to ask for.</Text>
       )}
       {fields.map((field, i) => (
         <View key={field.key} className="gap-2 rounded-2xl border border-neutral-200 p-3 dark:border-white/[0.08]">

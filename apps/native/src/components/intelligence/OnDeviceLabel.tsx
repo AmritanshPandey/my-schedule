@@ -11,7 +11,7 @@ export default function OnDeviceLabel({ className = 'mt-1' }: { className?: stri
   return (
     <View className={`flex-row items-center gap-1 ${className}`} accessibilityLabel="Written on device by Apple Intelligence">
       <Icon icon={IconSparkles} size={11} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Written on device</Text>
+      <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Written on device</Text>
     </View>
   );
 }

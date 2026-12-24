@@ -49,7 +49,7 @@ export default function HealthBadge({ health, size = 'sm' }: { health: GoalHealt
       className={`shrink-0 flex-row items-center gap-1 self-start rounded-full ${cfg.box} ${size === 'md' ? 'px-2.5 py-1' : 'px-2 py-0.5'}`}
     >
       <Icon icon={cfg.Icon} size={size === 'md' ? 14 : 12} strokeWidth={2.2} className={`shrink-0 ${cfg.text}`} />
-      <Text className={`font-bold ${cfg.text} ${size === 'md' ? 'text-[13px]' : 'text-[13px]'}`}>{cfg.label}</Text>
+      <Text className={`font-bold ${cfg.text} text-[12px]`}>{cfg.label}</Text>
     </View>
   );
 }

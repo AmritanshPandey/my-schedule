@@ -55,7 +55,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
             className="flex-row items-center gap-1"
           >
             <Icon icon={IconPlus} size={13} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
-            <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Connect</Text>
+            <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Connect</Text>
           </Pressable>
         )}
       </View>
@@ -142,7 +142,7 @@ export default function GoalConnectionsSection({ goal, schedule, setSchedule }: 
                   }`}
                 >
                   <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{option.label}</Text>
-                  <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{option.hint}</Text>
+                  <Text className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{option.hint}</Text>
                 </Pressable>
               );
             })}

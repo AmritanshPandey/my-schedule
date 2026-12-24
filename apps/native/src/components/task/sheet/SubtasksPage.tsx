@@ -292,7 +292,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                       strokeWidth={2}
                       className={picked[i] ? 'text-neutral-950 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}
                     />
-                    <Text className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-900 dark:text-white">{st.title}</Text>
+                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-900 dark:text-white">{st.title}</Text>
                     {detail ? <Text className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{detail}</Text> : null}
                   </Pressable>
                 );
@@ -313,7 +313,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                 </View>
               ) : null}
             </View>
-            <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Suggested on device. Check the figures before you train.</Text>
+            <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Suggested on device. Check the figures before you train.</Text>
           </View>
         ) : null}
 
@@ -337,7 +337,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
                 setModeChoice(next);
               }}
             />
-            <Text className="mt-1.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</Text>
+            <Text className="mt-1.5 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</Text>
           </View>
         ) : null}
 
@@ -381,7 +381,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               placeholder={subtaskLineHint(fields)}
               accessibilityLabel={`Add ${words.one}`}
               autoComplete="off"
-              className={`h-12 flex-1 px-3.5 text-[17px] ${FORM_CONTROL_BASE}`}
+              className={`h-12 flex-1 px-3.5 text-[16px] ${FORM_CONTROL_BASE}`}
             />
             <Button variant="secondary" size="md" onPress={() => add(lineText)} disabled={!lineText.trim()}>
               Add
@@ -404,7 +404,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
           >
             <View className="flex-1 flex-row items-center gap-1.5">
               <Icon icon={IconClock} size={13} strokeWidth={2.2} className={check.error ? 'text-rose-500 dark:text-rose-400' : 'text-blue-500 dark:text-blue-400'} />
-              <Text className="flex-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">
+              <Text className="flex-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">
                 Total time
                 {check.bufferTotal > 0 ? ` (incl. ${formatMinutes(check.bufferTotal)} buffer)` : ''}
               </Text>
@@ -415,7 +415,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
             </Text>
           </View>
         ) : null}
-        {check.error ? <Text className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{check.error}</Text> : null}
+        {check.error ? <Text className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{check.error}</Text> : null}
       </View>
     </SheetPage>
   );

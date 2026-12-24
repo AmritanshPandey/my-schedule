@@ -51,7 +51,7 @@ export default function SheetHeader({ eyebrow, title, onClose, right, className 
         </Pressable>
       </View>
       <View className="min-w-0 flex-1 items-center px-1">
-        <Text ref={headingRef} accessibilityRole="header" accessibilityHint={eyebrow} numberOfLines={2} className="text-center text-[17px] font-bold tracking-[-0.2px] text-neutral-950 dark:text-white">
+        <Text ref={headingRef} accessibilityRole="header" accessibilityHint={eyebrow} numberOfLines={2} className="text-center text-[16px] font-bold tracking-[-0.2px] text-neutral-950 dark:text-white">
           {title}
         </Text>
       </View>

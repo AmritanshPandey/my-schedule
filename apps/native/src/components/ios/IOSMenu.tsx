@@ -99,7 +99,7 @@ export default function IOSMenu({
             className="min-h-[52px] flex-row items-center gap-4 rounded-2xl px-3 active:bg-black/[0.06] dark:active:bg-white/[0.08]"
           >
             <Icon icon={icon} size={24} strokeWidth={1.8} className="text-neutral-900 dark:text-white" />
-            <Text className="text-[18px] font-medium text-neutral-900 dark:text-white">{rowLabel}</Text>
+            <Text className="text-[16px] font-medium text-neutral-900 dark:text-white">{rowLabel}</Text>
           </Pressable>
         ))}
         <Pressable
@@ -114,8 +114,8 @@ export default function IOSMenu({
         >
           <Icon icon={syncIcon} size={24} strokeWidth={1.8} className={syncTone} />
           <View className="min-w-0 shrink">
-            <Text className={`text-[18px] font-medium ${syncTone}`}>Cloud Sync</Text>
-            <Text numberOfLines={1} className={`text-[13px] font-medium opacity-75 ${syncTone}`}>
+            <Text className={`text-[16px] font-medium ${syncTone}`}>Cloud Sync</Text>
+            <Text numberOfLines={1} className={`text-[14px] font-medium opacity-75 ${syncTone}`}>
               {isGuest ? 'Sign in to back up' : label}
             </Text>
           </View>

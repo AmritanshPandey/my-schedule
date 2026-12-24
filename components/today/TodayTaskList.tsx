@@ -166,7 +166,7 @@ function TodayTaskRow({
           {task.title}
         </p>
         {(task.startTime || task.allDay || plan) && (
-          <p className="mt-0.5 truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {/* Times are a set, so they join with a comma; the middot then
                 separates the times from the plan without reading as one more
                 time in the list. */}
@@ -176,7 +176,7 @@ function TodayTaskRow({
                 : isMultiSlot
                 ? slots.map((slot) => formatTaskTime(slot.startTime)).join(", ")
                 : task.allDay
-                ? "All day"
+                ? "Any time"
                 : task.startTime && formatTaskTime(task.startTime)}
             </span>
             {(task.startTime || task.allDay) && plan && " · "}
@@ -190,7 +190,7 @@ function TodayTaskRow({
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-black/[0.05] px-3 text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300"
         >
           <IconClock size={15} strokeWidth={2} className="shrink-0" />
-          <span className="text-[13px] font-semibold tabular-nums">
+          <span className="text-[14px] font-semibold tabular-nums">
             {new Set(task.completedSlotIndices ?? []).size}/{slots.length}
           </span>
         </span>
@@ -281,7 +281,7 @@ export default function TodayTaskList({
       <div className="mb-1 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
           <IconChecklist size={15} strokeWidth={2} className="shrink-0" />
-          <h2 className="truncate text-[13px] font-bold">Today&apos;s Task</h2>
+          <h2 className="truncate text-[14px] font-bold">Today&apos;s Task</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="rounded-full border border-neutral-200/70 px-2 py-0.5 text-[12px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
@@ -302,7 +302,7 @@ export default function TodayTaskList({
 
       {showHint && tasks.length > 0 && (
         <div className={`mb-2 flex items-center gap-2 ${SOFT_PANEL} px-3 py-2`}>
-          <p className="min-w-0 flex-1 text-[12px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
+          <p className="min-w-0 flex-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
             Hold a checkbox to mark a task missed.
           </p>
           <Button variant="ghost" size="sm" onClick={dismissHint} className="shrink-0">
@@ -314,7 +314,7 @@ export default function TodayTaskList({
       {tasks.length === 0 ? (
         empty ?? <div className="mb-3 rounded-xl border border-dashed border-neutral-200 px-4 py-6 text-center dark:border-white/[0.10]">
           <p className="text-[16px] font-bold text-neutral-950 dark:text-white">Nothing to check off today</p>
-          <p className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             Add the first block from Today.
           </p>
         </div>

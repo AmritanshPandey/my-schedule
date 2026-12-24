@@ -1279,17 +1279,17 @@ test("toggleSlotComplete gives each phase of a multi-slot task an independent ch
   };
 
   // Completing the first slot does not complete the second, nor the whole task.
-  const afterFirst = { ...task, ...toggleSlotComplete(task, 0, 0) };
+  const afterFirst = { ...task, ...toggleSlotComplete(task, 0) };
   assert.deepEqual(afterFirst.completedSlotIndices, [0]);
   assert.equal(afterFirst.completed, false);
 
   // Completing the second slot too now completes the whole task.
-  const afterSecond = { ...afterFirst, ...toggleSlotComplete(afterFirst, 1, 0) };
+  const afterSecond = { ...afterFirst, ...toggleSlotComplete(afterFirst, 1) };
   assert.deepEqual(afterSecond.completedSlotIndices.sort(), [0, 1]);
   assert.equal(afterSecond.completed, true);
 
   // Un-completing one phase drops the whole-task completion but keeps the other phase done.
-  const afterUndo = { ...afterSecond, ...toggleSlotComplete(afterSecond, 0, 0) };
+  const afterUndo = { ...afterSecond, ...toggleSlotComplete(afterSecond, 0) };
   assert.deepEqual(afterUndo.completedSlotIndices, [1]);
   assert.equal(afterUndo.completed, false);
 });
@@ -1372,7 +1372,7 @@ test("completing a phase un-misses only that phase (not a sibling's independent 
   // un-missed phase 0 too.
   const task = multiSlotTask();
   const bothPending = { ...task, ...markSlotMissed(task, 0) };
-  const afterCompletingOther = { ...bothPending, ...toggleSlotComplete(bothPending, 1, 0) };
+  const afterCompletingOther = { ...bothPending, ...toggleSlotComplete(bothPending, 1) };
   assert.deepEqual(afterCompletingOther.completedSlotIndices, [1]);
   assert.deepEqual(afterCompletingOther.missedSlotIndices, [0], "phase 0's miss survives phase 1 being completed");
   assert.equal(resolveSlotState(afterCompletingOther, 0), "missed");

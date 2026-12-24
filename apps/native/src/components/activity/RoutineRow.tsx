@@ -71,7 +71,7 @@ export default function RoutineRow({
   // Once something is logged, "60 of 120 g logged" already states the goal.
   const detail = routineDetailLine(logged ? { ...ritual, target: undefined } : ritual);
 
-  // An anytime routine already sits under the "Anytime" group header, so the
+  // An anytime routine already sits under the "Any time" group header, so the
   // row doesn't repeat it; a timed one keeps its time.
   const meta = [ritual.anyTime ? null : routineWhenLabel(ritual), missed ? 'Missed' : describeRecurrence(ritual)].filter(Boolean).join(' · ');
 
@@ -121,7 +121,7 @@ export default function RoutineRow({
           </Text>
           {/* One inline run, truncated at the end: when it happens and how
               often stay visible, the record trails off first on a narrow row. */}
-          <Text numberOfLines={1} className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             <Text className="tabular-nums">{meta}</Text>
             {streak >= 2 && (
               <>
@@ -135,7 +135,7 @@ export default function RoutineRow({
             {timesDone > 0 && <Text className="tabular-nums">{` · ${timesDone}× in 30 days`}</Text>}
           </Text>
           {(logged || detail) && (
-            <Text numberOfLines={1} className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
+            <Text numberOfLines={1} className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">
               {[logged, detail].filter(Boolean).join(' · ')}
             </Text>
           )}
@@ -158,7 +158,7 @@ export default function RoutineRow({
             }`}
           >
             <Text
-              className={`text-[13px] font-extrabold tabular-nums ${rating ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}
+              className={`text-[12px] font-extrabold tabular-nums ${rating ? 'text-white dark:text-neutral-950' : 'text-neutral-700 dark:text-neutral-200'}`}
             >
               {progress.followed}%
             </Text>

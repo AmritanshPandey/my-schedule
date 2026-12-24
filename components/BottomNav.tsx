@@ -111,7 +111,7 @@ export default function BottomNav({
                     <div className="flex h-[52px] w-[60px] items-center justify-center rounded-[18px] bg-white/[0.09]">
                       <IconCalendarPlus size={24} strokeWidth={2} className="text-white" />
                     </div>
-                    <span className="text-[11px] font-semibold text-white/75">Task</span>
+                    <span className="text-[12px] font-semibold text-white/75">Task</span>
                   </m.button>
 
                   {/* ADD PLAN */}
@@ -124,7 +124,7 @@ export default function BottomNav({
                     <div className="flex h-[52px] w-[60px] items-center justify-center rounded-[18px] bg-white/[0.09]">
                       <IconClipboardPlus size={24} strokeWidth={2} className="text-white" />
                     </div>
-                    <span className="text-[11px] font-semibold text-white/75">Plan</span>
+                    <span className="text-[12px] font-semibold text-white/75">Plan</span>
                   </m.button>
 
                   {/* ADD HABIT */}
@@ -137,7 +137,7 @@ export default function BottomNav({
                     <div className="flex h-[52px] w-[60px] items-center justify-center rounded-[18px] bg-white/[0.09]">
                       <IconRepeat size={24} strokeWidth={2} className="text-white" />
                     </div>
-                    <span className="text-[11px] font-semibold text-white/75">Habit</span>
+                    <span className="text-[12px] font-semibold text-white/75">Habit</span>
                   </m.button>
 
                 </div>
@@ -195,7 +195,7 @@ export default function BottomNav({
               aria-current={activeTab === 4 ? "page" : undefined}
             >
               <IconLayoutDashboard size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Overview</span>
+              <span className="text-[12px] font-medium leading-none">Overview</span>
             </button>
 
             <button
@@ -206,7 +206,7 @@ export default function BottomNav({
               aria-current={activeTab === 0 ? "page" : undefined}
             >
               <IconCalendarEvent size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Today</span>
+              <span className="text-[12px] font-medium leading-none">Today</span>
             </button>
 
             </div>
@@ -226,7 +226,7 @@ export default function BottomNav({
               aria-current={activeTab === 1 ? "page" : undefined}
             >
               <IconTargetArrow size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Goals</span>
+              <span className="text-[12px] font-medium leading-none">Goals</span>
             </button>
 
             <button
@@ -237,7 +237,7 @@ export default function BottomNav({
               aria-current={activeTab === 2 ? "page" : undefined}
             >
               <IconRepeat size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Routine</span>
+              <span className="text-[12px] font-medium leading-none">Routine</span>
             </button>
 
             <button
@@ -248,7 +248,7 @@ export default function BottomNav({
               aria-current={activeTab === 8 ? "page" : undefined}
             >
               <IconChartLine size={20} strokeWidth={2} />
-              <span className="text-[11px] font-medium leading-none">Track</span>
+              <span className="text-[12px] font-medium leading-none">Track</span>
             </button>
             </div>
           </nav>

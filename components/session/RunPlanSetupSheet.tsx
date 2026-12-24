@@ -86,7 +86,7 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
         <input aria-label={`${label} minutes`} inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} className={FORM_INPUT_CLASS} />
         <span className="text-[16px] font-bold text-neutral-500" aria-hidden>:</span>
         <input aria-label={`${label} seconds`} inputMode="numeric" value={sec} onChange={(e) => setSec(e.target.value)} className={FORM_INPUT_CLASS} />
-        <span className="shrink-0 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">/km</span>
+        <span className="shrink-0 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">/km</span>
       </div>
     </div>
   );
@@ -135,7 +135,7 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
               </p>
               <ul className="mt-3 space-y-1.5">
                 {preview.week1.map((s) => (
-                  <li key={s.id} className="flex gap-2 text-[13px]">
+                  <li key={s.id} className="flex gap-2 text-[14px]">
                     <span className="w-10 shrink-0 font-semibold text-neutral-500 dark:text-neutral-400">
                       {new Date(`${s.dateISO}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}
                     </span>
@@ -146,8 +146,8 @@ export default function RunPlanSetupSheet({ open, onCreate, onClose }: RunPlanSe
             </div>
           )}
 
-          <p className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</p>
-          {tried && error && <p role="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+          <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</p>
+          {tried && error && <p role="alert" className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
           <Button
             variant="primary"
             fullWidth

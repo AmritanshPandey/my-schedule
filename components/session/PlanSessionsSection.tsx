@@ -94,11 +94,11 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
               <input aria-label="Target pace minutes" inputMode="numeric" value={paceMin} onChange={(e) => setPaceMin(e.target.value)} className={FORM_INPUT_CLASS} />
               <span className="text-[16px] font-bold text-neutral-500" aria-hidden>:</span>
               <input aria-label="Target pace seconds" inputMode="numeric" value={paceSec} onChange={(e) => setPaceSec(e.target.value)} className={FORM_INPUT_CLASS} />
-              <span className="shrink-0 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">/km</span>
+              <span className="shrink-0 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">/km</span>
             </div>
           </div>
-          <p className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">Runs you've done, moved yourself or have today stay as they are.</p>
-          {editError && <p role="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{editError}</p>}
+          <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Runs you've done, moved yourself or have today stay as they are.</p>
+          {editError && <p role="alert" className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{editError}</p>}
           <Button
             variant="primary"
             fullWidth
@@ -121,7 +121,7 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
               const pace = paceSecPerKm(log!.actual!);
               const delta = pace - plannedAvgPace(s, easyPace);
               return (
-                <li key={s.id} className="flex items-center justify-between gap-3 text-[13px]">
+                <li key={s.id} className="flex items-center justify-between gap-3 text-[14px]">
                   <span className="min-w-0 truncate font-medium text-neutral-700 dark:text-neutral-300">{shortDate(s.dateISO)} · {s.title}</span>
                   <span className="shrink-0 font-semibold tabular-nums text-neutral-900 dark:text-white">
                     {formatPace(pace)}
@@ -155,7 +155,7 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
                   <span className="block text-[14px] font-bold text-neutral-900 dark:text-white">
                     Week {k}{k === currentWeek ? " · this week" : ""}
                   </span>
-                  <span className="block text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                  <span className="block text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                     {done} of {counted.length} done · planned {formatDistance(plannedKm)}{ranKm > 0 ? ` · ran ${formatDistance(ranKm)}` : ""}
                   </span>
                 </span>
@@ -173,8 +173,8 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
                           className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left active:bg-neutral-50 dark:active:bg-white/[0.03]"
                         >
                           <span className="min-w-0">
-                            <span className="block text-[13.5px] font-semibold text-neutral-900 dark:text-white">{shortDate(s.dateISO)} · {s.title}</span>
-                            <span className="block truncate text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">{headline(s)}</span>
+                            <span className="block text-[14px] font-semibold text-neutral-900 dark:text-white">{shortDate(s.dateISO)} · {s.title}</span>
+                            <span className="block truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{headline(s)}</span>
                           </span>
                           {st === "done" ? <Pill variant="success" size="sm">Done</Pill> : st === "missed" ? <Pill variant="danger" size="sm">Missed</Pill> : st === "skipped" ? <Pill variant="subtle" size="sm">Skipped</Pill> : null}
                         </button>
@@ -187,7 +187,7 @@ export default function PlanSessionsSection({ schedule, plan, todayISO, onOpenSe
           );
         })}
       </div>
-      <p className="mt-3 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</p>
+      <p className="mt-3 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{GUIDANCE}</p>
     </section>
   );
 }

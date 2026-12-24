@@ -59,7 +59,7 @@ interface RoutineDetailViewProps {
   /** Every milestone — shows which ones this routine advances. Absent = hidden. */
 }
 
-const EYEBROW = "text-[11px] font-bold text-neutral-600 dark:text-neutral-400";
+const EYEBROW = "text-[12px] font-bold text-neutral-600 dark:text-neutral-400";
 
 export default function RoutineDetailView({
   ritual,
@@ -151,9 +151,9 @@ export default function RoutineDetailView({
             </span>
             <div className="min-w-0">
               {ritual.description && (
-                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{ritual.description}</p>
+                <p className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">{ritual.description}</p>
               )}
-              <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+              <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 {routineWhenLabel(ritual)} · {describeRecurrence(ritual)}
               </p>
             </div>
@@ -164,16 +164,16 @@ export default function RoutineDetailView({
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className={EYEBROW}>Today</p>
-                <p className={`mt-1 text-[18px] font-black leading-tight ${progress.complete ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-950 dark:text-white"}`}>
+                <p className={`mt-1 text-[16px] font-black leading-tight ${progress.complete ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-950 dark:text-white"}`}>
                   {progress.complete ? "Done" : "Not done yet"}
                 </p>
                 {progress.complete && progress.followed !== null && (
-                  <p className="mt-0.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+                  <p className="mt-0.5 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
                     {followedPhrase(progress.followed).replace(/^./, (c) => c.toUpperCase())}
                   </p>
                 )}
                 {!progress.complete && progress.followed !== null && (
-                  <p className="mt-0.5 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+                  <p className="mt-0.5 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
                     {progress.followed}% so far
                   </p>
                 )}
@@ -218,7 +218,7 @@ export default function RoutineDetailView({
               {items.length > 0 && (
                 <div>
                   {tickable && (
-                    <p className="mb-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">
+                    <p className="mb-1.5 text-[14px] text-neutral-500 dark:text-neutral-400">
                       Tick them off as you go if it helps — marking the day done covers all of them.
                     </p>
                   )}
@@ -262,7 +262,7 @@ export default function RoutineDetailView({
               )}
 
               {ritual.notes && (
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-300">{ritual.notes}</p>
+                <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-300">{ritual.notes}</p>
               )}
             </div>
           )}
@@ -272,7 +272,7 @@ export default function RoutineDetailView({
             <div className={`space-y-3 p-4 ${CARD}`}>
               <div className="flex items-baseline justify-between gap-3">
                 <p className={EYEBROW}>Log an amount <span className="normal-case tracking-normal font-semibold text-neutral-500 dark:text-neutral-400">· optional</span></p>
-                <p className="text-[13px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
+                <p className="text-[14px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">
                   {formatAmount(progress.value)}{ritual.target ? ` / ${formatAmount(ritual.target)}` : ""}{unit}
                 </p>
               </div>
@@ -311,7 +311,7 @@ export default function RoutineDetailView({
                     placeholder="Other"
                     aria-label="Other amount"
                     {...(customError ? { "aria-invalid": true, "aria-describedby": customErrorId } : {})}
-                    className="w-16 bg-transparent text-[13px] font-semibold text-neutral-800 outline-none placeholder:text-neutral-500 dark:text-neutral-100 dark:placeholder:text-neutral-400"
+                    className="w-16 bg-transparent text-[14px] font-semibold text-neutral-800 outline-none placeholder:text-neutral-500 dark:text-neutral-100 dark:placeholder:text-neutral-400"
                   />
                   <button
                     type="button"
@@ -357,24 +357,24 @@ export default function RoutineDetailView({
             <p className={EYEBROW}>Consistency</p>
             <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
               <div>
-                <p className="flex items-center gap-1 text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">
+                <p className="flex items-center gap-1 text-[16px] font-black tabular-nums text-neutral-950 dark:text-white">
                   <IconFlame size={15} strokeWidth={2.4} className="text-emerald-600 dark:text-emerald-400" /> {stats.streak}
                 </p>
-                <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Current streak</p>
+                <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Current streak</p>
               </div>
               <div>
-                <p className="flex items-center gap-1 text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">
+                <p className="flex items-center gap-1 text-[16px] font-black tabular-nums text-neutral-950 dark:text-white">
                   <IconTrophy size={15} strokeWidth={2.2} className="text-amber-600 dark:text-amber-400" /> {stats.bestStreak}
                 </p>
-                <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Best streak</p>
+                <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Best streak</p>
               </div>
               <div>
-                <p className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.timesDone}×</p>
-                <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Done · last 30 days</p>
+                <p className="text-[16px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.timesDone}×</p>
+                <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Done · last 30 days</p>
               </div>
               <div>
-                <p className="text-[18px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.followedPct}%</p>
-                <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Followed · last 30 days</p>
+                <p className="text-[16px] font-black tabular-nums text-neutral-950 dark:text-white">{stats.followedPct}%</p>
+                <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Followed · last 30 days</p>
               </div>
             </div>
             <div className="flex items-center justify-between gap-1.5 pt-1" aria-hidden="true">

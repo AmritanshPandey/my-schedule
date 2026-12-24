@@ -245,7 +245,7 @@ export function TaskBlockCard({
   const title = (
     <span
       className={`flex min-w-0 items-baseline font-extrabold leading-tight tracking-normal ${isList ? "gap-1.5" : "gap-1"} ${styles.title} ${
-        isList ? (slim ? "text-[14px]" : "text-[17px]") : compact ? "text-[11px]" : "text-[12.5px]"
+        isList ? (slim ? "text-[14px]" : "text-[16px]") : compact ? "text-[12px]" : "text-[12px]"
       } ${resolved && isList ? `line-through ${missed ? "decoration-rose-400" : "decoration-neutral-400"}` : ""}`}
     >
       {/* The continuation marker sits IN the title row, not floating over the
@@ -278,7 +278,7 @@ export function TaskBlockCard({
           {(showEyebrow || showPhaseBadge) && (
             <div className="flex min-w-0 items-center gap-1">
               {showEyebrow && (
-                <span className={`truncate font-extrabold ${styles.planLabel} ${isList ? "text-[12px] leading-none" : "text-[9px] leading-none"}`}>
+                <span className={`truncate font-extrabold ${styles.planLabel} ${isList ? "text-[12px] leading-none" : "text-[10px] leading-none"}`}>
                   {plan!.title}
                 </span>
               )}
@@ -286,7 +286,7 @@ export function TaskBlockCard({
                 <span
                   aria-label={`Phase ${slotIndex! + 1} of ${totalTaskSlots}`}
                   className={`shrink-0 rounded-full border border-current/40 font-extrabold tabular-nums ${styles.durationBadge} ${
-                    isList ? "px-1.5 text-[10px] leading-4" : "px-1 text-[8px] leading-[13px]"
+                    isList ? "px-1.5 text-[10px] leading-4" : "px-1 text-[10px] leading-[13px]"
                   }`}
                 >
                   {slotIndex! + 1}/{totalTaskSlots}
@@ -300,7 +300,7 @@ export function TaskBlockCard({
               type="button"
               aria-label="Open subtasks"
               onClick={(e) => { e.stopPropagation(); onOpenSubtasks?.(); }}
-              className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-neutral-700 dark:border-white/20 dark:text-neutral-200"
+              className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-2 py-0.5 text-[12px] font-bold tabular-nums text-neutral-700 dark:border-white/20 dark:text-neutral-200"
             >
               <IconListCheck size={12} strokeWidth={2} />
               {subtaskPill.completedCount}/{subtaskPill.totalCount}
@@ -358,16 +358,16 @@ export function TaskBlockCard({
   const timeRow = !isMultiSlotList && hasTime ? (
     <div className={`relative flex flex-wrap items-center ${isList ? "gap-2" : "gap-1.5"}`}>
       <span
-        className={`whitespace-nowrap font-extrabold tabular-nums ${isList ? styles.time : "text-neutral-600 dark:text-neutral-400"} ${isList ? "text-[14px]" : compact ? "text-[10px]" : "text-[11px]"}`}
+        className={`whitespace-nowrap font-extrabold tabular-nums ${isList ? styles.time : "text-neutral-600 dark:text-neutral-400"} ${isList ? "text-[14px]" : compact ? "text-[10px]" : "text-[12px]"}`}
       >
         {task.allDay
-          ? "All day"
+          ? "Any time"
           : displaySlots
           .map((s) => `${formatDisplayTime(s.startTime)}${s.endTime ? ` – ${formatDisplayTime(s.endTime)}` : ""}`)
           .join("  ·  ")}
       </span>
       {duration && !narrow && (
-        <span className={`rounded-full border border-current px-2 font-extrabold ${styles.durationBadge} ${isList ? "text-[11px] leading-5" : "text-[9px] leading-[15px]"}`}>
+        <span className={`rounded-full border border-current px-2 font-extrabold ${styles.durationBadge} ${isList ? "text-[12px] leading-5" : "text-[10px] leading-[15px]"}`}>
           {duration}
         </span>
       )}
@@ -424,7 +424,7 @@ export function TaskBlockCard({
       {header}
       {timeRow}
       {duration && narrow && !minimal && (
-        <span className={`relative w-fit rounded-full px-1.5 text-[8px] font-extrabold leading-[13px] tabular-nums ${styles.durationBadge}`}>
+        <span className={`relative w-fit rounded-full px-1.5 text-[10px] font-extrabold leading-[13px] tabular-nums ${styles.durationBadge}`}>
           {duration}
         </span>
       )}

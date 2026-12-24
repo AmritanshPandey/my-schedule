@@ -97,7 +97,7 @@ export default function DateInput({
   } ${errorBorder} ${className}`;
   const pillBox = `relative inline-flex h-11 items-center gap-2 rounded-full bg-black/[0.05] px-4 text-[14px] font-semibold text-neutral-900 transition-colors hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-neutral-100 dark:hover:bg-white/[0.14] ${className}`;
   const pillText = value === todayISO() ? "Today" : value ? formatField(value) : placeholder;
-  const text = size === "sm" ? "text-[15px] font-semibold" : "text-[16px] font-medium";
+  const text = size === "sm" ? "text-[16px] font-semibold" : "text-[16px] font-medium";
 
   if (!fine && pill) {
     return (
@@ -360,7 +360,7 @@ export function Calendar({ value, onSelect, min, max, clearable }: CalendarProps
   return (
     <div>
       <div className="mb-2 flex items-center justify-between pl-2">
-        <p aria-live="polite" className="text-[15px] font-semibold text-neutral-950 dark:text-white">
+        <p aria-live="polite" className="text-[16px] font-semibold text-neutral-950 dark:text-white">
           {focus.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
         </p>
         <div className="flex items-center">
@@ -376,7 +376,7 @@ export function Calendar({ value, onSelect, min, max, clearable }: CalendarProps
       <div role="grid" ref={gridRef} onKeyDown={onKeyDown} className="grid grid-cols-7 gap-y-0.5">
         <div role="row" className="contents">
           {WEEKDAYS.map((d) => (
-            <div key={d} role="columnheader" className="flex h-8 items-center justify-center text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            <div key={d} role="columnheader" className="flex h-8 items-center justify-center text-[12px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               {d}
             </div>
           ))}

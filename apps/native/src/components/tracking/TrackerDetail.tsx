@@ -25,8 +25,8 @@ import { CadenceSelect } from './CadencePicker';
 import TrackerChart from './TrackerChart';
 import { TONE_CLASS } from './tones';
 
-const LABEL = 'text-[15px] font-medium text-neutral-500 dark:text-neutral-400';
-const VALUE = 'text-[15px] font-semibold text-neutral-900 dark:text-white';
+const LABEL = 'text-[14px] font-medium text-neutral-500 dark:text-neutral-400';
+const VALUE = 'text-[14px] font-semibold text-neutral-900 dark:text-white';
 
 function Row({ first, children }: { first?: boolean; children: ReactNode }) {
   return <View className={`min-h-[52px] flex-row items-center gap-3 py-2.5 ${first ? '' : 'border-t border-neutral-100 dark:border-white/[0.06]'}`}>{children}</View>;
@@ -98,11 +98,11 @@ export default function TrackerDetail({
     <View className="gap-6">
       <View className="px-1">
         {figure === null ? (
-          <Text className="text-[22px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</Text>
+          <Text className="text-[20px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</Text>
         ) : (
-          <Text className="readout text-[44px] font-semibold leading-[50px] tracking-[-1px] text-neutral-950 dark:text-white">
+          <Text className="readout text-[40px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
             {formatFigure(figure, places)}
-            {unit ? <Text className="text-[18px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
+            {unit ? <Text className="text-[16px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400">{` ${unit}`}</Text> : null}
           </Text>
         )}
         {(target || verdict) && (

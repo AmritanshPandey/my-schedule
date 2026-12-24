@@ -27,7 +27,7 @@ export default function AddRowButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-11 w-full items-center gap-2 rounded-full border border-dashed border-neutral-200 px-3 text-[13px] font-semibold text-neutral-600 outline-none transition-colors hover:border-neutral-300 hover:bg-black/[0.03] hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#008236] dark:border-white/10 dark:text-neutral-300 dark:hover:border-white/20 dark:hover:bg-white/[0.04] dark:hover:text-white dark:focus-visible:ring-[#2FD46E] ${
+      className={`flex h-11 w-full items-center gap-2 rounded-full border border-dashed border-neutral-200 px-3 text-[14px] font-semibold text-neutral-600 outline-none transition-colors hover:border-neutral-300 hover:bg-black/[0.03] hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#008236] dark:border-white/10 dark:text-neutral-300 dark:hover:border-white/20 dark:hover:bg-white/[0.04] dark:hover:text-white dark:focus-visible:ring-[#2FD46E] ${
         align === "center" ? "justify-center" : ""
       } ${className}`}
     >

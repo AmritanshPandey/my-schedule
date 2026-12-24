@@ -22,7 +22,7 @@ export default function WhatNextCard({
   onDismissDay,
 }: WhatNextCardProps) {
   const timeLabel = task.allDay
-    ? "All day"
+    ? "Any time"
     : task.startTime && task.endTime
       ? `${formatDisplayTime(task.startTime)} – ${formatDisplayTime(task.endTime)}`
       : task.startTime
@@ -46,7 +46,7 @@ export default function WhatNextCard({
           strokeWidth={2.5}
           className="shrink-0 text-emerald-500"
         />
-        <p className="text-[13px] font-bold text-emerald-600 dark:text-emerald-400">
+        <p className="text-[14px] font-bold text-emerald-600 dark:text-emerald-400">
           Current task
         </p>
       </div>
@@ -54,16 +54,16 @@ export default function WhatNextCard({
       {/* Body */}
       <div className="px-4 pt-3 pb-3.5">
         {/* Task title + time */}
-        <p className="text-[17px] font-bold leading-snug tracking-[-0.3px] text-neutral-950 dark:text-white">
+        <p className="text-[16px] font-bold leading-snug tracking-[-0.3px] text-neutral-950 dark:text-white">
           {task.title}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           {timeLabel && (
-            <span className="text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="text-[14px] font-semibold text-emerald-600 dark:text-emerald-400">
               {timeLabel}
             </span>
           )}
-          <span className="text-[13px] text-neutral-500 dark:text-neutral-400">
+          <span className="text-[14px] text-neutral-500 dark:text-neutral-400">
             {plan.emoji} {plan.title}
           </span>
         </div>
@@ -71,7 +71,7 @@ export default function WhatNextCard({
         {/* Milestone link */}
         {milestone && (
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-white/[0.05]">
-            <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+            <span className="text-[12px] font-semibold text-neutral-600 dark:text-neutral-400">
               → {milestone.title}
             </span>
           </div>

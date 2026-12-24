@@ -11,7 +11,7 @@ export default function TimingChip({ label, onUndo }: { label: string; onUndo: (
   return (
     <div
       aria-live="polite"
-      className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-50 py-1 pl-3 pr-1 text-[13px] font-semibold text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200"
+      className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-50 py-1 pl-3 pr-1 text-[14px] font-semibold text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200"
     >
       <IconCheck size={14} strokeWidth={2.5} aria-hidden="true" />
       <span className="min-w-0 truncate tabular-nums">{label}</span>

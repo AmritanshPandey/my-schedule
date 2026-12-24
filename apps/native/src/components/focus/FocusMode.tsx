@@ -190,7 +190,7 @@ export default function FocusMode({
           </Glass>
         </Pressable>
         <View className="min-w-0 flex-1 items-center">
-          <Text numberOfLines={1} className="text-[17px] font-bold text-neutral-900 dark:text-white">
+          <Text numberOfLines={1} className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {task.title}
           </Text>
           <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
@@ -200,7 +200,7 @@ export default function FocusMode({
         <View accessible accessibilityLabel={`Session time ${v.totalClock}`}>
         <Glass className="h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3">
           <Icon icon={IconClock} size={14} strokeWidth={2.4} className="text-neutral-500 dark:text-neutral-400" />
-          <Text className="text-[15px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
             {v.totalClock}
           </Text>
         </Glass>
@@ -262,14 +262,14 @@ export default function FocusMode({
               {v.targetLine}
             </Text>
           ) : null}
-          {item?.info ? <Text className="mt-1 text-center text-[15px] text-neutral-500 dark:text-neutral-400">{item.info}</Text> : null}
+          {item?.info ? <Text className="mt-1 text-center text-[14px] text-neutral-500 dark:text-neutral-400">{item.info}</Text> : null}
           {context.length > 0 ? (
             contextOpen ? (
               <View className="mt-3 w-full gap-1.5">
                 {context.map(({ label: l, value }) => (
                   <View key={l} className="flex-row gap-4">
-                    <Text className="w-28 text-[15px] text-neutral-500 dark:text-neutral-400">{l}</Text>
-                    <Text className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">{value}</Text>
+                    <Text className="w-28 text-[14px] text-neutral-500 dark:text-neutral-400">{l}</Text>
+                    <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{value}</Text>
                   </View>
                 ))}
               </View>
@@ -280,7 +280,7 @@ export default function FocusMode({
                 accessibilityLabel={`Show details: ${context.map((c) => `${c.label} ${c.value}`).join(', ')}`}
                 className="mt-1 min-h-[44px] justify-center"
               >
-                <Text numberOfLines={1} className="text-center text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">
+                <Text numberOfLines={1} className="text-center text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
                   {context.map((c) => c.value).join(' · ')}
                 </Text>
               </Pressable>
@@ -298,11 +298,11 @@ export default function FocusMode({
             >
               <View className="flex-row items-center gap-1">
                 <Icon icon={FIGURE_ICON[f.key]} size={14} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-                <Text numberOfLines={1} adjustsFontSizeToFit className="text-[18px] font-bold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit className="text-[16px] font-bold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
                   {f.value}
                 </Text>
               </View>
-              <Text className="mt-0.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{f.label}</Text>
+              <Text className="mt-0.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{f.label}</Text>
             </View>
           ))}
         </View>
@@ -356,7 +356,7 @@ export default function FocusMode({
           <Pressable className="absolute inset-0 bg-black/30" onPress={() => setAllSets(false)} accessibilityRole="button" accessibilityLabel="Close sets" />
           <View className="max-h-[80%] rounded-t-[28px] bg-white pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(24, insets.bottom + 8) }}>
             <View className="flex-row items-center px-5 pb-3">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[18px] font-bold text-neutral-900 dark:text-white">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-bold text-neutral-900 dark:text-white">
                 {item.task}
               </Text>
               <Button variant="secondary" size="sm" onPress={() => setAllSets(false)}>
@@ -386,8 +386,8 @@ export default function FocusMode({
         <View className="absolute inset-0 justify-end" accessibilityViewIsModal>
           <Pressable className="absolute inset-0 bg-black/30" onPress={() => setConfirmLeave(false)} accessibilityRole="button" accessibilityLabel="Stay in focus" />
           <View className="rounded-t-[28px] bg-white px-5 pt-5 dark:bg-neutral-900" style={{ paddingBottom: Math.max(32, insets.bottom + 12) }}>
-            <Text className="text-[18px] font-bold text-neutral-900 dark:text-white">Leave focus?</Text>
-            <Text className="mt-1 text-[15px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
+            <Text className="text-[20px] font-bold text-neutral-900 dark:text-white">Leave focus?</Text>
+            <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.</Text>
             <View className="mt-5 gap-2">
               <Button variant="primary" fullWidth onPress={() => { setConfirmLeave(false); onHide(); }}>
                 Leave, keep the session

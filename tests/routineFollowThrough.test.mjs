@@ -238,7 +238,7 @@ test("a measured routine leads with its target", () => {
 });
 
 test("when-labels: anytime, or a set time", () => {
-  assert.equal(routineWhenLabel(ritual({ anyTime: true })), "Anytime");
+  assert.equal(routineWhenLabel(ritual({ anyTime: true })), "Any time");
   assert.equal(routineWhenLabel(ritual({ time: "13:00" })), "1:00 PM");
 });
 

@@ -134,9 +134,9 @@ function slotsLine(d: TaskDraft): string {
   const s = d.schedule;
   if (s.mode === "custom") {
     const n = s.groups.reduce((sum, g) => sum + (g.allDay ? 0 : g.slots.length), 0);
-    return n > 0 ? plural(n, "time slot") : "All day";
+    return n > 0 ? plural(n, "time slot") : "Any time";
   }
-  return s.allDay ? "All day" : plural(s.slots.length, "time slot");
+  return s.allDay ? "Any time" : plural(s.slots.length, "time slot");
 }
 
 export function scheduleChips(d: TaskDraft): Chip[] {
@@ -169,7 +169,7 @@ export function scheduleChips(d: TaskDraft): Chip[] {
   }
   if (s.mode === "custom") return chips;
   if (s.allDay) {
-    chips.push({ label: "All day" });
+    chips.push({ label: "Any time" });
   } else if (s.slots.length > 0) {
     // Only a guess is marked; times typed in the title are the user's own.
     const guessed = d.guessed.has("time") || undefined;

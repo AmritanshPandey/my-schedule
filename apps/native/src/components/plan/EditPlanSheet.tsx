@@ -120,7 +120,7 @@ export default function EditPlanSheet({
               maxLength={PLAN_TITLE_MAX}
               accessibilityLabel="Plan title"
             />
-            <Text className="mt-1 text-right text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-1 text-right text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {draft.title.length}/{PLAN_TITLE_MAX}
             </Text>
           </View>
@@ -157,7 +157,7 @@ export default function EditPlanSheet({
                     className={`${cls.box} min-h-[64px] w-[23%]`}
                   >
                     <Icon icon={glyph} size={22} strokeWidth={1.6} className={cls.icon} />
-                    <Text numberOfLines={1} className={`text-[13px] font-semibold leading-tight ${cls.icon}`}>
+                    <Text numberOfLines={1} className={`text-[12px] font-semibold leading-tight ${cls.icon}`}>
                       {label}
                     </Text>
                   </Pressable>

@@ -242,7 +242,7 @@ export default function TimeInput({
                 // Roving tabindex: the group is one stop, arrows move within it.
                 tabIndex={active ? 0 : -1}
                 onClick={() => selectPeriod(option)}
-                className={`flex h-full w-[34px] items-center justify-center rounded-lg text-[13px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`flex h-full w-[34px] items-center justify-center rounded-lg text-[14px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   active
                     ? isEmpty
                       ? "bg-neutral-200/70 text-neutral-500 dark:bg-white/[0.08] dark:text-neutral-400"

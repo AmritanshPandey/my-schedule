@@ -87,7 +87,7 @@ function SyncRow() {
       <RowIcon icon={IconCloud} tone="text-neutral-500" />
       <View className="min-w-0 flex-1">
         <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Cloud sync</Text>
-        <Text className={`text-[13px] font-medium ${color}`}>{lastResult || label}</Text>
+        <Text className={`text-[14px] font-medium ${color}`}>{lastResult || label}</Text>
       </View>
       <Button
         variant="secondary"
@@ -205,7 +205,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
       <View className="px-4 pb-12 pt-6">
         {/* Page title */}
         <View className="mb-6">
-          <Text accessibilityRole="header" className="text-[26px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">
+          <Text accessibilityRole="header" className="text-[24px] font-black tracking-[-0.5px] text-neutral-900 dark:text-white">
             Settings
           </Text>
         </View>
@@ -218,7 +218,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
               {isGuest ? (
                 <Card>
                   <View className="px-4 py-4">
-                    <Text className="mb-3 text-[15px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
+                    <Text className="mb-3 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</Text>
                     {apple.isAppleSignInAvailable && (
                       <View className={`mb-2.5 ${apple.signingIn ? 'opacity-60' : ''}`} pointerEvents={apple.signingIn ? 'none' : 'auto'}>
                         <AppleSignInButton onPress={() => void apple.signIn()} />
@@ -245,8 +245,8 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                       <View className="h-10 w-10 shrink-0 rounded-full bg-neutral-200 dark:bg-neutral-700" />
                     )}
                     <View className="min-w-0 flex-1">
-                      <Text className="truncate text-[15px] font-bold text-neutral-900 dark:text-white">{user?.displayName ?? 'User'}</Text>
-                      <Text className="truncate text-[13px] text-neutral-500 dark:text-neutral-400">{user?.email}</Text>
+                      <Text className="truncate text-[14px] font-bold text-neutral-900 dark:text-white">{user?.displayName ?? 'User'}</Text>
+                      <Text className="truncate text-[14px] text-neutral-500 dark:text-neutral-400">{user?.email}</Text>
                     </View>
                     <Button variant="ghost" size="sm" onPress={() => void handleLogout()} loading={busy}>
                       Sign out
@@ -281,7 +281,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                         strokeWidth={2}
                         className={theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}
                       />
-                      <Text className={`text-[13px] font-semibold capitalize ${theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{t}</Text>
+                      <Text className={`text-[14px] font-semibold capitalize ${theme === t ? 'text-white dark:text-neutral-900' : 'text-neutral-500 dark:text-neutral-400'}`}>{t}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -431,7 +431,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                         <RowIcon icon={IconUserX} tone="text-rose-500" box="border-rose-100 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10" />
                         <View className="min-w-0 flex-1">
                           <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Delete account</Text>
-                          <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</Text>
+                          <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">Removes your data and your sign-in</Text>
                         </View>
                         <Button
                           variant="destructiveSecondary"
@@ -452,7 +452,7 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
                       </View>
                     )}
                     {deleteError && (
-                      <Text accessibilityRole="alert" className="mt-2 text-[13px] font-medium text-rose-600 dark:text-rose-400">
+                      <Text accessibilityRole="alert" className="mt-2 text-[14px] font-medium text-rose-600 dark:text-rose-400">
                         {deleteError}
                       </Text>
                     )}

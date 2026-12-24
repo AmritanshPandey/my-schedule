@@ -49,7 +49,7 @@ function Pill({ label, glyph }: { label: string; glyph?: TablerIcon }) {
   return (
     <View className="flex-row items-center gap-1 rounded-full border border-neutral-200 px-2 py-0.5 dark:border-white/[0.08]">
       {glyph && <Icon icon={glyph} size={10} className="shrink-0 text-neutral-500 dark:text-neutral-400" />}
-      <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+      <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
     </View>
   );
 }
@@ -68,8 +68,8 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: (t: Temp
         </View>
 
         <View className="min-w-0 flex-1">
-          <Text className="text-[17px] font-bold leading-snug text-neutral-900 dark:text-white">{template.title}</Text>
-          <Text className="mt-0.5 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{template.description}</Text>
+          <Text className="text-[16px] font-bold leading-snug text-neutral-900 dark:text-white">{template.title}</Text>
+          <Text className="mt-0.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{template.description}</Text>
         </View>
       </View>
 
@@ -86,8 +86,8 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: (t: Temp
         {template.milestones.map((m, i) => (
           <View key={i} className="flex-row items-center gap-2">
             <View className={`h-1.5 w-1.5 shrink-0 rounded-full ${accent.dot}`} />
-            <Text className="min-w-0 flex-1 truncate text-[13px] text-neutral-500 dark:text-neutral-400">{m.title}</Text>
-            <Text className="shrink-0 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Day {m.offsetDays}</Text>
+            <Text className="min-w-0 flex-1 truncate text-[14px] text-neutral-500 dark:text-neutral-400">{m.title}</Text>
+            <Text className="shrink-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Day {m.offsetDays}</Text>
           </View>
         ))}
       </View>
@@ -95,7 +95,7 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: (t: Temp
       {/* CTA */}
       <View className="px-4 pb-4">
         <Pressable accessibilityRole="button" onPress={() => onUse(template)} className={`w-full items-center rounded-xl py-2.5 active:scale-[0.97] active:opacity-80 ${accent.tint}`}>
-          <Text className={`text-[15px] font-bold ${accent.icon}`}>Use this template</Text>
+          <Text className={`text-[14px] font-bold ${accent.icon}`}>Use this template</Text>
         </Pressable>
       </View>
     </View>
@@ -122,15 +122,15 @@ function Run5kCard({ onStart }: { onStart: () => void }) {
           <Icon icon={IconRun} size={20} strokeWidth={1.75} className={accent.icon} />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-[17px] font-bold leading-snug text-neutral-900 dark:text-white">Run a 5K</Text>
-          <Text className="mt-0.5 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <Text className="text-[16px] font-bold leading-snug text-neutral-900 dark:text-white">Run a 5K</Text>
+          <Text className="mt-0.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             Tell it how far and how fast you run now. It plans every run, week by week, and adjusts with you.
           </Text>
         </View>
       </View>
       <View className="px-4 pb-4">
         <Pressable accessibilityRole="button" onPress={onStart} className={`w-full items-center rounded-xl py-2.5 active:scale-[0.97] active:opacity-80 ${accent.tint}`}>
-          <Text className={`text-[15px] font-bold ${accent.icon}`}>Set up my plan</Text>
+          <Text className={`text-[14px] font-bold ${accent.icon}`}>Set up my plan</Text>
         </Pressable>
       </View>
     </View>
@@ -155,7 +155,7 @@ function TemplatesSheetInner({ open, onClose, onApply, onRun5k }: TemplatesSheet
         <View className="mb-5 flex-row items-start justify-between">
           <View className="min-w-0 flex-1">
             <Text className={typography.eyebrow}>Get started</Text>
-            <Text accessibilityRole="header" className="text-[22px] font-extrabold tracking-tight text-neutral-900 dark:text-white">
+            <Text accessibilityRole="header" className="text-[20px] font-extrabold tracking-tight text-neutral-900 dark:text-white">
               Example templates
             </Text>
             <Text className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">Pick a template to create a plan with tasks and milestones already set up.</Text>

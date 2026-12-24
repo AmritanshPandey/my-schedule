@@ -35,12 +35,12 @@ export default function BuilderHints({ hints, onAction, className = "" }: Builde
               className={`mt-0.5 shrink-0 ${warn ? "text-amber-700 dark:text-amber-400" : "text-neutral-500 dark:text-neutral-400"}`}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{hint.message}</p>
+              <p className="text-[14px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{hint.message}</p>
               {hint.action && onAction && (
                 <button
                   type="button"
                   onClick={() => { haptic("light"); onAction(hint); }}
-                  className="mt-1.5 inline-flex min-h-[44px] items-center rounded-full border border-neutral-200 bg-white px-3.5 text-[13px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 lg:min-h-0 lg:h-8 dark:border-white/10 dark:bg-neutral-900 dark:text-white dark:hover:bg-white/[0.06]"
+                  className="mt-1.5 inline-flex min-h-[44px] items-center rounded-full border border-neutral-200 bg-white px-3.5 text-[14px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 lg:min-h-0 lg:h-8 dark:border-white/10 dark:bg-neutral-900 dark:text-white dark:hover:bg-white/[0.06]"
                 >
                   {hint.action.label}
                 </button>

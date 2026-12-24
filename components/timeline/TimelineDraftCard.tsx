@@ -28,11 +28,11 @@ export default function TimelineDraftCard({
       <div className="absolute inset-y-0 left-0 w-[3px] bg-emerald-500/75 dark:bg-emerald-400/75" />
 
       <div className={`relative z-10 flex h-full w-full flex-col justify-between ${compact ? "gap-0.5 p-1.5" : "gap-1 p-2"}`}>
-        <span className={`whitespace-nowrap font-extrabold tabular-nums leading-none text-neutral-500 dark:text-neutral-400 ${compact ? "text-[10px]" : "text-[11px]"}`}>
+        <span className={`whitespace-nowrap font-extrabold tabular-nums leading-none text-neutral-500 dark:text-neutral-400 ${compact ? "text-[10px]" : "text-[12px]"}`}>
           {startLabel} → {endLabel}
         </span>
         {durationLabel && (
-          <Pill className={`w-fit ${compact ? "px-1.5 py-0 text-[9px] leading-[14px]" : "px-2 py-0.5 text-[10px] leading-[15px]"}`}>
+          <Pill className={`w-fit ${compact ? "px-1.5 py-0 text-[10px] leading-[14px]" : "px-2 py-0.5 text-[10px] leading-[15px]"}`}>
             {durationLabel}
           </Pill>
         )}

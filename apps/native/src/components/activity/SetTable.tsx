@@ -60,10 +60,10 @@ export default function SetTable({ sets, onChange, previous, weightUnit, showWei
   return (
     <View>
       <View className="flex-row items-center gap-2 px-1 pb-1.5">
-        <Text className="w-9 text-center text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Set</Text>
-        <Text className="min-w-0 flex-1 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Previous</Text>
-        {showWeight && <Text className="w-[72px] text-center text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>}
-        <Text className="w-16 text-center text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Reps</Text>
+        <Text className="w-9 text-center text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Set</Text>
+        <Text className="min-w-0 flex-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Previous</Text>
+        {showWeight && <Text className="w-[72px] text-center text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>}
+        <Text className="w-16 text-center text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Reps</Text>
         <View className="w-11" />
       </View>
 
@@ -76,7 +76,7 @@ export default function SetTable({ sets, onChange, previous, weightUnit, showWei
             <Text className="w-9 text-center text-[16px] font-bold text-neutral-700 dark:text-neutral-200" style={{ fontVariant: ['tabular-nums'] }}>
               {i + 1}
             </Text>
-            <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
               {previousLabel(prevWorking[i], weightUnit, showWeight)}
             </Text>
             {showWeight && (
@@ -150,7 +150,7 @@ function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps
   const done = sets.filter((s) => s.done).length;
   return (
     <View>
-      <Text className="px-1 pb-1.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
+      <Text className="px-1 pb-1.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400" style={{ fontVariant: ['tabular-nums'] }}>
         Rounds · {done} of {sets.length}
       </Text>
       <View className="gap-1.5">
@@ -236,7 +236,7 @@ function NumberCell({
         const n = Number(raw.replace(',', '.'));
         onChange(raw.trim() === '' || !Number.isFinite(n) ? undefined : n);
       }}
-      className={`h-11 ${width} rounded-xl border border-neutral-200 bg-white text-center text-[17px] font-bold text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white`}
+      className={`h-11 ${width} rounded-xl border border-neutral-200 bg-white text-center text-[16px] font-bold text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white`}
       style={{ fontVariant: ['tabular-nums'] }}
     />
   );

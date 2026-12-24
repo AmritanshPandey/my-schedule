@@ -45,7 +45,7 @@ export default function TaskLinkPicker({
     <BottomSheet open={open} onClose={onClose}>
       <div className="flex flex-col gap-4 px-5 pb-8 pt-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-bold text-neutral-900 dark:text-white">Link a task</h2>
+          <h2 className="text-[20px] font-bold text-neutral-900 dark:text-white">Link a task</h2>
           <IconButton label="Close" variant="secondary" size="md" onClick={onClose}>
             <IconX size={18} strokeWidth={2.2} />
           </IconButton>
@@ -63,7 +63,7 @@ export default function TaskLinkPicker({
 
         <div className="-mx-1 flex max-h-[50vh] flex-col gap-1 overflow-y-auto px-1">
           {filtered.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-neutral-500 dark:text-neutral-400">
+            <p className="py-6 text-center text-[14px] text-neutral-500 dark:text-neutral-400">
               {tasks.length === 0 ? "No tasks yet." : "No tasks match."}
             </p>
           ) : (

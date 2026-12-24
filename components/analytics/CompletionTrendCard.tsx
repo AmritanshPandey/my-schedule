@@ -66,12 +66,12 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <p className="readout font-semibold leading-none text-neutral-950 dark:text-white">
           <span className="text-[40px]"><AnimatedNumber value={current.pct} /></span>
-          <span className="text-[22px]">%</span>
+          <span className="text-[20px]">%</span>
         </p>
-        <p className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">of this week&apos;s tasks done</p>
+        <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">of this week&apos;s tasks done</p>
       </div>
       {comparison && look && (
-        <p className={`mt-2 flex items-center gap-1 text-[13px] font-semibold ${look.cls}`}>
+        <p className={`mt-2 flex items-center gap-1 text-[14px] font-semibold ${look.cls}`}>
           <look.Icon size={16} strokeWidth={2.2} className="shrink-0" aria-hidden />
           {comparison.text}
         </p>
@@ -108,7 +108,7 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
       {/* The picked week, split by outcome. Each part is named and counted, so
           its colour is never the only thing saying what it is. */}
       <div className="mt-4 border-t border-neutral-100 pt-4 dark:border-white/[0.06]">
-        <p className="flex items-baseline justify-between gap-3 text-[13px] font-medium text-neutral-950 dark:text-white">
+        <p className="flex items-baseline justify-between gap-3 text-[14px] font-medium text-neutral-950 dark:text-white">
           <span>{week.isCurrentWeek ? "This week" : `Week of ${week.label}`}</span>
           <span className="readout">{week.pct}%</span>
         </p>
@@ -128,7 +128,7 @@ export default function CompletionTrendCard({ schedule }: { schedule: Schedule }
       </div>
 
       {(narrative || timing) && (
-        <div className="mt-4 space-y-2 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">
+        <div className="mt-4 space-y-2 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
           {narrative && <p>{narrative}</p>}
           {timing && (
             <p data-testid="trend-timing-narrative" className="flex items-start gap-1.5">

@@ -144,9 +144,9 @@ private func minutesIntoDay(_ date: Date) -> Int {
   return (c.hour ?? 0) * 60 + (c.minute ?? 0)
 }
 
-/// "Now · until 7:45 AM" inside the slot, else its start, else "Anytime".
+/// "Now · until 7:45 AM" inside the slot, else its start, else "Any time".
 private func timeLabel(_ item: WidgetItem, at date: Date) -> String {
-  guard let start = item.startMinutes else { return "Anytime" }
+  guard let start = item.startMinutes else { return "Any time" }
   let now = minutesIntoDay(date)
   if let end = item.endMinutes, now >= start, now < end { return "Now · until \(clock(end))" }
   return clock(start)
@@ -334,6 +334,16 @@ private func timelineRows(_ day: WidgetDay) -> [WidgetAgendaItem] {
   }
   guard !agenda.isEmpty else { return [] }
   let first = day.items.first
+  // An any-time task sits last in the agenda; as Next up it leads instead,
+  // with the timed work it is filling the gap before.
+  if let first, first.startMinutes == nil {
+    let isFirst = { (row: WidgetAgendaItem) in row.id == first.id && row.slotIndex == first.slotIndex }
+    let lead = agenda.first(where: isFirst) ?? WidgetAgendaItem(id: first.id, dateISO: first.dateISO, title: first.title, planTitle: first.planTitle, startMinutes: nil, endMinutes: nil, accent: first.accent, accentHex: first.accentHex, icon: first.icon, slotIndex: first.slotIndex, status: .open)
+    let after = agenda.filter { $0.status == .open && !isFirst($0) }.prefix(2)
+    let before = agenda.last { $0.status == .done }
+    let rows = [lead] + after
+    return rows.count < 3 ? (before.map { [$0] } ?? []) + rows : rows
+  }
   let next = agenda.firstIndex { $0.status == .open && $0.id == first?.id && $0.slotIndex == first?.slotIndex }
     ?? agenda.firstIndex { $0.status == .open } ?? 0
   let start = max(0, min(next - 1, agenda.count - 3))
@@ -354,7 +364,7 @@ private struct TimelineRow: View {
     let item = entry.asItem
     let now = isNext && isNow(item, at: date)
     HStack(alignment: .center, spacing: 8) {
-      Text(now ? "Now" : entry.startMinutes.map(clock) ?? "Any")
+      Text(now ? "Now" : entry.startMinutes.map(clock) ?? "Any time")
         .font(Fonts.demi(11, .caption))
         .foregroundStyle(now ? Palette.now : Palette.muted)
         .monospacedDigit()

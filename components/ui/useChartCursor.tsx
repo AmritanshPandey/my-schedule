@@ -68,7 +68,7 @@ export function ChartTip({ x, top, width, value, note }: { x: number; top: numbe
       // Slides from left- to right-aligned across the plot, so it never leaves the card.
       style={{ left: x, top: top - 8, transform: `translate(-${width > 0 ? Math.min(100, Math.max(0, (x / width) * 100)) : 50}%, -100%)` }}
     >
-      <span className="readout text-[13px] font-semibold">{value}</span>
+      <span className="readout text-[14px] font-semibold">{value}</span>
       <span className="ml-2 text-[12px] opacity-75">{note}</span>
     </div>
   );

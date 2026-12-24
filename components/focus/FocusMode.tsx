@@ -249,7 +249,7 @@ export default function FocusMode({
         </IconButton>
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{task.title}</p>
-          <p className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{v.subtitle}</p>
+          <p className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{v.subtitle}</p>
         </div>
         <p
           className="flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full bg-neutral-100 px-3 text-[14px] font-bold tabular-nums text-neutral-900 dark:bg-white/[0.06] dark:text-white"
@@ -273,7 +273,7 @@ export default function FocusMode({
               />
             ))}
           </div>
-          <div className="mt-2 flex items-center gap-3 text-[13px] lg:hidden">
+          <div className="mt-2 flex items-center gap-3 text-[14px] lg:hidden">
             <span className="min-w-0 flex-1 truncate font-bold text-neutral-950 dark:text-white">{v.currentTitle}</span>
             {v.nextTitle && (
               <span className="max-w-[55%] truncate font-semibold text-neutral-500 dark:text-neutral-400">
@@ -304,10 +304,10 @@ export default function FocusMode({
             )}
             <div className="text-center">
               {/* A task with no steps is already named in the header: the heading stays for screen readers only. */}
-              <h2 className={`text-[24px] font-extrabold leading-tight lg:text-[28px] ${v.kind === "single" ? "sr-only" : ""} ${v.stepDone ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-950 dark:text-white"}`}>
+              <h2 className={`text-[24px] font-extrabold leading-tight lg:text-[32px] ${v.kind === "single" ? "sr-only" : ""} ${v.stepDone ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-950 dark:text-white"}`}>
                 {v.currentTitle}
               </h2>
-              {v.targetLine && <p className="mt-1 text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{v.targetLine}</p>}
+              {v.targetLine && <p className="mt-1 text-[16px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{v.targetLine}</p>}
               {item?.info && <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">{item.info}</p>}
               {context.length > 0 &&
                 (contextOpen ? (
@@ -344,7 +344,7 @@ export default function FocusMode({
                         type="button"
                         onClick={() => dispatch({ type: "goTo", index: i, now: Date.now() })}
                         aria-current={s === "current" ? "step" : undefined}
-                        className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E] ${
+                        className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E] ${
                           s === "current" ? "bg-neutral-100 font-bold text-neutral-950 dark:bg-white/[0.06] dark:text-white" : "font-semibold text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-white/[0.04]"
                         }`}
                       >
@@ -370,7 +370,7 @@ export default function FocusMode({
                 const FigureIcon = FIGURE_ICON[f.key];
                 return (
                   <div key={f.key} className={`px-1 ${i > 0 ? "border-l border-neutral-200 dark:border-white/[0.08]" : ""}`}>
-                    <dd className="flex items-center justify-center gap-1 text-[18px] font-bold tabular-nums text-neutral-950 dark:text-white">
+                    <dd className="flex items-center justify-center gap-1 text-[16px] font-bold tabular-nums text-neutral-950 dark:text-white">
                       <FigureIcon size={14} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
                       <span className="truncate">{f.value}</span>
                     </dd>
@@ -421,7 +421,7 @@ export default function FocusMode({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 px-5 pb-3">
-              <p className="min-w-0 flex-1 truncate text-[18px] font-bold text-neutral-900 dark:text-white">{item.task}</p>
+              <p className="min-w-0 flex-1 truncate text-[16px] font-bold text-neutral-900 dark:text-white">{item.task}</p>
               <Button variant="secondary" size="sm" onClick={() => setAllSets(false)}>
                 Done
               </Button>
@@ -450,7 +450,7 @@ export default function FocusMode({
             style={{ paddingBottom: "max(32px, env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-[18px] font-bold text-neutral-900 dark:text-white">Leave focus?</p>
+            <p className="text-[20px] font-bold text-neutral-900 dark:text-white">Leave focus?</p>
             <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
               The clock keeps running, and your sets are saved. Pick it up again from the bar at the bottom.
             </p>
@@ -464,7 +464,7 @@ export default function FocusMode({
               <Button variant="destructiveSecondary" fullWidth onClick={() => { setConfirmLeave(false); onDiscard(); }}>
                 Discard session
               </Button>
-              <p className="text-center text-[13px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</p>
+              <p className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">Discarding removes the sets logged in this session.</p>
             </div>
           </div>
         </div>

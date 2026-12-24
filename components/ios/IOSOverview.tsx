@@ -101,7 +101,7 @@ export default function IOSOverview({
 }) {
   const todayISO = localISODate(new Date());
   const todayPlan = useMemo(() => selectTodayPlan(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
-  const nextUp = useMemo(() => selectNextUp(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
+  const nextUp = useMemo(() => selectNextUp(schedule, todayISO, todayKey, nowMinutes), [schedule, todayISO, todayKey, nowMinutes]);
   const weekStatus = useMemo(() => selectWeekStatus(schedule, todayISO), [schedule, todayISO]);
   const dayShape = useMemo(() => selectDayShape(schedule, todayISO, todayKey), [schedule, todayISO, todayKey]);
   const checkIns = useMemo(

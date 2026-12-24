@@ -1,7 +1,7 @@
 /**
  * What a routine says about itself — the reference detail shown under its
  * title, so the plan is on screen the moment you mark it done ("Lunch: dal,
- * rice, salad · 1:00 PM"), and when it happens ("Anytime", "8:00 AM",
+ * rice, salad · 1:00 PM"), and when it happens ("Any time", "8:00 AM",
  * "3× a day").
  *
  * Detail is supportive, never a gate: nothing here decides whether the day is
@@ -47,9 +47,9 @@ export function routineDetailItems(ritual: Pick<Ritual, "trackingType" | "steps"
   return [...timed, ...untimed].map((x) => x.item);
 }
 
-/** When it happens: "Anytime" for a routine with no time of its own, else "8:00 AM". */
+/** When it happens: "Any time" for a routine with no time of its own, else "8:00 AM". */
 export function routineWhenLabel(ritual: Pick<Ritual, "trackingType" | "steps" | "anyTime" | "time">): string {
-  if (ritual.anyTime) return "Anytime";
+  if (ritual.anyTime) return "Any time";
   return formatDisplayTime(ritual.time);
 }
 

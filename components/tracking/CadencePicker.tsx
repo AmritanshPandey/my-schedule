@@ -33,7 +33,7 @@ export function CadencePicker({
               role="radio"
               aria-checked={sel}
               onClick={() => onChange(cadence)}
-              className={`h-11 rounded-xl border text-[13px] font-semibold transition-colors ${
+              className={`h-11 rounded-xl border text-[14px] font-semibold transition-colors ${
                 sel
                   ? "border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                   : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300 dark:hover:border-white/20"
@@ -44,7 +44,7 @@ export function CadencePicker({
           );
         })}
       </div>
-      <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <p className="mt-1.5 text-[14px] text-neutral-500 dark:text-neutral-400">
         PlanR asks for an entry once per {value === "daily" ? "day" : value.replace(/ly$/, "")} and shows when one is due.
       </p>
     </div>

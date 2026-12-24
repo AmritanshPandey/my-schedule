@@ -137,7 +137,7 @@ export function AICyclingStatus({ phrases }: { phrases: string[] }) {
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -3 }}
         transition={{ duration: 0.22 }}
-        className="animate-status-pulse text-[13px] font-medium text-neutral-500 dark:text-neutral-400"
+        className="animate-status-pulse text-[14px] font-medium text-neutral-500 dark:text-neutral-400"
       >
         {phrases[idx]}
       </m.span>

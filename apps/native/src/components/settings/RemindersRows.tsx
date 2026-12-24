@@ -37,8 +37,8 @@ function SubRow({ label, description, on, onChange }: { label: string; descripti
   return (
     <View className="flex-row items-center gap-3 py-2.5">
       <View className="min-w-0 flex-1">
-        <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">{label}</Text>
-        {description && <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</Text>}
+        <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">{label}</Text>
+        {description && <Text className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</Text>}
       </View>
       <Toggle on={on} onChange={onChange} label={label} />
     </View>
@@ -72,7 +72,7 @@ function RowButton({
       }`}
     >
       {icon && <Icon icon={icon} size={13} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />}
-      <Text className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
+      <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{label}</Text>
     </Pressable>
   );
 }
@@ -84,9 +84,9 @@ function FixRow({ label, description, action, actionLabel, onPress }: { label: s
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-1.5">
           <Icon icon={IconAlertTriangle} size={12} strokeWidth={2.2} className="text-amber-600 dark:text-amber-400" />
-          <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">{label}</Text>
+          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">{label}</Text>
         </View>
-        <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</Text>
+        <Text className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</Text>
       </View>
       <RowButton label={action} accessibilityLabel={actionLabel} onPress={onPress} />
     </View>
@@ -172,7 +172,7 @@ export default function RemindersRows() {
         </View>
         <View className="min-w-0 flex-1">
           <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">Reminders</Text>
-          <Text className="mt-0.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">Notifications aren't available in this build.</Text>
+          <Text className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">Notifications aren't available in this build.</Text>
         </View>
       </View>
     );
@@ -193,7 +193,7 @@ export default function RemindersRows() {
       </View>
 
       {support === 'denied' && (
-        <Text className="mt-2 text-[13px] font-semibold text-amber-600 dark:text-amber-400">
+        <Text className="mt-2 text-[14px] font-semibold text-amber-600 dark:text-amber-400">
           Notifications are blocked for PlanR — allow them in Settings, then try again.
         </Text>
       )}
@@ -205,7 +205,7 @@ export default function RemindersRows() {
             <>
               <View className="flex-row items-center gap-3 border-t border-neutral-100 py-2.5 dark:border-white/[0.05]">
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">Remind me</Text>
+                  <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">Remind me</Text>
                 </View>
                 <Select
                   value={String(settings.leadMinutes ?? 0)}
@@ -237,7 +237,7 @@ export default function RemindersRows() {
           </View>
           {settings.streakNudge && (
             <View className="flex-row items-center gap-3 border-t border-neutral-100 py-2.5 dark:border-white/[0.05]">
-              <Text className="min-w-0 flex-1 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">Nudge time</Text>
+              <Text className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">Nudge time</Text>
               <Select value={settings.nudgeTime} options={NUDGE_OPTIONS} onChange={(v) => patch({ nudgeTime: v })} label="Nudge time" icon={IconClock} className="w-36" />
             </View>
           )}

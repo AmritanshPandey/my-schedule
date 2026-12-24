@@ -26,7 +26,7 @@ const WEEKDAYS: Record<string, string> = {
 };
 
 const H2 = 'text-[16px] font-semibold text-neutral-950 dark:text-white';
-const SUB = 'text-[13px] font-medium text-neutral-500 dark:text-neutral-400';
+const SUB = 'text-[14px] font-medium text-neutral-500 dark:text-neutral-400';
 
 function Stat({ stat, points }: { stat: AnalysisStat; points: boolean }) {
   const delta = formatDelta(stat.delta, points);
@@ -38,8 +38,8 @@ function Stat({ stat, points }: { stat: AnalysisStat; points: boolean }) {
         {stat.value}
       </Text>
       {delta && (
-        <Text className={`text-[13px] font-semibold ${up ? 'text-green-700 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
-          {delta} <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">vs before</Text>
+        <Text className={`text-[12px] font-semibold ${up ? 'text-green-700 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
+          {delta} <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">vs before</Text>
         </Text>
       )}
     </View>
@@ -58,7 +58,7 @@ function ConsistencyStrip({ weeks }: { weeks: readonly AnalysisWeek[] }) {
           const name = i === weeks.length - 1 ? 'This wk' : weekLabel(w.weekStart);
           return (
             <View key={w.weekStart} className="flex-row items-center gap-3" accessible accessibilityLabel={`${name}: ${resolved ? `${w.done} of ${resolved} done` : 'nothing marked'}`}>
-              <Text className="w-14 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{name}</Text>
+              <Text className="w-14 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{name}</Text>
               <View className="h-2 flex-1 flex-row overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                 {resolved > 0 && (
                   <>
@@ -66,7 +66,7 @@ function ConsistencyStrip({ weeks }: { weeks: readonly AnalysisWeek[] }) {
                   </>
                 )}
               </View>
-              <Text className="w-12 text-right text-[13px] font-semibold text-neutral-700 dark:text-neutral-300" style={{ fontVariant: ['tabular-nums'] }}>
+              <Text className="w-12 text-right text-[12px] font-semibold text-neutral-700 dark:text-neutral-300" style={{ fontVariant: ['tabular-nums'] }}>
                 {resolved ? `${w.done}/${resolved}` : '–'}
               </Text>
             </View>
@@ -135,11 +135,11 @@ export default function CategoryAnalysisView({
                   <View key={`${e.taskId}~${e.subtaskId}`} className={`flex-row items-center gap-3 py-2.5 ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}>
                     <View className="min-w-0 flex-1">
                       <View className="flex-row items-center gap-2">
-                        <Text numberOfLines={1} className="shrink text-[15px] font-semibold text-neutral-900 dark:text-white">{e.name}</Text>
+                        <Text numberOfLines={1} className="shrink text-[14px] font-semibold text-neutral-900 dark:text-white">{e.name}</Text>
                         {e.records > 0 && (
                           <View accessible accessibilityLabel="Personal record" className="flex-row items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-400/15">
                             <Icon icon={IconTrophy} size={12} strokeWidth={2.25} className="text-amber-800 dark:text-amber-300" />
-                            <Text className="text-[13px] font-semibold text-amber-800 dark:text-amber-300">{e.records > 1 ? `${e.records} PRs` : 'PR'}</Text>
+                            <Text className="text-[12px] font-semibold text-amber-800 dark:text-amber-300">{e.records > 1 ? `${e.records} PRs` : 'PR'}</Text>
                           </View>
                         )}
                       </View>
@@ -150,7 +150,7 @@ export default function CategoryAnalysisView({
                     <View className="items-end">
                       <Text className="text-[16px] font-semibold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{e.latest} {e.unit}</Text>
                       {e.series.length > 1 && (
-                        <Text className={`text-[13px] font-semibold ${diff > 0 ? 'text-green-700 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
+                        <Text className={`text-[12px] font-semibold ${diff > 0 ? 'text-green-700 dark:text-green-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
                           {diff > 0 ? `+${diff}` : diff < 0 ? `−${Math.abs(diff)}` : '±0'} {e.unit}
                         </Text>
                       )}
@@ -167,7 +167,7 @@ export default function CategoryAnalysisView({
               {analysis.cardio.slice(0, 12).map((e, i) => (
                 <View key={`${e.dateISO}-${i}`} className={`flex-row items-center gap-3 py-2.5 ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}>
                   <View className="min-w-0 flex-1">
-                    <Text numberOfLines={1} className="text-[15px] font-semibold text-neutral-900 dark:text-white">{e.title}</Text>
+                    <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-900 dark:text-white">{e.title}</Text>
                     <Text className={SUB}>{formatDateShort(e.dateISO)}</Text>
                   </View>
                   <Text className="text-right text-[14px] font-semibold text-neutral-800 dark:text-neutral-200" style={{ fontVariant: ['tabular-nums'] }}>
@@ -188,7 +188,7 @@ export default function CategoryAnalysisView({
               {analysis.tasks.map((t, i) => (
                 <View key={t.taskId} className={`flex-row items-center gap-3 py-2.5 ${i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''}`}>
                   <View className="min-w-0 flex-1">
-                    <Text numberOfLines={1} className="text-[15px] font-semibold text-neutral-900 dark:text-white">{t.title}</Text>
+                    <Text numberOfLines={1} className="text-[14px] font-semibold text-neutral-900 dark:text-white">{t.title}</Text>
                     <Text numberOfLines={1} className={SUB}>
                       {t.currentRun > 1 ? `${t.currentRun} in a row` : t.resolved ? 'Run starts next time' : 'Nothing marked yet'}
                       {t.bestWeekday ? ` · Best on ${WEEKDAYS[t.bestWeekday]}` : ''}
@@ -198,7 +198,7 @@ export default function CategoryAnalysisView({
                     <Text className="text-[16px] font-semibold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
                       {t.rate != null ? `${Math.round(t.rate * 100)}%` : '–'}
                     </Text>
-                    <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{t.completed}/{t.resolved} done</Text>
+                    <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{t.completed}/{t.resolved} done</Text>
                   </View>
                 </View>
               ))}

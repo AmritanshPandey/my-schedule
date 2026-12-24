@@ -1066,7 +1066,7 @@ export function WeekGrid({
       {/* ── Nav bar ─────────────────────────────────────────────────────────── */}
       <div className="relative z-40 mb-8 flex shrink-0 items-start justify-between gap-6">
         <div className="min-w-0">
-          <span className="block min-w-0 truncate text-[17px] font-semibold leading-none text-neutral-950 dark:text-white">
+          <span className="block min-w-0 truncate text-[16px] font-semibold leading-none text-neutral-950 dark:text-white">
             {displayLabel}
           </span>
 
@@ -1080,7 +1080,7 @@ export function WeekGrid({
                   onCalendarViewChange(v);
                   setShowCustomPicker(v === "custom3");
                 }}
-                className={`flex h-full flex-1 items-center justify-center rounded-[10px] text-[13px] font-semibold transition-colors ${
+                className={`flex h-full flex-1 items-center justify-center rounded-[10px] text-[14px] font-semibold transition-colors ${
                   calendarView === v
                     ? "bg-neutral-950 text-white dark:bg-white dark:text-neutral-950"
                     : "text-neutral-500 hover:bg-neutral-100/80 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-neutral-200"
@@ -1100,7 +1100,7 @@ export function WeekGrid({
                   transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-neutral-900"
                 >
-                  <p className="mb-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <p className="mb-2 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                     Pick days · {customDays.length} selected
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1197,14 +1197,14 @@ export function WeekGrid({
                     onClick={() => { haptic("light"); onDaySelect(day); }}
                     className="flex flex-1 flex-col items-center justify-center gap-2"
                   >
-                    <span className={`flex items-center gap-1.5 text-[13px] font-semibold leading-none ${
+                    <span className={`flex items-center gap-1.5 text-[14px] font-semibold leading-none ${
                       dayIsToday ? "text-green-700 dark:text-green-400" : "text-neutral-600 dark:text-neutral-300"
                     }`}>
                       {dayIsToday && <span aria-hidden="true" data-signal="" className="h-1.5 w-1.5 rounded-full bg-green-600 shadow-signal dark:bg-green-400" />}
                       {DAY_SHORT[day]}
                       {dayIsToday && <span className="sr-only">, today</span>}
                     </span>
-                    <span className={`readout text-[22px] font-semibold leading-none ${
+                    <span className={`readout text-[20px] font-semibold leading-none ${
                       dayIsToday ? "text-green-700 dark:text-green-400" : "text-neutral-900 dark:text-neutral-100"
                     }`}>
                       {date.getDate()}
@@ -1226,16 +1226,17 @@ export function WeekGrid({
             })}
           </div>
 
-        {/* All-day / untimed band */}
+        {/* Any-time band. Pinned under the day headers, so it stays in view when the
+            grid opens scrolled to now; a long day scrolls inside its own cell. */}
         {hasUntimed && (
-          <div className="grid border-b border-neutral-200 dark:border-white/[0.07]" style={{ gridTemplateColumns: gridTemplate }}>
+          <div data-testid="anytime-band" className="sticky top-[76px] z-[25] grid border-b border-neutral-200 bg-white dark:border-white/[0.07] dark:bg-neutral-950" style={{ gridTemplateColumns: gridTemplate }}>
             <div className="sticky left-0 z-20 flex items-start justify-end border-r border-neutral-200 bg-white px-2 pt-2 dark:border-white/[0.07] dark:bg-neutral-950">
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Any time</span>
+              <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Any time</span>
             </div>
             {days.map(({ day, tasks, dayIsToday, dateISO }) => {
               const untimed = tasks.filter((t) => t.allDay || parseTimeToMinutes(t.startTime) == null);
               return (
-                <div key={day} className="flex flex-col gap-1 border-r border-neutral-100 p-1.5 last:border-r-0 dark:border-white/[0.06]">
+                <div key={day} className="flex max-h-[164px] flex-col gap-1 overflow-y-auto border-r border-neutral-100 p-1.5 last:border-r-0 dark:border-white/[0.06]">
                   {untimed.map((task) => {
                     const identity = taskIdentity(task, categoryMap);
                     const hex = identity.color ? categoryHex(identity.color) : NEUTRAL_UNTIMED_HEX;
@@ -1248,10 +1249,10 @@ export function WeekGrid({
                         key={task.id}
                         type="button"
                         onClick={() => onEditTask(task, dateISO)}
-                        className={`flex min-h-11 items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done || missed ? "opacity-60" : ""}`}
+                        className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-200/70 bg-white px-2 py-1 text-left dark:border-white/[0.08] dark:bg-neutral-900 ${done || missed ? "opacity-60" : ""}`}
                       >
                         {missed ? <IconX size={11} strokeWidth={3} aria-hidden="true" className="shrink-0 text-rose-600 dark:text-rose-400" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex }} />}
-                        <span className={`truncate text-[11px] font-semibold ${done ? "text-neutral-400 line-through dark:text-neutral-500" : missed ? "text-neutral-400 line-through decoration-rose-400 dark:text-neutral-500" : "text-neutral-800 dark:text-neutral-200"}`}>
+                        <span className={`truncate text-[12px] font-semibold ${done ? "text-neutral-400 line-through dark:text-neutral-500" : missed ? "text-neutral-400 line-through decoration-rose-400 dark:text-neutral-500" : "text-neutral-800 dark:text-neutral-200"}`}>
                           {task.title}
                         </span>
                       </button>
@@ -1280,8 +1281,8 @@ export function WeekGrid({
                   key={m}
                   className={`absolute right-3 whitespace-nowrap tabular-nums ${isFirst ? "" : "-translate-y-1/2"} ${
                     onHour
-                      ? "text-[11px] font-bold text-neutral-500 dark:text-neutral-300"
-                      : "text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"
+                      ? "text-[12px] font-bold text-neutral-500 dark:text-neutral-300"
+                      : "text-[12px] font-semibold text-neutral-500 dark:text-neutral-400"
                   }`}
                   style={{ top: isFirst ? 14 : (m - startMin) * PX_MIN }}
                 >
@@ -1605,7 +1606,7 @@ export function WeekGrid({
                       data-session-mark
                       title={`${session.title} · ${headline(session)}`}
                       onClick={() => onOpenSession?.(session.id)}
-                      className={`absolute left-1 z-[6] flex max-w-[calc(100%-0.5rem)] items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`absolute left-1 z-[6] flex max-w-[calc(100%-0.5rem)] items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${
                         done
                           ? "border-emerald-500/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
                           : "border-neutral-200 bg-white text-neutral-700 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"
@@ -1678,7 +1679,7 @@ export function WeekGrid({
                     <div className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                       <span className="h-px flex-1 bg-emerald-500/70" />
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[12px] font-bold leading-none text-white">
                         {altHeld && onDuplicateRitual && <span aria-hidden>+</span>}
                         <span className="tabular-nums">
                           {fmtRail(((ritualDrag.previewMin % 1440) + 1440) % 1440)}

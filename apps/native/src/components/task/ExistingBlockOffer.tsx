@@ -13,7 +13,7 @@ export default function ExistingBlockOffer({ message, actionLabel, onAction }: {
       accessibilityLiveRegion="polite"
       className="mt-2 flex-row items-center gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 py-1.5 pl-3.5 pr-1.5 dark:border-white/[0.08] dark:bg-white/[0.04]"
     >
-      <Text className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{message}</Text>
+      <Text className="min-w-0 flex-1 text-[14px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">{message}</Text>
       <Button size="md" onPress={onAction}>
         {actionLabel}
       </Button>

@@ -154,7 +154,7 @@ function SaveBadge({ state }: { state: SaveState }) {
   return (
     <View className="flex-row items-center gap-1">
       {state === 'saved' && <Icon icon={IconCheck} size={12} strokeWidth={3} className="text-neutral-500 dark:text-neutral-400" />}
-      <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{state === 'saving' ? 'Saving…' : 'Saved'}</Text>
+      <Text className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{state === 'saving' ? 'Saving…' : 'Saved'}</Text>
     </View>
   );
 }
@@ -487,7 +487,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               accessibilityLabel="Note title"
               returnKeyType="next"
               onSubmitEditing={() => beginEditingAt(null)}
-              className="w-full py-0 text-[17px] font-semibold leading-tight text-neutral-900 dark:text-white"
+              className="w-full py-0 text-[16px] font-semibold leading-tight text-neutral-900 dark:text-white"
               placeholderTextColor="#D4D4D4"
             />
           </View>
@@ -517,7 +517,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
 
       <ScrollView className="min-h-0 flex-1" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
         <View className="border-b border-neutral-100 bg-white px-4 py-3 dark:border-white/[0.06] dark:bg-neutral-950">
-          <Text className="text-[13px] leading-none text-neutral-500 dark:text-neutral-400">
+          <Text className="text-[12px] leading-none text-neutral-500 dark:text-neutral-400">
             {formatUpdatedAt(note.updatedAt)} · {wordCount} {wordCount === 1 ? 'word' : 'words'}
             {checklistState ? ` · ${checklistState.done}/${checklistState.total} checked` : ''}
           </Text>
@@ -526,7 +526,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               const tone = ACCENT_CLASSES[cycleAccentColor(stableFieldHash(tag.toLowerCase()))];
               return (
                 <View key={tag} className={`min-h-7 flex-row items-center gap-1 rounded-full border pl-2.5 pr-1.5 ${tone.box}`}>
-                  <Text className={`text-[13px] font-semibold ${tone.text}`}>{tag}</Text>
+                  <Text className={`text-[12px] font-semibold ${tone.text}`}>{tag}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${tag}`} hitSlop={8} onPress={() => removeTag(tag)} className="ml-0.5 opacity-60">
                     <Icon icon={IconX} size={11} strokeWidth={2.5} className={tone.text} />
                   </Pressable>
@@ -550,7 +550,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               autoCapitalize="none"
               accessibilityLabel="Add tag"
               placeholderTextColor="#D4D4D4"
-              className={`h-7 min-w-0 rounded-full border border-dashed px-2.5 py-0 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300 ${
+              className={`h-7 min-w-0 rounded-full border border-dashed px-2.5 py-0 text-[12px] font-semibold text-neutral-600 dark:text-neutral-300 ${
                 displayTags.length === 0 ? 'w-24 border-neutral-200 dark:border-white/[0.10]' : 'w-16 border-transparent'
               }`}
             />
@@ -597,7 +597,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               </Button>
             )}
             {taskCreateState !== 'idle' && (
-              <Text className={`shrink-0 text-[13px] font-semibold ${taskCreateState === 'added' ? 'text-emerald-500' : 'text-neutral-500 dark:text-neutral-400'}`}>
+              <Text className={`shrink-0 text-[14px] font-semibold ${taskCreateState === 'added' ? 'text-emerald-500' : 'text-neutral-500 dark:text-neutral-400'}`}>
                 {taskCreateState === 'added' ? 'Added to Today' : 'Select text first'}
               </Text>
             )}
@@ -643,7 +643,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               textAlignVertical="top"
               placeholder="Start writing…"
               accessibilityLabel="Note body"
-              className="min-h-[384px] p-0 text-[17px] leading-[28px] text-neutral-800 dark:text-neutral-50"
+              className="min-h-[384px] p-0 text-[16px] leading-[24px] text-neutral-800 dark:text-neutral-50"
             />
           ) : (
             <NoteMarkdown markdown={markdown} onToggleCheck={toggleCheck} onPressLine={(i) => beginEditingAt(i)} />
@@ -794,7 +794,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               }`}
             >
               <Icon icon={IconPalette} size={16} strokeWidth={2} className={colorMenuOpen ? 'text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'} />
-              <Text className={`text-[13px] font-semibold ${colorMenuOpen ? 'text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}>Color</Text>
+              <Text className={`text-[14px] font-semibold ${colorMenuOpen ? 'text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}>Color</Text>
               {activeColorHex && !colorMenuOpen && <View className="h-2.5 w-2.5 rounded-full border-2 border-white dark:border-neutral-950" style={{ backgroundColor: activeColorHex }} />}
             </Pressable>
             <Button size="sm" onPress={handleDone} className="shrink-0">

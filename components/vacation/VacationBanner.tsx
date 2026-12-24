@@ -30,7 +30,7 @@ export default function VacationBanner({
       <IconBeach size={22} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-sky-700 dark:text-sky-300" />
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-semibold leading-tight text-neutral-900 dark:text-white">{vacationUntilLabel(vacation)}</p>
-        <p className="mt-0.5 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">Nothing expected · streak held</p>
+        <p className="mt-0.5 text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">Nothing expected · streak held</p>
       </div>
       {isToday && (
         <Button variant="secondary" size="sm" onClick={onEndEarly}>

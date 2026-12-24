@@ -29,7 +29,7 @@ export default function ChipList({ chips }: { chips: Chip[] }) {
             }`}
           >
             {glyph && accent ? <Icon icon={glyph} size={13} strokeWidth={2} className={accent.icon} /> : null}
-            <Text numberOfLines={1} className={`shrink text-[13px] font-semibold tabular-nums ${accent ? accent.text : 'text-neutral-700 dark:text-neutral-200'}`}>
+            <Text numberOfLines={1} className={`shrink text-[12px] font-semibold tabular-nums ${accent ? accent.text : 'text-neutral-700 dark:text-neutral-200'}`}>
               {chip.label}
             </Text>
             {chip.guessed ? <Icon icon={IconSparkles} size={12} strokeWidth={2} className="text-emerald-700 dark:text-emerald-300" /> : null}

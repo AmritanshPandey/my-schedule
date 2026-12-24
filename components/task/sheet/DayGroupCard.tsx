@@ -12,7 +12,7 @@ import { inWeekOrder, slotRange } from "./slots";
 
 function groupTitle(g: DayGroup): string {
   const days = inWeekOrder(g.days).map((d) => DAY_FULL_LABELS[d].slice(0, 3)).join(", ") || "No days yet";
-  const times = g.allDay ? "All day" : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? "No time yet" : `${g.slots.length} time slots`;
+  const times = g.allDay ? "Any time" : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? "No time yet" : `${g.slots.length} time slots`;
   return `${days} · ${times}`;
 }
 
@@ -48,7 +48,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
     <section aria-label={groupTitle(group)} className="space-y-4 rounded-2xl border border-neutral-200/70 bg-neutral-50 p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
       <div className="flex items-center gap-2.5">
         <IconCalendar size={20} strokeWidth={2} aria-hidden="true" className="shrink-0 text-neutral-800 dark:text-neutral-200" />
-        <p className="min-w-0 flex-1 truncate text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">{groupTitle(group)}</p>
+        <p className="min-w-0 flex-1 truncate text-[16px] font-semibold tabular-nums text-neutral-900 dark:text-white">{groupTitle(group)}</p>
         <div ref={menuRef} className="relative">
           <IconButton label="Group options" variant="ghost" size="lg" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
             <IconDotsVertical size={20} strokeWidth={2} />

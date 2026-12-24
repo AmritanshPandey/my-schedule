@@ -73,7 +73,7 @@ export default function SessionSheet({
                     {item.task}
                   </p>
                   {item.info ? (
-                    <p className="mt-1 truncate text-[13px] text-neutral-500 dark:text-neutral-400">
+                    <p className="mt-1 truncate text-[14px] text-neutral-500 dark:text-neutral-400">
                       {item.info}
                     </p>
                   ) : null}

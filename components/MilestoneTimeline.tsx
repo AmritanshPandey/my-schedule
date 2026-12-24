@@ -109,7 +109,7 @@ function dotInner(m: Milestone, tone: DotTone): React.ReactNode {
   if (m.linkedActivities.length > 0)
     return (
       <span
-        className={`text-[8px] font-bold leading-none ${
+        className={`text-[10px] font-bold leading-none ${
           tone === "active" ? "text-white" : "text-neutral-500 dark:text-neutral-300"
         }`}
       >
@@ -146,24 +146,24 @@ function MilestoneDetail({
         <div className="min-w-0 flex-1">
           {/* Title row */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[13px]">{plan.emoji}</span>
-            <p className="text-[13px] font-bold text-neutral-900 dark:text-white">
+            <span className="text-[14px]">{plan.emoji}</span>
+            <p className="text-[14px] font-bold text-neutral-900 dark:text-white">
               {milestone.title}
             </p>
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${statusBadgeClasses(tone)}`}
+              className={`rounded-full px-1.5 py-0.5 text-[12px] font-semibold ${statusBadgeClasses(tone)}`}
             >
               {toneLabel(tone)}
             </span>
           </div>
           {/* Description */}
           {milestone.description && (
-            <p className="mt-0.5 line-clamp-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 line-clamp-2 text-[12px] text-neutral-500 dark:text-neutral-400">
               {milestone.description}
             </p>
           )}
           {/* Meta row */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400">
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12px] text-neutral-500 dark:text-neutral-400">
             <span className="inline-flex items-center gap-1">
               <IconCalendarEvent size={12} strokeWidth={2} className="shrink-0" aria-hidden="true" />
               Target: {dateLabel}
@@ -321,11 +321,11 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       <div className="rounded-2xl border border-neutral-200/70 bg-white dark:border-white/[0.07] dark:bg-neutral-900 px-5 py-5">
         <div className="mb-3 flex items-center gap-1.5">
           <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-          <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+          <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
             Milestone roadmap
           </p>
         </div>
-        <p className="text-[13px] text-neutral-500 dark:text-neutral-400">
+        <p className="text-[14px] text-neutral-500 dark:text-neutral-400">
           No milestones with target dates yet. Add milestones from a plan.
         </p>
       </div>
@@ -341,7 +341,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
       {/* Section header */}
       <div className="mb-3 flex items-center gap-1.5 px-4">
         <IconMap2 size={13} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
-        <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+        <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
           Milestone roadmap
         </p>
       </div>
@@ -361,7 +361,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
             {monthMarks.map(({ label, offsetDays }) => (
               <span
                 key={label}
-                className="absolute top-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"
+                className="absolute top-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400"
                 style={{ left: LABEL_W + offsetDays * PX_PER_DAY + 4 }}
               >
                 {label}
@@ -382,7 +382,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
                 style={{ width: LABEL_W }}
               >
                 <span className="shrink-0 text-[14px] leading-none">{plan.emoji}</span>
-                <p className="min-w-0 truncate text-[11px] font-semibold leading-tight text-neutral-700 dark:text-neutral-300">
+                <p className="min-w-0 truncate text-[12px] font-semibold leading-tight text-neutral-700 dark:text-neutral-300">
                   {plan.title}
                 </p>
               </div>
@@ -455,7 +455,7 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
             className="absolute bottom-0 z-10"
             style={{ left: LABEL_W + todayOffset * PX_PER_DAY - 13 }}
           >
-            <span className="text-[11px] font-bold text-emerald-500 dark:text-emerald-400">
+            <span className="text-[12px] font-bold text-emerald-500 dark:text-emerald-400">
               today
             </span>
           </div>
@@ -478,13 +478,13 @@ export default function MilestoneTimeline({ schedule }: MilestoneTimelineProps) 
         ).map(({ cls, label }) => (
           <div key={label} className="flex items-center gap-1.5">
             <div className={`h-2.5 w-2.5 rounded-full ${cls}`} />
-            <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{label}</span>
+            <span className="text-[12px] text-neutral-500 dark:text-neutral-400">{label}</span>
           </div>
         ))}
-        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+        <span className="text-[12px] text-neutral-500 dark:text-neutral-400">
           · number = linked tasks
         </span>
-        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+        <span className="text-[12px] text-neutral-500 dark:text-neutral-400">
           · ring = task progress (upcoming milestones)
         </span>
       </div>

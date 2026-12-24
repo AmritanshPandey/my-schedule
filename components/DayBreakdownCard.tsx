@@ -196,10 +196,10 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <IconChartPie size={15} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-          <p className="truncate text-[13px] font-bold text-neutral-800 dark:text-neutral-200">Where the day goes</p>
+          <p className="truncate text-[16px] font-bold text-neutral-800 dark:text-neutral-200">Where the day goes</p>
         </div>
         {committedMinutes > 0 && (
-          <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-400">
+          <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[12px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-400">
             {formatMinutesCompact(committedMinutes)}
           </span>
         )}
@@ -218,7 +218,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
               aria-pressed={selected}
               aria-label={`${d[0].toUpperCase()}${d.slice(1)}${isToday ? " (today)" : ""}`}
               onClick={() => { haptic("light"); setDay(d); }}
-              className={`h-7 flex-1 rounded-lg text-[11px] font-bold tabular-nums transition-colors ${
+              className={`h-7 flex-1 rounded-lg text-[12px] font-bold tabular-nums transition-colors ${
                 selected
                   ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                   : isToday
@@ -239,7 +239,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
           <p className="text-[16px] font-bold text-neutral-950 dark:text-white">
             {day === todayKey ? "Nothing scheduled today" : "Nothing scheduled"}
           </p>
-          <p className="mt-1 text-[12px] text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
             Block some time and this shows how it splits.
           </p>
         </div>
@@ -302,13 +302,13 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
               })}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-              <span className="text-[22px] font-extrabold leading-none tabular-nums text-neutral-950 dark:text-white">
+              <span className="text-[20px] font-extrabold leading-none tabular-nums text-neutral-950 dark:text-white">
                 {formatMinutesCompact(hoveredSlice ? hoveredSlice.minutes : committedMinutes)}
               </span>
               {/* neutral-500/400 rather than 400/500: #A1A1A1 on white is
                   2.5:1 and fails AA at this size, as does neutral-500 on the
                   dark card. This pairing clears 4.5:1 in both themes. */}
-              <span className="mt-1 max-w-full truncate text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+              <span className="mt-1 max-w-full truncate text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
                 {hoveredSlice ? hoveredSlice.label : "Committed"}
               </span>
             </div>
@@ -344,7 +344,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
                         }
                   }
                 />
-                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-neutral-700 dark:text-neutral-300">
+                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">
                   {slice.label}
                 </span>
                 {/* Duration and share read as one figure, so they sit closer
@@ -371,7 +371,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
           this is room, not a booking. */}
       {committedMinutes > 0 && (freeSlots.usable.length > 0 || freeSlots.shortCount > 0) && (
         <div data-testid="day-breakdown-free-slots" className="mt-4">
-          <p className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+          <p className="mb-2 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
             Unscheduled slots
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -406,7 +406,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
             })}
           </div>
           {(freeSlots.usable.length > MAX_LISTED_SLOTS || freeSlots.shortCount > 0) && (
-            <p className="mt-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
               {[
                 freeSlots.usable.length > MAX_LISTED_SLOTS
                   ? `${freeSlots.usable.length - MAX_LISTED_SLOTS} more open ${freeSlots.usable.length - MAX_LISTED_SLOTS === 1 ? "slot" : "slots"}`
@@ -428,7 +428,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
           third named only in a footnote below. */}
       <div className="mt-4 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+          <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
             Active hours
           </p>
           <p className="shrink-0 text-[12px] font-bold tabular-nums text-neutral-700 dark:text-neutral-300">
@@ -456,7 +456,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
         {/* One legend, always on — the old version swapped this row for a
             shortfall warning instead of showing it alongside, so a packed day
             never actually told you what filled it. */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-neutral-700 dark:text-neutral-300">
           {dayStates.map((s) => (
             <span key={s.id} className="flex items-center gap-1.5">
               <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${s.fill}`} />
@@ -466,7 +466,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
         </div>
 
         {active.sleepShortfallMinutes > 0 && (
-          <p className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+          <p className="mt-1.5 text-[12px] font-semibold text-amber-700 dark:text-amber-400">
             {breakdown.sleepIsScheduled
               ? `${formatMinutesCompact(active.sleepShortfallMinutes)} less sleep than your ${formatMinutesCompact(active.sleepTargetMinutes)}`
               : `Only ${formatMinutesCompact(active.sleepMinutes)} left for sleep — ${formatMinutesCompact(active.sleepShortfallMinutes)} short of your ${formatMinutesCompact(active.sleepTargetMinutes)}`}
@@ -477,7 +477,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
             the ring honest — but it would also swallow the fact that two things
             are booked on top of each other. This is that signal, restored. */}
         {overlapMinutes > 0 && (
-          <p className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+          <p className="mt-1.5 text-[12px] font-semibold text-amber-700 dark:text-amber-400">
             {formatMinutesCompact(committedMinutes + overlapMinutes)} booked across{" "}
             {formatMinutesCompact(committedMinutes)} of clock — {formatMinutesCompact(overlapMinutes)} double-booked
           </p>
@@ -485,7 +485,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
 
         {/* Flanking labels rather than a "Ring covers X – Y" sentence: the
             same two clock times, read at a glance instead of parsed. */}
-        <div className="mt-2 flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
+        <div className="mt-2 flex items-center justify-between text-[12px] text-neutral-500 dark:text-neutral-400">
           <span>
             <span className="font-semibold text-neutral-700 dark:text-neutral-300">Day start</span>{" "}
             <span className="tabular-nums">{fmtClock(dayStartMinutes)}</span>

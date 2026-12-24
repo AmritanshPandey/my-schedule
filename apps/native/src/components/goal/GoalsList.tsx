@@ -24,8 +24,8 @@ interface GoalsListProps {
 }
 
 const HEAD = 'p-4 active:bg-neutral-50 dark:active:bg-white/[0.03]';
-const TITLE = 'min-w-0 flex-1 text-[18px] font-semibold leading-snug text-neutral-950 dark:text-white';
-const DETAIL = 'mt-1 text-[15px] leading-snug text-neutral-600 dark:text-neutral-400';
+const TITLE = 'min-w-0 flex-1 text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white';
+const DETAIL = 'mt-1 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400';
 const SECTION = 'mt-3 px-1 text-[16px] font-semibold text-neutral-700 dark:text-neutral-300';
 const RULE = 'border-t border-neutral-100 dark:border-white/[0.06]';
 

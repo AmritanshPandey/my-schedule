@@ -319,6 +319,17 @@ export function phaseProgress(task: Task): PhaseProgress {
   };
 }
 
+/**
+ * The block a whole-task "Done" acts on, or undefined when it acts on the
+ * whole task: there is only one block, or every block is ticked and the task
+ * is still open (a step was un-ticked since). Toggling a block then would
+ * un-tick it, the opposite of what "Mark done" says.
+ */
+export function primarySlotIndex(task: Task): number | undefined {
+  const { isMultiPhase, allDone, nextIndex } = phaseProgress(task);
+  return !isMultiPhase || (allDone && !task.completed) ? undefined : nextIndex;
+}
+
 export function resolveSlotState(task: Task, slotIndex: number): TaskState {
   if (!isTrackedTask(task)) return "incomplete";
   if ((task.completedSlotIndices ?? []).includes(slotIndex)) return "completed";
@@ -698,26 +709,24 @@ function toggleStep(task: Task, stepId: string): Partial<Task> {
  * Returns the Task fields to merge after toggling one time slot's completion —
  * the multi-slot analogue of toggleSubtaskComplete, keyed by index into
  * getSlots(task) instead of a subtask id. Each slot gets its own independent
- * checkbox; the whole task auto-completes once every slot (and every subtask,
- * if any) is done, and auto-uncompletes as soon as one is undone.
+ * checkbox. Ticking the last one finishes the task like "Mark done" does on a
+ * single block: its checklist is ticked with it (Steps keep their own marks).
+ * Undoing any slot reopens the task, and its checklist goes back to the items
+ * ticked by hand today.
  */
 export function toggleSlotComplete(
   task: Task,
   slotIndex: number,
-  totalSubtasks: number
+  allSubtaskIds: string[] = []
 ): Partial<Task> {
-  const totalSlots = getSlots(task).length;
   const current = task.completedSlotIndices ?? [];
   const isDone = current.includes(slotIndex);
   const next = isDone
     ? current.filter((i) => i !== slotIndex)
     : Array.from(new Set([...current, slotIndex]));
 
-  // Lasting steps don't hold a repeating block open; a one-off still needs them.
-  const subtasksDone = isStepsTask(task)
-    ? !isOneOffTask(task) || allStepsDone(task)
-    : totalSubtasks === 0 || new Set(task.completedSubtaskIds ?? []).size >= totalSubtasks;
-  const allNowDone = next.length >= totalSlots && subtasksDone;
+  const checklist = !isStepsTask(task) && allSubtaskIds.length > 0;
+  const allNowDone = phaseProgress({ ...task, completedSlotIndices: next }).allDone;
   const now = new Date().toISOString();
   const history = task.completionHistory ?? [];
 
@@ -731,6 +740,7 @@ export function toggleSlotComplete(
     const nextMissedSlots = (task.missedSlotIndices ?? []).filter((i) => i !== slotIndex);
     return {
       completedSlotIndices: next,
+      ...(allNowDone && checklist ? { completedSubtaskIds: allSubtaskIds } : {}),
       completed: allNowDone,
       completedAt: allNowDone ? now : undefined,
       missedSlotIndices: nextMissedSlots,
@@ -758,8 +768,14 @@ export function toggleSlotComplete(
   const impliedEvents = next
     .filter((i) => !recordedToday.has(i))
     .map((i) => createSlotEvent(task.id, i));
+  const tickedByHand = new Set(
+    history
+      .filter((e) => e.completionType === "subtask" && e.subtaskId && localISODate(new Date(e.completedAt)) === today)
+      .map((e) => e.subtaskId as string)
+  );
   return {
     completedSlotIndices: next,
+    ...(task.completed && checklist ? { completedSubtaskIds: allSubtaskIds.filter((id) => tickedByHand.has(id)) } : {}),
     completed: false,
     completedAt: undefined,
     completionHistory: [...strippedHistory, ...impliedEvents],

@@ -109,7 +109,7 @@ export default function FollowedPicker({ value, onChange, routineTitle, prompt, 
   return (
     <View className={className}>
       <View className="mb-1.5 flex-row items-baseline justify-between gap-3">
-        {prompt ? <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{prompt}</Text> : <View />}
+        {prompt ? <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{prompt}</Text> : <View />}
         {/* Decorative: the slider announces its own value. */}
         <Text
           accessibilityElementsHidden

@@ -21,7 +21,7 @@ import Button from "@/components/ui/Button";
 const NoteEditor = dynamic(() => import("./NoteEditor"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full items-center justify-center bg-white text-[13px] font-semibold text-neutral-500 dark:bg-neutral-950 dark:text-neutral-400">
+    <div className="flex h-full items-center justify-center bg-white text-[14px] font-semibold text-neutral-500 dark:bg-neutral-950 dark:text-neutral-400">
       Opening note...
     </div>
   ),
@@ -69,7 +69,7 @@ function tagColor(tag: string) {
 
 function SectionLabel({ icon, label }: { icon?: React.ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-1.5 px-1 pb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+    <div className="flex items-center gap-1.5 px-1 pb-1 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
       {icon}
       {label}
     </div>
@@ -105,7 +105,7 @@ function NoteCard({
           {deriveTitle(note)}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <span className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {relativeDate(note.updatedAt)}
           </span>
           <button
@@ -124,21 +124,21 @@ function NoteCard({
         </div>
       </div>
       {snippet && (
-        <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+        <span className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
           {snippet}
         </span>
       )}
       {(stats || tags.length > 0 || linkCount > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {linkCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[12px] font-semibold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">
               <IconLink size={11} strokeWidth={2.2} />
               {linkCount}
             </span>
           )}
           {stats && (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                 stats.done === stats.total
                   ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
                   : "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400"
@@ -327,7 +327,7 @@ export default function NotesView({
         {isDesktop ? (
           <div className="flex shrink-0 items-center gap-2 px-3 pt-4 pb-1">
             <div className="flex items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-neutral-950 dark:text-white">Notes</h1>
+              <h1 className="text-[20px] font-semibold tracking-[-0.03em] text-neutral-950 dark:text-white">Notes</h1>
             </div>
             <div className="flex-1" />
             <Button
@@ -464,7 +464,7 @@ export default function NotesView({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[16px] font-bold text-neutral-900 dark:text-white">{label}</p>
-                <p className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">{description}</p>
+                <p className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">{description}</p>
               </div>
             </button>
           ))}

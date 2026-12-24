@@ -46,7 +46,7 @@ export default function TaskLinkPicker({
     <BottomSheet open={open} onClose={onClose} scroll={false}>
       <View className="gap-4 px-5 pb-8 pt-5">
         <View className="flex-row items-center justify-between">
-          <Text accessibilityRole="header" className="text-[18px] font-bold text-neutral-900 dark:text-white">
+          <Text accessibilityRole="header" className="text-[20px] font-bold text-neutral-900 dark:text-white">
             Link a task
           </Text>
           <IconButton label="Close" variant="secondary" size="md" onPress={onClose}>
@@ -62,7 +62,7 @@ export default function TaskLinkPicker({
             value={query}
             onChangeText={setQuery}
             placeholder="Search tasks"
-            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-3 text-[17px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+            className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-9 pr-3 text-[16px] text-neutral-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
           />
         </View>
 
@@ -83,7 +83,7 @@ export default function TaskLinkPicker({
                     className={`min-h-[44px] flex-row items-center gap-3 rounded-xl px-3 py-2 ${isLinked ? 'opacity-60' : 'active:bg-neutral-100 dark:active:bg-white/[0.05]'}`}
                   >
                     <Icon icon={planIcon.get(task.planId) ?? SECTION_ICONS[0].icon} size={17} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <Text className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">{task.title}</Text>
+                    <Text className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{task.title}</Text>
                     <Icon
                       icon={isLinked ? IconCheck : IconPlus}
                       size={16}

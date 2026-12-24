@@ -106,7 +106,7 @@ export default function GoalFormSheet({
         <SheetHeader eyebrow={goal ? 'Edit' : 'New'} title={goal ? 'Edit goal' : 'Create goal'} onClose={onClose} />
         {!goal && (
           <View className="-mt-3 items-start gap-1">
-            <Text className="text-[15px] leading-snug text-neutral-600 dark:text-neutral-400">
+            <Text className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
               {forPlanId ? 'Say what this plan is for. It joins the goal when you save.' : 'Say what you want. You add the plans and routines for it next.'}
             </Text>
             {onPlanOnly && !forPlanId && (
@@ -128,7 +128,7 @@ export default function GoalFormSheet({
               returnKeyType="done"
               accessibilityLabel="Goal title"
             />
-            <Text className="mt-1 text-right text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="mt-1 text-right text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {title.length}/{GOAL_TITLE_MAX}
             </Text>
           </View>

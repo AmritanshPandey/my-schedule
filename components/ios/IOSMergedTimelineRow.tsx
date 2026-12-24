@@ -51,7 +51,7 @@ export default function IOSMergedTimelineRow({
 }: IOSMergedTimelineRowProps) {
   return (
     <div className="flex items-stretch gap-3 pb-3">
-      <div className="w-[56px] shrink-0" />
+      <div className="w-[64px] shrink-0" />
 
       {/* Rail: a single connector spans both halves, with two nodes on it. */}
       <div className="relative flex w-7 shrink-0 flex-col items-center justify-center gap-2">
@@ -158,13 +158,13 @@ function HalfRow({
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2.5">
       <div className="min-w-0 flex-1">
-        <p className={`line-clamp-2 text-[15px] font-bold leading-tight ${
+        <p className={`line-clamp-2 text-[16px] font-bold leading-tight ${
           missed ? "text-neutral-500 line-through decoration-rose-400 dark:text-neutral-500" : "text-neutral-900 dark:text-white"
         }`}>
           {task.title}
         </p>
         {subtitle && (
-          <p className="mt-0.5 truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+          <p className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{subtitle}</p>
         )}
       </div>
       {editMode && !readOnly && (

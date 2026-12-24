@@ -215,3 +215,23 @@ test("a day with only a run isn't empty", () => {
   assert.equal(day.state, "task");
   assert.equal(day.total, 1);
 });
+
+// ── Any-time tasks ───────────────────────────────────────────────────────────
+
+const loose = (id) => task(id, { startTime: "5:00 AM", endTime: "9:00 PM", allDay: true });
+
+test("an any-time task has no clock on the widget and waits after timed work", () => {
+  const activities = emptyActivities();
+  activities.saturday = [loose("bank"), task("deep", { startTime: "6:30 PM", endTime: "7:30 PM" })];
+  const day = assertMatchesOverview(schedule({ activities }));
+  assert.deepEqual(day.items.map((i) => i.id), ["deep", "bank"]);
+  assert.equal("startMinutes" in day.items[1], false);
+  assert.equal("endMinutes" in day.items[1], false);
+});
+
+test("a full day still leaves room for one any-time task, so the widget can fill a gap with it", () => {
+  const activities = emptyActivities();
+  activities.saturday = [loose("bank"), ...Array.from({ length: 6 }, (_, i) => task(`t${i}`, { startTime: `${i + 1}:00 PM`, endTime: `${i + 1}:30 PM` }))];
+  const day = selectWidgetDay(schedule({ activities }), SATURDAY);
+  assert.deepEqual(day.items.map((i) => i.id), ["t0", "t1", "t2", "bank"]);
+});

@@ -103,7 +103,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
       {s.mode === "repeat" && (
         <>
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="task-repeat-every" className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat every</label>
+            <label htmlFor="task-repeat-every" className="text-[16px] font-semibold text-neutral-900 dark:text-white">Repeat every</label>
             <div className="relative">
               <select
                 id="task-repeat-every"
@@ -123,7 +123,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
             <PageLabel htmlFor="task-repeat-start">Starts</PageLabel>
             {/* A new start re-anchors an every-N rule on it, and sets a month's day. */}
             <DateInput id="task-repeat-start" value={s.dateISO} onChange={(v) => v && patch({ dateISO: v, anchorISO: undefined })} ariaLabel="Starts" />
-            {s.every.unit === "month" && <p className="mt-1.5 text-[13px] text-neutral-600 dark:text-neutral-400">{monthDayLabel(s.dateISO)}</p>}
+            {s.every.unit === "month" && <p className="mt-1.5 text-[14px] text-neutral-600 dark:text-neutral-400">{monthDayLabel(s.dateISO)}</p>}
           </div>
           <SectionRule />
           {slotsBlock(s.every.unit === "week" ? nextDateOn(s.days, later(s.dateISO)) : later(s.dateISO))}
@@ -149,7 +149,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
           {s.every.unit === "week" && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Repeat within range</p>
+                <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Repeat within range</p>
                 <Toggle on={s.rangeWeekdaysOn} onChange={(on) => patch({ rangeWeekdaysOn: on })} label="Repeat within range" />
               </div>
               {s.rangeWeekdaysOn && <WeekdayPicker selected={s.days} onChange={(days) => patch({ days })} />}
@@ -163,8 +163,8 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
       {s.mode === "custom" && (
         <>
           <div>
-            <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Custom schedule</p>
-            <p className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">Create day groups, each with its own time slots.</p>
+            <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Custom schedule</p>
+            <p className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">Create day groups, each with its own time slots.</p>
           </div>
           {s.groups.map((g) => (
             <DayGroupCard
@@ -185,8 +185,8 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack, presen
       <div className="flex items-center gap-3.5 rounded-2xl border border-neutral-200/70 bg-neutral-50 px-4 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.04]">
         <IconCalendar size={26} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-neutral-900 dark:text-white" />
         <div className="min-w-0" aria-live="polite">
-          <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">{summary.title}</p>
-          <p className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">{summary.line}</p>
+          <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">{summary.title}</p>
+          <p className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">{summary.line}</p>
         </div>
       </div>
     </SheetPage>

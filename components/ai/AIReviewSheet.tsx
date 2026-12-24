@@ -164,7 +164,7 @@ export default function AIReviewSheet({
           {countChips(review.limits.counts).map((chip) => (
             <span
               key={chip}
-              className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300"
+              className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[12px] font-semibold text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300"
             >
               {chip}
             </span>
@@ -175,7 +175,7 @@ export default function AIReviewSheet({
             catches a wrong plan before it is written. */}
         {review.target.kind !== "none" && (
           <div className="flex flex-col gap-2 rounded-2xl border border-neutral-200 px-4 py-3 dark:border-white/[0.08]">
-            <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+            <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
               {review.target.kind === "plan" ? "Plan" : "Task"}
             </span>
             {review.target.match.status === "resolved" ? (
@@ -186,7 +186,7 @@ export default function AIReviewSheet({
               </p>
             ) : (
               <>
-                <p className="text-[12px] font-medium text-amber-700 dark:text-amber-400">
+                <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">
                   {review.target.problem}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -195,7 +195,7 @@ export default function AIReviewSheet({
                       key={c.key}
                       type="button"
                       onClick={() => { haptic("light"); setTargetOverride(c.label); }}
-                      className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.04]"
+                      className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.04]"
                     >
                       {c.label}
                     </button>
@@ -249,7 +249,7 @@ export default function AIReviewSheet({
                       : "border-neutral-100 dark:border-white/[0.05]"
                   }`}
                 >
-                  <span className={`text-[11px] font-semibold ${f.value === null ? "text-rose-600 dark:text-rose-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+                  <span className={`text-[12px] font-semibold ${f.value === null ? "text-rose-600 dark:text-rose-400" : "text-neutral-500 dark:text-neutral-400"}`}>
                     {f.label}{f.value === null ? " — needs an answer" : ""}
                   </span>
                   <FieldEditor
@@ -261,7 +261,7 @@ export default function AIReviewSheet({
                   />
                   {error && <FieldError id="ai-review-end-error">{error}</FieldError>}
                   {isEndDate && (
-                    <p id="ai-review-end-hint" className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">{PLAN_END_HINT}</p>
+                    <p id="ai-review-end-hint" className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">{PLAN_END_HINT}</p>
                   )}
                 </div>
               );
@@ -271,11 +271,11 @@ export default function AIReviewSheet({
                 key={f.key}
                 className="flex items-center gap-2 rounded-xl border border-neutral-100 px-3 py-2 dark:border-white/[0.05]"
               >
-                <span className="w-24 shrink-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                <span className="w-24 shrink-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                   {f.label}
                 </span>
                 {f.value !== null ? (
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-neutral-800 dark:text-neutral-100">
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">
                     {f.value}
                   </span>
                 ) : (
@@ -375,7 +375,7 @@ function taskCandidateOptions(
 }
 
 function pillClass(active: boolean): string {
-  return `rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+  return `rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
     active
       ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
       : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-white/20"

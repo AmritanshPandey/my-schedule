@@ -91,7 +91,7 @@ function Seal({ complete }: { complete: boolean }) {
 function Stat({ label, value, first }: { label: string; value: string; first: boolean }) {
   return (
     <View className={`min-w-0 flex-1 items-center px-2 py-4 ${first ? '' : 'border-l border-neutral-200 dark:border-white/[0.08]'}`}>
-      <Text className="text-[26px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
+      <Text className="text-[24px] font-extrabold tracking-[-0.5px] text-neutral-950 dark:text-white" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
       <Text className="mt-0.5 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
@@ -164,7 +164,7 @@ export default function FocusRecapView({
         </View>
         {asking ? (
           <View className="gap-3 rounded-2xl border border-neutral-200 p-4 dark:border-white/[0.08]">
-            <Text className="text-[17px] font-semibold text-neutral-900 dark:text-white">
+            <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">
               {choices.planned ? `That's longer than planned. Save ${choices.all}, or ${choices.planned}?` : `That's a long session. Save ${choices.all}?`}
             </Text>
             <View className="flex-row gap-2.5">
@@ -184,7 +184,7 @@ export default function FocusRecapView({
               return (
                 <View key={lift.subtaskId} className={`flex-row items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}>
                   <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                    <Text numberOfLines={1} className="min-w-0 shrink text-[17px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
+                    <Text numberOfLines={1} className="min-w-0 shrink text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</Text>
                     {lift.record ? (
                       <View
                         accessible
@@ -192,7 +192,7 @@ export default function FocusRecapView({
                         className="flex-row items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-400/15"
                       >
                         <Icon icon={IconTrophy} size={12} strokeWidth={2.4} className="text-amber-700 dark:text-amber-300" />
-                        <Text className="text-[13px] font-bold text-amber-800 dark:text-amber-200">PR</Text>
+                        <Text className="text-[12px] font-bold text-amber-800 dark:text-amber-200">PR</Text>
                       </View>
                     ) : null}
                   </View>
@@ -200,7 +200,7 @@ export default function FocusRecapView({
                     {lift.sets} {lift.sets === 1 ? 'set' : 'sets'}
                     {lift.topWeight != null ? ` · ${lift.topWeight} ${lift.weightUnit}` : lift.reps > 0 ? ` · ${lift.reps} reps` : ''}
                   </Text>
-                  {change ? <Text className="text-[15px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{change}</Text> : null}
+                  {change ? <Text className="text-[14px] font-bold text-neutral-900 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>{change}</Text> : null}
                 </View>
               );
             })}

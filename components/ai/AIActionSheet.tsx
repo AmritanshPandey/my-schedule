@@ -257,7 +257,7 @@ export default function AIActionSheet({
             <div>
               <p className="text-[16px] font-bold text-neutral-900 dark:text-white">{title}</p>
               {contextLabel && (
-                <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{contextLabel}</p>
+                <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{contextLabel}</p>
               )}
             </div>
           </div>
@@ -366,7 +366,7 @@ export default function AIActionSheet({
               transition={{ duration: 0.18 }}
             >
               <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-500/15 dark:bg-emerald-500/5">
-                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="mb-1 flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 dark:text-emerald-400">
                   <IconSparkles size={11} strokeWidth={2.2} />
                   One quick thing
                 </p>
@@ -392,7 +392,7 @@ export default function AIActionSheet({
               />
 
               {error && (
-                <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400">
+                <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[14px] text-red-600 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400">
                   {error}
                 </div>
               )}
@@ -456,20 +456,20 @@ export default function AIActionSheet({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className={`truncate text-[13px] font-semibold transition-colors ${
+                        <p className={`truncate text-[14px] font-semibold transition-colors ${
                           on ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"
                         }`}>
                           {item.label}
                         </p>
                         {item.meta && (
-                          <p className="mt-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                          <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                             {item.meta}
                           </p>
                         )}
                       </div>
 
                       {item.badge && (
-                        <span className="shrink-0 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">
+                        <span className="shrink-0 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[12px] font-semibold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">
                           {item.badge}
                         </span>
                       )}

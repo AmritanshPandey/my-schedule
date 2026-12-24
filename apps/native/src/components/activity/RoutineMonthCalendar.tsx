@@ -72,7 +72,7 @@ export default function RoutineMonthCalendar({
           <Text accessibilityRole="header" className="text-[16px] font-bold leading-tight tracking-[-0.2px] text-neutral-950 dark:text-white">
             {title}
           </Text>
-          <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {MONTHS[month]} · {stats.scheduled} scheduled days
           </Text>
         </View>
@@ -109,7 +109,7 @@ export default function RoutineMonthCalendar({
         <View className="mb-2 flex-row">
           {DOW_LABELS.map((label) => (
             <View key={label} style={{ width: CELL.width }} className="py-1">
-              <Text className="text-center text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
+              <Text className="text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{label}</Text>
             </View>
           ))}
         </View>
@@ -144,7 +144,7 @@ export default function RoutineMonthCalendar({
           ].map(({ label, cls }) => (
             <View key={label} className="flex-row items-center gap-1.5">
               <View className={`h-3 w-3 shrink-0 rounded-[3px] ${cls}`} />
-              <Text className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+              <Text className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
             </View>
           ))}
         </View>

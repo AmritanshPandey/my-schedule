@@ -133,7 +133,7 @@ export default function CategorySheet({
       <View className="px-5 pb-8 pt-2">
         <SheetHeader eyebrow="Category" title={category ? 'Edit category' : 'New category'} onClose={onClose} />
         <View className="mt-5 gap-5">
-          <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Every task in this category shares its icon and colour.</Text>
+          <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">Every task in this category shares its icon and colour.</Text>
           <Input
             label="Title"
             value={title}
@@ -189,7 +189,7 @@ export default function CategorySheet({
             <View>
               <Text className={`mb-2 ${typography.eyebrow}`}>Group under</Text>
               {hasTypes ? (
-                <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Has types under it, so it can't go under another group.</Text>
+                <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">Has types under it, so it can't go under another group.</Text>
               ) : (
                 <Select
                   label="Group under"
@@ -222,7 +222,7 @@ export default function CategorySheet({
                 );
               })}
             </View>
-            <Text className="mt-2 text-[13px] text-neutral-500 dark:text-neutral-400">{KIND_OPTIONS.find((o) => o.value === kind)?.hint}</Text>
+            <Text className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">{KIND_OPTIONS.find((o) => o.value === kind)?.hint}</Text>
           </View>
 
           {(() => {
@@ -254,7 +254,7 @@ export default function CategorySheet({
                     <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
                   </View>
                 ) : (
-                  <Text className="mt-2 text-[13px] text-neutral-500 dark:text-neutral-400">
+                  <Text className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">
                     {template ? `Tasks get: ${template.fields.map((f) => f.label).join(', ')}.` : 'Tasks get no extra fields.'}
                   </Text>
                 )}
@@ -264,7 +264,7 @@ export default function CategorySheet({
 
           <View>
             <Text className={`mb-1 ${typography.eyebrow}`}>Subtask fields</Text>
-            <Text className="mb-2 text-[13px] text-neutral-500 dark:text-neutral-400">What a subtask row asks for here. Any subtask can still add the rest.</Text>
+            <Text className="mb-2 text-[14px] text-neutral-500 dark:text-neutral-400">What a subtask row asks for here. Any subtask can still add the rest.</Text>
             <View accessibilityLabel="Subtask fields" className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10">
               {SUBTASK_FIELDS.map(({ key, label }, i) => {
                 const on = shownSubtaskFields.includes(key);
@@ -281,8 +281,8 @@ export default function CategorySheet({
                     className={`min-h-11 flex-row items-center justify-between gap-3 px-3 py-2 ${i > 0 ? 'border-t border-neutral-200 dark:border-white/[0.08]' : ''}`}
                   >
                     <View className="min-w-0 flex-1">
-                      <Text className={`text-[15px] font-semibold ${blocked ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>{label}</Text>
-                      {blocked ? <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">Needs Sets & reps</Text> : null}
+                      <Text className={`text-[14px] font-semibold ${blocked ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>{label}</Text>
+                      {blocked ? <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">Needs Sets & reps</Text> : null}
                     </View>
                     <View
                       className={`relative h-[26px] w-[44px] shrink-0 rounded-full ${blocked ? 'opacity-40' : ''} ${on && !blocked ? 'bg-[#00A63E]' : 'bg-neutral-200 dark:bg-white/[0.12]'}`}

@@ -23,3 +23,13 @@ test('no text is set smaller than 12pt', () => {
   );
   expect(small.filter((s) => !ICON_TEXT.includes(s))).toEqual([]);
 });
+
+/** The 8-point ladder (DESIGN.md, "iPhone app scale"). Sizes a point apart read as one muddy size. */
+const LADDER = [12, 14, 16, 20, 24, 32, 40, 48, 56, 64];
+
+test('every text size is on the 8-point ladder', () => {
+  const off = files(SRC).flatMap((f) =>
+    [...readFileSync(f, 'utf8').matchAll(/text-\[([\d.]+)px\]/g)].filter((m) => !LADDER.includes(Number(m[1]))).map((m) => `${f.slice(SRC.length + 1)}:${m[1]}`),
+  );
+  expect(off.filter((s) => !ICON_TEXT.includes(s))).toEqual([]);
+});

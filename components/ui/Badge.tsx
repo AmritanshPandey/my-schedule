@@ -35,7 +35,7 @@ export function AccentBadge({ color, icon, children, className = "" }: AccentBad
   return (
     <span
       className={[
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold",
         ACCENT_CLASSES[color],
         className,
       ].join(" ")}
@@ -58,7 +58,7 @@ export function Pill({ children, className = "" }: PillProps) {
   return (
     <span
       className={[
-        "inline-flex items-center rounded-full border border-neutral-200 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-500",
+        "inline-flex items-center rounded-full border border-neutral-200 px-2.5 py-0.5 text-[12px] font-semibold text-neutral-500",
         "dark:border-white/[0.08] dark:text-neutral-400",
         className,
       ].join(" ")}
@@ -80,7 +80,7 @@ export function DayPill({ label, active }: DayPillProps) {
   return (
     <span
       className={[
-        "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-pr-sm text-[11px] font-bold transition-colors",
+        "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-pr-sm text-[12px] font-bold transition-colors",
         active
           ? "bg-black/[0.07] text-neutral-900 dark:bg-white/[0.12] dark:text-white"
           : "text-neutral-500 dark:text-neutral-400",

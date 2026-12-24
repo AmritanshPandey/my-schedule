@@ -220,7 +220,7 @@ test("scheduleChips range", () => {
     scheduleChips(draftWith({ mode: "range", dateISO: "2026-05-12", untilISO: "2026-06-01", slots: [slot("06:30 AM", "07:15 AM")] })).map((c) => c.label)[1],
     "3 weeks",
   );
-  assert.equal(scheduleChips(draftWith({ mode: "once", allDay: true })).at(-1).label, "All day");
+  assert.equal(scheduleChips(draftWith({ mode: "once", allDay: true })).at(-1).label, "Any time");
 });
 
 test("scheduleSummary range", () => {

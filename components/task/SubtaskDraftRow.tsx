@@ -91,8 +91,8 @@ function SubtaskDraftRow(props: SubtaskDraftRowProps) {
           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 text-left"
         >
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-            <span className={`min-w-0 break-words text-[15px] font-semibold ${draft.title.trim() ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>{name}</span>
-            {summary && <span className="min-w-0 break-words text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{summary}</span>}
+            <span className={`min-w-0 break-words text-[16px] font-semibold ${draft.title.trim() ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`}>{name}</span>
+            {summary && <span className="min-w-0 break-words text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{summary}</span>}
           </span>
           <IconChevronDown
             size={16}
@@ -204,7 +204,7 @@ function SubtaskForm({
     </div>
   );
   const timeError = timeInvalid && (
-    <p className="text-[11px] font-semibold text-rose-500 dark:text-rose-400">
+    <p className="text-[12px] font-semibold text-rose-500 dark:text-rose-400">
       Use a time like 15min, 1h, or 1h30m.
     </p>
   );
@@ -371,7 +371,7 @@ function SubtaskForm({
                 key={f.key}
                 type="button"
                 onClick={() => addField(f.key)}
-                className="inline-flex h-11 items-center rounded-full border border-neutral-200 px-3 text-[14px] font-semibold text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white lg:h-9 lg:text-[13px]"
+                className="inline-flex h-11 items-center rounded-full border border-neutral-200 px-3 text-[14px] font-semibold text-neutral-700 hover:text-neutral-900 dark:border-white/10 dark:text-neutral-200 dark:hover:text-white lg:h-9 lg:text-[14px]"
               >
                 {f.label}
               </button>
@@ -379,7 +379,7 @@ function SubtaskForm({
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[13px]"
+              className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[14px]"
             >
               Cancel
             </button>
@@ -389,7 +389,7 @@ function SubtaskForm({
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-expanded={false}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[13px]"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[14px]"
           >
             <IconPlus size={16} strokeWidth={2} aria-hidden="true" />
             Add field
@@ -398,7 +398,7 @@ function SubtaskForm({
 
       {offer && forAll && (
         <div className="flex flex-wrap items-center gap-x-1">
-          <span role="status" className={offer.undo ? "pl-3 text-[13px] font-medium text-neutral-600 dark:text-neutral-400" : ""}>
+          <span role="status" className={offer.undo ? "pl-3 text-[14px] font-medium text-neutral-600 dark:text-neutral-400" : ""}>
             {offer.undo ? `Shown for all ${forAll.what}` : ""}
           </span>
           <Button variant="ghost" size="sm" onClick={toggleForAll}>{offer.undo ? "Undo" : `Show for all ${forAll.what}`}</Button>
@@ -476,7 +476,7 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
       <button
         type="button"
         onClick={() => onChange({ percent: 5, cadence: "weekly", figure: "all", threshold: DEFAULT_PROGRESSION_THRESHOLD, startISO: todayISO() })}
-        className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[13px]"
+        className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white lg:h-9 lg:text-[14px]"
       >
         <IconTrendingUp size={16} strokeWidth={2} aria-hidden="true" />
         Increase over time
@@ -488,7 +488,7 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
     <div className="space-y-3 rounded-xl bg-white/70 p-3 dark:bg-white/[0.03]">
       <div className="flex items-center justify-between">
         <span className="text-[14px] font-bold text-neutral-900 dark:text-white">Increase over time</span>
-        <button type="button" onClick={() => onChange(undefined)} className="h-11 px-2 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[13px]">
+        <button type="button" onClick={() => onChange(undefined)} className="h-11 px-2 text-[14px] font-semibold text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white lg:h-9 lg:text-[14px]">
           Turn off
         </button>
       </div>

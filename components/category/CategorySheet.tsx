@@ -162,7 +162,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
         />
 
         <div className="mt-5 space-y-5">
-          <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] text-neutral-500 dark:text-neutral-400">
             Every task in this category shares its icon and colour.
           </p>
           <Input
@@ -203,7 +203,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
             <div>
               <p className={`mb-2 ${typography.eyebrow}`}>Group under</p>
               {hasTypes ? (
-                <p className="text-[12px] text-neutral-500 dark:text-neutral-400">Has types under it, so it can't go under another group.</p>
+                <p className="text-[14px] text-neutral-500 dark:text-neutral-400">Has types under it, so it can't go under another group.</p>
               ) : (
                 <div className="relative">
                   <select
@@ -235,7 +235,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
                   role="radio"
                   aria-checked={kind === option.value}
                   onClick={() => setKind(option.value)}
-                  className={`flex-1 rounded-xl border px-3 py-2 text-[13px] font-bold transition-colors ${
+                  className={`flex-1 rounded-xl border px-3 py-2 text-[14px] font-bold transition-colors ${
                     kind === option.value
                       ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                       : "border-neutral-200 text-neutral-600 hover:bg-neutral-50 dark:border-white/[0.12] dark:text-neutral-300 dark:hover:bg-white/[0.05]"
@@ -245,7 +245,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[12px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">
               {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
             </p>
           </div>
@@ -273,7 +273,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
                 <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
               </div>
             ) : (
-            <p className="mt-2 text-[12px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">
               {effectiveTemplate
                 ? `Tasks here ask for ${effectiveTemplate.fields.map((f) => f.label.toLowerCase()).join(", ")}${effectiveTemplate.listLabel !== "Checklist" ? `, and their checklist is ${effectiveTemplate.listLabel.toLowerCase()}` : ""}.`
                 : "Tasks here have no extra fields."}
@@ -283,7 +283,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
 
           <div>
             <p className={`mb-1 ${typography.eyebrow}`}>Subtask fields</p>
-            <p className="mb-2 text-[12px] text-neutral-500 dark:text-neutral-400">
+            <p className="mb-2 text-[14px] text-neutral-500 dark:text-neutral-400">
               What a subtask row asks for here. Any subtask can still add the rest.
             </p>
             <div role="group" aria-label="Subtask fields" className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 dark:divide-white/[0.08] dark:border-white/10">
@@ -303,7 +303,7 @@ export default function CategorySheet({ open, category, categories, onClose, onS
                   >
                     <span className="min-w-0">
                       <span className={`block text-[14px] font-semibold ${blocked ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-white"}`}>{label}</span>
-                      {blocked && <span className="block text-[12px] text-neutral-500 dark:text-neutral-400">Needs Sets &amp; reps</span>}
+                      {blocked && <span className="block text-[14px] text-neutral-500 dark:text-neutral-400">Needs Sets &amp; reps</span>}
                     </span>
                     <span
                       aria-hidden="true"

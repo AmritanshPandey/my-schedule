@@ -24,7 +24,7 @@ export default function RoutineConsistencyCard({ rows, pct }: { rows: RoutineCon
     <section data-testid="overview-routine-card" className={`${CARD} px-4 pb-2 pt-4`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[16px] font-bold text-neutral-950 dark:text-white">Routine consistency</h2>
-        <span className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{pct}% this week</span>
+        <span className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{pct}% this week</span>
       </div>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-white/[0.06]">
         {rows.map(({ ritual, days }) => (

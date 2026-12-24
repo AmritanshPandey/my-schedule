@@ -34,8 +34,8 @@ interface TextProps {
 // so they are tuned for the worst of them rather than for white.
 export const typography = {
   // One page header everywhere: an optional context line (pageContext) over this.
-  pageTitle:       "text-[30px] font-semibold leading-tight tracking-[-0.035em] text-neutral-950 dark:text-white",
-  pageContext:     "text-[13px] font-semibold text-neutral-600 dark:text-neutral-400",
+  pageTitle:       "text-[24px] font-semibold leading-tight tracking-[-0.035em] text-neutral-950 dark:text-white",
+  pageContext:     "text-[14px] font-semibold text-neutral-600 dark:text-neutral-400",
   sectionTitle:    "text-headline font-semibold leading-tight tracking-[-0.3px] text-neutral-950 dark:text-white",
   sheetTitle:      "text-lead font-semibold text-neutral-950 dark:text-white",
   subsectionTitle: "text-subtitle font-semibold text-neutral-950 dark:text-white",

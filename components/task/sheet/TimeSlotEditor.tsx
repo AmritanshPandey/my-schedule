@@ -41,7 +41,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
 
   return (
     <section aria-label={initial ? "Edit time slot" : "New time slot"} className="space-y-4 border-t border-dashed border-neutral-300 pt-4 dark:border-white/15">
-      <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">{initial ? "Edit time slot" : "New time slot"}</p>
+      <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">{initial ? "Edit time slot" : "New time slot"}</p>
 
       <ChipRow label="Duration">
         {DURATIONS.map((m) => (
@@ -56,7 +56,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
       </ChipRow>
       {custom && (
         <div className="flex items-center gap-2">
-          <label htmlFor={customId} className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">Minutes</label>
+          <label htmlFor={customId} className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">Minutes</label>
           <input
             id={customId}
             type="number"
@@ -82,7 +82,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Start at</p>
+        <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Start at</p>
         <div className="w-48 shrink-0"><TimeInput value={start} onChange={setStart} ariaLabel="Start at" /></div>
       </div>
 

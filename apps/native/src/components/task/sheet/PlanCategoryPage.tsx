@@ -139,7 +139,7 @@ export default function PlanCategoryPage({ draft, plans, routines = [], categori
                     className={`${PILL} ${on ? TILE_ON : TILE_OFF}`}
                   >
                     <Icon icon={iconGlyph(t.icon)} size={18} strokeWidth={1.9} className={accentStyles(t.color).icon} />
-                    <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</Text>
+                    <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</Text>
                   </Pressable>
                 );
               })}

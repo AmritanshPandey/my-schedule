@@ -47,7 +47,7 @@ export default function TodayRitualsBar({
         </span>
         <div className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
           <IconRepeat size={14} strokeWidth={1.8} />
-          <span className="text-[13px] font-bold tabular-nums">
+          <span className="text-[14px] font-bold tabular-nums">
             {doneCount}/{todayRituals.length}
           </span>
         </div>
@@ -96,7 +96,7 @@ export default function TodayRitualsBar({
               }`}>
                 {ritual.title}
               </span>
-              <span className="whitespace-nowrap text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+              <span className="whitespace-nowrap text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                 {meta}
               </span>
             </m.button>

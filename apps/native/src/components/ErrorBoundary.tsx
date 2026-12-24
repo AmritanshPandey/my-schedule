@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
             {this.props.name ? `${this.props.name} hit a problem` : 'This section hit a problem'}
           </Text>
           {!!this.state.message && (
-            <Text selectable className="max-w-full text-center font-mono text-[13px] text-neutral-500 dark:text-neutral-400">
+            <Text selectable className="max-w-full text-center font-mono text-[12px] text-neutral-500 dark:text-neutral-400">
               {this.state.message}
             </Text>
           )}
@@ -61,10 +61,10 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <View className="flex-1 items-center justify-center gap-5 bg-[#F7F7F5] p-8 dark:bg-neutral-950">
         <View className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-8 dark:border-white/[0.08] dark:bg-neutral-900">
-          <Text accessibilityRole="header" className="mb-1 text-center text-[17px] font-semibold text-neutral-900 dark:text-white">
+          <Text accessibilityRole="header" className="mb-1 text-center text-[16px] font-semibold text-neutral-900 dark:text-white">
             Something went wrong
           </Text>
-          <Text selectable className="mb-5 text-center font-mono text-[13px] text-neutral-500 dark:text-neutral-400">
+          <Text selectable className="mb-5 text-center font-mono text-[12px] text-neutral-500 dark:text-neutral-400">
             {this.state.message}
           </Text>
           <Button variant="secondary" size="md" fullWidth onPress={this.reset}>

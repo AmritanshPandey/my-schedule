@@ -76,7 +76,7 @@ function useAINavLabel(): string {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 px-1 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+    <p className="mb-2 px-1 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
       {children}
     </p>
   );
@@ -137,11 +137,11 @@ function SyncRow() {
         <IconCloud size={14} strokeWidth={2} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Cloud sync</p>
-        <p className={`text-[11px] font-medium ${color}`}>{lastResult || label}</p>
+        <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Cloud sync</p>
+        <p className={`text-[14px] font-medium ${color}`}>{lastResult || label}</p>
       </div>
       <m.button type="button" onClick={syncNow} disabled={isBusy} whileTap={{ scale: 0.93 }}
-        className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold text-neutral-600 hover:bg-white disabled:opacity-40 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:hover:bg-white/[0.07]">
+        className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[12px] font-semibold text-neutral-600 hover:bg-white disabled:opacity-40 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-neutral-300 dark:hover:bg-white/[0.07]">
         <m.span animate={isBusy ? { rotate: 360 } : {}} transition={isBusy ? { repeat: Infinity, duration: 0.9, ease: "linear" } : {}}>
           <IconCloud size={11} strokeWidth={2} />
         </m.span>
@@ -252,7 +252,7 @@ export function SettingsView({
                     <p className="mb-3 text-[14px] font-bold text-neutral-900 dark:text-white">Sign in to sync</p>
                     <m.button type="button" onClick={signIn} disabled={signingIn || !isAuthAvailable} whileTap={{ scale: 0.97 }}
                       aria-describedby={!isAuthAvailable || signInError ? "settings-view-auth-note" : undefined}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[13px] font-semibold text-neutral-700 hover:bg-white disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.07]">
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[14px] font-semibold text-neutral-700 hover:bg-white disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.07]">
                       {signingIn ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-600" /> : <GoogleLogo />}
                       {signingIn ? "Signing in…" : "Continue with Google"}
                     </m.button>
@@ -273,7 +273,7 @@ export function SettingsView({
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-bold text-neutral-900 dark:text-white">{user?.displayName ?? "User"}</p>
-                      <p className="truncate text-[12px] text-neutral-500 dark:text-neutral-400">{user?.email}</p>
+                      <p className="truncate text-[14px] text-neutral-500 dark:text-neutral-400">{user?.email}</p>
                     </div>
                     <m.button type="button" onClick={handleLogout} disabled={busy} whileTap={{ scale: 0.94 }}
                       className="rounded-lg border border-neutral-200 px-3 py-2 text-[12px] font-semibold text-neutral-500 hover:border-neutral-300 dark:border-white/[0.08] dark:text-neutral-400 disabled:opacity-50">
@@ -295,13 +295,13 @@ export function SettingsView({
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50 dark:border-white/[0.06] dark:bg-white/[0.04]">
                   {themeReady && (theme === "dark" ? <IconMoon size={14} strokeWidth={2} className="text-neutral-500" /> : <IconSun size={14} strokeWidth={2} className="text-neutral-500" />)}
                 </div>
-                <span className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Theme</span>
+                <span className="flex-1 text-[14px] font-semibold text-neutral-800 dark:text-white">Theme</span>
                 {themeReady && (
                   <div className="flex rounded-xl border border-neutral-200 bg-neutral-50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                     {(["light", "dark"] as ThemeMode[]).map((t) => (
                       <button key={t} type="button" onClick={() => setAppTheme(t)}
                         aria-pressed={theme === t}
-                        className={`flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors ${
+                        className={`flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12px] font-semibold capitalize transition-colors ${
                           theme === t
                             ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                             : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
@@ -322,7 +322,7 @@ export function SettingsView({
             <Card>
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Start of day</p>
+                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Start of day</p>
                 </div>
                 <div className="relative w-full sm:w-64 sm:shrink-0">
                   <select
@@ -346,7 +346,7 @@ export function SettingsView({
 
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Sleep needed</p>
+                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Sleep needed</p>
                 </div>
                 <div className="relative w-full sm:w-64 sm:shrink-0">
                   <select
@@ -370,9 +370,9 @@ export function SettingsView({
 
               <Row className="items-start max-sm:flex-col sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Tracking starts</p>
+                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Tracking starts</p>
                   {trackingStartsLater && (
-                    <p className="mt-1 text-[11px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
+                    <p className="mt-1 text-[14px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
                       Starts {formatDayNoteLabel(trackingStart)}. Until then, nothing shows or counts.
                     </p>
                   )}
@@ -453,7 +453,7 @@ export function SettingsView({
                       <div className="w-10 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[14px] font-bold text-neutral-900 dark:text-white">AI Configuration</p>
-                        <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{aiNavLabel}</p>
+                        <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{aiNavLabel}</p>
                       </div>
                       <IconChevronDown size={14} strokeWidth={2} className="-rotate-90 text-neutral-500 dark:text-neutral-400" />
                     </button>
@@ -483,7 +483,7 @@ export function SettingsView({
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-rose-100 bg-rose-50 text-rose-500 dark:border-rose-500/20 dark:bg-rose-500/10">
                         <IconTrash size={14} strokeWidth={2} />
                       </div>
-                      <span className="flex-1 text-[13px] font-semibold text-neutral-800 dark:text-white">Clear all data</span>
+                      <span className="flex-1 text-[14px] font-semibold text-neutral-800 dark:text-white">Clear all data</span>
                       <Button variant="destructiveSecondary" size="sm" onClick={() => { haptic("light"); setClearConfirmOpen(true); }}>
                         Clear
                       </Button>
@@ -492,7 +492,7 @@ export function SettingsView({
                   {clearPhase === "clearing" && (
                     <m.div key="clearing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3">
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-200 border-t-neutral-600" />
-                      <span className="text-[13px] font-medium text-neutral-500">Clearing…</span>
+                      <span className="text-[14px] font-medium text-neutral-500">Clearing…</span>
                     </m.div>
                   )}
                 </AnimatePresence>
@@ -514,13 +514,13 @@ export function SettingsView({
                   href={l.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] items-center px-3 text-[13px] font-semibold text-neutral-700 underline dark:text-neutral-200"
+                  className="inline-flex min-h-[44px] items-center px-3 text-[14px] font-semibold text-neutral-700 underline dark:text-neutral-200"
                 >
                   {l.label}
                 </a>
               ))}
             </nav>
-            <p className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
+            <p className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">PlanR · {versionLabel()}</p>
           </div>
         </div>
       </div>

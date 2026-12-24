@@ -241,7 +241,7 @@ function DateActionButton({
               {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
                 <span
                   key={`${day}-${index}`}
-                  className="flex h-7 items-center justify-center text-[11px] font-bold text-neutral-500 dark:text-neutral-400"
+                  className="flex h-7 items-center justify-center text-[12px] font-bold text-neutral-500 dark:text-neutral-400"
                 >
                   {day}
                 </span>
@@ -486,7 +486,7 @@ export default function RitualView({
             </span>
             <div className="min-w-0">
               <p className="text-[16px] font-black leading-tight text-emerald-700 dark:text-emerald-300">Daily practice complete</p>
-              <p className="mt-0.5 text-[13px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
+              <p className="mt-0.5 text-[14px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
                 All {total} done for {DAY_SHORT[selectedDay]} — you followed {pct}% of it.
               </p>
             </div>
@@ -497,10 +497,10 @@ export default function RitualView({
         {viewMode === "day" && total > 0 && !allDone && (
           <div data-testid="routine-day-summary" className="mb-6 rounded-2xl border border-neutral-200/80 bg-white px-4 py-4 dark:border-white/[0.08] dark:bg-neutral-900 xl:hidden">
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[15px] font-extrabold leading-snug text-neutral-950 dark:text-white">
+              <p className="text-[16px] font-extrabold leading-snug text-neutral-950 dark:text-white">
                 {completedToday === 0 ? `Nothing marked ${dayWord === "today" ? "yet today" : `for ${dayWord}`}` : `You followed ${pct}% ${dayWord === "today" ? "today" : `on ${dayWord}`}`}
               </p>
-              <span className="shrink-0 text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+              <span className="shrink-0 text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
                 {completedToday}/{total} done
               </span>
             </div>
@@ -508,13 +508,13 @@ export default function RitualView({
               <ProgressBar pct={pct} fillClassName="bg-green-500" />
             </div>
             {!phoneShell && daySummary.doneTitles.length > 0 && (
-              <p className="mt-2.5 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
+              <p className="mt-2.5 text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">
                 <span className="font-bold text-neutral-800 dark:text-neutral-100">Completed: </span>
                 {daySummary.doneTitles.join(", ")}
               </p>
             )}
             {!phoneShell && daySummary.openTitles.length > 0 && (
-              <p className="mt-1 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+              <p className="mt-1 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                 <span className="font-semibold">Still open: </span>
                 {daySummary.openTitles.join(", ")}
               </p>
@@ -554,7 +554,7 @@ export default function RitualView({
                         {complete ? (
                           <IconCheck size={13} strokeWidth={3} className="text-green-600 dark:text-green-400" />
                         ) : (
-                          <span className="text-[11px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{dayNum}</span>
+                          <span className="text-[12px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{dayNum}</span>
                         )}
                       </span>
                     </span>
@@ -634,14 +634,14 @@ export default function RitualView({
                 <p className={`mt-2 text-[24px] font-black leading-none tabular-nums ${allDone ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-950 dark:text-white"}`}>
                   {pct}% followed
                 </p>
-                <p className="mt-2 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                <p className="mt-2 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                   {completedToday} of {total} done for {DAY_SHORT[selectedDay]}.
                 </p>
                 <div className="mt-3">
                   <ProgressBar pct={pct} fillClassName="bg-green-500" />
                 </div>
                 {daySummary.doneTitles.length > 0 && (
-                  <p className="mt-3 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">
+                  <p className="mt-3 text-[14px] leading-snug text-neutral-600 dark:text-neutral-300">
                     <span className="font-bold text-neutral-800 dark:text-neutral-100">Completed: </span>
                     {daySummary.doneTitles.join(", ")}
                   </p>

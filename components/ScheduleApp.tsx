@@ -100,7 +100,7 @@ import {
   resetStaleCompletions,
 } from "@/lib/useScheduleDB";
 import { useReminders } from "@/lib/useReminders";
-import AllDayStrip from "@/components/timeline/AllDayStrip";
+import AnytimeList from "@/components/timeline/AnytimeList";
 import { splitAllDay } from "@/lib/allDayItems";
 import {
   resolveAccentColor,
@@ -642,11 +642,11 @@ function StatTile({
     <div className="h-[98px] rounded-2xl border border-neutral-200 bg-white px-4 py-3.5 dark:border-white/[0.08] dark:bg-neutral-900">
       <div className="mb-1 flex items-center gap-1.5">
         <Icon size={12} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-        <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+        <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
           {label}
         </p>
       </div>
-      <p className="text-[28px] font-black tabular-nums leading-none text-neutral-900 dark:text-white">{value}</p>
+      <p className="text-[24px] font-black tabular-nums leading-none text-neutral-900 dark:text-white">{value}</p>
     </div>
   );
 }
@@ -745,7 +745,7 @@ function WeekSummary({
 
   return (
     <div className="rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900 px-4 py-4 mb-6">
-      <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400 mb-3">
+      <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400 mb-3">
         This week
       </p>
 
@@ -755,7 +755,7 @@ function WeekSummary({
           const pct = total > 0 ? Math.round((done / total) * 100) : 0;
           return (
             <div key={day} className="flex flex-col items-center gap-1.5">
-              <span className={`text-[11px] font-semibold leading-none ${
+              <span className={`text-[12px] font-semibold leading-none ${
                 isToday
                   ? "text-emerald-500 dark:text-emerald-400"
                   : "text-neutral-500 dark:text-neutral-400"
@@ -776,7 +776,7 @@ function WeekSummary({
                   />
                 )}
               </div>
-              <span className={`text-[11px] tabular-nums leading-none ${
+              <span className={`text-[12px] tabular-nums leading-none ${
                 isToday
                   ? "font-bold text-neutral-700 dark:text-neutral-300"
                   : "text-neutral-500 dark:text-neutral-400"
@@ -791,7 +791,7 @@ function WeekSummary({
       {/* Stats */}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-neutral-50 dark:bg-white/[0.03] px-3 py-2.5">
-          <p className="mb-0.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <p className="mb-0.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
             Tasks done
           </p>
           <p className="text-[20px] font-extrabold tabular-nums leading-none text-neutral-950 dark:text-white">
@@ -800,7 +800,7 @@ function WeekSummary({
           </p>
         </div>
         <div className="rounded-xl bg-neutral-50 dark:bg-white/[0.03] px-3 py-2.5">
-          <p className="mb-0.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <p className="mb-0.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
             Habits done
           </p>
           <p className="text-[20px] font-extrabold tabular-nums leading-none text-neutral-950 dark:text-white">
@@ -947,7 +947,7 @@ export default function ScheduleApp() {
   const [addPlanGoalId, setAddPlanGoalId] = useState<string | null>(null);
   const [addRoutineGoalId, setAddRoutineGoalId] = useState<string | null>(null);
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
-  // Quick log for a counted task tapped in the Any time strip.
+  // Quick log for a counted task tapped in the Any time list.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
   const [viewMode, setViewMode] = useState<"list" | "timeline">(() => (iosSafeMode ? "list" : "timeline"));
@@ -3709,7 +3709,7 @@ export default function ScheduleApp() {
                 <button
                   type="button"
                   onClick={() => setTemplatesOpen(true)}
-                  className="mb-3 w-full rounded-2xl border border-dashed border-neutral-200 py-3 text-[13px] font-semibold text-neutral-500 transition-colors hover:border-neutral-300 hover:text-neutral-600 dark:border-white/10 dark:text-neutral-400 dark:hover:border-white/20 dark:hover:text-neutral-300 lg:hidden"
+                  className="mb-3 w-full rounded-2xl border border-dashed border-neutral-200 py-3 text-[14px] font-semibold text-neutral-500 transition-colors hover:border-neutral-300 hover:text-neutral-600 dark:border-white/10 dark:text-neutral-400 dark:hover:border-white/20 dark:hover:text-neutral-300 lg:hidden"
                 >
                   + Browse example templates
                 </button>
@@ -3731,7 +3731,7 @@ export default function ScheduleApp() {
                   <p className="mt-2 text-[24px] font-black leading-none text-neutral-950 dark:text-white">
                     {signal.headline}
                   </p>
-                  <p className="mt-2 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                  <p className="mt-2 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                     {signal.detail}
                   </p>
                 </div>
@@ -3742,15 +3742,15 @@ export default function ScheduleApp() {
                   </p>
                   <div className="mt-3 space-y-2">
                     <div className="flex items-center justify-between border-b border-neutral-100 pb-2 dark:border-white/[0.06]">
-                      <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Planned tasks</span>
-                      <span className="text-[12px] font-black tabular-nums text-neutral-950 dark:text-white">{totalPlanTasks}</span>
+                      <span className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Planned tasks</span>
+                      <span className="text-[14px] font-black tabular-nums text-neutral-950 dark:text-white">{totalPlanTasks}</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-neutral-100 pb-2 dark:border-white/[0.06]">
-                      <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Trackers</span>
-                      <span className="text-[12px] font-black tabular-nums text-neutral-950 dark:text-white">{totalTrackers}</span>
+                      <span className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Trackers</span>
+                      <span className="text-[14px] font-black tabular-nums text-neutral-950 dark:text-white">{totalTrackers}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Templates</span>
+                      <span className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Templates</span>
                       <Button variant="ghost" size="sm" onClick={() => setTemplatesOpen(true)} className="-mr-3.5">
                         Browse
                       </Button>
@@ -4119,7 +4119,7 @@ export default function ScheduleApp() {
                         transition={{ type: "spring", stiffness: 500, damping: 28 }}
                         className="relative z-10 flex flex-col items-center gap-2 w-full py-3"
                       >
-                        <span className={`text-[11px] font-semibold leading-none ${
+                        <span className={`text-[12px] font-semibold leading-none ${
                           isActive
                             ? "text-white/55 dark:text-neutral-900/55"
                             : isDateToday
@@ -4128,7 +4128,7 @@ export default function ScheduleApp() {
                         }`}>
                           {DAY_LABELS[day]}
                         </span>
-                        <span className={`text-[18px] font-bold leading-none tabular-nums ${
+                        <span className={`text-[16px] font-bold leading-none tabular-nums ${
                           isActive
                             ? "text-white dark:text-neutral-950"
                             : isDateToday
@@ -4233,7 +4233,7 @@ export default function ScheduleApp() {
                   build this up, then act on all of them in one step. */}
               {todayEditMode && viewMode === "timeline" && selectedTaskIds.size > 0 && (
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                  <span className="text-[13px] font-bold text-emerald-800 dark:text-emerald-300">
+                  <span className="text-[14px] font-bold text-emerald-800 dark:text-emerald-300">
                     {selectedTaskIds.size} selected
                   </span>
                   <div className="flex items-center gap-2">
@@ -4341,7 +4341,7 @@ export default function ScheduleApp() {
                               />
                               {linkedMilestone && (
                                 <div className="mt-[-6px] px-1 pb-0.5">
-                                  <span className="inline-flex items-center gap-1 rounded-b-xl bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300">
+                                  <span className="inline-flex items-center gap-1 rounded-b-xl bg-neutral-100 px-2.5 py-1 text-[12px] font-semibold text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300">
                                     → {linkedMilestone.title}
                                   </span>
                                 </div>
@@ -4366,7 +4366,7 @@ export default function ScheduleApp() {
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06] mx-auto mb-2">
                           <IconCalendar size={17} strokeWidth={1.8} className="text-neutral-500 dark:text-neutral-400" />
                         </div>
-                        <p className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                        <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                           Nothing scheduled — tap + to add a task.
                         </p>
                       </div>
@@ -4374,13 +4374,15 @@ export default function ScheduleApp() {
                     {/* Premium execution timeline */}
                     <ErrorBoundary section name="Timeline">
                     <div className="-mx-4 flex h-[calc(100dvh-280px)] flex-col lg:block lg:h-auto">
-                      {/* Capped so many all-day tasks scroll here instead of squeezing the hours. */}
-                      <AllDayStrip
+                      {/* Capped so many any-time tasks scroll here instead of squeezing the hours. */}
+                      <AnytimeList
                         items={allDayItems}
                         routines={schedule.routines ?? []}
                         onOpen={(task) => setSubtasksRef({ id: task.id, day: activeDay, dateISO: activeDateISO })}
-                        onLog={(task) => setLogTask({ task, dateISO: activeDateISO })}
-                        className="max-h-[104px] shrink-0 overflow-y-auto px-4 pb-2"
+                        isToday={activeDateISO === todayISO()}
+                        onToggle={(id, ids) => handleToggleTaskComplete(id, ids, activeDay, activeDateISO)}
+                        onLog={activeDateISO > todayISO() ? undefined : (task) => setLogTask({ task, dateISO: activeDateISO })}
+                        className="max-h-[40%] shrink-0 overflow-y-auto px-4 pb-3"
                       />
                       <div
                         ref={timelineScrollRef}
@@ -4410,15 +4412,15 @@ export default function ScheduleApp() {
                                 }}
                               >
                                 {isMidnight ? (
-                                  <span className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400 dark:text-white/25 leading-none">
+                                  <span className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400 dark:text-white/25 leading-none">
                                     tmrw
                                   </span>
                                 ) : (
                                   <span
                                     className={`tabular-nums leading-none ${
                                       isHourMark
-                                        ? "text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"
-                                        : "text-[11px] font-medium text-neutral-500 dark:text-neutral-400"
+                                        ? "text-[12px] font-semibold text-neutral-500 dark:text-neutral-400"
+                                        : "text-[12px] font-medium text-neutral-500 dark:text-neutral-400"
                                     }`}
                                   >
                                     {isHourMark ? formatHourLabel(mark) : formatHalfHourLabel(mark)}
@@ -5294,7 +5296,7 @@ export default function ScheduleApp() {
               <button
                 type="button"
                 onClick={toastState.onAction}
-                className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[13px] font-bold text-white transition-colors hover:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:hover:bg-neutral-900/20"
+                className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[14px] font-bold text-white transition-colors hover:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:hover:bg-neutral-900/20"
               >
                 {toastState.actionLabel}
               </button>

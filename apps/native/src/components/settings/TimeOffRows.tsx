@@ -41,7 +41,7 @@ export default function TimeOffRows({
             <Icon icon={IconBeach} size={20} strokeWidth={1.9} className="text-sky-700 dark:text-sky-300" />
             <View className="min-w-0 flex-1">
               <Text className="text-[14px] font-semibold text-neutral-800 dark:text-white">{vacationRangeLabel(v)}</Text>
-              <Text className="text-[13px] text-neutral-500 dark:text-neutral-400">
+              <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">
                 {running ? 'On now' : 'Booked'} · {vacationDaysLabel(v)}
               </Text>
             </View>

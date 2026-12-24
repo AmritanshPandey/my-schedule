@@ -24,7 +24,7 @@ export default function AdjustmentCard({ adjustment, onDecide }: { adjustment: P
         </span>
         <div className="min-w-0">
           <p className="text-[14px] font-bold text-neutral-900 dark:text-white">{adjustment.reason}</p>
-          <p className="mt-0.5 text-[13px] font-medium text-neutral-600 dark:text-neutral-300">{adjustmentProposal(adjustment)}</p>
+          <p className="mt-0.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-300">{adjustmentProposal(adjustment)}</p>
         </div>
       </div>
       <div className="mt-3 flex gap-2">

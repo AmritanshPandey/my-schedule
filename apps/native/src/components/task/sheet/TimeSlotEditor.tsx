@@ -101,7 +101,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
       {preview ? (
         <View accessibilityLiveRegion="polite" className="h-11 flex-row items-center gap-2.5 rounded-full border border-neutral-200 px-4 dark:border-white/10">
           <Icon icon={IconClock} size={18} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-          <Text className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
+          <Text className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
             {slotRange(preview)} <Text className="font-medium text-neutral-600 dark:text-neutral-400">({lengthLabel(minutes)})</Text>
           </Text>
         </View>

@@ -49,7 +49,7 @@ export default function EndRepeat({ value, startISO, onChange }: { value: Repeat
           <IconButton label="Fewer times" size="lg" onClick={() => onChange({ kind: "after", count: Math.max(1, value.count - 1) })} disabled={value.count <= 1}>
             <IconMinus size={18} strokeWidth={2.5} />
           </IconButton>
-          <span aria-live="polite" className="min-w-[88px] text-center text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">
+          <span aria-live="polite" className="min-w-[88px] text-center text-[16px] font-semibold tabular-nums text-neutral-900 dark:text-white">
             {value.count} {value.count === 1 ? "time" : "times"}
           </span>
           <IconButton label="More times" size="lg" onClick={() => onChange({ kind: "after", count: Math.min(365, value.count + 1) })}>

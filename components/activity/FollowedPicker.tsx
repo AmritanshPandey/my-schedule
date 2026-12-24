@@ -67,7 +67,7 @@ export default function FollowedPicker({ value, onChange, routineTitle, prompt, 
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         {prompt && <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{prompt}</p>}
         {/* Decorative: the slider announces its own value. */}
-        <span aria-hidden="true" className="ml-auto text-[13px] font-extrabold tabular-nums text-neutral-900 dark:text-neutral-50">
+        <span aria-hidden="true" className="ml-auto text-[14px] font-extrabold tabular-nums text-neutral-900 dark:text-neutral-50">
           {draft}%
         </span>
       </div>

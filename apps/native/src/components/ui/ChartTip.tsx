@@ -13,7 +13,7 @@ export default function ChartTip({ x, top, width, value, note }: { x: number; to
       style={{ left: width > 0 ? (x / width) * (width - own.width) : 0, top: top - 8 - own.height, opacity: own.width > 0 ? 1 : 0 }}
     >
       <Text className="readout text-[14px] font-semibold text-white dark:text-neutral-950">{value}</Text>
-      <Text className="text-[13px] text-neutral-300 dark:text-neutral-600">{note}</Text>
+      <Text className="text-[12px] text-neutral-300 dark:text-neutral-600">{note}</Text>
     </View>
   );
 }

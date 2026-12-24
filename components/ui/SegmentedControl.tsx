@@ -83,7 +83,7 @@ export default function SegmentedControl<T extends string>({
             // option's while nothing is chosen.
             tabIndex={active || (noneChosen && i === 0) ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className={`flex h-11 min-w-0 items-center justify-center rounded-xl px-2 text-[13px] font-semibold transition-colors duration-150 ${
+            className={`flex h-11 min-w-0 items-center justify-center rounded-xl px-2 text-[14px] font-semibold transition-colors duration-150 ${
               active
                 ? "bg-white text-neutral-900 ring-1 ring-black/[0.06] dark:bg-white/[0.12] dark:text-white dark:ring-white/10"
                 : // neutral-600, not the usual muted neutral-500: the track is

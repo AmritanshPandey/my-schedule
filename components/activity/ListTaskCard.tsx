@@ -7,7 +7,7 @@ import type { Task, Plan, TaskCategory } from "@/lib/useScheduleDB";
 import type { ScheduleEntry } from "@/components/ScheduleItem";
 import { doneSubtaskIds } from "@/lib/subtaskMode";
 import { subtaskDetailLabel } from "@/lib/subtaskTargets";
-import { calculateTaskProgress, isTrackedTask, phaseProgress, resolveTaskState, taskStatusLabel } from "@/lib/taskCompletion";
+import { calculateTaskProgress, isTrackedTask, phaseProgress, primarySlotIndex, resolveTaskState, taskStatusLabel } from "@/lib/taskCompletion";
 import type { TaskState } from "@/lib/taskCompletion";
 import { formatSlotsDuration } from "@/lib/timeUtils";
 import { getSlots } from "@/lib/taskMutations";
@@ -181,7 +181,8 @@ function ListTaskCardInner({
    * to do from here.
    */
   const completePrimary = () => {
-    if (phases.isMultiPhase && onToggleSlot) onToggleSlot(task.id, phases.nextIndex);
+    const slotIndex = primarySlotIndex(task);
+    if (slotIndex !== undefined && onToggleSlot) onToggleSlot(task.id, slotIndex);
     else onToggleComplete(task.id, allSubtaskIds);
   };
 
@@ -299,7 +300,7 @@ function ListTaskCardInner({
   const footerNode = (task.description || ((canExpand || done) && tracked)) ? (
     <div className="flex flex-col gap-2">
       {task.description && (
-        <p className={`text-[13px] leading-relaxed ${done ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+        <p className={`text-[14px] leading-relaxed ${done ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-500 dark:text-neutral-400"}`}>
           {task.description}
         </p>
       )}
@@ -307,7 +308,7 @@ function ListTaskCardInner({
       {(canExpand || done) && tracked && (
         <div className="flex items-center gap-3">
           <ProgressBar pct={barPct} fillClassName="bg-green-500" className="min-w-0 flex-1" />
-          <span className="w-9 shrink-0 text-right text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+          <span className="w-9 shrink-0 text-right text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
             {barPct}%
           </span>
         </div>
@@ -350,7 +351,7 @@ function ListTaskCardInner({
                   {item.task}
                 </p>
                 {detail && (
-                  <span className="inline-flex shrink-0 items-center rounded-full border border-neutral-300 bg-white px-3 py-1 text-[13px] font-semibold text-neutral-500 dark:border-white/[0.10] dark:bg-transparent dark:text-neutral-400">
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-neutral-300 bg-white px-3 py-1 text-[14px] font-semibold text-neutral-500 dark:border-white/[0.10] dark:bg-transparent dark:text-neutral-400">
                     {detail}
                   </span>
                 )}

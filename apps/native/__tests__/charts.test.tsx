@@ -63,6 +63,13 @@ test('the week says each day in words, not only in colour', () => {
   expect(opened).toEqual(['2026-11-24']);
 });
 
+test("a day that hasn't come shows what's planned, not a zero", () => {
+  const thu = { day: 'thursday', label: 'Thu', dateISO: '2026-11-26', isToday: false, isFuture: true, total: 4, done: 0, partial: 0, missed: 0, credit: 0, pct: 0 } as WeekDayStatus;
+  const root = render(<WeekDayBars days={[thu]} onOpenDay={() => {}} />);
+  expect(pressables(root)[0].props.accessibilityLabel).toBe('Thu: 4 planned');
+  expect(text()).not.toContain('0/4');
+});
+
 test('tapping a tracker reads the nearest entry in its own unit', () => {
   const points = [
     { date: '2026-11-01', value: 10 },

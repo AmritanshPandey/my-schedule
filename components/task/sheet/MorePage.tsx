@@ -85,8 +85,8 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack, 
       {draft.taskType !== "commitment" && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Streak</p>
-            <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Count consecutive days you finish it.</p>
+            <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Streak</p>
+            <p className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Count consecutive days you finish it.</p>
           </div>
           <Toggle on={streak} onChange={setStreak} label="Streak" />
         </div>
@@ -110,7 +110,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack, 
             <div className="flex items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
               <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{merge.partner.title}</span>
               {merge.onUnmerge && (
-                <button type="button" onClick={merge.onUnmerge} className="h-11 shrink-0 px-2 text-[12.5px] font-bold text-rose-600 dark:text-rose-400">
+                <button type="button" onClick={merge.onUnmerge} className="h-11 shrink-0 px-2 text-[14px] font-bold text-rose-600 dark:text-rose-400">
                   Unmerge
                 </button>
               )}
@@ -122,7 +122,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack, 
               ))}
             </div>
           ) : (
-            <p className="text-[13px] text-neutral-600 dark:text-neutral-400">No overlapping tasks scheduled</p>
+            <p className="text-[14px] text-neutral-600 dark:text-neutral-400">No overlapping tasks scheduled</p>
           )}
         </div>
       )}

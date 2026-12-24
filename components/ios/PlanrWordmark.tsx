@@ -12,7 +12,7 @@ export default function PlanrWordmark({ className = "" }: { className?: string }
         <rect x="0" y="186" width="320" height="124" rx="62" />
         <circle cx="62" cy="434" r="62" className="fill-[#008236] dark:fill-[#2FD46E]" />
       </svg>
-      <span aria-hidden="true" className="text-[26px] font-bold leading-none tracking-[-0.03em]">planr.</span>
+      <span aria-hidden="true" className="text-[24px] font-bold leading-none tracking-[-0.03em]">planr.</span>
     </span>
   );
 }

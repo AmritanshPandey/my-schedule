@@ -92,7 +92,7 @@ export default function ThinkingLine({ topic, preview, streamingText }: { topic:
         <View className="gap-1.5" style={{ paddingLeft: AVATAR_GUTTER }}>
           {streamingText ? <StreamingText text={streamingText} className={BODY} /> : null}
           {preview.map((t, k) => (
-            <Text key={`${t}-${k}`} className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">{`· ${t}`}</Text>
+            <Text key={`${t}-${k}`} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{`· ${t}`}</Text>
           ))}
         </View>
       ) : null}
@@ -149,7 +149,7 @@ export function PlanProgressCard({
   return (
     <View accessibilityLiveRegion="polite" className="gap-3">
       <View className={`${CARD} gap-3.5 p-5`}>
-        <Text numberOfLines={2} className="text-[17px] font-bold text-neutral-950 dark:text-white">
+        <Text numberOfLines={2} className="text-[16px] font-bold text-neutral-950 dark:text-white">
           {title}
         </Text>
         <View className="gap-3">
@@ -177,7 +177,7 @@ export function PlanProgressCard({
           ))}
         </View>
         <View className="mt-1 gap-3">
-          <ShimmerWord topic={topic} on="card" className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400" />
+          <ShimmerWord topic={topic} on="card" className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400" />
           <View className="flex-row items-center gap-3">
             <View className="flex-1">
               <ProgressBar pct={pct} size="sm" fillClassName="bg-neutral-950 dark:bg-white" />

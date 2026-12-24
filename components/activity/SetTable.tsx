@@ -76,7 +76,7 @@ export default function SetTable({
 
   return (
     <div>
-      <div className={`grid ${cols} items-center gap-2 px-1 pb-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400`}>
+      <div className={`grid ${cols} items-center gap-2 px-1 pb-1.5 text-[12px] font-bold text-neutral-500 dark:text-neutral-400`}>
         <span className="text-center">Set</span>
         <span>Previous</span>
         {showWeight && <span className="text-center">{weightUnit}</span>}
@@ -92,7 +92,7 @@ export default function SetTable({
               set.done ? "bg-green-600/10 dark:bg-green-500/15" : "bg-neutral-100/70 dark:bg-white/[0.03]"
             }`}
           >
-            <span className="text-center text-[15px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{i + 1}</span>
+            <span className="text-center text-[16px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{i + 1}</span>
             <span className="truncate text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {previousLabel(prevWorking[i], weightUnit, showWeight)}
             </span>
@@ -162,7 +162,7 @@ function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps
   const done = sets.filter((s) => s.done).length;
   return (
     <div>
-      <p className="px-1 pb-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+      <p className="px-1 pb-1.5 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
         Rounds · <span className="tabular-nums">{done} of {sets.length}</span>
       </p>
       <div className="flex flex-col gap-1.5">
@@ -173,7 +173,7 @@ function RoundsTable({ sets, onChange, onSetDone, readOnly }: Pick<SetTableProps
               set.done ? "bg-green-600/10 dark:bg-green-500/15" : "bg-neutral-100/70 dark:bg-white/[0.03]"
             }`}
           >
-            <span className="flex-1 text-[15px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">Round {i + 1}</span>
+            <span className="flex-1 text-[16px] font-bold tabular-nums text-neutral-700 dark:text-neutral-200">Round {i + 1}</span>
             <button
               type="button"
               disabled={readOnly}

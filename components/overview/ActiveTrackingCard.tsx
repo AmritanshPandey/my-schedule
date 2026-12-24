@@ -48,7 +48,7 @@ export default function ActiveTrackingCard({
       {rows.length === 0 ? (
         <div className="py-5 text-center">
           <IconChartLine size={22} strokeWidth={2} className="mx-auto text-neutral-400" aria-hidden />
-          <p className="mt-2 text-[13px] text-neutral-500 dark:text-neutral-400">Track a metric on any plan to see it move here.</p>
+          <p className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">Track a metric on any plan to see it move here.</p>
           <Button
             variant="secondary"
             size="md"
@@ -74,10 +74,10 @@ export default function ActiveTrackingCard({
               <li key={tracker.id} className="flex items-center gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-[15px] font-semibold text-neutral-950 dark:text-white">{tracker.title}</span>
+                    <span className="truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{tracker.title}</span>
                     {checkIn.due && (
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
                           checkIn.overdue
                             ? "bg-rose-500/10 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"
                             : "bg-amber-500/12 text-amber-800 dark:bg-amber-400/12 dark:text-amber-300"
@@ -88,7 +88,7 @@ export default function ActiveTrackingCard({
                     )}
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                    <span className="truncate readout text-[13px] font-medium text-neutral-600 dark:text-neutral-300">
+                    <span className="truncate readout text-[14px] font-medium text-neutral-600 dark:text-neutral-300">
                       {latestValue !== null ? `${formatFigure(latestValue, figurePlaces(stat))}${unit ? ` ${unit}` : ""}` : "Nothing logged yet"}
                     </span>
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}

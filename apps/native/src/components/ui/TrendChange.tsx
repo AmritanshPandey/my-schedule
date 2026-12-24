@@ -19,7 +19,7 @@ export default function TrendChange({ direction, state, pct }: { direction: Tren
   return (
     <View className="shrink-0 flex-row items-center gap-0.5">
       <Icon icon={glyph} size={13} strokeWidth={2.6} className={`shrink-0 ${colorClass}`} />
-      <Text className={`text-[13px] font-bold tabular-nums ${colorClass}`}>
+      <Text className={`text-[12px] font-bold tabular-nums ${colorClass}`}>
         {pct > 0 ? '+' : ''}
         {pct.toFixed(1)}%
       </Text>

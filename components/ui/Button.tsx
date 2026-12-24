@@ -42,7 +42,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<Size, string> = {
-  sm: "tap-target h-9 px-3.5 text-[13px]",
+  sm: "tap-target h-9 px-3.5 text-[14px]",
   md: "h-11 px-4 text-[14px]",
   lg: "h-12 px-5 text-[16px]",
 };

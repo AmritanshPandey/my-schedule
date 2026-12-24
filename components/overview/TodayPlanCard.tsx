@@ -33,10 +33,10 @@ function SessionPlanRow({ row, onOpen, onToggle }: { row: TodayPlanSessionRow; o
       <button type="button" onClick={() => { haptic("light"); onOpen?.(); }} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
         <IconRun size={16} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden />
         <span className="min-w-0">
-          <span className={`block truncate text-[15px] font-bold ${missed ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-white"}`}>
+          <span className={`block truncate text-[16px] font-bold ${missed ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-white"}`}>
             {row.session.title}
           </span>
-          <span className="block truncate text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">
+          <span className="block truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {[row.timeLabel || "Any time", row.headline].join(" · ")}
           </span>
         </span>
@@ -86,7 +86,7 @@ export default function TodayPlanCard({
   const heading = (
     <div className="mb-2">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Today&rsquo;s plan</p>
+        <p className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Today&rsquo;s plan</p>
         {streak && streak.streak > 0 && (
           <p
             data-testid="overview-streak"
@@ -111,7 +111,7 @@ export default function TodayPlanCard({
       </h2>
       {total > 0 && (
         <>
-          <p className="mt-1 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             {left === 0 ? "All done. Nice work." : `${left} left · focus on what matters most`}
           </p>
           <div className="mt-3 flex items-center gap-3">
@@ -141,7 +141,7 @@ export default function TodayPlanCard({
       heading={heading}
       empty={plan.sessions.length > 0 ? <></> : (
         <div className="mb-4 mt-1">
-          <p className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</p>
+          <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</p>
           <Button
             onClick={() => { haptic("light"); onAddTask(); }}
             icon={<IconCalendarPlus size={18} strokeWidth={2.4} aria-hidden />}

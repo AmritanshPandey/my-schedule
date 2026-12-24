@@ -25,7 +25,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
   if (!hasData) {
     return (
       <View testID="overview-week-status" className={`${CARD} p-4`}>
-        <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Weekly progress</Text>
+        <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">Weekly progress</Text>
         <Text className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
           Nothing is scheduled this week yet. Add a task or routine and your week shows up here.
         </Text>
@@ -56,10 +56,10 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
         className="rounded-2xl p-4 active:bg-neutral-50 dark:active:bg-white/[0.03]"
       >
         <View className="flex-row items-start justify-between gap-3">
-          <Text className="text-[17px] font-bold text-neutral-950 dark:text-white">Weekly progress</Text>
+          <Text className="text-[16px] font-bold text-neutral-950 dark:text-white">Weekly progress</Text>
           {verdict && (
             <View className={`shrink-0 rounded-full px-2.5 py-1 ${VERDICT_PILL[verdict].box}`}>
-              <Text className={`text-[13px] font-bold ${VERDICT_PILL[verdict].text}`}>{WEEK_VERDICT_LABEL[verdict]}</Text>
+              <Text className={`text-[12px] font-bold ${VERDICT_PILL[verdict].text}`}>{WEEK_VERDICT_LABEL[verdict]}</Text>
             </View>
           )}
         </View>
@@ -68,7 +68,7 @@ export default function WeekStatusCard({ status, onOpen }: { status: WeekStatus;
           <>
             <Text className="mt-2 readout text-[40px] font-semibold leading-none tracking-[-1px] text-neutral-950 dark:text-white">
               {verdictPct}
-              <Text className="text-[22px] font-extrabold text-neutral-950 dark:text-white">%</Text>
+              <Text className="text-[20px] font-extrabold text-neutral-950 dark:text-white">%</Text>
             </Text>
             <Text className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">of what's been due this week</Text>
             {comparison && comparison.direction !== 'level' && (

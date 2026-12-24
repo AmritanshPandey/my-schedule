@@ -37,7 +37,7 @@ export function ChoiceChip({
       onPress={onPress}
       className={`h-11 flex-row items-center justify-center rounded-full border px-4 active:opacity-80 ${active ? CHIP_ON : CHIP_OFF} ${className}`}
     >
-      <Text numberOfLines={1} className={`text-[15px] font-semibold tabular-nums ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>
+      <Text numberOfLines={1} className={`text-[14px] font-semibold tabular-nums ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>
         {label}
         {detail ? <Text className={`font-medium ${active ? 'text-white/70 dark:text-neutral-900/60' : 'text-neutral-500 dark:text-neutral-400'}`}>{detail}</Text> : null}
       </Text>

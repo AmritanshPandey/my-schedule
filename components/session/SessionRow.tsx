@@ -15,7 +15,7 @@ function TimeLabel({ value }: { value: string }) {
   return (
     <span>
       {match[1]}
-      <span className="ml-[2px] text-[11px] font-bold">{match[2].toUpperCase()}</span>
+      <span className="ml-[2px] text-[12px] font-bold">{match[2].toUpperCase()}</span>
     </span>
   );
 }
@@ -64,7 +64,7 @@ export default function SessionRow({ session, state, actual, plan, isFirst = fal
 
   return (
     <div className="flex items-stretch gap-3 pb-3">
-      <div className="flex w-[56px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[13px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
+      <div className="flex w-[64px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[14px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
         <TimeLabel value={timeLabel} />
       </div>
 
@@ -107,8 +107,8 @@ export default function SessionRow({ session, state, actual, plan, isFirst = fal
               <IconRun size={16} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden />
               <span className="truncate">{session.title}</span>
             </p>
-            <p className="mt-0.5 truncate text-[12.5px] font-medium text-neutral-600 dark:text-neutral-300">{ran ?? headline(session)}</p>
-            {meta && <p className="mt-0.5 truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{meta}</p>}
+            <p className="mt-0.5 truncate text-[14px] font-medium text-neutral-600 dark:text-neutral-300">{ran ?? headline(session)}</p>
+            {meta && <p className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{meta}</p>}
           </div>
           <div className="flex shrink-0 items-center">
             {done ? (

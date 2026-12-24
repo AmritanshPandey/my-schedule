@@ -64,7 +64,7 @@ function TemplateCard({ template, onUse }: TemplateCardProps) {
           <p className="text-[16px] font-bold leading-snug text-neutral-900 dark:text-white">
             {template.title}
           </p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             {template.description}
           </p>
         </div>
@@ -86,8 +86,8 @@ function TemplateCard({ template, onUse }: TemplateCardProps) {
           {template.milestones.map((m, i) => (
             <div key={i} className="flex items-center gap-2">
               <div className={`h-1.5 w-1.5 shrink-0 rounded-full ${accent.dot}`} />
-              <p className="text-[12px] text-neutral-500 dark:text-neutral-400 truncate">{m.title}</p>
-              <p className="ml-auto shrink-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <p className="text-[14px] text-neutral-500 dark:text-neutral-400 truncate">{m.title}</p>
+              <p className="ml-auto shrink-0 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                 Day {m.offsetDays}
               </p>
             </div>
@@ -112,7 +112,7 @@ function TemplateCard({ template, onUse }: TemplateCardProps) {
 
 function Pill({ label, Icon }: { label: string; Icon?: React.ComponentType<{ size?: number; className?: string }> }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
+    <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 px-2 py-0.5 text-[12px] font-semibold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
       {Icon && <Icon size={10} className="shrink-0" />}
       {label}
     </span>
@@ -143,7 +143,7 @@ function Run5kCard({ onStart }: { onStart: () => void }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-bold leading-snug text-neutral-900 dark:text-white">Run a 5K</p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             Tell it how far and how fast you run now. It plans every run, week by week, and adjusts with you.
           </p>
         </div>
@@ -181,10 +181,10 @@ function TemplatesSheetInner({ open, onClose, onApply, onRun5k }: TemplatesSheet
             <p className={typography.eyebrow}>
               Get started
             </p>
-            <h2 className="text-[22px] font-extrabold tracking-tight text-neutral-900 dark:text-white">
+            <h2 className="text-[20px] font-extrabold tracking-tight text-neutral-900 dark:text-white">
               Example templates
             </h2>
-            <p className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">
               Pick a template to create a plan with tasks and milestones already set up.
             </p>
           </div>

@@ -292,7 +292,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                   returnKeyType="done"
                   placeholder="e.g. Skin care, Vitamins, Stretch…"
                   autoFocus={!isEdit}
-                  className={`h-11 w-full min-w-0 px-4 text-[17px] font-medium ${fieldBase}`}
+                  className={`h-11 w-full min-w-0 px-4 text-[16px] font-medium ${fieldBase}`}
                 />
 
                 {/* Icon picker */}
@@ -367,7 +367,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                       value={String(intervalDays)}
                       onChangeText={(v) => setIntervalDays(Math.max(2, parseInt(v, 10) || 2))}
                       accessibilityLabel="Interval in days"
-                      className={`h-11 w-20 px-2 text-center text-[17px] font-semibold ${fieldBase}`}
+                      className={`h-11 w-20 px-2 text-center text-[16px] font-semibold ${fieldBase}`}
                     />
                     <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">days</Text>
                   </View>
@@ -422,13 +422,13 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                         value={target}
                         onChangeText={setTarget}
                         placeholder="Target"
-                        className={`h-11 w-24 px-3 text-[17px] font-semibold ${fieldBase}`}
+                        className={`h-11 w-24 px-3 text-[16px] font-semibold ${fieldBase}`}
                       />
                       <TextInput
                         value={unit}
                         onChangeText={setUnit}
                         placeholder="Unit (ml, min, reps…)"
-                        className={`h-11 flex-1 px-3 text-[17px] font-medium ${fieldBase}`}
+                        className={`h-11 flex-1 px-3 text-[16px] font-medium ${fieldBase}`}
                       />
                     </View>
                     {saveTried && targetError ? <FieldError>{targetError}</FieldError> : null}
@@ -452,7 +452,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                       className="flex-row items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]"
                     >
                       {step.time ? (
-                        <Text className="shrink-0 text-[13px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{formatDisplayTime(step.time)}</Text>
+                        <Text className="shrink-0 text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{formatDisplayTime(step.time)}</Text>
                       ) : null}
                       <Text numberOfLines={1} className="flex-1 text-[14px] font-medium tabular-nums text-neutral-800 dark:text-neutral-100">
                         {step.label}
@@ -477,7 +477,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                         returnKeyType="done"
                         placeholder={trackingType === 'checklist' ? 'Add a step…' : 'Add a detail…'}
                         accessibilityLabel={trackingType === 'checklist' ? 'New step' : 'New detail'}
-                        className={`h-11 min-w-0 flex-1 px-3 text-[17px] ${fieldBase}`}
+                        className={`h-11 min-w-0 flex-1 px-3 text-[16px] ${fieldBase}`}
                       />
                       <Pressable
                         accessibilityRole="button"
@@ -502,7 +502,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
               {/* ── Advanced (progressive disclosure) ─────────────────────── */}
               <View className="border-t border-neutral-100 pt-6 dark:border-white/[0.06]">
                 <Pressable accessibilityRole="button" onPress={() => setShowAdvanced((v) => !v)} className="min-h-11 justify-center self-start">
-                  <Text className="text-[15px] font-semibold text-neutral-600 underline dark:text-neutral-300">
+                  <Text className="text-[14px] font-semibold text-neutral-600 underline dark:text-neutral-300">
                     {showAdvanced ? 'Hide advanced options' : 'Show advanced options'}
                   </Text>
                 </Pressable>
@@ -517,7 +517,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                         value={description}
                         onChangeText={setDescription}
                         placeholder="A short subtitle"
-                        className={`h-11 w-full px-4 text-[17px] ${fieldBase}`}
+                        className={`h-11 w-full px-4 text-[16px] ${fieldBase}`}
                       />
                     </View>
 
@@ -549,7 +549,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                         multiline
                         numberOfLines={2}
                         textAlignVertical="top"
-                        className="min-h-[76px] w-full rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-[17px] text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+                        className="min-h-[76px] w-full rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-[16px] text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
                       />
                     </View>
                   </View>

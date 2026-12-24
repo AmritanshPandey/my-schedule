@@ -206,15 +206,15 @@ export default function CoachMarks({ open, steps, onFinish }: CoachMarksProps) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+            <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
               {index + 1} of {steps.length}
             </p>
             <IconButton label="Skip tour" variant="ghost" size="xs" onClick={finish}>
               <IconX size={14} strokeWidth={2} />
             </IconButton>
           </div>
-          <p className="text-[15px] font-bold text-neutral-900 dark:text-white">{step.title}</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">{step.body}</p>
+          <p className="text-[16px] font-bold text-neutral-900 dark:text-white">{step.title}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{step.body}</p>
           <div className="mt-4 flex items-center justify-between">
             <Button variant="ghost" size="sm" onClick={finish} className="-ml-3.5">
               Skip

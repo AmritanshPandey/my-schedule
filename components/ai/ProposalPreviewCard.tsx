@@ -82,17 +82,17 @@ export function ProposalPreviewCard({ proposal, onAccept, onReject }: ProposalPr
       className="mt-2 w-full rounded-2xl border border-emerald-200/60 bg-white p-3 dark:border-emerald-500/[0.18] dark:bg-neutral-900"
     >
       <div className="mb-2 flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
           AI Suggestion
         </span>
-        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">Review before adding</span>
+        <span className="text-[12px] text-neutral-500 dark:text-neutral-400">Review before adding</span>
       </div>
 
-      <p className="mb-2 text-[13px] font-semibold text-neutral-900 dark:text-white">{proposal.title}</p>
+      <p className="mb-2 text-[14px] font-semibold text-neutral-900 dark:text-white">{proposal.title}</p>
 
       <div className="mb-3 flex flex-col gap-1 rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
         {proposal.changes.map((change, i) => (
-          <div key={i} className="flex items-baseline gap-2 text-[11px]">
+          <div key={i} className="flex items-baseline gap-2 text-[12px]">
             <span className="w-12 shrink-0 font-semibold text-neutral-500 dark:text-neutral-400">{change.label}</span>
             <span className="min-w-0 flex-1 truncate text-neutral-700 dark:text-neutral-300">{change.value}</span>
           </div>
@@ -101,7 +101,7 @@ export function ProposalPreviewCard({ proposal, onAccept, onReject }: ProposalPr
 
       {unspecified.size > 0 && (
         <div className="mb-3 flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/50 p-2.5 dark:border-rose-500/20 dark:bg-rose-500/[0.06]">
-          <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+          <span className="text-[12px] font-semibold text-rose-600 dark:text-rose-400">
             No real day or time was given — needs an answer
           </span>
           {needsDay && (
@@ -111,7 +111,7 @@ export function ProposalPreviewCard({ proposal, onAccept, onReject }: ProposalPr
                   key={d}
                   type="button"
                   onClick={() => setDay(d)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                     day === d
                       ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                       : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-white/20"

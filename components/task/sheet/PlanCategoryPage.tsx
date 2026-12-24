@@ -13,7 +13,7 @@ import type { TaskDraft } from "@/lib/taskDraft";
 import { PageLabel, SheetPage } from "./SheetPager";
 import { offeredPlans } from "@/lib/goalTarget";
 
-const TILE = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
+const TILE = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center text-[14px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
 const TILE_OFF = "border-neutral-200/70 bg-neutral-50 text-neutral-800 hover:border-neutral-300 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-neutral-100 dark:hover:border-white/20";
 const PILL = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#008236] dark:focus-visible:ring-[#2FD46E]";
 const TILE_ON = "border-neutral-900 bg-white text-neutral-900 ring-1 ring-neutral-900 dark:border-white dark:bg-white/[0.08] dark:text-white dark:ring-white";

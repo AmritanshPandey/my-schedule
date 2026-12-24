@@ -98,7 +98,7 @@ export default function RoutineRow({
           {ritual.icon ? (
             <Glyph size={18} strokeWidth={1.9} className={iconStyle.text} />
           ) : (
-            <span className="text-[15px] font-bold text-neutral-600 dark:text-neutral-400">{ritual.title.charAt(0).toUpperCase()}</span>
+            <span className="text-[16px] font-bold text-neutral-600 dark:text-neutral-400">{ritual.title.charAt(0).toUpperCase()}</span>
           )}
         </button>
 
@@ -108,7 +108,7 @@ export default function RoutineRow({
           onClick={() => { haptic("light"); onOpenDetail(ritual); }}
           className="min-w-0 flex-1 text-left"
         >
-          <p className={`truncate text-[15px] font-bold leading-tight ${
+          <p className={`truncate text-[16px] font-bold leading-tight ${
             done
               ? "text-neutral-500 dark:text-neutral-400"
               : missed
@@ -119,8 +119,8 @@ export default function RoutineRow({
           </p>
           {/* One inline run, truncated at the end: when it happens and how
               often stay visible, the record trails off first on a narrow row. */}
-          <p className="mt-0.5 truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
-            {/* An anytime routine already sits under the "Anytime" group header. */}
+          <p className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+            {/* An anytime routine already sits under the "Any time" group header. */}
             {!ritual.anyTime && (
               <>
                 <span className="tabular-nums">{routineWhenLabel(ritual)}</span>
@@ -140,7 +140,7 @@ export default function RoutineRow({
             {timesDone > 0 && <span className="tabular-nums">{` · ${timesDone}× in 30 days`}</span>}
           </p>
           {(logged || detail) && (
-            <p className="mt-0.5 truncate text-[12px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 truncate text-[14px] text-neutral-500 dark:text-neutral-400">
               {[logged, detail].filter(Boolean).join(" · ")}
             </p>
           )}

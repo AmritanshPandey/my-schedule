@@ -42,7 +42,7 @@ export default function Select({ value, options, onChange, label, icon, muted = 
         onPress={() => setOpen(true)}
         className={`${SETTINGS_CONTROL_CLASS} flex-row items-center justify-between pr-3 ${className}`}
       >
-        <Text className={`flex-1 truncate text-[17px] font-semibold ${muted ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
+        <Text className={`flex-1 truncate text-[16px] font-semibold ${muted ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
           {current?.label ?? ''}
         </Text>
         <Icon icon={icon} size={14} strokeWidth={2} className="ml-2 text-neutral-500 dark:text-neutral-400" />

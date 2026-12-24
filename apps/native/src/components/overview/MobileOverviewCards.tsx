@@ -26,6 +26,7 @@ import {
   IconListCheck,
   IconPlus,
   IconTrendingDown,
+  IconTrendingUp,
   IconX,
   IconChevronDown,
 } from '@tabler/icons-react-native';
@@ -45,7 +46,8 @@ import {
 } from '@planr/core/lib/needsAttention';
 import { milestoneOverdueKey, milestoneRiskKey, ritualAttentionKey, slotRiskKey } from '@planr/core/lib/attentionDismissal';
 import { checkInStatusLabel, type DueCheckIn } from '@planr/core/lib/trackerCadence';
-import { formatMinutesBrief, WEEK_VERDICT_LABEL, type GoalPaceRow, type NextUp, type WeekStatus, type WeekVerdict } from '@planr/core/lib/overview';
+import { weekComparison } from '@planr/core/lib/executionAnalytics';
+import { formatMinutesBrief, WEEK_VERDICT_LABEL, weekTally, type GoalPaceRow, type NextUp, type WeekStatus, type WeekVerdict } from '@planr/core/lib/overview';
 import type { DayShape } from '@planr/core/lib/dayShape';
 import type { ExecutionStreak } from '@planr/core/lib/consistency/calculateExecutionStreak';
 import type { ProgressTracker } from '@planr/core/lib/scheduleTypes';
@@ -70,7 +72,7 @@ const VERDICT_PILL: Record<WeekVerdict, { box: string; text: string }> = {
 function CountBadge({ count }: { count: number }) {
   return (
     <View className="h-8 min-w-8 items-center justify-center rounded-full bg-neutral-100 px-2 dark:bg-white/[0.08]">
-      <Text className="text-[15px] font-semibold tabular-nums text-neutral-900 dark:text-white">{count}</Text>
+      <Text className="text-[14px] font-semibold tabular-nums text-neutral-900 dark:text-white">{count}</Text>
     </View>
   );
 }
@@ -79,7 +81,7 @@ function CardTitle({ icon, title, trailing }: { icon?: TablerIcon; title: string
   return (
     <View className="flex-row items-center gap-3">
       {icon && <Icon icon={icon} size={22} strokeWidth={1.9} className="text-neutral-900 dark:text-white" />}
-      <Text accessibilityRole="header" numberOfLines={1} className="min-w-0 flex-1 text-[17px] font-semibold text-neutral-950 dark:text-white">
+      <Text accessibilityRole="header" numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-semibold text-neutral-950 dark:text-white">
         {title}
       </Text>
       {trailing}
@@ -98,7 +100,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
         className="flex-shrink-0 flex-row items-center gap-1.5 rounded-full bg-sky-500/10 px-3.5 py-1.5 dark:bg-sky-400/10"
       >
         <Icon icon={IconBeach} size={18} strokeWidth={2} className="text-sky-800 dark:text-sky-200" />
-        {streak.streak > 0 && <Text className="text-[15px] font-semibold tabular-nums text-sky-800 dark:text-sky-200">{streak.streak}</Text>}
+        {streak.streak > 0 && <Text className="text-[14px] font-semibold tabular-nums text-sky-800 dark:text-sky-200">{streak.streak}</Text>}
       </View>
     );
   }
@@ -115,7 +117,7 @@ function StreakBadge({ streak }: { streak: ExecutionStreak }) {
       <LinearGradient colors={['#E11D48', '#B85C00']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6 }}>
         <Icon icon={IconFlame} size={18} strokeWidth={2} className="text-white" />
-        <Text className="readout text-[15px] font-semibold text-white">{streak.streak}</Text>
+        <Text className="readout text-[14px] font-semibold text-white">{streak.streak}</Text>
       </View>
     </View>
   );
@@ -166,7 +168,7 @@ export function OverviewHero({
   return (
     <View className={CARD}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-[17px] font-medium text-neutral-900 dark:text-white">{dateLabel}</Text>
+        <Text className="text-[16px] font-medium text-neutral-900 dark:text-white">{dateLabel}</Text>
         <StreakBadge streak={streak} />
       </View>
 
@@ -174,7 +176,7 @@ export function OverviewHero({
         <View className="mt-5 flex-row items-center gap-3">
           {/* Amber while there's work left, easing into green as it gets done. */}
           <ProgressBar pct={pct} size="lg" className="flex-1" fillGradient={doneBarColors(pct, colorScheme === 'dark')} />
-          <Text accessibilityLabel={`${done} of ${total} done`} className="text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          <Text accessibilityLabel={`${done} of ${total} done`} className="text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total}
           </Text>
         </View>
@@ -184,7 +186,7 @@ export function OverviewHero({
         <>
           <NextUpMeta time={next.timeLabel} minutes={minutes} />
           <View className="mt-2 flex-row items-center justify-between gap-3">
-            <Text className="min-w-0 flex-1 text-[28px] font-bold leading-[34px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.task.title}</Text>
+            <Text className="min-w-0 flex-1 text-[24px] font-bold leading-[32px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.task.title}</Text>
             {subtasks && (
               <Pressable
                 accessibilityRole="button"
@@ -196,7 +198,7 @@ export function OverviewHero({
                 className="min-h-[44px] flex-row items-center gap-1.5 rounded-full bg-neutral-100 px-4 active:scale-[0.97] dark:bg-white/[0.08]"
               >
                 <Icon icon={IconListCheck} size={18} strokeWidth={1.9} className="text-neutral-600 dark:text-neutral-300" />
-                <Text className="text-[15px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+                <Text className="text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
                   {subtasks.done}/{subtasks.total}
                 </Text>
                 <Icon icon={IconArrowUpRight} size={18} strokeWidth={1.9} className="text-neutral-600 dark:text-neutral-300" />
@@ -235,7 +237,7 @@ export function OverviewHero({
         <>
           <NextUpMeta time={next.timeLabel} minutes={next.session.estimatedMinutes ?? 0} />
           <View className="mt-2 flex-row items-center justify-between gap-3">
-            <Text className="min-w-0 flex-1 text-[28px] font-bold leading-[34px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.session.title}</Text>
+            <Text className="min-w-0 flex-1 text-[24px] font-bold leading-[32px] tracking-[-0.5px] text-neutral-950 dark:text-white">{next.session.title}</Text>
             {onOpenSession ? (
               <Pressable
                 accessibilityRole="button"
@@ -442,10 +444,10 @@ export function AttentionCard({
               }}
               className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2"
             >
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[17px] font-medium text-neutral-950 dark:text-white">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[16px] font-medium text-neutral-950 dark:text-white">
                 {title}
               </Text>
-              {!quiet && <Text className="text-[15px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</Text>}
+              {!quiet && <Text className="text-[14px] font-semibold tabular-nums text-amber-700 dark:text-amber-400">{status}</Text>}
               <Icon icon={IconArrowUpRight} size={20} strokeWidth={1.9} className="text-neutral-700 dark:text-neutral-300" />
             </Pressable>
             {dismissKey ? (
@@ -507,10 +509,10 @@ export function CheckInsCard({
         {rows.slice(0, limit).map(({ tracker, state }, index) => (
           <View key={tracker.id} className={`flex-row items-center gap-3 py-3 ${index > 0 ? 'border-t border-neutral-100 dark:border-white/[0.07]' : ''}`}>
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-[17px] font-medium text-neutral-950 dark:text-white">
+              <Text numberOfLines={1} className="text-[16px] font-medium text-neutral-950 dark:text-white">
                 {tracker.title}
               </Text>
-              <Text numberOfLines={1} className={`mt-0.5 text-[15px] font-semibold ${state.overdue ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+              <Text numberOfLines={1} className={`mt-0.5 text-[14px] font-semibold ${state.overdue ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
                 {checkInStatusLabel(state)}
               </Text>
             </View>
@@ -565,10 +567,10 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
   return (
     <View testID="overview-your-day" className={CARD}>
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[17px] font-semibold text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="text-[16px] font-semibold text-neutral-950 dark:text-white">
           Your day
         </Text>
-        <Text numberOfLines={1} className="shrink text-[15px] font-medium text-neutral-500 dark:text-neutral-400">
+        <Text numberOfLines={1} className="shrink text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
           {formatMinutesBrief(shape.plannedMinutes)} planned · {formatMinutesBrief(shape.freeMinutes)} free
         </Text>
       </View>
@@ -601,11 +603,11 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
         {legend.map((row) => (
           <View key={row.id} className="flex-row items-center gap-2">
             <View className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: row.color ?? NEUTRAL_BLOCK }} />
-            <Text className="text-[15px] font-medium text-neutral-950 dark:text-white">{row.label}</Text>
-            <Text className="text-[15px] text-neutral-500 dark:text-neutral-400">{formatMinutesBrief(row.minutes)}</Text>
+            <Text className="text-[14px] font-medium text-neutral-950 dark:text-white">{row.label}</Text>
+            <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">{formatMinutesBrief(row.minutes)}</Text>
           </View>
         ))}
-        {more > 0 && <Text className="text-[15px] font-medium text-neutral-500 dark:text-neutral-400">+{more} more</Text>}
+        {more > 0 && <Text className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">+{more} more</Text>}
       </View>
     </View>
   );
@@ -615,10 +617,11 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
 
 export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpenDay: (dateISO: string) => void }) {
   if (!status.hasData) return null;
+  const comparison = status.verdict ? weekComparison(status.vsLastWeekPct) : null;
   return (
     <View testID="overview-week" className={CARD}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[17px] font-semibold text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="text-[16px] font-semibold text-neutral-950 dark:text-white">
           This week
         </Text>
         {status.verdict && (
@@ -629,14 +632,25 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
       </View>
       {status.verdict ? (
         <View className="mt-3 flex-row items-baseline gap-2">
-        <Text className="readout text-[44px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
-          {status.verdictPct}
-          <Text className="readout text-[30px] font-semibold">%</Text>
-        </Text>
-        <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
-      </View>
+          <Text className="readout text-[40px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
+            {status.verdictPct}
+            <Text className="readout text-[24px] font-semibold">%</Text>
+          </Text>
+          <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
+        </View>
       ) : (
         <Text className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</Text>
+      )}
+      {comparison && comparison.direction !== 'level' && (
+        <View className="mt-2 flex-row items-start gap-1.5">
+          <Icon
+            icon={comparison.direction === 'up' ? IconTrendingUp : IconTrendingDown}
+            size={18}
+            strokeWidth={2.2}
+            className={comparison.direction === 'up' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}
+          />
+          <Text className="min-w-0 flex-1 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">{comparison.text}</Text>
+        </View>
       )}
       <View className="mt-4">
         <WeekDayBars
@@ -647,9 +661,13 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
           }}
         />
       </View>
-      <Text className="mt-4 border-t border-neutral-100 pt-3 text-[15px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
-        {`${status.tasksDone} of ${status.tasksTotal} tasks${status.partial > 0 ? ` · ${status.partial} partly done` : ''}`}
-      </Text>
+      <View className="mt-4 flex-row flex-wrap gap-x-5 gap-y-1 border-t border-neutral-100 pt-3 dark:border-white/[0.07]">
+        {weekTally(status.days).map(({ count, label }) => (
+          <Text key={label} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+            <Text className="readout font-semibold text-neutral-950 dark:text-white">{count}</Text> {label}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
@@ -675,14 +693,14 @@ export function GoalPaceMobileCard({ rows, onOpenPlan, onOpenGoal }: { rows: Goa
           >
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1">
-                <Text numberOfLines={1} className="text-[17px] font-medium text-neutral-950 dark:text-white">
+                <Text numberOfLines={1} className="text-[16px] font-medium text-neutral-950 dark:text-white">
                   {title}
                 </Text>
               </View>
               <HealthBadge health={health.health} />
             </View>
             {next ? (
-              <Text numberOfLines={1} className="mt-0.5 text-[15px] text-neutral-500 dark:text-neutral-400">
+              <Text numberOfLines={1} className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">
                 {next}
               </Text>
             ) : null}

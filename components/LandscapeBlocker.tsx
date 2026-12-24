@@ -29,7 +29,7 @@ export default function LandscapeBlocker() {
         <p className="text-[20px] font-bold tracking-[-0.01em] text-white">
           Rotate to portrait
         </p>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-neutral-500">
+        <p className="mt-1.5 text-[14px] leading-relaxed text-neutral-500">
           PlanR is designed for portrait mode
         </p>
       </div>

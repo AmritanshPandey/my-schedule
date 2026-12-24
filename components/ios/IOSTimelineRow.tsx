@@ -30,7 +30,7 @@ function TimeLabel({ value }: { value: string }) {
   return (
     <span>
       {match[1]}
-      <span className="ml-[2px] text-[11px] font-bold">{match[2].toUpperCase()}</span>
+      <span className="ml-[2px] text-[12px] font-bold">{match[2].toUpperCase()}</span>
     </span>
   );
 }
@@ -285,12 +285,12 @@ export default function IOSTimelineRow({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); haptic("light"); onQuickRetime(); }}
-          className="flex w-[56px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[13px] font-semibold tabular-nums leading-none text-neutral-500 underline decoration-dotted underline-offset-4 dark:text-neutral-400"
+          className="flex w-[64px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[14px] font-semibold tabular-nums leading-none text-neutral-500 underline decoration-dotted underline-offset-4 dark:text-neutral-400"
         >
           <TimeLabel value={timeLabel} />
         </button>
       ) : (
-        <div className="flex w-[56px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[13px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
+        <div className="flex w-[64px] shrink-0 items-center justify-end whitespace-nowrap text-right text-[14px] font-semibold tabular-nums leading-none text-neutral-500 dark:text-neutral-400">
           <TimeLabel value={timeLabel} />
         </div>
       )}
@@ -328,7 +328,7 @@ export default function IOSTimelineRow({
               {stateLabel && <span className="sr-only">, {stateLabel}</span>}
             </p>
             {hasMeta && (
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                 {dotColor && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />}
                 {routineLabel && <span className="truncate">{routineLabel}</span>}
                 {routineLabel && (visibleLabel || duration) && <span aria-hidden="true">·</span>}

@@ -24,7 +24,7 @@ export default function FocusResumeBar({ title, state, onResume, className = "" 
       <button
         type="button"
         onClick={onResume}
-        className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-white/15 px-4 text-[15px] font-bold hover:bg-white/25 dark:bg-neutral-950/10 dark:hover:bg-neutral-950/15"
+        className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-white/15 px-4 text-[16px] font-bold hover:bg-white/25 dark:bg-neutral-950/10 dark:hover:bg-neutral-950/15"
       >
         <IconPlayerPlay size={16} strokeWidth={2.6} aria-hidden="true" />
         Resume

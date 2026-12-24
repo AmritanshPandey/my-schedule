@@ -61,12 +61,12 @@ function InsightRow({ insight, onPrimary, onDismiss, first }: { insight: Insight
         <Icon icon={insight.kind === 'declining' ? IconTrendingDown : IconAlertTriangle} size={15} strokeWidth={2} className={accent} />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-[15px] font-bold leading-snug text-neutral-950 dark:text-white">{insight.title}</Text>
+        <Text className="text-[14px] font-bold leading-snug text-neutral-950 dark:text-white">{insight.title}</Text>
         <Text className="mt-0.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{insight.detail}</Text>
         {preview && (
           <View className="mt-2 flex-row items-start gap-1.5 rounded-xl bg-neutral-50 px-3 py-2 dark:bg-white/[0.04]">
             <Icon icon={IconArrowRight} size={13} strokeWidth={2.2} className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400" />
-            <Text className="min-w-0 flex-1 text-[13px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-300">{preview}</Text>
+            <Text className="min-w-0 flex-1 text-[12px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-300">{preview}</Text>
           </View>
         )}
         <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
@@ -182,19 +182,19 @@ export default function InsightsCard({
     // An open section, not a card: it closes the Overview's column of cards,
     // and one more box made the screen read flat.
     <View testID="insights-card" className="px-1 pb-2 pt-3">
-      <Text accessibilityRole="header" className="text-[17px] font-bold leading-tight text-neutral-950 dark:text-white">
+      <Text accessibilityRole="header" className="text-[16px] font-bold leading-tight text-neutral-950 dark:text-white">
         {review.showing ? 'Your week in review' : "This week's read"}
       </Text>
       {(review.showing ? review.onDevice : note.onDevice) ? <OnDeviceLabel /> : null}
       {review.showing ? (
         <>
-          <Text className="mt-2 text-[15px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{review.text}</Text>
+          <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{review.text}</Text>
           <WeeklyReviewExtras review={review} onOpenTracking={onOpenTracking} />
         </>
       ) : (
         <>
           {/* The headline sentence; the rest is one tap away. */}
-          <Text className="mt-2 text-[15px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
+          <Text className="mt-2 text-[14px] font-medium leading-relaxed text-neutral-700 dark:text-neutral-300">{readOpen ? summary : read.lead}</Text>
           {read.rest ? (
             <View className="-ml-3.5 mt-0.5 self-start">
               <Button

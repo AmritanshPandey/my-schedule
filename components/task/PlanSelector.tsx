@@ -38,7 +38,7 @@ export function PlanSelector({ plans, selectedId, onSelect }: PlanSelectorProps)
     return (
       <div className="rounded-2xl border border-dashed border-neutral-200 p-5 text-center dark:border-white/10">
         <p className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">Create a plan first</p>
-        <p className="mt-1 text-[12px] text-neutral-500 dark:text-neutral-400">
+        <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
           Tasks need a parent plan.
         </p>
       </div>
@@ -107,7 +107,7 @@ export function PlanSelector({ plans, selectedId, onSelect }: PlanSelectorProps)
                         {plan.title}
                       </p>
                       {plan.description && (
-                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        <p className="text-[14px] text-neutral-500 dark:text-neutral-400 truncate">
                           {plan.description}
                         </p>
                       )}

@@ -60,10 +60,10 @@ export default function RoutineMonthCalendar({
     <div>
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h3 className="text-[15px] font-bold leading-tight tracking-[-0.2px] text-neutral-950 dark:text-white">
+          <h3 className="text-[16px] font-bold leading-tight tracking-[-0.2px] text-neutral-950 dark:text-white">
             {title}
           </h3>
-          <p className="mt-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
             {MONTHS[month]} · {stats.scheduled} scheduled days
           </p>
         </div>
@@ -89,7 +89,7 @@ export default function RoutineMonthCalendar({
           >
             <IconChevronLeft size={22} strokeWidth={2} />
           </button>
-          <p className="text-[15px] font-bold tracking-[-0.2px] text-neutral-900 dark:text-white">
+          <p className="text-[16px] font-bold tracking-[-0.2px] text-neutral-900 dark:text-white">
             {MONTHS[month]} {year}
           </p>
           <button
@@ -105,7 +105,7 @@ export default function RoutineMonthCalendar({
           {DOW_LABELS.map((label) => (
             <div
               key={label}
-              className="text-center text-[11px] font-medium text-neutral-500 dark:text-neutral-400 py-1"
+              className="text-center text-[12px] font-medium text-neutral-500 dark:text-neutral-400 py-1"
             >
               {label}
             </div>
@@ -130,7 +130,7 @@ export default function RoutineMonthCalendar({
                 key={dateISO}
                 onClick={onSelectDay ? () => onSelectDay(dateISO) : undefined}
                 disabled={!onSelectDay}
-                className={`aspect-square rounded-[10px] flex items-center justify-center text-[13px] font-semibold select-none ${cellStyles(status)} ${onSelectDay ? "cursor-pointer active:scale-95 transition-transform" : ""}`}
+                className={`aspect-square rounded-[10px] flex items-center justify-center text-[14px] font-semibold select-none ${cellStyles(status)} ${onSelectDay ? "cursor-pointer active:scale-95 transition-transform" : ""}`}
               >
                 {day}
               </button>
@@ -145,7 +145,7 @@ export default function RoutineMonthCalendar({
           ].map(({ label, cls }) => (
             <div key={label} className="flex items-center gap-1.5">
               <div className={`w-3 h-3 rounded-[3px] shrink-0 ${cls}`} />
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                 {label}
               </span>
             </div>

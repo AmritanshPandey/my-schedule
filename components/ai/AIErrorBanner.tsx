@@ -23,7 +23,7 @@ export function AIErrorBanner({ message, onDismiss }: { message: string; onDismi
         exit={{ opacity: 0, height: 0 }}
         className="flex items-start gap-2 overflow-hidden rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-500/20 dark:bg-rose-500/10"
       >
-        <p className="flex-1 text-[12px] font-medium text-rose-700 dark:text-rose-400">{message}</p>
+        <p className="flex-1 text-[14px] font-medium text-rose-700 dark:text-rose-400">{message}</p>
         {onDismiss && (
           <button
             type="button"

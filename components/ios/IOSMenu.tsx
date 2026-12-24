@@ -131,7 +131,7 @@ export default function IOSMenu({
             role="menuitem"
             tabIndex={open ? 0 : -1}
             onClick={() => go(key)}
-            className="flex min-h-[52px] items-center gap-4 rounded-2xl px-3 text-left text-[18px] font-medium text-neutral-900 active:bg-black/[0.06] dark:text-white dark:active:bg-white/[0.08]"
+            className="flex min-h-[52px] items-center gap-4 rounded-2xl px-3 text-left text-[16px] font-medium text-neutral-900 active:bg-black/[0.06] dark:text-white dark:active:bg-white/[0.08]"
           >
             <Icon size={24} strokeWidth={1.8} aria-hidden="true" />
             {rowLabel}
@@ -151,8 +151,8 @@ export default function IOSMenu({
         >
           <SyncIcon size={24} strokeWidth={1.8} aria-hidden="true" className={isBusy ? "animate-pulse" : undefined} />
           <span className="min-w-0">
-            <span className="block text-[18px] font-medium">Cloud Sync</span>
-            <span className="block truncate text-[12px] font-medium opacity-75">{isGuest ? "Sign in to back up" : label}</span>
+            <span className="block text-[16px] font-medium">Cloud Sync</span>
+            <span className="block truncate text-[14px] font-medium opacity-75">{isGuest ? "Sign in to back up" : label}</span>
           </span>
         </button>
 
@@ -168,7 +168,7 @@ export default function IOSMenu({
                 aria-checked={active}
                 tabIndex={open ? 0 : -1}
                 onClick={() => pickTheme(t)}
-                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors ${
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-full text-[16px] font-semibold transition-colors ${
                   active ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white" : "text-neutral-500 dark:text-neutral-400"
                 }`}
               >

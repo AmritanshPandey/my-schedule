@@ -37,7 +37,7 @@ export default function TrackerFigureFields({
   return (
     <>
       {goalNote ? (
-        <p className="text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">{goalNote}</p>
+        <p className="text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{goalNote}</p>
       ) : (
         field("goalValue", "Target", "Optional")
       )}

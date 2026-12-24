@@ -89,7 +89,7 @@ export default function MainPage(p: MainPageProps) {
                 type="button"
                 onClick={p.onFocusMissing}
                 aria-live="polite"
-                className="min-h-[24px] w-full text-center text-[12px] font-medium text-neutral-600 underline-offset-2 hover:text-neutral-900 hover:underline dark:text-neutral-400 dark:hover:text-neutral-200"
+                className="min-h-[24px] w-full text-center text-[14px] font-medium text-neutral-600 underline-offset-2 hover:text-neutral-900 hover:underline dark:text-neutral-400 dark:hover:text-neutral-200"
               >
                 {p.saveHint}
               </button>
@@ -126,7 +126,7 @@ export default function MainPage(p: MainPageProps) {
         )}
 
         <div>
-          <label htmlFor="task-title" className="mb-2 block text-[15px] font-semibold text-neutral-900 dark:text-white">
+          <label htmlFor="task-title" className="mb-2 block text-[16px] font-semibold text-neutral-900 dark:text-white">
             Task name<span aria-hidden="true">*</span>
           </label>
           <Input
@@ -204,8 +204,8 @@ export default function MainPage(p: MainPageProps) {
             {/* A block (commute, office hours): holds time on the calendar, never checked off or counted. */}
             <div className="flex min-h-[44px] items-center justify-between gap-3 px-1 pt-1">
               <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-neutral-900 dark:text-white">Block</p>
-                <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</p>
+                <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Block</p>
+                <p className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">Holds time on the calendar. Never checked off or counted.</p>
               </div>
               <Toggle on={isCommitment} onChange={(on) => p.onTypeChange(on ? "commitment" : "task")} label="Block" />
             </div>

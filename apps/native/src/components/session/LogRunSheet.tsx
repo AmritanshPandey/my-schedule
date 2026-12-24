@@ -82,7 +82,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
             <View className="flex-1">
               <Input accessibilityLabel="Minutes" placeholder="min" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} />
             </View>
-            <Text className="text-[17px] font-bold text-neutral-500">:</Text>
+            <Text className="text-[16px] font-bold text-neutral-500">:</Text>
             <View className="flex-1">
               <Input accessibilityLabel="Seconds" placeholder="sec" keyboardType="number-pad" value={seconds} onChangeText={setSeconds} />
             </View>

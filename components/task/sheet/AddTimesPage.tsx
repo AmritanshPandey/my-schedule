@@ -27,7 +27,7 @@ export default function AddTimesPage({ taskName, initialSlots, onAddTimes, onMak
 
   return (
     <SheetPage title="Add days or times" leading="back" onLeading={onBack} presentation={presentation}>
-      <p className="text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">
+      <p className="text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
         They join {taskName || "this task"}: one task, with each day and time you add.
       </p>
       <div>

@@ -91,14 +91,14 @@ export default function AIDownloadSheet({ onOpenAISettings }: { onOpenAISettings
               </div>
 
               <div className="px-6 pb-5 text-center">
-                <h2 id="ai-download-title" className="text-[22px] font-black leading-tight tracking-[-0.5px] text-neutral-900 dark:text-white">
+                <h2 id="ai-download-title" className="text-[20px] font-black leading-tight tracking-[-0.5px] text-neutral-900 dark:text-white">
                   AI needs a one-time download
                 </h2>
                 <p className="mt-2 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                   PlanR&apos;s AI is a small model that runs inside this browser. No account,
                   no API key, and nothing you write leaves your device.
                 </p>
-                <p className="mt-3 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+                <p className="mt-3 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                   {/* Read from the provider rather than written in prose: this said
                       "460 MB" while the default model actually cost ~820 MB, because
                       the copy and the model were changed at different times. */}
@@ -120,7 +120,7 @@ export default function AIDownloadSheet({ onOpenAISettings }: { onOpenAISettings
                 <button
                   type="button"
                   onClick={handleOpenSettings}
-                  className="mt-3 w-full py-2 text-[13px] font-medium text-neutral-500 hover:text-neutral-600 dark:text-neutral-400 dark:hover:text-neutral-300"
+                  className="mt-3 w-full py-2 text-[14px] font-medium text-neutral-500 hover:text-neutral-600 dark:text-neutral-400 dark:hover:text-neutral-300"
                 >
                   Open AI settings
                 </button>

@@ -85,11 +85,11 @@ export class ErrorBoundary extends Component<Props, State> {
       if (this.props.section) {
         return (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white p-6 text-center dark:border-white/[0.08] dark:bg-neutral-900">
-            <p className="text-[13px] font-semibold text-neutral-700 dark:text-neutral-200">
+            <p className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">
               {this.props.name ? `${this.props.name} hit a problem` : "This section hit a problem"}
             </p>
             {this.state.message && (
-              <p className="max-w-full break-words font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+              <p className="max-w-full break-words font-mono text-[12px] text-neutral-500 dark:text-neutral-400">
                 {this.state.message}
               </p>
             )}

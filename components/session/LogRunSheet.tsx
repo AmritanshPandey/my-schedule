@@ -94,7 +94,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
                 className={FORM_INPUT_CLASS}
               />
             </div>
-            <p className="mt-2 text-[13px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300" aria-live="polite">
+            <p className="mt-2 text-[14px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300" aria-live="polite">
               {pace ? `Pace ${pace}` : " "}
             </p>
           </div>
@@ -104,7 +104,7 @@ export default function LogRunSheet({ open, session, initial, onSave, onClose }:
           </div>
           <Textarea label="Note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
           {tried && error && (
-            <p role="alert" className="text-[13px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>
+            <p role="alert" className="text-[14px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>
           )}
           <Button variant="cta" fullWidth onClick={save} icon={<IconCheck size={18} strokeWidth={2.5} />}>
             Save run

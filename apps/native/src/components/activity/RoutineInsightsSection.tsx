@@ -40,7 +40,7 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
                 className={deltaVsLastWeek > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}
               />
               <Text
-                className={`text-[13px] font-bold tabular-nums ${
+                className={`text-[12px] font-bold tabular-nums ${
                   deltaVsLastWeek > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
                 }`}
               >

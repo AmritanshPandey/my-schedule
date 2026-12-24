@@ -8,7 +8,7 @@ import { todayISO } from '@planr/core/lib/dateUtils';
 import { compareDeadline } from '@planr/core/lib/subtaskDeadline';
 import { doneSubtaskIds, isOneOffTask, isStepsTask } from '@planr/core/lib/subtaskMode';
 import { subtaskCountLabel } from '@planr/core/lib/subtaskModeCopy';
-import { calculateTaskProgress, isTrackedTask, phaseProgress, resolveSlotState, resolveTaskState } from '@planr/core/lib/taskCompletion';
+import { calculateTaskProgress, isTrackedTask, phaseProgress, primarySlotIndex, resolveSlotState, resolveTaskState } from '@planr/core/lib/taskCompletion';
 import { getSlots } from '@planr/core/lib/taskMutations';
 import { formatDisplayTime, formatDuration } from '@planr/core/lib/timeUtils';
 import TaskChecklistItem from './TaskChecklistItem';
@@ -163,7 +163,8 @@ export default function TaskDetailView({
 
   const completePrimary = () => {
     if (!task) return;
-    if (phases.isMultiPhase && onToggleSlot) onToggleSlot(task.id, phases.nextIndex);
+    const slotIndex = primarySlotIndex(task);
+    if (slotIndex !== undefined && onToggleSlot) onToggleSlot(task.id, slotIndex);
     else onToggleComplete(task.id, allIds);
   };
   const done = state === 'completed';
@@ -247,7 +248,7 @@ export default function TaskDetailView({
           {done && items.length === 0 ? (
             <Icon icon={IconCircleCheckFilled} size={18} className="text-green-600 dark:text-green-500" />
           ) : null}
-          <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">
             {done && items.length === 0 ? `Done · ${eyebrow}` : eyebrow}
           </Text>
         </View>
@@ -274,7 +275,7 @@ export default function TaskDetailView({
               <Icon icon={IconCircleCheckFilled} size={24} className="text-green-600 dark:text-green-500" />
             </View>
           ) : (
-            <Text className="w-10 shrink-0 text-right text-[15px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
               {phases.done}/{phases.total}
             </Text>
           )}
@@ -290,7 +291,7 @@ export default function TaskDetailView({
               <Icon icon={IconCircleCheckFilled} size={24} className="text-green-600 dark:text-green-500" />
             </View>
           ) : (
-            <Text className="w-10 shrink-0 text-right text-[15px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</Text>
+            <Text className="w-10 shrink-0 text-right text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{barPct}%</Text>
           )}
         </View>
       ) : null}
@@ -298,9 +299,9 @@ export default function TaskDetailView({
       {!phases.isMultiPhase && (
       <View className="flex-row items-center gap-3">
         {task.allDay ? (
-          <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">All day</Text>
+          <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">Any time</Text>
         ) : (task.startTime || task.endTime) && !phases.isMultiPhase ? (
-          <Text className="text-[17px] font-bold text-neutral-900 dark:text-white">
+          <Text className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}
             {task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ''}
           </Text>
@@ -313,7 +314,7 @@ export default function TaskDetailView({
         {items.length > 0 && (
           <View className="ml-auto flex-row items-center gap-1.5">
             <Icon icon={IconListCheck} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-            <Text className="text-[15px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+            <Text className="text-[14px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
               {subtaskCountLabel(steps ? 'steps' : 'checklist', completedCount, totalCount)}
             </Text>
           </View>
@@ -322,7 +323,7 @@ export default function TaskDetailView({
       )}
 
       {focusedSeconds > 0 ? (
-        <Text className="-mt-2 text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{`Focused ${formatFocused(focusedSeconds)}`}</Text>
+        <Text className="-mt-2 text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{`Focused ${formatFocused(focusedSeconds)}`}</Text>
       ) : null}
 
       {phases.isMultiPhase && (
@@ -347,7 +348,7 @@ export default function TaskDetailView({
                   <TaskStatusCheckbox state={slotDone ? 'completed' : 'incomplete'} checked={slotDone} size="lg" readOnly label="" onClick={() => {}} />
                 </View>
                 <Text
-                  className={`min-w-0 flex-1 text-[17px] font-semibold ${slotDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-200'}`}
+                  className={`min-w-0 flex-1 text-[16px] font-semibold ${slotDone ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-200'}`}
                 >
                   {formatDisplayTime(slot.startTime)} – {formatDisplayTime(slot.endTime)}
                 </Text>
@@ -382,15 +383,15 @@ export default function TaskDetailView({
             placeholder="What happened today?"
             accessibilityLabel={noteLabel}
             textAlignVertical="top"
-            className="mt-2 min-h-[76px] w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[17px] leading-relaxed text-neutral-900 focus:border-emerald-500/70 dark:border-white/[0.10] dark:bg-neutral-900 dark:text-white"
+            className="mt-2 min-h-[76px] w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[16px] leading-relaxed text-neutral-900 focus:border-emerald-500/70 dark:border-white/[0.10] dark:bg-neutral-900 dark:text-white"
           />
         ) : dayNote ? (
           <Pressable accessibilityRole="button" disabled={readOnly} onPress={() => setNoteDraft(dayNote)} className="mt-1.5 w-full">
-            <Text className="text-[15px] leading-relaxed text-neutral-700 dark:text-neutral-200">{dayNote}</Text>
+            <Text className="text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-200">{dayNote}</Text>
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setNoteDraft('')} className="mt-1.5">
-            <Text className="text-[15px] text-neutral-500 dark:text-neutral-400">Add a note for this day</Text>
+            <Text className="text-[14px] text-neutral-500 dark:text-neutral-400">Add a note for this day</Text>
           </Pressable>
         )}
       </View>
@@ -417,7 +418,7 @@ export default function TaskDetailView({
 
   const checklist = (
     <>
-      {task.description ? <Text className="text-[15px] leading-relaxed text-neutral-500 dark:text-neutral-400">{task.description}</Text> : null}
+      {task.description ? <Text className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{task.description}</Text> : null}
       {/* The category's own fields: a Details card of the ones filled in; empty ones stay hidden. */}
       {detailRows.length > 0 && (
         <View testID="task-details" className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
@@ -428,7 +429,7 @@ export default function TaskDetailView({
             {detailRows.map(({ def, value }) => (
               <View key={def.key} accessible className="flex-row gap-4">
                 <Text className="w-28 shrink-0 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">{def.label}</Text>
-                <Text className="min-w-0 flex-1 text-[15px] font-semibold leading-5 text-neutral-900 dark:text-white">
+                <Text className="min-w-0 flex-1 text-[14px] font-semibold leading-5 text-neutral-900 dark:text-white">
                   {formatFieldValue(def, value, (id) => trackers?.find((t) => t.id === id)?.title)}
                 </Text>
               </View>
@@ -475,7 +476,7 @@ export default function TaskDetailView({
                 className="min-h-[44px] flex-row items-center gap-2"
               >
                 <Icon icon={finishedOpen ? IconChevronUp : IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-400" />
-                <Text className="text-[15px] font-bold text-neutral-600 dark:text-neutral-400">{`Done (${finishedItems.length})`}</Text>
+                <Text className="text-[14px] font-bold text-neutral-600 dark:text-neutral-400">{`Done (${finishedItems.length})`}</Text>
               </Pressable>
               {finishedOpen && finishedItems.map(row)}
             </View>
@@ -484,7 +485,7 @@ export default function TaskDetailView({
       )}
       {steps && !oneOff && openItems.length === 0 && onFinishTask && !readOnly && !task.activeUntil ? (
         <View testID="finish-task" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-          <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">Every step is done</Text>
+          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">Every step is done</Text>
           <Text className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">Finish this task to stop it repeating, or add more steps.</Text>
           <Button variant="secondary" size="md" className="mt-2.5 self-start" onPress={() => onFinishTask(task.id)}>
             Finish this task
@@ -735,5 +736,5 @@ export default function TaskDetailView({
 function FocusResumeLabel({ state, size }: { state: FocusState; size: 'lg' | 'xl' }) {
   const now = useNowTick(state.runningSince != null);
   // A component child isn't wrapped by Button, so it brings its own Text.
-  return <Text numberOfLines={1} className={`${size === 'xl' ? 'text-[17px]' : 'text-[17px]'} font-semibold ${BUTTON_TEXT.primary}`} style={{ fontVariant: ['tabular-nums'] }}>Resume · {formatClock(totalElapsedMs(state, now))}</Text>;
+  return <Text numberOfLines={1} className={`${size === 'xl' ? 'text-[16px]' : 'text-[16px]'} font-semibold ${BUTTON_TEXT.primary}`} style={{ fontVariant: ['tabular-nums'] }}>Resume · {formatClock(totalElapsedMs(state, now))}</Text>;
 }

@@ -68,7 +68,7 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
               <View key={t.id} className="flex-row items-center gap-3 rounded-xl border border-neutral-200/70 bg-white px-4 py-3 dark:border-white/[0.07] dark:bg-neutral-900">
                 <Icon icon={IconRun} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{t.title}</Text>
+                  <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{t.title}</Text>
                   <Text className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300">{taskLine(t)}</Text>
                 </View>
               </View>
@@ -85,7 +85,7 @@ export default function SessionDetailSheet({ open, session, state, actual, planT
               <Text className="mt-1 text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">
                 {a ? `${formatDistance(a.distanceM)} @ ${formatPace(paceSecPerKm(a))}` : done ? 'Done' : 'Not yet'}
               </Text>
-              {actual?.source === 'health' ? <Text className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</Text> : null}
+              {actual?.source === 'health' ? <Text className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</Text> : null}
             </View>
           </View>
           {actual?.note ? <Text className="mt-3 text-[14px] text-neutral-600 dark:text-neutral-300">{actual.note}</Text> : null}

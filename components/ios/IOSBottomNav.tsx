@@ -92,7 +92,7 @@ export default function IOSBottomNav({ activeTab, onTabChange }: IOSBottomNavPro
               }`}
             >
               <TabIcon size={23} strokeWidth={1.9} aria-hidden="true" />
-              <span className={`text-[11.5px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
+              <span className={`text-[12px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
             </button>
           );
         })}

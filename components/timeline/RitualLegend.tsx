@@ -49,7 +49,7 @@ export default function RitualLegend({
 
   return (
     <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+      <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
         Routines
       </span>
       {visible.map((ritual) => {
@@ -58,7 +58,7 @@ export default function RitualLegend({
         return (
           <span
             key={ritual.id}
-            className={`flex items-center gap-1.5 text-[11px] font-medium ${
+            className={`flex items-center gap-1.5 text-[12px] font-medium ${
               done
                 ? "text-neutral-400 line-through dark:text-neutral-500"
                 : "text-neutral-600 dark:text-neutral-300"

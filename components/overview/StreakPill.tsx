@@ -17,13 +17,13 @@ export default function StreakPill({ streak }: { streak: ExecutionStreak }) {
       >
         <IconBeach size={22} strokeWidth={2} aria-hidden className="text-sky-700 dark:text-sky-300" />
         <span className="flex flex-col leading-none">
-          <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">On break</span>
+          <span className="text-[12px] font-semibold text-neutral-600 dark:text-neutral-300">On break</span>
           {streak.streak > 0 ? (
-            <span className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+            <span className="mt-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
               <span className="readout text-[20px] font-semibold text-neutral-950 dark:text-white">{streak.streak}</span> {streak.streak === 1 ? "day" : "days"} held
             </span>
           ) : (
-            <span className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">Streak paused</span>
+            <span className="mt-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">Streak paused</span>
           )}
         </span>
       </div>
@@ -47,7 +47,7 @@ export default function StreakPill({ streak }: { streak: ExecutionStreak }) {
       />
       <span className="flex flex-col leading-none">
         <span className="sr-only">Current streak: </span>
-        <span className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+        <span className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
           <span className="readout text-[20px] font-semibold text-neutral-950 dark:text-white">{streak.streak}</span> {streak.streak === 1 ? "day" : "days"}
         </span>
       </span>

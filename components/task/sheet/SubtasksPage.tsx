@@ -178,7 +178,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
     >
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-1">
-          {category && <span className="min-w-0 truncate text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{category.title}</span>}
+          {category && <span className="min-w-0 truncate text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{category.title}</span>}
           <span className="flex-1" />
           {expand && (
             <Button variant="ghost" size="sm" onClick={() => setExpandOpen(true)} icon={<IconSparkles size={15} strokeWidth={2} />}>
@@ -217,7 +217,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               value={mode}
               onChange={(next) => { haptic("light"); setModeChoice(next); }}
             />
-            <p className="mt-1.5 text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</p>
+            <p className="mt-1.5 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">{SUBTASK_MODE_HINT[mode]}</p>
           </div>
         )}
 
@@ -267,7 +267,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
             <Button variant="secondary" size="md" onClick={add} disabled={!lineText.trim()}>Add</Button>
           </div>
           {/* What the line was read as, before it's added. */}
-          <p id="subtask-preview" data-testid="subtask-preview" aria-live="polite" className={typedSummary ? "mt-1.5 break-words px-3.5 text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400" : ""}>
+          <p id="subtask-preview" data-testid="subtask-preview" aria-live="polite" className={typedSummary ? "mt-1.5 break-words px-3.5 text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400" : ""}>
             {typed && typedSummary ? <><span className="font-semibold text-neutral-900 dark:text-white">{typed.title}</span>{` · ${typedSummary}`}</> : null}
           </p>
         </div>
@@ -279,7 +279,7 @@ export default function SubtasksPage({ draft, fieldTemplate, categoryFields, cat
               Total time
               {check.bufferTotal > 0 && ` (incl. ${formatMinutes(check.bufferTotal)} buffer)`}
             </span>
-            <span className={`text-[13px] font-extrabold tabular-nums ${check.error ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`}>
+            <span className={`text-[14px] font-extrabold tabular-nums ${check.error ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`}>
               {check.combined != null ? formatMinutes(check.combined) : "—"}
               {allottedMinutes != null && <span className="text-neutral-600 dark:text-neutral-400"> / {formatMinutes(allottedMinutes)}</span>}
             </span>

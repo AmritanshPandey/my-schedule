@@ -23,7 +23,7 @@ export const RITUAL_TIME_BUCKETS: readonly RitualTimeBucket[] = [
   { key: "morning", label: "Morning", max: 12 * 60 },
   { key: "afternoon", label: "Afternoon", max: 17 * 60 },
   { key: "evening", label: "Evening", max: 24 * 60 },
-  { key: "anytime", label: "Anytime" },
+  { key: "anytime", label: "Any time" },
 ];
 
 export function bucketForRitual(ritual: Pick<Ritual, "time" | "anyTime">): RitualTimeBucketKey {

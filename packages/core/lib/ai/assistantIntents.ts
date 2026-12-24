@@ -20,7 +20,7 @@ import { addDaysToISO, localISODate } from "../dateUtils";
 import { findAvailableSlots } from "../availableSlots";
 import { selectNeedsAttention } from "../needsAttention";
 import { rescheduleMissedTaskOnce } from "../missedRecovery";
-import { selectTodayTasks } from "../todayTasks";
+import { anytimeGoesFirst, selectTodayTasks } from "../todayTasks";
 import { getSlots, updateTaskDays } from "../taskMutations";
 import { taskDurationMinutes } from "../intelligence/taskStats";
 import { parseTimeToMinutes } from "../timeUtils";
@@ -62,7 +62,11 @@ export function todayFacts(schedule: Schedule, now: Date = new Date()): TodayFac
   const { tasks, done, total } = selectTodayTasks(schedule, todayISO, weekdayOf(todayISO));
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const left = tasks.filter((t) => !t.completed);
-  const next = left.find((t) => (parseTimeToMinutes(t.endTime) ?? 0) > nowMin) ?? left[0];
+  // Same rule as the Overview's Next up: an any-time task fills the gap.
+  const anytime = left.find((t) => t.allDay);
+  const timed = left.filter((t) => !t.allDay);
+  const upcoming = timed.find((t) => (parseTimeToMinutes(t.endTime) ?? 0) > nowMin) ?? timed[0];
+  const next = anytime && anytimeGoesFirst(upcoming ? parseTimeToMinutes(upcoming.startTime) : null, nowMin) ? anytime : upcoming;
   const lines = total === 0 ? ["Nothing is planned today"] : [`${total} ${total === 1 ? "thing" : "things"} planned today, ${done} done`];
   // An any-time task carries a placeholder time; saying it would be wrong.
   if (next) lines.push(next.allDay ? `Next: ${next.title}, any time` : `Next: ${next.title} at ${unpad(next.startTime)}, ${taskDurationMinutes(next)} min`);

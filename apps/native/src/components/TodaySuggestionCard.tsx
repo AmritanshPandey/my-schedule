@@ -80,7 +80,7 @@ export default function TodaySuggestionCard({
           </IconButton>
         </View>
       </View>
-      <Text className="text-[15px] font-medium leading-snug text-neutral-800 dark:text-neutral-200">{current.change}</Text>
+      <Text className="text-[14px] font-medium leading-snug text-neutral-800 dark:text-neutral-200">{current.change}</Text>
       <Text className="mt-0.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{current.reason}</Text>
       <View className="mt-3 flex-row flex-wrap items-center gap-1.5">
         <Button size="md" onPress={() => accept(current)}>{current.label}</Button>

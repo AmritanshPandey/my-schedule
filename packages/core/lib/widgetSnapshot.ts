@@ -3,8 +3,9 @@
  * handed to the widget as JSON (docs/superpowers/specs/2026-11-08-ios-widget-design.md).
  *
  * The widget runs in its own process and can't run this code, so it only
- * draws: every rule lives here, and it is the Overview's own rule. The first
- * item is selectNextUp's task or run, the counts are its counts, so the widget and
+ * draws: every rule lives here, and it is the Overview's own rule, save one that
+ * needs the clock: when an any-time task fills a gap (anytimeGoesFirst), which
+ * Provider.swift repeats. The counts are selectNextUp's counts, so the widget and
  * the app can never disagree about what's next.
  *
  * Today and tomorrow are both included, so the widget turns the day at
@@ -65,7 +66,8 @@ export interface WidgetDay {
   state: "task" | "day-done" | "empty";
   done: number;
   total: number;
-  /** Open tasks and runs in Today's order; the first is Next up. */
+  /** Open tasks and runs, timed ones first. The widget moves the first any-time
+   *  one to the front while the next timed one is far off (anytimeGoesFirst). */
   items: WidgetItem[];
   /** The whole day in time order (open, done and missed), for the mini
    *  timeline. Absent on an empty day. Older widgets ignore it. */
@@ -96,7 +98,8 @@ function slotRows(task: Task): { startTime: string; endTime: string; index?: num
 }
 
 function toItem(task: Task, plan: Plan | null, dateISO: string, schedule: Schedule, slot: { startTime: string; endTime: string; index?: number }): WidgetItem {
-  const start = parseTimeToMinutes(slot.startTime);
+  // An any-time task stores the waking day's bounds: a placeholder, not a time.
+  const start = task.allDay ? null : parseTimeToMinutes(slot.startTime);
   const end = parseTimeToMinutes(slot.endTime);
   const category = task.categoryId ? schedule.categories.find((c) => c.id === task.categoryId) : undefined;
   return {
@@ -123,6 +126,15 @@ function sessionItem(session: Session, plan: Plan | null, dateISO: string): Widg
     ...(start !== null && session.estimatedMinutes ? { endMinutes: Math.min(start + session.estimatedMinutes, 24 * 60 - 1) } : {}),
     icon: "run",
   };
+}
+
+/** The first few open items. A day full of timed work still sends one any-time
+ *  item, so the widget can offer it while the next timed one is far off. */
+function widgetItems(open: WidgetItem[]): WidgetItem[] {
+  const first = open.slice(0, WIDGET_MAX_ITEMS);
+  const anytime = open.find((item) => item.startMinutes === undefined);
+  if (!anytime || first.includes(anytime)) return first;
+  return [...first.slice(0, -1), anytime];
 }
 
 export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay {
@@ -173,7 +185,7 @@ export function selectWidgetDay(schedule: Schedule, dateISO: string): WidgetDay 
     state: "task",
     done,
     total,
-    items: open.slice(0, WIDGET_MAX_ITEMS).map((row) => row.item),
+    items: widgetItems(open.map((row) => row.item)),
     agenda,
   };
 }

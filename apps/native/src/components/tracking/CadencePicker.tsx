@@ -41,7 +41,7 @@ export function CadencePicker({ value, onChange }: { value: TrackerCadence; onCh
           );
         })}
       </View>
-      <Text className="mt-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">
+      <Text className="mt-1.5 text-[14px] text-neutral-500 dark:text-neutral-400">
         PlanR asks for an entry once per {value === 'daily' ? 'day' : value.replace(/ly$/, '')} and shows when one is due.
       </Text>
     </View>

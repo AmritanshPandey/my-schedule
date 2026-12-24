@@ -43,7 +43,7 @@ export default function EmptyState({
         <View className="mb-3 h-11 w-11 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/[0.06]">
           <Icon icon={icon} size={20} strokeWidth={1.8} className="text-neutral-600 dark:text-neutral-300" />
         </View>
-        <Text className="text-center text-[17px] font-bold text-neutral-950 dark:text-white">{title}</Text>
+        <Text className="text-center text-[16px] font-bold text-neutral-950 dark:text-white">{title}</Text>
         <Text className="mt-1 max-w-[280px] text-center text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{description}</Text>
         {(action || secondaryAction) && (
           <View className="mt-4 flex-row flex-wrap items-center justify-center gap-2">

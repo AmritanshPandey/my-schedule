@@ -43,10 +43,10 @@ export default function TimeSlots({ slots, onChange, env }: { slots: DraftSlot[]
                 className="h-full min-w-0 flex-1 flex-row items-center gap-2.5 rounded-full px-4"
               >
                 <Icon icon={IconClock} size={18} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-                <Text numberOfLines={1} className="shrink text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
+                <Text numberOfLines={1} className="shrink text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
                   {slotRange(slot)}
                 </Text>
-                {minutes !== null ? <Text className="shrink-0 text-[15px] font-medium text-neutral-600 dark:text-neutral-400">({lengthLabel(minutes)})</Text> : null}
+                {minutes !== null ? <Text className="shrink-0 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">({lengthLabel(minutes)})</Text> : null}
               </Pressable>
               {/* Hidden while the editor is open: it holds a slot's index. */}
               {editing === null ? (
@@ -84,7 +84,7 @@ export default function TimeSlots({ slots, onChange, env }: { slots: DraftSlot[]
           className={`h-12 w-full flex-row items-center justify-center gap-2 rounded-full border border-dashed border-neutral-300 active:bg-black/[0.03] dark:border-white/20 dark:active:bg-white/[0.04] ${slots.length > 0 ? 'mt-2.5' : ''}`}
         >
           <Icon icon={IconPlus} size={18} strokeWidth={2.25} className="text-neutral-800 dark:text-neutral-100" />
-          <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Add new time slot</Text>
+          <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Add new time slot</Text>
         </Pressable>
       )}
     </View>

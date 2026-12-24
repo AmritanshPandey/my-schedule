@@ -12,19 +12,19 @@
 import type { Schedule, Task } from "./scheduleTypes";
 import type { ScheduleEntry } from "./scheduleEntry";
 import { DAYS, type DayKey } from "./scheduleConstants";
-import { getTaskSubtaskSummary, markTaskMissed, toggleSlotComplete, toggleSubtaskComplete, toggleTaskFromCheckbox } from "./taskCompletion";
+import { getTaskCheckableItems, getTaskSubtaskSummary, markTaskMissed, toggleSlotComplete, toggleSubtaskComplete, toggleTaskFromCheckbox } from "./taskCompletion";
 import { unifyStepMarks } from "./stepMarks";
 
 type Updater = (prev: Schedule) => Schedule;
 
 /** Merge `change` into one day's copy of a task, then bring its siblings' steps in line. */
-export function updateTaskOn(day: DayKey, taskId: string, change: (task: Task, totalSubtasks: number) => Partial<Task>): Updater {
+export function updateTaskOn(day: DayKey, taskId: string, change: (task: Task, totalSubtasks: number, subtaskIds: string[]) => Partial<Task>): Updater {
   return (prev) => {
     let steps: ScheduleEntry[] | undefined;
     const bucket = (prev.activities[day] ?? []).map((task) => {
       if (task.id !== taskId) return task;
       const plan = task.planId ? prev.plans.find((p) => p.id === task.planId) ?? null : null;
-      const patch = change(task, getTaskSubtaskSummary(task, plan).totalCount);
+      const patch = change(task, getTaskSubtaskSummary(task, plan).totalCount, getTaskCheckableItems(task, plan).map((item) => item.id));
       steps = patch.subtasks;
       return { ...task, ...patch };
     });
@@ -45,7 +45,7 @@ export function toggleSubtaskOn(day: DayKey, taskId: string, subtaskId: string):
 
 /** Tap on one block of a task split across the day. */
 export function toggleSlotOn(day: DayKey, taskId: string, slotIndex: number): Updater {
-  return updateTaskOn(day, taskId, (task, total) => toggleSlotComplete(task, slotIndex, total));
+  return updateTaskOn(day, taskId, (task, _total, ids) => toggleSlotComplete(task, slotIndex, ids));
 }
 
 /** Mark (or un-mark) today's occurrence missed. */

@@ -70,8 +70,8 @@ export default function FocusRecapView({
             >
               <IconCheck size={22} strokeWidth={2.8} />
             </span>
-            <h2 className="mt-4 text-[26px] font-extrabold leading-tight text-neutral-950 dark:text-white">{title}</h2>
-            <p className="mt-1 text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+            <h2 className="mt-4 text-[24px] font-extrabold leading-tight text-neutral-950 dark:text-white">{title}</h2>
+            <p className="mt-1 text-[16px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
               {answer === 0 ? "Time not saved" : seconds < MIN_FOCUS_SECONDS ? "Under a minute" : formatFocused(seconds)}
               {time.planned != null ? ` · Planned ${formatMinutes(time.planned)}` : ""}
               {recap.stepsTotal > 0 ? ` · ${recap.stepsDone} of ${recap.stepsTotal} steps` : ""}
@@ -102,13 +102,13 @@ export default function FocusRecapView({
                     <span className="flex min-w-0 flex-1 items-center gap-2">
                       <span className="min-w-0 truncate text-[16px] font-semibold text-neutral-900 dark:text-white">{lift.name}</span>
                       {lift.record && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-200">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-200">
                           <IconTrophy size={12} strokeWidth={2.4} aria-hidden="true" />
                           PR<span className="sr-only"> (personal record)</span>
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 text-[15px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
+                    <span className="shrink-0 text-[16px] font-semibold tabular-nums text-neutral-600 dark:text-neutral-300">
                       {lift.sets} {lift.sets === 1 ? "set" : "sets"}
                       {lift.topWeight != null ? ` · ${lift.topWeight} ${lift.weightUnit}` : lift.reps > 0 ? ` · ${lift.reps} reps` : ""}
                     </span>

@@ -80,6 +80,7 @@ test("all-day reminder fires at day start", () => {
   const settings = { enabled: true, tasks: true, rituals: false, streakNudge: false, nudgeTime: "19:00", leadMinutes: 15, endingSoon: true };
   const out = collectRemindersFor(s, settings, new Date(`${MONDAY}T05:00:00`));
   assert.equal(out.length, 1, "one reminder, no ending-soon");
+  assert.equal(out[0].body, "Any time today");
   assert.equal(out[0].atMs, new Date(`${MONDAY}T07:00:00`).getTime(), "lead is ignored");
 });
 

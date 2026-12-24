@@ -29,7 +29,7 @@ const variantClasses: Record<Variant, string> = {
 
 const sizeClasses: Record<Size, string> = {
   sm: "gap-1 px-2.5 py-1 text-[12px]",
-  md: "gap-1.5 px-3 py-1 text-[13px]",
+  md: "gap-1.5 px-3 py-1 text-[14px]",
 };
 
 export default function Pill({

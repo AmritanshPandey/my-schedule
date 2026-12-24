@@ -122,7 +122,7 @@ const PROVIDER_BLURB: Record<ProviderKind, string> = {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 px-1 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+    <p className="mb-2 px-1 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
       {children}
     </p>
   );
@@ -131,7 +131,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</p>
+      <p className="mb-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</p>
       {children}
     </div>
   );
@@ -142,7 +142,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function StatusPill({ phase, result }: { phase: "idle" | "testing" | "done"; result: AIConnectionTestResult | null }) {
   if (phase === "testing") {
     return (
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
         <IconLoader2 size={13} strokeWidth={2.5} className="animate-spin" />
         Connecting…
       </span>
@@ -150,7 +150,7 @@ function StatusPill({ phase, result }: { phase: "idle" | "testing" | "done"; res
   }
   if (result?.ok) {
     return (
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
         <IconCircleCheck size={14} strokeWidth={2} />
         Connected
       </span>
@@ -158,7 +158,7 @@ function StatusPill({ phase, result }: { phase: "idle" | "testing" | "done"; res
   }
   if (result && !result.ok) {
     return (
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-rose-600 dark:text-rose-400">
         <IconCircleX size={14} strokeWidth={2} />
         Unavailable
       </span>
@@ -261,21 +261,21 @@ function ProviderForm({
           })()}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-bold text-neutral-900 dark:text-white">{PROVIDER_LABEL[kind]}</p>
-          <p className="text-[11px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] font-bold text-neutral-900 dark:text-white">{PROVIDER_LABEL[kind]}</p>
+          <p className="text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
             {PROVIDER_BLURB[kind]}
           </p>
         </div>
         {isActive && needsDownload ? (
-          <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
+          <span className="rounded-full bg-amber-100 px-2 py-1 text-[12px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">
             Not downloaded
           </span>
         ) : isActive ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[12px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             Active
           </span>
         ) : (
-          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[11px] font-bold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
+          <span className="rounded-full border border-neutral-200 px-2 py-1 text-[12px] font-bold text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
             Use this
           </span>
         )}
@@ -284,7 +284,7 @@ function ProviderForm({
       {isActive && deviceBlockedMessage && (
         <div className="flex items-start gap-2 border-t border-neutral-100 px-4 py-3 dark:border-white/[0.06]">
           <IconDeviceLaptop size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400" />
-          <p className="text-[12px] font-medium leading-relaxed text-neutral-600 dark:text-neutral-300">{deviceBlockedMessage}</p>
+          <p className="text-[14px] font-medium leading-relaxed text-neutral-600 dark:text-neutral-300">{deviceBlockedMessage}</p>
         </div>
       )}
 
@@ -294,7 +294,7 @@ function ProviderForm({
           <div className="flex items-center justify-between px-4 py-2.5">
             <StatusPill phase={phase} result={result} />
             {result?.ok && (
-              <p className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+              <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 {result.tokensPerSecond ? `${result.tokensPerSecond} tok/s` : "Responding normally"}
               </p>
             )}
@@ -302,7 +302,7 @@ function ProviderForm({
           {result && !result.ok && (
             <div className="flex items-start gap-2 px-4 pb-2.5">
               <IconAlertTriangle size={13} strokeWidth={2} className="mt-0.5 shrink-0 text-rose-500" />
-              <p className="text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">{result.error}</p>
+              <p className="text-[14px] leading-relaxed text-rose-600 dark:text-rose-400">{result.error}</p>
             </div>
           )}
 
@@ -320,7 +320,7 @@ function ProviderForm({
                         setPreset(p.label);
                         setConfig((c) => ({ ...c, baseUrl: p.baseUrl || c.baseUrl }));
                       }}
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                      className={`rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
                         preset === p.label
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                           : "border border-neutral-200 text-neutral-500 hover:border-neutral-300 dark:border-white/[0.08] dark:text-neutral-400"
@@ -333,7 +333,7 @@ function ProviderForm({
               </Field>
             )}
             {isRemote && (
-              <p className="text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+              <p className="text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-300">
                 What you type, and the plans needed to answer it, go straight to this company under its own terms. PlanR doesn&apos;t see them.
               </p>
             )}
@@ -345,7 +345,7 @@ function ProviderForm({
                   onChange={(e) => setConfig((c) => ({ ...c, baseUrl: e.target.value }))}
                   placeholder={defaults.baseUrl || "https://example.com/v1"}
                   spellCheck={false}
-                  className={`w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]`}
+                  className={`w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[14px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]`}
                 />
               </Field>
             )}
@@ -358,7 +358,7 @@ function ProviderForm({
                   onChange={(e) => setConfig((c) => ({ ...c, apiKey: e.target.value }))}
                   placeholder="sk-…"
                   spellCheck={false}
-                  className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
+                  className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[14px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
                 />
               </Field>
             )}
@@ -369,7 +369,7 @@ function ProviderForm({
                 onChange={(e) => setConfig((c) => ({ ...c, model: e.target.value }))}
                 placeholder={defaults.model || "model-name"}
                 spellCheck={false}
-                className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
+                className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[14px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
               />
             </Field>
 
@@ -380,7 +380,7 @@ function ProviderForm({
               <button
                 type="button"
                 onClick={() => setConfig((c) => ({ ...c, model: DEFAULT_BROWSER_CONFIG.model }))}
-                className="text-[11px] font-semibold text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-700 dark:text-neutral-400 dark:decoration-neutral-600 dark:hover:text-neutral-200"
+                className="text-[12px] font-semibold text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-700 dark:text-neutral-400 dark:decoration-neutral-600 dark:hover:text-neutral-200"
               >
                 Use the recommended model
               </button>
@@ -392,21 +392,21 @@ function ProviderForm({
                   type="button"
                   onClick={() => void handleDetectModels()}
                   disabled={detecting}
-                  className="text-[11px] font-semibold text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-700 disabled:opacity-50 dark:text-neutral-400 dark:decoration-neutral-600 dark:hover:text-neutral-200"
+                  className="text-[12px] font-semibold text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-700 disabled:opacity-50 dark:text-neutral-400 dark:decoration-neutral-600 dark:hover:text-neutral-200"
                 >
                   {detecting ? "Detecting models…" : "Detect models"}
                 </button>
                 {detected && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {detected.length === 0 ? (
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400">No models found — check the server is running.</p>
+                      <p className="text-[14px] text-neutral-500 dark:text-neutral-400">No models found — check the server is running.</p>
                     ) : (
                       detected.map((m) => (
                         <button
                           key={m}
                           type="button"
                           onClick={() => setConfig((c) => ({ ...c, model: m }))}
-                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${SOFT_PANEL} ${config.model === m ? "ring-1 ring-emerald-500/50" : ""}`}
+                          className={`rounded-lg px-2 py-1 text-[12px] font-semibold ${SOFT_PANEL} ${config.model === m ? "ring-1 ring-emerald-500/50" : ""}`}
                         >
                           {m}
                         </button>
@@ -435,12 +435,12 @@ function ProviderForm({
 
           <div className="mx-4 border-t border-neutral-100 dark:border-white/[0.06]" />
           <div className="px-4 py-3.5">
-            <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+            <p className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
               {kind === "mlx" && (
-                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">mlx_lm.server --model {config.model || defaults.model} --port 8080</code></>
+                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[12px] dark:bg-white/[0.08]">mlx_lm.server --model {config.model || defaults.model} --port 8080</code></>
               )}
               {kind === "ollama" && (
-                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">ollama serve</code>, then pull a model with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[11px] dark:bg-white/[0.08]">ollama pull {config.model || defaults.model}</code></>
+                <>Start it with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[12px] dark:bg-white/[0.08]">ollama serve</code>, then pull a model with <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[12px] dark:bg-white/[0.08]">ollama pull {config.model || defaults.model}</code></>
               )}
               {isBrowser && (
                 <>Downloads once ({browserModelDownloadLabel(config.model || defaults.model)}) and runs entirely in this browser tab — no server, no account, nothing leaves your device.</>
@@ -480,8 +480,8 @@ function Collapsible({
         className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
       >
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-bold text-neutral-900 dark:text-white">{title}</p>
-          <p className="mt-0.5 truncate text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+          <p className="text-[14px] font-bold text-neutral-900 dark:text-white">{title}</p>
+          <p className="mt-0.5 truncate text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">{subtitle}</p>
         </div>
         <m.div animate={{ rotate: open ? 90 : 0 }} transition={{ duration: 0.18, ease: "easeOut" }} className="shrink-0">
           <IconChevronRight size={14} strokeWidth={2.2} className="text-neutral-400 dark:text-neutral-500" />
@@ -562,10 +562,10 @@ function InstructionsSection() {
               onChange={(e) => setValues((v: AIInstructions) => ({ ...v, [f.key]: e.target.value }))}
               placeholder={f.placeholder}
               rows={2}
-              className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
+              className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[14px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:placeholder:text-neutral-600 dark:focus:border-white/20 dark:focus:bg-white/[0.07]"
             />
             {isUnsavedDefault && (
-              <p className="mt-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+              <p className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 Suggested default — not active until you save. Edit or clear it first if you'd rather start blank.
               </p>
             )}
@@ -628,13 +628,13 @@ function TrainingDataSection() {
     <div className="space-y-3 px-4 py-3.5">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
             Saves the exact prompt and response for every Browser AI generation, on this device only. Nothing is sent anywhere unless you export it.
           </p>
         </div>
         <Toggle on={enabled} onChange={toggle} label="Capture training data" />
       </div>
-      <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+      <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
         {count} interaction{count === 1 ? "" : "s"} captured
       </p>
       <div className="grid grid-cols-3 gap-2">
@@ -684,7 +684,7 @@ export function AIView({ onClose }: AIViewProps) {
           </IconButton>
           <div>
             <h1 className={typography.pageTitle}>AI</h1>
-            <p className="mt-0.5 text-[13px] text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-[14px] text-neutral-500 dark:text-neutral-400">
               Provider, instructions, and how PlanR generates for you
             </p>
           </div>
@@ -700,7 +700,7 @@ export function AIView({ onClose }: AIViewProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-bold text-neutral-900 dark:text-white">AI features</p>
-              <p className="text-[12px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
+              <p className="text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">
                 Off hides every AI button and screen. You can turn it back on here or in Settings.
               </p>
             </div>

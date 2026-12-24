@@ -37,7 +37,7 @@ import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import IOSBottomNav from "@/components/ios/IOSBottomNav";
 import IOSMenu, { type MenuDestination } from "@/components/ios/IOSMenu";
 import PlanrWordmark from "@/components/ios/PlanrWordmark";
-import AllDayStrip from "@/components/timeline/AllDayStrip";
+import AnytimeList from "@/components/timeline/AnytimeList";
 import IOSTimelineRow from "@/components/ios/IOSTimelineRow";
 import IOSMergedTimelineRow from "@/components/ios/IOSMergedTimelineRow";
 import { useNowMinutes } from "@/lib/timeline/useNowMinutes";
@@ -265,8 +265,8 @@ function PageHeading({ title, subtitle, actions }: { title: string; subtitle?: s
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{subtitle}</p>}
+        <h2 className="truncate text-[24px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{subtitle}</p>}
       </div>
       {actions?.length ? (
         <div data-glass className="liquid-glass flex shrink-0 items-center rounded-full px-1">
@@ -378,7 +378,7 @@ function ConfirmOverlay({ state, onClose }: { state: ConfirmState; onClose: () =
             <IconAlertCircle size={18} strokeWidth={2.2} />
           </div>
           <div className="min-w-0">
-            <p className="text-[17px] font-black text-neutral-950 dark:text-white">{state.title}</p>
+            <p className="text-[16px] font-black text-neutral-950 dark:text-white">{state.title}</p>
             <p className="mt-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</p>
           </div>
         </div>
@@ -573,7 +573,7 @@ export default function IOSScheduleApp() {
     activeTab === 8 && trackingPage?.kind === "tracker" ? schedule.progressTrackers.find((t) => t.id === trackingPage.id) : undefined;
   /** Edit goes back to the tracker, the tracker to the list. */
   const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === "tracker" && p.editing ? { kind: "tracker", id: p.id } : null));
-  // Quick log for a counted task tapped in the Any time strip.
+  // Quick log for a counted task tapped in the Any time list.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   // A tab's tour explains what's on it, so it waits until there is something
   // there: on an empty tab the empty state's own button is the guidance, and
@@ -1409,7 +1409,7 @@ export default function IOSScheduleApp() {
   }, [schedule.activities]);
 
   const renderTaskList = (allTasks: Task[], day: DayKey, dateISO: string, emptyAction?: () => void, editMode = true) => {
-    // All-day tasks hold the day: they leave the rows for a strip above them.
+    // All-day tasks hold the day: they leave the rows for a list above them.
     const { allDay: allDayItems, timed: tasks } = splitAllDay(allTasks, plansById, categoryMap, dateISO);
     // A task scheduled at several times appears as its own entry at each time —
     // expand multi-slot tasks into per-slot rows and order the whole list
@@ -1518,13 +1518,14 @@ export default function IOSScheduleApp() {
 
     return (
       <div className="flex flex-col">
-        <AllDayStrip
+        <AnytimeList
           items={allDayItems}
           routines={schedule.routines ?? []}
-          gutter={false}
-          className="pb-3"
+          isToday={dateISO === todayISO()}
+          className="pb-4"
+          onToggle={(id, ids) => handleToggleTaskComplete(id, ids, day, dateISO)}
           onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })}
-          onLog={(task) => setLogTask({ task, dateISO })}
+          onLog={dateISO > todayISO() ? undefined : (task) => setLogTask({ task, dateISO })}
         />
         {showEmpty ? (
           <EmptyState
@@ -1744,8 +1745,8 @@ export default function IOSScheduleApp() {
                   const isToday = localISODate(date) === todayISO();
                   return (
                     <button key={day} type="button" onClick={() => setActiveDay(day)} className={`flex flex-col items-center gap-2 rounded-[14px] py-3 ${isActive ? "bg-neutral-950 text-white dark:bg-white dark:text-neutral-950" : ""}`}>
-                      <span className={`text-[11px] font-semibold leading-none ${isActive ? "opacity-60" : isToday ? "text-rose-500" : "text-neutral-500 dark:text-neutral-400"}`}>{date.toLocaleDateString("en-US", { weekday: "short" })}</span>
-                      <span className={`text-[18px] font-bold leading-none tabular-nums ${!isActive && isToday ? "text-rose-500" : ""}`}>{date.getDate()}</span>
+                      <span className={`text-[12px] font-semibold leading-none ${isActive ? "opacity-60" : isToday ? "text-rose-500" : "text-neutral-500 dark:text-neutral-400"}`}>{date.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                      <span className={`text-[16px] font-bold leading-none tabular-nums ${!isActive && isToday ? "text-rose-500" : ""}`}>{date.getDate()}</span>
                     </button>
                   );
                 })}
@@ -2453,7 +2454,7 @@ export default function IOSScheduleApp() {
             <button
               type="button"
               onClick={toastState.onAction}
-              className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[13px] font-bold text-white transition-colors active:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:active:bg-neutral-900/20"
+              className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[14px] font-bold text-white transition-colors active:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:active:bg-neutral-900/20"
             >
               {toastState.actionLabel}
             </button>

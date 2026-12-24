@@ -474,7 +474,7 @@ export default function MilestoneSheet({
                 ? `${formatDate(draft.startDate)} - ${formatDate(plannedEndDate)}`
                 : "Set a start date"}
             </p>
-            <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
               {plannedDurationDays} {plannedDurationDays === 1 ? "day" : "days"}
             </p>
           </div>
@@ -493,7 +493,7 @@ export default function MilestoneSheet({
               completes itself. */}
           <div data-testid="milestone-success">
             <p className={`mb-1 ${typography.eyebrow}`}>What counts as done</p>
-            <p className="mb-3 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+            <p className="mb-3 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
               Every task in this plan due between these dates counts automatically. Set targets and the milestone completes itself once they&apos;re all met.
             </p>
 
@@ -504,7 +504,7 @@ export default function MilestoneSheet({
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">{t.title}</p>
-                        <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
+                        <p className="text-[14px] text-neutral-500 dark:text-neutral-400">
                           {trackerDirection({ goals }, t) === "decrease_good" ? "Reach or go below" : "Reach or pass"}
                           {t.unit ? ` · ${t.unit}` : ""}
                         </p>
@@ -598,7 +598,7 @@ export default function MilestoneSheet({
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Consistency target</p>
-                  <p className="text-[12px] text-neutral-500 dark:text-neutral-400">Share of these dates&apos; tasks to get done</p>
+                  <p className="text-[14px] text-neutral-500 dark:text-neutral-400">Share of these dates&apos; tasks to get done</p>
                 </div>
                 <Toggle
                   on={draft.consistencyOn}

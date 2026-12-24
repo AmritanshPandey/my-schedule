@@ -49,7 +49,7 @@ export default function CustomFieldsEditor({
   return (
     <div className="space-y-3" data-testid="custom-fields-editor">
       {fields.length === 0 && (
-        <p className="text-[12px] text-neutral-500 dark:text-neutral-400">No fields yet. Add the things you want each task here to ask for.</p>
+        <p className="text-[14px] text-neutral-500 dark:text-neutral-400">No fields yet. Add the things you want each task here to ask for.</p>
       )}
       {fields.map((field, i) => (
         <div key={field.key} className="space-y-2 rounded-2xl border border-neutral-200 p-3 dark:border-white/[0.08]">
@@ -97,7 +97,7 @@ export default function CustomFieldsEditor({
             />
           )}
           {field.type === "minutes" && (
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] font-medium text-neutral-600 dark:text-neutral-300">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] font-medium text-neutral-600 dark:text-neutral-300">
               <input
                 type="checkbox"
                 checked={field.role === "duration"}

@@ -9,7 +9,7 @@ interface AuthErrorNoteProps {
   unavailable?: boolean;
   /** Referenced by the button's `aria-describedby`. Unique per surface. */
   id?: string;
-  /** Type scale for the host surface, e.g. "text-[11px]". */
+  /** Type scale for the host surface, e.g. "text-[12px]". */
   className?: string;
 }
 

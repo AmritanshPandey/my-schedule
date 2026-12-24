@@ -103,7 +103,7 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, sche
               autoFocus
               maxLength={PLAN_TITLE_MAX}
             />
-            <p className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-right text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {draft.title.length}/{PLAN_TITLE_MAX}
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, sche
               <p
                 id="edit-plan-goal-note"
                 aria-live="polite"
-                className={goalNote ? "mt-1.5 text-[13px] font-medium leading-snug text-amber-700 dark:text-amber-400" : "sr-only"}
+                className={goalNote ? "mt-1.5 text-[14px] font-medium leading-snug text-amber-700 dark:text-amber-400" : "sr-only"}
               >
                 {goalNote}
               </p>
@@ -165,7 +165,7 @@ export default function EditPlanSheet({ planId, plan, setSchedule, onClose, sche
                     className={`${iconPickerClass(sel)} min-h-16`}
                   >
                     <Icon size={22} strokeWidth={1.6} />
-                    <span className="text-[11px] font-semibold leading-tight">
+                    <span className="text-[12px] font-semibold leading-tight">
                       {label}
                     </span>
                   </button>

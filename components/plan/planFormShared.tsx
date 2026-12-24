@@ -136,7 +136,7 @@ export function PlanDateFields({
             {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
           </div>
         </div>
-        <p id={`${id}-hint`} className="mt-1.5 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+        <p id={`${id}-hint`} className="mt-1.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
           {PLAN_END_HINT}
         </p>
       </div>

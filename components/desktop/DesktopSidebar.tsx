@@ -190,7 +190,7 @@ export default function DesktopSidebar({
               {active && !collapsed && <span className="absolute left-0 h-5 w-1 rounded-r-full bg-emerald-600 dark:bg-emerald-400" />}
               <Icon size={17} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
               {!collapsed && (
-                <span className={`text-[13px] ${active ? "font-bold text-emerald-900 dark:text-emerald-200" : "font-medium"}`}>
+                <span className={`text-[14px] ${active ? "font-bold text-emerald-900 dark:text-emerald-200" : "font-medium"}`}>
                   {label}
                 </span>
               )}
@@ -249,7 +249,7 @@ export default function DesktopSidebar({
             className={`flex w-full items-center rounded-xl py-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-white/[0.04] dark:hover:text-neutral-300 ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"}`}
           >
             <IconFileImport size={16} strokeWidth={1.8} className="shrink-0" />
-            {!collapsed && <span className="text-[13px] font-medium">Paste schedule</span>}
+            {!collapsed && <span className="text-[14px] font-medium">Paste schedule</span>}
           </button>
         )}
 
@@ -262,7 +262,7 @@ export default function DesktopSidebar({
             className={`flex w-full items-center rounded-xl py-2 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.04] ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"} ${activeTab === 6 ? "text-neutral-900 dark:text-white" : "text-neutral-600 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"}`}
           >
             <IconPencil size={16} strokeWidth={1.8} className="shrink-0" />
-            {!collapsed && <span className="text-[13px] font-medium">Notes</span>}
+            {!collapsed && <span className="text-[14px] font-medium">Notes</span>}
           </button>
         )}
 
@@ -275,7 +275,7 @@ export default function DesktopSidebar({
             className={`flex w-full items-center rounded-xl py-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-white/[0.04] dark:hover:text-neutral-300 ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"}`}
           >
             <IconPhoto size={16} strokeWidth={1.8} className="shrink-0" />
-            {!collapsed && <span className="text-[13px] font-medium">Wallpaper</span>}
+            {!collapsed && <span className="text-[14px] font-medium">Wallpaper</span>}
           </button>
         )}
 
@@ -305,7 +305,7 @@ export default function DesktopSidebar({
           className={`flex w-full items-center rounded-xl py-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-white/[0.04] dark:hover:text-neutral-300 ${collapsed ? "justify-center px-0" : "gap-3 px-3.5"}`}
         >
           <IconSettings size={16} strokeWidth={1.8} className="shrink-0" />
-          {!collapsed && <span className="text-[13px] font-medium">Settings</span>}
+          {!collapsed && <span className="text-[14px] font-medium">Settings</span>}
         </button>
 
         {/* Theme */}

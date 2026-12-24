@@ -157,7 +157,7 @@ export default function BackupRows({
           <IconDownload size={14} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Export backup</p>
+          <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Export backup</p>
         </div>
         <Button variant="secondary" size="sm" onClick={handleExport}>
           Export
@@ -171,8 +171,8 @@ export default function BackupRows({
               <IconUpload size={14} strokeWidth={2} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Restore from backup</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+              <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Restore from backup</p>
+              <p className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                 Replaces current data with the file&apos;s contents
               </p>
             </div>
@@ -202,7 +202,7 @@ export default function BackupRows({
               <IconHistory size={14} strokeWidth={2} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Version history</p>
+              <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Version history</p>
             </div>
             <IconChevronDown
               size={14}
@@ -222,10 +222,10 @@ export default function BackupRows({
                   {historyLoading ? (
                     <div className="flex items-center gap-2 py-2">
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-200 border-t-neutral-600 dark:border-neutral-700 dark:border-t-neutral-300" />
-                      <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">Loading snapshots…</span>
+                      <span className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Loading snapshots…</span>
                     </div>
                   ) : !history || history.length === 0 ? (
-                    <p className="py-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <p className="py-2 text-[14px] text-neutral-500 dark:text-neutral-400">
                       No snapshots yet — one is saved automatically with the first sync of each day.
                     </p>
                   ) : (
@@ -254,7 +254,7 @@ export default function BackupRows({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className={`px-4 pb-3 text-[11px] font-semibold ${
+            className={`px-4 pb-3 text-[12px] font-semibold ${
               feedback.kind === "done"
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-rose-600 dark:text-rose-400"

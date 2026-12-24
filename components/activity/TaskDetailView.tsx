@@ -13,7 +13,7 @@ import { todayISO } from "@/lib/dateUtils";
 import { compareDeadline } from "@/lib/subtaskDeadline";
 import { doneSubtaskIds, isOneOffTask, isStepsTask } from "@/lib/subtaskMode";
 import { subtaskCountLabel } from "@/lib/subtaskModeCopy";
-import { calculateTaskProgress, isTrackedTask, phaseProgress, resolveSlotState, resolveTaskState } from "@/lib/taskCompletion";
+import { calculateTaskProgress, isTrackedTask, phaseProgress, primarySlotIndex, resolveSlotState, resolveTaskState } from "@/lib/taskCompletion";
 import { getSlots } from "@/lib/taskMutations";
 import { formatDisplayTime, formatDuration } from "@/lib/timeUtils";
 import type { Plan, ProgressTracker, Task, TaskCategory } from "@/lib/useScheduleDB";
@@ -164,7 +164,8 @@ export default function TaskDetailView({
    */
   const completePrimary = () => {
     if (!task) return;
-    if (phases.isMultiPhase && onToggleSlot) onToggleSlot(task.id, phases.nextIndex);
+    const slotIndex = primarySlotIndex(task);
+    if (slotIndex !== undefined && onToggleSlot) onToggleSlot(task.id, slotIndex);
     else onToggleComplete(task.id, allIds);
   };
   const done = state === "completed";
@@ -230,7 +231,7 @@ export default function TaskDetailView({
             Done buttons below completed all of them at once. Phases now get
             their own row and their own checkbox (rendered under this header). */}
         {task.allDay ? (
-          <span className="text-[16px] font-bold text-neutral-900 dark:text-white">All day</span>
+          <span className="text-[16px] font-bold text-neutral-900 dark:text-white">Any time</span>
         ) : (task.startTime || task.endTime) && !phases.isMultiPhase && (
           <span className="text-[16px] font-bold text-neutral-900 dark:text-white">
             {formatDisplayTime(task.startTime)}{task.endTime ? ` – ${formatDisplayTime(task.endTime)}` : ""}
@@ -309,7 +310,7 @@ export default function TaskDetailView({
   const dayNoteBlock =
     !onSaveDayNote || (readOnly && !dayNote) ? null : (
       <div className="rounded-xl bg-neutral-50 px-3.5 py-3 dark:bg-white/[0.04]">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+        <div className="flex items-center gap-1.5 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
           <IconNotes size={12} strokeWidth={2.2} className="shrink-0" />
           {dayLabel ? `Note for ${dayLabel}` : "Note for this day"}
         </div>
@@ -385,11 +386,11 @@ export default function TaskDetailView({
       {/* The category's own fields: a Details card of the ones filled in; empty ones stay hidden. */}
       {detailRows.length > 0 && (
         <section aria-labelledby="task-details-heading" className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-          <h3 id="task-details-heading" className="mb-2 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">Details</h3>
+          <h3 id="task-details-heading" className="mb-2 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">Details</h3>
           <dl data-testid="task-details" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             {detailRows.map(({ def, value }) => (
               <div key={def.key} className="contents">
-                <dt className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{def.label}</dt>
+                <dt className="text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{def.label}</dt>
                 <dd className="min-w-0 whitespace-pre-line text-[14px] font-semibold text-neutral-900 dark:text-white">
                   {formatFieldValue(def, value, (id) => trackers?.find((t) => t.id === id)?.title)}
                 </dd>
@@ -419,7 +420,7 @@ export default function TaskDetailView({
       })}
 
       {items.length > 0 && fieldTemplate && fieldTemplate.listLabel !== "Checklist" && (
-        <p className="-mb-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">{fieldTemplate.listLabel}</p>
+        <p className="-mb-1 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">{fieldTemplate.listLabel}</p>
       )}
       {items.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -439,7 +440,7 @@ export default function TaskDetailView({
       {steps && !oneOff && openItems.length === 0 && onFinishTask && !readOnly && !task.activeUntil && (
         <div data-testid="finish-task" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
           <p className="text-[14px] font-bold text-neutral-900 dark:text-white">Every step is done</p>
-          <p className="mt-0.5 text-[13px] text-neutral-600 dark:text-neutral-400">Finish this task to stop it repeating, or add more steps.</p>
+          <p className="mt-0.5 text-[14px] text-neutral-600 dark:text-neutral-400">Finish this task to stop it repeating, or add more steps.</p>
           <Button variant="secondary" size="md" className="mt-2.5" onClick={() => onFinishTask(task.id)}>
             Finish this task
           </Button>
@@ -498,7 +499,7 @@ export default function TaskDetailView({
                 type="button"
                 role="menuitem"
                 onClick={() => { setMoreOpen(false); action.run(); onClose(); }}
-                className={`flex h-11 w-full items-center gap-2.5 px-4 text-left text-[15px] font-semibold hover:bg-neutral-100 dark:hover:bg-white/[0.06] ${
+                className={`flex h-11 w-full items-center gap-2.5 px-4 text-left text-[16px] font-semibold hover:bg-neutral-100 dark:hover:bg-white/[0.06] ${
                   action.destructive ? "text-rose-600 dark:text-rose-400" : "text-neutral-800 dark:text-neutral-100"
                 }`}
               >
@@ -525,7 +526,7 @@ export default function TaskDetailView({
     skipToggle ? (
       <div className="mt-1 flex">{skipToggle}</div>
     ) : (
-      <p className="mt-1 rounded-full bg-neutral-100 py-3 text-center text-[13px] font-semibold text-neutral-500 dark:bg-white/[0.04] dark:text-neutral-400">
+      <p className="mt-1 rounded-full bg-neutral-100 py-3 text-center text-[14px] font-semibold text-neutral-500 dark:bg-white/[0.04] dark:text-neutral-400">
         Read-only — past day
       </p>
     )
@@ -599,7 +600,7 @@ export default function TaskDetailView({
           )}
           <div className="min-w-0">
             <h2 className="truncate text-[20px] font-bold leading-tight text-neutral-900 dark:text-white">{task.title}</h2>
-            <p className="text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{eyebrow}</p>
+            <p className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{eyebrow}</p>
           </div>
         </div>
       )}

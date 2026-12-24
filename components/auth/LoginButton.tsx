@@ -66,7 +66,7 @@ export const LoginButton = memo(function LoginButton() {
             />
           )}
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold leading-none text-neutral-900 dark:text-white truncate">
+            <p className="text-[14px] font-semibold leading-none text-neutral-900 dark:text-white truncate">
               {user.displayName ?? user.email}
             </p>
             <div className="mt-0.5">
@@ -87,7 +87,7 @@ export const LoginButton = memo(function LoginButton() {
   return (
     <div className="space-y-2">
       {/* Value prop */}
-      <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
+      <p className="text-[14px] text-neutral-500 dark:text-neutral-400">
         Sign in to back up your data and sync across devices.
       </p>
 

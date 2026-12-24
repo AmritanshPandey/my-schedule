@@ -81,7 +81,7 @@ export default function TaskChecklistItem({
       />
       <View className="min-w-0 flex-1">
         <Text
-          className={`text-[17px] font-semibold ${
+          className={`text-[16px] font-semibold ${
             isDone || state === 'missed' ? 'text-neutral-400 line-through dark:text-neutral-500' : 'text-neutral-800 dark:text-neutral-200'
           }`}
         >
@@ -96,7 +96,7 @@ export default function TaskChecklistItem({
       {deadline && deadlineTone && (
         <View className={`shrink-0 flex-row items-center gap-1 rounded-full border px-2.5 py-1 ${deadlineTone.box}`}>
           <Icon icon={IconCalendarDue} size={12} strokeWidth={2.2} className={deadlineTone.text} />
-          <Text className={`text-[13px] font-bold ${deadlineTone.text}`}>{deadline.label}</Text>
+          <Text className={`text-[12px] font-bold ${deadlineTone.text}`}>{deadline.label}</Text>
         </View>
       )}
       {detailSegments && (

@@ -457,7 +457,7 @@ export default function AIAssistant({
 
         {/* Greeting */}
         <div className="mb-5">
-          <h2 className="text-[22px] font-bold leading-tight text-neutral-900 dark:text-white tracking-[-0.4px]">
+          <h2 className="text-[20px] font-bold leading-tight text-neutral-900 dark:text-white tracking-[-0.4px]">
             Hey Amritansh,
           </h2>
           <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400 leading-snug">
@@ -480,7 +480,7 @@ export default function AIAssistant({
               >
                 {selectedPlan ? (
                   <>
-                    <span className="text-[11px]">
+                    <span className="text-[12px]">
                       <PlanIconEl plan={selectedPlan} />
                     </span>
                     <span className="max-w-[160px] truncate">{selectedPlan.title}</span>
@@ -505,7 +505,7 @@ export default function AIAssistant({
                     className="absolute left-0 top-full z-20 mt-1.5 w-[220px] overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900"
                   >
                     {plans.length === 0 ? (
-                      <p className="px-3 py-3 text-[12px] text-neutral-500 dark:text-neutral-400">No plans yet</p>
+                      <p className="px-3 py-3 text-[14px] text-neutral-500 dark:text-neutral-400">No plans yet</p>
                     ) : (
                       plans.map((plan) => {
                         const entry = SECTION_ICONS.find((s) => s.name === plan.emoji);
@@ -515,7 +515,7 @@ export default function AIAssistant({
                             key={plan.id}
                             type="button"
                             onClick={() => { setSelectedPlanId(plan.id); setPlanPickerOpen(false); setInsightState(null); setInsightError(null); }}
-                            className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] font-medium transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.04] ${
+                            className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.04] ${
                               plan.id === selectedPlanId
                                 ? "text-neutral-900 dark:text-white"
                                 : "text-neutral-600 dark:text-neutral-400"
@@ -580,7 +580,7 @@ export default function AIAssistant({
             >
               <div className="mb-1.5 flex items-center gap-1.5">
                 <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400">
                   Consistency analysis
                 </p>
                 <button
@@ -596,7 +596,7 @@ export default function AIAssistant({
               ) : insightState === "loading" ? (
                 <AIThinkingDots tone="emerald" />
               ) : (
-                <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
+                <p className="text-[14px] leading-relaxed text-emerald-900 dark:text-emerald-100">
                   {insightState}
                   <AIStreamingCursor tone="emerald" />
                 </p>
@@ -607,7 +607,7 @@ export default function AIAssistant({
 
         {/* Action suggestions */}
         <div>
-          <p className="mb-2 text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+          <p className="mb-2 text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
             Action suggestions
           </p>
 
@@ -635,11 +635,11 @@ export default function AIAssistant({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-neutral-800 dark:text-neutral-200 leading-snug">
+                  <span className="block text-[14px] font-medium text-neutral-800 dark:text-neutral-200 leading-snug">
                     {s.label}
                   </span>
                   {s.locked && s.lockedReason && (
-                    <span className="mt-0.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                    <span className="mt-0.5 block text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                       {s.lockedReason}
                     </span>
                   )}
@@ -657,7 +657,7 @@ export default function AIAssistant({
               <span className="flex h-7 w-7 shrink-0 items-center justify-center text-cyan-500">
                 <IconPlus size={15} strokeWidth={2.5} />
               </span>
-              <span className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+              <span className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 What else can AI help with?
               </span>
             </m.button>

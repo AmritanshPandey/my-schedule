@@ -54,3 +54,17 @@ export function selectTodayTasks(
 
   return { tasks, done, total: tasks.length };
 }
+
+/** A timed task or run takes over as Next up this long before it starts. */
+export const NEXT_UP_LEAD_MINUTES = 30;
+
+/**
+ * Whether an any-time task should be next, given the first timed thing still
+ * open: yes until that one is close or has started. Without a clock, timed
+ * work comes first. The iOS widget applies the same rule against its own clock
+ * (PlanRWidget/Provider.swift); keep the two in step.
+ */
+export function anytimeGoesFirst(timedStart: number | null, nowMinutes?: number): boolean {
+  if (timedStart === null) return true;
+  return nowMinutes !== undefined && timedStart > nowMinutes + NEXT_UP_LEAD_MINUTES;
+}

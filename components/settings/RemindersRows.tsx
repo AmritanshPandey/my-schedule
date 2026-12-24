@@ -41,7 +41,7 @@ function SubRow({
       <div className="min-w-0 flex-1">
         <p className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">{label}</p>
         {description && (
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</p>
+          <p className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">{description}</p>
         )}
       </div>
       <Toggle on={on} onChange={onChange} label={label} />
@@ -128,8 +128,8 @@ export default function RemindersRows() {
           <IconBellOff size={14} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Reminders</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Reminders</p>
+          <p className="mt-0.5 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
             Notifications aren&apos;t available in this browser. On iPhone, add PlanR to your Home Screen first.
           </p>
         </div>
@@ -146,13 +146,13 @@ export default function RemindersRows() {
           <IconBell size={14} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-neutral-800 dark:text-white">Reminders</p>
+          <p className="text-[14px] font-semibold text-neutral-800 dark:text-white">Reminders</p>
         </div>
         <Toggle on={enabled} onChange={(v) => void handleMainToggle(v)} label="Reminders" />
       </div>
 
       {support === "denied" && (
-        <p className="mt-2 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+        <p className="mt-2 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
           Notifications are blocked for PlanR — allow them in your browser settings, then try again.
         </p>
       )}

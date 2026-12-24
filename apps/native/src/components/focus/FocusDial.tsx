@@ -141,7 +141,7 @@ export default function FocusDial({
       ) : null}
       <View className="items-center px-12">
         <Text
-          className={`text-[13px] font-bold ${
+          className={`text-[12px] font-bold ${
             running && !rest ? 'text-[#008236] dark:text-[#2FD46E]' : 'text-neutral-500 dark:text-neutral-400'
           }`}
         >
@@ -152,7 +152,7 @@ export default function FocusDial({
             {dial.value}
           </Text>
           {dial.of ? (
-            <Text className="ml-0.5 text-[26px] font-bold text-neutral-400 dark:text-neutral-500" style={{ fontVariant: ['tabular-nums'] }}>
+            <Text className="ml-0.5 text-[24px] font-bold text-neutral-400 dark:text-neutral-500" style={{ fontVariant: ['tabular-nums'] }}>
               {dial.of}
             </Text>
           ) : null}

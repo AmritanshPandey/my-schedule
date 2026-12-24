@@ -103,10 +103,10 @@ export default function FocusDial({ dial, running, onToggle }: { dial: FocusDial
           {dial.label}
         </span>
         <span className="mt-1 flex items-baseline">
-          <span className="text-[64px] font-extrabold leading-none tracking-[-2px] tabular-nums text-neutral-950 dark:text-white lg:text-[76px]">{dial.value}</span>
-          {dial.of && <span className="ml-0.5 text-[26px] font-bold tabular-nums text-neutral-400 dark:text-neutral-500">{dial.of}</span>}
+          <span className="text-[64px] font-extrabold leading-none tracking-[-2px] tabular-nums text-neutral-950 dark:text-white lg:text-[72px]">{dial.value}</span>
+          {dial.of && <span className="ml-0.5 text-[24px] font-bold tabular-nums text-neutral-400 dark:text-neutral-500">{dial.of}</span>}
         </span>
-        {dial.sub && <span className="mt-2 max-w-full truncate text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{dial.sub}</span>}
+        {dial.sub && <span className="mt-2 max-w-full truncate text-[16px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{dial.sub}</span>}
       </span>
     </button>
   );

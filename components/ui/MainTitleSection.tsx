@@ -126,14 +126,14 @@ function MainTitleSectionInner({
             </PageTitle>
 
             {isDone && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold leading-none tracking-[-0.1px] text-green-500 dark:text-green-400">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-bold leading-none tracking-[-0.1px] text-green-500 dark:text-green-400">
                 <IconCheck {...ICON.badge} strokeWidth={2.5} />
                 Done
               </span>
             )}
 
             {counter && (
-              <span className="readout inline-flex shrink-0 items-center gap-1 text-[13px] font-medium leading-none tracking-[-0.1px] text-neutral-500 dark:text-neutral-400">
+              <span className="readout inline-flex shrink-0 items-center gap-1 text-[14px] font-medium leading-none tracking-[-0.1px] text-neutral-500 dark:text-neutral-400">
                 <IconChecklist {...ICON.badge} strokeWidth={1.8} />
                 {counter.done}/{counter.total}
               </span>

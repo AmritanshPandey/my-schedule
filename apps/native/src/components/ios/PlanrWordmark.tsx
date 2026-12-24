@@ -19,7 +19,7 @@ export default function PlanrWordmark() {
         <Rect x={0} y={186} width={320} height={124} rx={62} fill={ink} />
         <Circle cx={62} cy={434} r={62} fill={green} />
       </Svg>
-      <Text className="text-[26px] font-bold tracking-[-0.8px] text-neutral-950 dark:text-white">planr.</Text>
+      <Text className="text-[24px] font-bold tracking-[-0.8px] text-neutral-950 dark:text-white">planr.</Text>
     </View>
   );
 }

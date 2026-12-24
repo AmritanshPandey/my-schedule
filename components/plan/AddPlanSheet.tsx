@@ -159,8 +159,8 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
               <IconSparkles size={14} strokeWidth={2} className="text-white dark:text-neutral-900" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold text-neutral-900 dark:text-white">Build this with AI instead</p>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Describe your goal — get tasks, subtasks, and dated milestones</p>
+              <p className="text-[14px] font-bold text-neutral-900 dark:text-white">Build this with AI instead</p>
+              <p className="text-[14px] text-neutral-500 dark:text-neutral-400">Describe your goal — get tasks, subtasks, and dated milestones</p>
             </div>
           </button>
         )}
@@ -176,7 +176,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
               maxLength={PLAN_TITLE_MAX}
               onKeyDown={(e) => { if (e.key === "Enter" && title.trim()) handleSubmit(); }}
             />
-            <p className="mt-1 text-right text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-right text-[12px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
               {title.length}/{PLAN_TITLE_MAX}
             </p>
           </div>
@@ -230,7 +230,7 @@ export default function AddPlanSheet({ open, onClose, setSchedule, onUseAI, goal
                   className={`${iconPickerClass(sel)} min-h-16`}
                 >
                   <Icon size={22} strokeWidth={1.6} />
-                  <span className="text-[11px] font-semibold leading-tight">
+                  <span className="text-[12px] font-semibold leading-tight">
                     {label}
                   </span>
                 </button>

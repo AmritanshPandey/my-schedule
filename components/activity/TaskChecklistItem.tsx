@@ -105,7 +105,7 @@ export default function TaskChecklistItem({
           {item.task}
         </span>
         {logSummary && (
-          <span className="mt-0.5 block text-[13px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{logSummary}</span>
+          <span className="mt-0.5 block text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{logSummary}</span>
         )}
       </span>
       {deadline && (
@@ -122,7 +122,7 @@ export default function TaskChecklistItem({
         </Pill>
       )}
       {detailSegments && (
-        <Pill variant="neutral" size="md" className="text-[13px]">
+        <Pill variant="neutral" size="md" className="text-[14px]">
           {detailSegments.map((seg, i) => (
             <span key={i} className={seg.isTime ? "font-extrabold tabular-nums text-blue-600 dark:text-blue-400" : undefined}>
               {i > 0 && <span className="mx-1 text-neutral-400 dark:text-neutral-500">·</span>}

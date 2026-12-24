@@ -20,8 +20,8 @@ function WorkRow({ Icon, label, detail, onClick }: { Icon: React.ElementType; la
       >
         <Icon size={20} strokeWidth={1.7} aria-hidden className="shrink-0 text-neutral-500 dark:text-neutral-400" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-medium text-neutral-950 dark:text-white">{label}</span>
-          <span className="mt-0.5 block truncate text-[13px] text-neutral-600 dark:text-neutral-400">{detail}</span>
+          <span className="block truncate text-[16px] font-medium text-neutral-950 dark:text-white">{label}</span>
+          <span className="mt-0.5 block truncate text-[14px] text-neutral-600 dark:text-neutral-400">{detail}</span>
         </span>
         <IconChevronRight size={16} strokeWidth={2.2} aria-hidden className="shrink-0 text-neutral-400 dark:text-neutral-500" />
       </button>

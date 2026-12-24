@@ -75,7 +75,7 @@ export default function WeekdayPicker({
             >
               {/* Full width: iOS measures Nunito's "Mo" / "We" a hair narrow
                   and clips the last letter of a content-sized label. */}
-              <Text numberOfLines={1} className={`w-full text-center text-[15px] font-semibold ${disabled ? 'text-neutral-400 dark:text-neutral-500' : dayText(active)}`}>
+              <Text numberOfLines={1} className={`w-full text-center text-[14px] font-semibold ${disabled ? 'text-neutral-400 dark:text-neutral-500' : dayText(active)}`}>
                 {DAY_LABELS[day]}
               </Text>
             </Pressable>

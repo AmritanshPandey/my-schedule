@@ -33,7 +33,7 @@ export default function WeekStatusCard({
     return (
       <section data-testid="overview-week-status" className={`${CARD} p-4`}>
         <p className="text-[16px] font-bold text-neutral-950 dark:text-white">Weekly progress</p>
-        <p className="mt-1 text-[13px] text-neutral-500 dark:text-neutral-400">
+        <p className="mt-1 text-[14px] text-neutral-500 dark:text-neutral-400">
           Nothing is scheduled this week yet. Add a task or routine and your week shows up here.
         </p>
       </section>
@@ -58,12 +58,12 @@ export default function WeekStatusCard({
         <>
           <p className="readout mt-2 font-semibold leading-none text-neutral-950 dark:text-white">
             <span className="text-[40px]"><AnimatedNumber value={verdictPct} /></span>
-            <span className="text-[22px]">%</span>
+            <span className="text-[20px]">%</span>
           </p>
-          <p className="mt-1 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">of what&rsquo;s been due this week</p>
+          <p className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">of what&rsquo;s been due this week</p>
           {comparison && comparison.direction !== "level" && (
             <p
-              className={`mt-2 inline-flex items-center gap-1 text-[13px] font-bold tabular-nums ${
+              className={`mt-2 inline-flex items-center gap-1 text-[14px] font-bold tabular-nums ${
                 up ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
               }`}
             >
@@ -73,14 +73,14 @@ export default function WeekStatusCard({
           )}
         </>
       ) : (
-        <p className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{verdictNote}</p>
+        <p className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{verdictNote}</p>
       )}
 
       {!compact && verdict && <div className="mt-4"><WeekDayBars days={days} /></div>}
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div className={`${SOFT_PANEL} px-3 py-2.5`}>
-          <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Tasks done</p>
+          <p className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">Tasks done</p>
           <p className="mt-1 readout text-[20px] font-semibold leading-none text-neutral-950 dark:text-white">
             {tasksDone}/{tasksTotal}
           </p>
@@ -89,7 +89,7 @@ export default function WeekStatusCard({
           )}
         </div>
         <div className={`${SOFT_PANEL} px-3 py-2.5`}>
-          <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Routine done</p>
+          <p className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">Routine done</p>
           <p className="mt-1 readout text-[20px] font-semibold leading-none text-neutral-950 dark:text-white">
             {routinesDone}/{routinesTotal}
           </p>

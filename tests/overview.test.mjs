@@ -51,6 +51,8 @@ const {
   statusTone,
   selectNextUp,
   selectWeekStatus,
+  weekDayReading,
+  weekTally,
   selectGoalPace,
   selectTodayPlan,
   selectTodayRoutines,
@@ -124,6 +126,42 @@ function milestone(id, overrides = {}) {
   };
 }
 
+// ── Any-time tasks in Next up ────────────────────────────────────────────────
+
+/** An any-time task stores the waking day's bounds; they're a placeholder, not a time. */
+const anytime = (id, over = {}) => task(id, { startTime: "5:00 AM", endTime: "9:00 PM", allDay: true, ...over });
+const evening = () => {
+  const activities = emptyActivities();
+  activities.saturday = [anytime("bank"), task("deep", { startTime: "6:30 PM", endTime: "7:30 PM" }), task("walk", { startTime: "8:00 PM", endTime: "8:30 PM" })];
+  return schedule({ activities });
+};
+const at = (h, m = 0) => h * 60 + m;
+
+test("an any-time task fills the gap, and a timed one takes over 30 minutes before it starts", () => {
+  const nextAt = (now) => selectNextUp(evening(), SATURDAY, "saturday", now).task.id;
+  assert.equal(nextAt(at(17, 59)), "bank");
+  assert.equal(nextAt(at(18, 0)), "deep");
+  assert.equal(nextAt(at(18, 45)), "deep");
+  assert.equal(nextAt(at(22)), "deep", "a late one still comes before any-time work");
+  assert.equal(selectNextUp(evening(), SATURDAY, "saturday").task.id, "deep", "with no clock, timed work comes first");
+});
+
+test("an any-time task never shows its placeholder time", () => {
+  assert.equal(selectNextUp(evening(), SATURDAY, "saturday", at(9)).timeLabel, "");
+  const rows = selectTodayPlan(evening(), SATURDAY, "saturday").rows;
+  assert.equal(rows.find((r) => r.task.id === "bank").timeLabel, "Any time");
+  assert.equal(rows.find((r) => r.task.id === "deep").timeLabel, "6:30 PM");
+});
+
+test("a run follows the same rule: soon beats any-time, later waits", () => {
+  const activities = emptyActivities();
+  activities.saturday = [anytime("bank")];
+  const run = { id: "run", planId: "p1", title: "Run", dateISO: SATURDAY, startTime: "18:00", tasks: [], status: "planned", createdAt: "", updatedAt: "" };
+  const s = schedule({ activities, sessions: [run] });
+  assert.equal(selectNextUp(s, SATURDAY, "saturday", at(12)).kind, "task");
+  assert.equal(selectNextUp(s, SATURDAY, "saturday", at(17, 30)).kind, "session");
+});
+
 // ── Status ramp ──────────────────────────────────────────────────────────────
 
 test("the status ramp breaks at 70 and 40, and zero is neutral", () => {
@@ -180,6 +218,23 @@ test("next up on a multi-slot task points at its first open slot", () => {
   const next = selectNextUp(schedule({ activities }), SATURDAY, "saturday");
   assert.equal(next.kind, "task");
   assert.equal(next.slotIndex, 1);
+  assert.equal(next.timeLabel, "5:00 PM");
+});
+
+test("every block ticked but still open: Mark done finishes the task, never un-ticks a block", () => {
+  const activities = emptyActivities();
+  activities.saturday = [
+    task("split", {
+      slots: [
+        { startTime: "7:00 AM", endTime: "8:00 AM" },
+        { startTime: "5:00 PM", endTime: "6:00 PM" },
+      ],
+      completedSlotIndices: [0, 1],
+      completed: false,
+    }),
+  ];
+  const next = selectNextUp(schedule({ activities }), SATURDAY, "saturday");
+  assert.equal(next.slotIndex, undefined);
   assert.equal(next.timeLabel, "5:00 PM");
 });
 
@@ -260,6 +315,35 @@ test("a completion beats a missed mark on the same day, and today's misses count
   const status2 = selectWeekStatus(schedule({ activities }), SATURDAY);
   assert.equal(status2.verdictPct, 50);
   assert.equal(status2.verdict, "behind");
+});
+
+test("the week's tally splits what's settled from what's still to come", () => {
+  const WEEKDAYS = ["2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"];
+  // Mon and Tue done, Wed–Fri missed, Sat (today) and Sun still open.
+  const s = schedule({
+    activities: daily([
+      task("a", {
+        completionHistory: [...WEEKDAYS.slice(0, 2).map((d) => doneEvent("a", d)), ...WEEKDAYS.slice(2).map((d) => missedEvent("a", d))],
+      }),
+    ]),
+  });
+  const status = selectWeekStatus(s, SATURDAY);
+  const tally = weekTally(status.days);
+  assert.deepEqual(tally, [{ count: 2, label: "done" }, { count: 3, label: "missed" }, { count: 2, label: "to go" }]);
+  // Done over done + missed is the headline figure, so the card adds up.
+  assert.equal(status.verdictPct, Math.round((2 / (2 + 3)) * 100));
+});
+
+test("a past day with nothing recorded is neither missed nor to go", () => {
+  const status = selectWeekStatus(schedule({ activities: daily([task("new")]) }), SATURDAY);
+  assert.deepEqual(weekTally(status.days), [{ count: 0, label: "done" }, { count: 2, label: "to go" }]);
+});
+
+test("a day reads out what happened, or what's planned when it hasn't come", () => {
+  const day = (o) => ({ label: "Thu", done: 0, missed: 0, partial: 0, total: 4, isFuture: false, ...o });
+  assert.equal(weekDayReading(day({ done: 1, partial: 1, missed: 2 })), "Thu: 1 of 4 done, 1 partly done, 2 missed");
+  assert.equal(weekDayReading(day({ isFuture: true })), "Thu: 4 planned");
+  assert.equal(weekDayReading(day({ total: 0 })), "Thu: nothing planned");
 });
 
 test("days before the tracking start are left out of the week", () => {

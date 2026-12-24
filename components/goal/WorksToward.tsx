@@ -21,9 +21,9 @@ export default function WorksToward({ schedule, plan, onOpenGoal }: { schedule: 
     >
       <IconTargetArrow size={20} strokeWidth={1.7} aria-hidden className="shrink-0 text-neutral-500 dark:text-neutral-400" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-neutral-600 dark:text-neutral-400">Works toward this goal</span>
-        <span className="block truncate text-[15px] font-semibold tabular-nums text-neutral-950 dark:text-white">{lead}</span>
-        {target && lead !== target.text && <span className="mt-0.5 block truncate text-[13px] tabular-nums text-neutral-600 dark:text-neutral-400">{target.text}</span>}
+        <span className="block text-[14px] text-neutral-600 dark:text-neutral-400">Works toward this goal</span>
+        <span className="block truncate text-[16px] font-semibold tabular-nums text-neutral-950 dark:text-white">{lead}</span>
+        {target && lead !== target.text && <span className="mt-0.5 block truncate text-[14px] tabular-nums text-neutral-600 dark:text-neutral-400">{target.text}</span>}
       </span>
       <IconChevronRight size={16} strokeWidth={2.2} aria-hidden className="shrink-0 text-neutral-400 dark:text-neutral-500" />
     </button>

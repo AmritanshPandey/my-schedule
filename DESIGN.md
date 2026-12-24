@@ -18,7 +18,7 @@ colors:
 typography:
   display:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "28px"
+    fontSize: "24px"
     fontWeight: 600
     lineHeight: 1
     letterSpacing: "-0.01em"
@@ -29,17 +29,17 @@ typography:
     lineHeight: 1.1
   title:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.3
   body:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.5
   label:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "12px"
     fontWeight: 600
     lineHeight: 1.2
   readout:
@@ -192,9 +192,14 @@ scale and weight (400 to 600; globals.css caps every heavier weight at 600), nev
 third typeface. The mono cut is reserved for readouts: numbers someone tracks (a tracker's
 value, a percentage, a streak, a day number on the calendar).
 
-**Smallest text.** 11px on the web. Only the packed blocks inside the calendar grid
-(`TaskBlockCard`, `MergedTaskBlockCard`, timeline overlays) may go smaller. Labels inside a
-scaled chart are set at 12 units so they still read once the chart shrinks to its card.
+**One 8-point ladder.** 12, 14, 16, 20, 24, 32, 40 on the web and iPhone alike (48 to 72 for the
+focus dial and number entry). Never a size in between: 13, 14, 15 and 17 side by side read as
+one heavy, muddy size. `tests/typeLadder.test.mjs` and the iPhone's `readableText.test.ts` check it.
+
+**Smallest text.** 12px, for short labels, never a full sentence. Only the packed blocks inside
+the calendar grid (`TaskBlockCard`, `MergedTaskBlockCard`, timeline overlays) may use 10px.
+Labels inside a scaled chart are set at 12 units so they still read once the chart shrinks to
+its card.
 
 **Percentages are ink, not green.** A headline percent stays neutral; the status badge and the
 bar beside it carry the colour. A green 72% next to an "Off track" badge says two things.
@@ -204,28 +209,31 @@ bar beside it carry the colour. A green 72% next to an "Off track" badge says tw
 zero, -0.02em. It goes on the figure only, never on its unit label or on a sentence.
 
 ### Hierarchy
-- **Display** (800, 40px, line-height 1, -0.01em): The single big number on a card — the
-  week's completion %, the streak count. One per card, maximum.
-- **Headline** (800, 22px, 1.1): Page titles ("Overview"), large stat values.
-- **Title** (700, 15px, 1.3): Card headers ("This Week", "Active Tracking"), task titles,
-  list-row primary text.
-- **Body** (500, 13px, 1.5): Supporting copy, descriptions, secondary row text. Cap long
-  prose at 65–75ch.
-- **Label** (600, 13px, sentence case): Stat captions ("Tasks done"), small section labels.
+- **Display** (600, 40px, line-height 1, -0.01em): The single big number on a card, such as the
+  week's completion %. One per card, maximum.
+- **Page title** (600, 24px): Page titles ("Overview") and the big task name in Next up.
+- **Headline** (600, 20px): Sheet titles, section headings, stat figures.
+- **Title** (600, 16px, 1.3): Card headers ("This week"), task titles, list-row primary text.
+- **Body** (500, 14px, 1.5): Supporting copy, descriptions, secondary row text, form labels,
+  small buttons. Cap long prose at 65–75ch.
+- **Label** (600, 12px, sentence case): Badges, tab names, column heads, counters.
   Never uppercase or tracked; the one exception is a calendar's weekday column heads.
 
 ### Page header
 Every page uses one header: an optional context line (`typography.pageContext`: the date,
-or who is signed in) over the page title (`typography.pageTitle`, 30px, 600, -0.035em).
+or who is signed in) over the page title (`typography.pageTitle`, 24px, 600, -0.035em).
 `MainTitleSection` renders it. No kicker or eyebrow above a page title.
 
 ### iPhone app scale
-The iPhone app (Geist) reads at arm's length, so it runs larger than the desktop:
-- **Row and card titles** 17px, 600 to 700. **Body and fields** 16 to 17px.
-- **Supporting line** 15px, 500. One per row; anything more belongs on the detail page.
-- **Section labels and captions** 14px, 600, sentence case. No uppercase labels.
-- **Badges, tab labels, column heads** 13px. **AM/PM, version line, small table heads** 12px.
-- Nothing is set under 12px (`apps/native/__tests__/readableText.test.ts` checks this).
+The same ladder, by role:
+- **Page and hero titles** 24px, 600, on a 32px line. **Sheet titles, stat figures** 20px.
+- **Row titles, card titles, body and fields** 16px.
+- **Supporting lines, section labels, small buttons** 14px, 500 to 600. Sentence case, no
+  uppercase labels. One supporting line per row; anything more belongs on the detail page.
+- **Badges, tab labels, column heads, AM/PM** 12px. Never a full sentence.
+- **One big number per card** 40px.
+- Nothing is set under 12px (`apps/native/__tests__/readableText.test.ts` checks both
+  rules).
 
 ### Named Rules
 **The One Big Number Rule.** Display size is for a single headline metric per card. If two
@@ -305,7 +313,7 @@ the #FAFAFA page, a sheet and the liquid-glass header.
 
 | Button | Height | Padding | Label | Icon | Hit area |
 |---|---|---|---|---|---|
-| `sm` | 36px | 14px | 13px semibold | 15px | 44px (`tap-target` / `hitSlop`) |
+| `sm` | 36px | 14px | 14px semibold | 15px | 44px (`tap-target` / `hitSlop`) |
 | `md` | 44px | 16px | 14px semibold | 16px | 44px |
 | `lg` (default) | 48px | 20px | 16px semibold | 18px | 48px |
 
@@ -346,7 +354,7 @@ one add affordance that isn't a Button; anywhere else, adding is a `secondary` B
 - **Style:** `rounded-full`, hairline border, muted by default. Active state fills with ink
   (`bg-neutral-900 text-white`) — a small inversion, not a color shift.
 - **Choice chips** (a pick in a form: a start time, a duration, a weekday): 44px tall,
-  `px-4`, `text-[14px] font-semibold` (`ui/FormChips` `ChoiceChip`; 40px / 13px on desktop).
+  `px-4`, `text-[14px] font-semibold` (`ui/FormChips` `ChoiceChip`; 40px tall on desktop).
   Display-only tags and badges may stay smaller.
 
 ### Cards / Containers
@@ -404,6 +412,19 @@ The same component, two registers — it knows where it is.
   segments are Muted text only. Switching modes (Single / Bulk), not navigating between
   pages.
 
+### Any Time List (phone Today)
+Work with no hour of its own, in one white list card above the day's timed rows. The words are
+always "Any time", and the placeholder hours such a task stores are never shown.
+- **Row:** a 28px circle ticks it off in one tap, the name opens it. Muted meta under the name says
+  how much is logged or how many steps are done, then the routine. A counted task gets a tonal
+  "+ Log" pill. Held time has a dot and no circle.
+- **Done:** today's finished rows fold into one "N done" line that opens. A past day keeps every row
+  in place, missed ones with a rose ✕, and its circles don't tick.
+- **Next up:** a timed task leads from 30 minutes before its start; before that an any-time task
+  fills the gap. The Overview, the Assistant and the iPhone widget share the rule.
+- **Desktop week:** the Any time row is pinned under the day headers; a day with more than three
+  scrolls inside its own cell.
+
 ### Timeline Block (Week Grid)
 The colored task block on the desktop week grid (and its taller mobile list twin).
 - **Identity = category color.** The block carries its plan's category hue three ways at
@@ -432,7 +453,9 @@ Three live readouts are the system's signature, all reading on one status ramp (
 amber 40–69%, rose <40%) so a glance answers "on track / at risk / behind":
 - **Week bars:** Seven columns, height = that day's completion, all in one green. A tick marks a day
   that got everything, a rose foot marks one that got nothing, and today sits on a tonal column. Every
-  day prints its count, so colour is never the reading.
+  day prints its count, so colour is never the reading. On the phone's This week card a day still to
+  come is a flat mark over what's planned, never an empty bar, and the foot counts done, missed and
+  to go, so the headline percentage can be checked by eye.
 - **Consistency ring:** A 44px SVG `stroke-dasharray` ring with the percentage in a punched-out
   center (tabular-nums). The fill color is the status ramp; the track is `neutral-200`.
 - **Execution trend:** One column a week on a single 0–100% scale. This week is green, earlier weeks

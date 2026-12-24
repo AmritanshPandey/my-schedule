@@ -134,7 +134,7 @@ import { useMilestoneAutoComplete } from '../../lib/useMilestoneAutoComplete';
 import IOSBottomNav from './IOSBottomNav';
 import IOSMenu, { type MenuDestination } from './IOSMenu';
 import PlanrWordmark from './PlanrWordmark';
-import IOSAllDayStrip from './IOSAllDayStrip';
+import IOSAnytimeList from './IOSAnytimeList';
 import IOSTimelineRow from './IOSTimelineRow';
 import IOSMergedTimelineRow from './IOSMergedTimelineRow';
 import SignInPrompt from '../auth/SignInPrompt';
@@ -302,7 +302,7 @@ function PageHeading({ title, subtitle, actions }: { title: string; subtitle?: s
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="min-w-0 flex-1">
-        <Text accessibilityRole="header" numberOfLines={1} className="text-[26px] font-bold leading-[32px] tracking-[-0.5px] text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" numberOfLines={1} className="text-[24px] font-bold leading-[32px] tracking-[-0.5px] text-neutral-950 dark:text-white">
           {title}
         </Text>
         {subtitle ? <Text className="mt-0.5 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
@@ -332,7 +332,7 @@ function IOSHeader({
   // the controls float on liquid glass, the way the system's own navigation
   // bars do. Older systems keep the solid bar.
   const glass = isLiquidGlassSupported;
-  const titleClass = 'truncate text-[17px] font-semibold leading-none text-neutral-950 dark:text-white';
+  const titleClass = 'truncate text-[16px] font-semibold leading-none text-neutral-950 dark:text-white';
   // On glass the icons sit on a moving backdrop, so they take full ink.
   const iconClass = glass ? 'text-neutral-800 dark:text-neutral-100' : ICON_BUTTON_TONE.ghost;
   const page = colorScheme === 'dark' ? '#060807' : '#F0F3F2';
@@ -449,10 +449,10 @@ function ConfirmOverlay({ state, onClose }: { state: ConfirmState; onClose: () =
               />
             </View>
             <View className="min-w-0 flex-1">
-              <Text accessibilityRole="header" className="text-[17px] font-black text-neutral-950 dark:text-white">
+              <Text accessibilityRole="header" className="text-[16px] font-black text-neutral-950 dark:text-white">
                 {state.title}
               </Text>
-              <Text className="mt-1 text-[15px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</Text>
+              <Text className="mt-1 text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{state.description}</Text>
             </View>
           </View>
           {state.options?.length ? (
@@ -692,7 +692,7 @@ export default function IOSScheduleApp() {
         : schedule.categories.find((c) => c.id === trackingPage.id);
   /** Edit goes back to the tracker, the tracker to the list. */
   const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === 'tracker' && p.editing ? { kind: 'tracker', id: p.id } : null));
-  // Quick log for a counted task tapped in the Any time strip. Same
+  // Quick log for a counted task tapped in the Any time list. Same
   // keep-the-last-labels trick as the tracker sheet above.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
   const lastLogTask = useRef<{ task: Task; dateISO: string } | null>(null);
@@ -1678,11 +1678,13 @@ export default function IOSScheduleApp() {
 
     return (
       <View>
-        <IOSAllDayStrip
+        <IOSAnytimeList
           items={allDayItems}
           routines={schedule.routines ?? []}
+          isToday={dateISO === todayISO()}
+          onToggle={(id, ids) => handleToggleTaskComplete(id, ids, day, dateISO)}
           onOpen={(task) => setSubtasksRef({ id: task.id, day, dateISO })}
-          onLog={(task) => setLogTask({ task, dateISO })}
+          onLog={dateISO > todayISO() ? undefined : (task) => setLogTask({ task, dateISO })}
         />
         {showEmpty ? (
           <EmptyState
@@ -1941,14 +1943,14 @@ export default function IOSScheduleApp() {
                       className={`flex-1 items-center gap-1 rounded-[14px] py-2.5 ${isActive ? 'bg-neutral-950 dark:bg-white' : ''}`}
                     >
                       <Text
-                        className={`text-[13px] font-semibold leading-[14px] ${
+                        className={`text-[12px] font-semibold leading-4 ${
                           isActive ? 'text-white opacity-60 dark:text-neutral-950' : isToday ? 'text-rose-500' : 'text-neutral-500 dark:text-neutral-400'
                         }`}
                       >
                         {date.toLocaleDateString('en-US', { weekday: 'short' })}
                       </Text>
                       <Text
-                        className={`text-[18px] font-bold leading-[24px] tabular-nums ${
+                        className={`text-[16px] font-bold leading-[24px] tabular-nums ${
                           isActive ? 'text-white dark:text-neutral-950' : isToday ? 'text-rose-500' : 'text-neutral-900 dark:text-white'
                         }`}
                       >
@@ -2223,7 +2225,7 @@ export default function IOSScheduleApp() {
         accessibilityLiveRegion="polite"
         className="flex-row items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 dark:border-white/[0.10] dark:bg-white"
       >
-        <Text className="shrink text-[15px] font-semibold text-white dark:text-neutral-900">{toastState.message}</Text>
+        <Text className="shrink text-[14px] font-semibold text-white dark:text-neutral-900">{toastState.message}</Text>
         {!!toastState.actionLabel && !!toastState.onAction && (
           <Pressable
             accessibilityRole="button"

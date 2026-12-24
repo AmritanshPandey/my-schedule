@@ -217,7 +217,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                       <Glyph size={17} strokeWidth={1.9} className="text-neutral-500 dark:text-neutral-300" />
                     </span>
-                    <span className="text-[13px] font-bold text-neutral-900 dark:text-white">{tpl.label}</span>
+                    <span className="text-[14px] font-bold text-neutral-900 dark:text-white">{tpl.label}</span>
                   </button>
                 );
               })}
@@ -231,7 +231,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
               onClose={handleClose}
             />
             {!isEdit && (
-              <p className="mt-1 text-[13px] leading-snug text-neutral-600 dark:text-neutral-400">A daily habit you track: water, reading, steps.</p>
+              <p className="mt-1 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">A daily habit you track: water, reading, steps.</p>
             )}
 
             <div className="mt-4 space-y-7">
@@ -316,7 +316,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
 
                 {recurrenceKind === "interval" && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] text-neutral-500 dark:text-neutral-400">Every</span>
+                    <span className="text-[14px] text-neutral-500 dark:text-neutral-400">Every</span>
                     <input
                       type="number"
                       min={2}
@@ -324,7 +324,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                       onChange={(e) => setIntervalDays(Math.max(2, parseInt(e.target.value, 10) || 2))}
                       className="h-11 w-20 rounded-xl border border-neutral-200 bg-neutral-50 px-2 text-center text-[16px] font-semibold text-neutral-900 outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
                     />
-                    <span className="text-[13px] text-neutral-500 dark:text-neutral-400">days</span>
+                    <span className="text-[14px] text-neutral-500 dark:text-neutral-400">days</span>
                   </div>
                 )}
 
@@ -337,7 +337,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                           role="radio"
                           aria-checked={anyTime === opt.key}
                           onClick={() => setAnyTime(opt.key)}
-                          className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition-colors ${
+                          className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border text-[14px] font-semibold transition-colors ${
                             anyTime === opt.key
                               ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                               : "border-neutral-200 text-neutral-600 hover:border-neutral-300 dark:border-white/10 dark:text-neutral-300"
@@ -357,7 +357,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
               {/* ── Tracking ───────────────────────────────────────────────── */}
               <div className="space-y-4 border-t border-neutral-100 pt-6 dark:border-white/[0.06]">
                 <p className={typography.eyebrow}>Details</p>
-                <p className="-mt-1 text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+                <p className="-mt-1 text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                   You&apos;ll mark it done with one tap and say how closely you followed it. This just shapes what it shows.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -408,7 +408,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                     without asking you to check off each one separately. */}
                 <div className="space-y-1.5">
                     {trackingType !== "checklist" && (
-                      <p className="text-[13px] leading-snug text-neutral-500 dark:text-neutral-400">
+                      <p className="text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
                         Optional — what it covers, with a time if it has one (e.g. &ldquo;Lunch: dal, rice, salad&rdquo; at 1:00 PM). One tap on the routine covers all of them.
                       </p>
                     )}
@@ -417,7 +417,7 @@ export function RitualSheet({ open, onClose, initial, onSave, onDelete }: Ritual
                         {step.time && (
                           <span className="shrink-0 text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">{formatDisplayTime(step.time)}</span>
                         )}
-                        <span className="flex-1 truncate text-[13px] font-medium tabular-nums text-neutral-800 dark:text-neutral-100">
+                        <span className="flex-1 truncate text-[14px] font-medium tabular-nums text-neutral-800 dark:text-neutral-100">
                           {step.label}
                         </span>
                         <button type="button" onClick={() => setSteps((prev) => prev.filter((s) => s.id !== step.id))} aria-label="Remove item" className="text-neutral-500 dark:text-neutral-400 hover:text-rose-500">

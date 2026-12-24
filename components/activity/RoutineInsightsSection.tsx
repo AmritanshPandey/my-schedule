@@ -21,12 +21,12 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
 
   return (
     <div className={`space-y-2.5 p-4 ${CARD}`}>
-      <p className="text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+      <p className="text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
         Insights
       </p>
 
       {overallPct !== null && (
-        <div className="flex items-center gap-2 text-[13px] leading-snug text-neutral-700 dark:text-neutral-200">
+        <div className="flex items-center gap-2 text-[14px] leading-snug text-neutral-700 dark:text-neutral-200">
           <span className="font-bold tabular-nums text-neutral-950 dark:text-white">{overallPct}%</span>
           <span>of scheduled routines done this week</span>
           {deltaVsLastWeek !== null && deltaVsLastWeek !== 0 && (
@@ -43,7 +43,7 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
       )}
 
       {mostConsistent && (
-        <p className="flex items-center gap-1.5 text-[13px] leading-snug text-neutral-700 dark:text-neutral-200">
+        <p className="flex items-center gap-1.5 text-[14px] leading-snug text-neutral-700 dark:text-neutral-200">
           <IconFlame size={14} strokeWidth={2.2} className="shrink-0 text-emerald-500" />
           <span>
             <span className="font-bold text-neutral-950 dark:text-white">{mostConsistent.ritual.title}</span> is your most
@@ -53,7 +53,7 @@ export default function RoutineInsightsSection({ insights }: RoutineInsightsSect
       )}
 
       {needsAttention && (
-        <p className="flex items-center gap-1.5 text-[13px] leading-snug text-neutral-700 dark:text-neutral-200">
+        <p className="flex items-center gap-1.5 text-[14px] leading-snug text-neutral-700 dark:text-neutral-200">
           <IconAlertTriangle size={14} strokeWidth={2.2} className="shrink-0 text-amber-500" />
           <span>
             <span className="font-bold text-neutral-950 dark:text-white">{needsAttention.ritual.title}</span> needs

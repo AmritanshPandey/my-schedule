@@ -111,14 +111,14 @@ function Half({
       )}
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-px">
         <span
-          className={`truncate font-extrabold leading-tight ${styles.title} ${compact ? "text-[10.5px]" : "text-[12px]"} ${
+          className={`truncate font-extrabold leading-tight ${styles.title} ${compact ? "text-[10px]" : "text-[12px]"} ${
             resolved ? "line-through decoration-neutral-400" : ""
           }`}
         >
           {task.title}
         </span>
         {!compact && duration && (
-          <span className="truncate text-[9.5px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
+          <span className="truncate text-[10px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
             {formatDisplayTime(slot.startTime)}{slot.endTime ? ` – ${formatDisplayTime(slot.endTime)}` : ""}
           </span>
         )}

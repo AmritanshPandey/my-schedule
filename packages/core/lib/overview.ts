@@ -17,7 +17,7 @@ import { isOffTracking, trackingScope } from "./vacation";
 import type { DayKey, Goal, Milestone, Plan, Ritual, Schedule, Session, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { addDaysToISO, localISODate } from "./dateUtils";
-import { formatDisplayTime, parseTimeToMinutes } from "./timeUtils";
+import { formatDisplayTime, parseTimeToMinutes, toScheduleDayMinutes } from "./timeUtils";
 import { headline, sessionState, sessionsForDate, type SessionState } from "./sessions";
 import { isPlanRunning } from "./planLifecycle";
 import { listedPlans } from "./goalTarget";
@@ -26,9 +26,9 @@ import { plansForGoal } from "./goalMutations";
 import { routinesForGoal } from "./planTasks";
 import { getPlanCardStats } from "./planInsights";
 import { getSlots } from "./taskMutations";
-import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, resolveTaskState, type TaskState } from "./taskCompletion";
+import { getTaskCheckableItems, getTaskSubtaskSummary, isTaskCompleted, isTaskResolved, isTrackedTask, phaseProgress, primarySlotIndex, resolveTaskState, type TaskState } from "./taskCompletion";
 import { expectedTasks } from "./dayTasks";
-import { selectTodayTasks } from "./todayTasks";
+import { anytimeGoesFirst, selectTodayTasks } from "./todayTasks";
 import { computeExecutionTrend } from "./executionAnalytics";
 import { collectOccurrences, occurrenceKey } from "./taskProgress";
 import { calculateExecutionStreak, type ExecutionStreak } from "./consistency/calculateExecutionStreak";
@@ -110,11 +110,11 @@ export type NextUp =
   | { kind: "empty" };
 
 /**
- * The one thing to do now: the first unresolved task on today's list, in the
- * same order Today shows it. Missed tasks count as resolved — they belong to
- * Needs attention, not to "next".
+ * The one thing to do now. Timed work goes in time order, and an any-time task
+ * fills the gap until the next timed one is close (anytimeGoesFirst). Missed
+ * tasks count as resolved — they belong to Needs attention, not to "next".
  */
-export function selectNextUp(schedule: Schedule, todayISO: string, todayKey: DayKey): NextUp {
+export function selectNextUp(schedule: Schedule, todayISO: string, todayKey: DayKey, nowMinutes?: number): NextUp {
   const today = selectTodayTasks(schedule, todayISO, todayKey);
   const { tasks } = today;
   // Today's sessions sit alongside tasks; a skipped one is off the list.
@@ -133,13 +133,26 @@ export function selectNextUp(schedule: Schedule, todayISO: string, todayKey: Day
   const remainingMinutes =
     open.reduce((sum, item) => sum + taskDurationMinutes(item), 0) +
     openSessions.reduce((sum, s) => sum + (s.estimatedMinutes ?? 0), 0);
-  const firstSession = openSessions[0];
-  const firstTask = open[0];
-  const taskStart = firstTask ? parseTimeToMinutes(nextSlotStart(firstTask)) : null;
-  const sessionStart = firstSession?.startTime ? parseTimeToMinutes(firstSession.startTime) : null;
-  // A session goes first when there's no task left, or it starts before the
-  // first open task. An any-time session waits behind timed tasks.
-  if (firstSession && (!firstTask || (sessionStart != null && (taskStart == null || sessionStart < taskStart)))) {
+  const startOf = (time: string | undefined) => {
+    const minutes = parseTimeToMinutes(time ?? "");
+    return minutes === null ? null : toScheduleDayMinutes(minutes);
+  };
+  const taskStartOf = (task: Task) => (task.allDay ? null : startOf(nextSlotStart(task)));
+  const timedTask = open
+    .filter((task) => taskStartOf(task) !== null)
+    .reduce<Task | undefined>((first, task) => (first && taskStartOf(first)! <= taskStartOf(task)! ? first : task), undefined);
+  const anytimeTask = open.find((task) => taskStartOf(task) === null);
+  const timedSession = openSessions.find((s) => startOf(s.startTime) !== null);
+  const taskStart = timedTask ? taskStartOf(timedTask) : null;
+  const sessionStart = timedSession ? startOf(timedSession.startTime) : null;
+  // The first timed thing: a run only when it starts before the first task.
+  const sessionLeads = sessionStart !== null && (taskStart === null || sessionStart < taskStart);
+  const timedStart = sessionLeads ? sessionStart : taskStart;
+  const anytimeSession = openSessions.find((s) => startOf(s.startTime) === null);
+  const useAnytime = !!(anytimeTask || anytimeSession) && anytimeGoesFirst(timedStart, nowMinutes);
+  const task = useAnytime ? anytimeTask : sessionLeads ? undefined : timedTask;
+  const firstSession = useAnytime ? anytimeSession : timedSession;
+  if (!task && firstSession) {
     return {
       kind: "session",
       session: firstSession,
@@ -152,23 +165,16 @@ export function selectNextUp(schedule: Schedule, todayISO: string, todayKey: Day
     };
   }
 
-  const task = firstTask;
+  if (!task) return { kind: "day-done", done, total }; // unreachable: something is open
   const plan = planFor(task);
-  const slots = getSlots(task);
-  let slotIndex: number | undefined;
-  let startTime = task.startTime;
-  if (slots.length > 1) {
-    const completed = new Set(task.completedSlotIndices ?? []);
-    const index = slots.findIndex((_, i) => !completed.has(i));
-    slotIndex = index === -1 ? 0 : index;
-    startTime = slots[slotIndex].startTime;
-  }
+  const slotIndex = primarySlotIndex(task);
+  const startTime = nextSlotStart(task);
 
   return {
     kind: "task",
     task,
     plan,
-    timeLabel: formatDisplayTime(startTime),
+    timeLabel: task.allDay ? "" : formatDisplayTime(startTime),
     slotIndex,
     checkableIds: getTaskCheckableItems(task, plan).map((item) => item.id),
     openCount,
@@ -178,13 +184,10 @@ export function selectNextUp(schedule: Schedule, todayISO: string, todayKey: Day
   };
 }
 
-/** The start time of a task's first open slot (its only one for a single-slot task). */
+/** The start time of a task's first open slot, or its last once all are ticked. */
 function nextSlotStart(task: Task): string {
   const slots = getSlots(task);
-  if (slots.length <= 1) return task.startTime;
-  const completed = new Set(task.completedSlotIndices ?? []);
-  const index = slots.findIndex((_, i) => !completed.has(i));
-  return slots[index === -1 ? 0 : index].startTime;
+  return slots.length <= 1 ? task.startTime : slots[phaseProgress(task).nextIndex].startTime;
 }
 
 // ── Status ───────────────────────────────────────────────────────────────────
@@ -357,6 +360,30 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   };
 }
 
+/** What one day of the week says out loud, on every surface that draws it. */
+export function weekDayReading(day: WeekDayStatus): string {
+  if (day.total === 0) return `${day.label}: nothing planned`;
+  if (day.isFuture && day.done === 0) return `${day.label}: ${day.total} planned`;
+  return `${day.label}: ${day.done} of ${day.total} done${day.partial ? `, ${day.partial} partly done` : ""}${day.missed ? `, ${day.missed} missed` : ""}`;
+}
+
+/**
+ * The week in counts that add up to the headline: verdictPct is done (plus
+ * partial credit) over done + partly done + missed, and what's left is still
+ * to go. A past day with nothing recorded is in none of them. Zeros are left
+ * out, except done.
+ */
+export function weekTally(days: WeekDayStatus[]): { count: number; label: string }[] {
+  const sum = (of: (day: WeekDayStatus) => number) => days.reduce((n, day) => n + of(day), 0);
+  const open = (day: WeekDayStatus) => (day.isToday || day.isFuture ? day.total - day.done - day.partial - day.missed : 0);
+  return [
+    { count: sum((d) => d.done), label: "done" },
+    { count: sum((d) => d.partial), label: "partly done" },
+    { count: sum((d) => d.missed), label: "missed" },
+    { count: sum(open), label: "to go" },
+  ].filter((part) => part.label === "done" || part.count > 0);
+}
+
 // ── Goals ────────────────────────────────────────────────────────────────────
 
 export interface GoalPaceRow {
@@ -489,7 +516,7 @@ export function selectGoalPace(
 export interface TodayPlanRow {
   task: Task;
   plan: Plan | null;
-  /** "7:00 AM", or "" for an untimed task. */
+  /** "7:00 AM", "Any time", or "" when the task has no time at all. */
   timeLabel: string;
   /** The task's category ("Cardio"), else its plan's title, else null. */
   metaLabel: string | null;
@@ -536,7 +563,7 @@ export function selectTodayPlan(schedule: Schedule, todayISO: string, todayKey: 
     return {
       task,
       plan,
-      timeLabel: formatDisplayTime(task.startTime),
+      timeLabel: task.allDay ? "Any time" : formatDisplayTime(task.startTime),
       metaLabel: category?.title ?? plan?.title ?? null,
       state: resolveTaskState(task, summary.totalCount),
       subtasks: summary.hasItems ? { done: summary.completedCount, total: summary.totalCount } : null,

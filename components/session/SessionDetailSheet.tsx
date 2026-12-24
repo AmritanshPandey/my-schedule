@@ -64,7 +64,7 @@ export default function SessionDetailSheet(props: SessionDetailSheetProps) {
     <BottomSheet open={open} onClose={onClose} maxHeight="92vh" desktopWidth="max-w-[480px]">
       <div className="px-5 pb-8">
         <SheetHeader eyebrow={planTitle ?? "Workout"} title={session.title} onClose={onClose} />
-        <p className="mt-1 text-[13px] font-semibold text-neutral-600 dark:text-neutral-300">
+        <p className="mt-1 text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">
           {dateLabel(session.dateISO)}
           {session.startTime ? ` · ${formatDisplayTime(session.startTime)}` : " · Any time"}
           {session.estimatedMinutes ? ` · ${session.estimatedMinutes} min` : ""}
@@ -76,7 +76,7 @@ export default function SessionDetailSheet(props: SessionDetailSheetProps) {
               <IconRun size={16} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden />
               <div className="min-w-0">
                 <p className="text-[14px] font-bold text-neutral-900 dark:text-white">{t.title}</p>
-                <p className="text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300">{taskLine(t)}</p>
+                <p className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-300">{taskLine(t)}</p>
               </div>
             </li>
           ))}
@@ -85,17 +85,17 @@ export default function SessionDetailSheet(props: SessionDetailSheetProps) {
         <div className="mt-5 grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-neutral-100 px-4 py-3 dark:bg-white/[0.05]">
             <p className={typography.eyebrow}>Planned</p>
-            <p className="mt-1 text-[15px] font-bold tabular-nums text-neutral-900 dark:text-white">{formatDistance(plannedKm)}</p>
+            <p className="mt-1 text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">{formatDistance(plannedKm)}</p>
           </div>
           <div className="rounded-xl bg-neutral-100 px-4 py-3 dark:bg-white/[0.05]">
             <p className={typography.eyebrow}>You ran</p>
-            <p className="mt-1 text-[15px] font-bold tabular-nums text-neutral-900 dark:text-white">
+            <p className="mt-1 text-[16px] font-bold tabular-nums text-neutral-900 dark:text-white">
               {a ? `${formatDistance(a.distanceM)} @ ${formatPace(paceSecPerKm(a))}` : done ? "Done" : "Not yet"}
             </p>
-            {actual?.source === "health" && <p className="mt-0.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</p>}
+            {actual?.source === "health" && <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">From Apple Health</p>}
           </div>
         </div>
-        {actual?.note && <p className="mt-3 text-[13px] text-neutral-600 dark:text-neutral-300">{actual.note}</p>}
+        {actual?.note && <p className="mt-3 text-[14px] text-neutral-600 dark:text-neutral-300">{actual.note}</p>}
 
         {!readOnly && (
           <div className="mt-6 space-y-2">

@@ -24,7 +24,7 @@ export default function AdjustmentCard({ adjustment, onDecide }: { adjustment: P
           <Icon icon={IconAdjustments} size={18} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">{adjustment.reason}</Text>
+          <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">{adjustment.reason}</Text>
           <Text className="mt-0.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-300">{adjustmentProposal(adjustment)}</Text>
         </View>
       </View>

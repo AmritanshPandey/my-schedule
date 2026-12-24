@@ -86,7 +86,7 @@ function InsightRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-bold leading-snug text-neutral-950 dark:text-white">{insight.title}</p>
-          <p className="mt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{insight.detail}</p>
+          <p className="mt-0.5 text-[14px] font-medium leading-snug text-neutral-600 dark:text-neutral-400">{insight.detail}</p>
 
           {preview && (
             <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-neutral-50 px-3 py-2 text-[12px] font-semibold tabular-nums text-neutral-700 dark:bg-white/[0.04] dark:text-neutral-300">
@@ -167,11 +167,11 @@ export default function InsightsCard({ schedule, setSchedule, onToast, onReviewT
   return (
     <section data-testid="insights-card" aria-labelledby="insights-card-title" className={bare ? "px-1 pb-2 pt-3" : `${CARD} px-5 py-4`}>
       <div className="flex items-start justify-between gap-3">
-        <h2 id="insights-card-title" className={`font-bold leading-tight text-neutral-950 dark:text-white ${bare ? "text-[17px]" : "text-[15px]"}`}>
+        <h2 id="insights-card-title" className="text-[16px] font-bold leading-tight text-neutral-950 dark:text-white">
           This week&apos;s read
         </h2>
         {summary.source === "ai" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
             <IconSparkles size={12} strokeWidth={2} aria-hidden />
             Written on-device
           </span>
@@ -206,7 +206,7 @@ export default function InsightsCard({ schedule, setSchedule, onToast, onReviewT
         </Button>
       )}
       {summary.note && (
-        <p className="mt-1.5 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{summary.note}</p>
+        <p className="mt-1.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{summary.note}</p>
       )}
 
       {report.insights.length > 0 && (
@@ -225,7 +225,7 @@ export default function InsightsCard({ schedule, setSchedule, onToast, onReviewT
       {report.wins.length > 0 && (
         <ul className={`space-y-1.5 ${report.insights.length > 0 ? "mt-3 border-t border-neutral-200/70 pt-3 dark:border-white/[0.07]" : "mt-3"}`}>
           {report.wins.map((win) => (
-            <li key={win.id} className="flex items-start gap-2 text-[13px] font-semibold leading-snug text-neutral-800 dark:text-neutral-200">
+            <li key={win.id} className="flex items-start gap-2 text-[14px] font-semibold leading-snug text-neutral-800 dark:text-neutral-200">
               <IconCircleCheck size={15} strokeWidth={2.2} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <span>{win.title}</span>
             </li>

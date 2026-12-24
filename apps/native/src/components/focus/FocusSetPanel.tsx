@@ -55,9 +55,9 @@ function Stepper({ label, value, unit, onStep, step }: { label: string; value: n
       <View className="flex-row items-center justify-between">
         {button(-step, 'Less', IconMinus)}
         <View className="min-w-0 flex-1 items-center" accessible accessibilityLabel={`${label} ${shown}`} accessibilityLiveRegion="polite">
-          <Text numberOfLines={1} adjustsFontSizeToFit className="text-[22px] font-extrabold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit className="text-[20px] font-extrabold text-neutral-950 dark:text-white" style={{ fontVariant: ['tabular-nums'] }}>
             {fmt(value)}
-            {unit && value != null ? <Text className="text-[15px] font-bold text-neutral-500 dark:text-neutral-400"> {unit}</Text> : null}
+            {unit && value != null ? <Text className="text-[14px] font-bold text-neutral-500 dark:text-neutral-400"> {unit}</Text> : null}
           </Text>
           <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
         </View>
@@ -117,7 +117,7 @@ export default function FocusSetPanel({
           ))}
         </View>
         <View className="flex-row items-center">
-          <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">{rounds ? 'All rounds' : 'All sets'}</Text>
+          <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">{rounds ? 'All rounds' : 'All sets'}</Text>
           <Icon icon={IconChevronRight} size={16} strokeWidth={2.2} className="text-neutral-500 dark:text-neutral-400" />
         </View>
       </Pressable>

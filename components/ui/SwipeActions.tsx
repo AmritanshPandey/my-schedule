@@ -36,7 +36,7 @@ function Reveal({ action, side, x }: { action: SwipeAction; side: "left" | "righ
       style={{ opacity }}
       className={`pointer-events-none absolute inset-0 flex items-center rounded-2xl ${bg} ${side === "left" ? "justify-start pl-4" : "justify-end pr-4"}`}
     >
-      <m.span style={{ scale }} className={`flex items-center gap-1.5 text-[13px] font-bold ${text}`}>
+      <m.span style={{ scale }} className={`flex items-center gap-1.5 text-[14px] font-bold ${text}`}>
         <Icon size={16} strokeWidth={2.6} />
         {action.label}
       </m.span>

@@ -38,7 +38,7 @@ export default function TodayRoutineCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[16px] font-bold text-neutral-950 dark:text-white">Today&rsquo;s routine</h2>
         {total > 0 && (
-          <span className="text-[13px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+          <span className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
             {done}/{total} done
           </span>
         )}
@@ -47,7 +47,7 @@ export default function TodayRoutineCard({
       {rows.length === 0 ? (
         <div className="py-5 text-center">
           <IconRepeat size={22} strokeWidth={2} className="mx-auto text-neutral-400" aria-hidden />
-          <p className="mt-2 text-[13px] text-neutral-500 dark:text-neutral-400">No routines due today.</p>
+          <p className="mt-2 text-[14px] text-neutral-500 dark:text-neutral-400">No routines due today.</p>
           <Button variant="secondary" size="md" onClick={() => { haptic("light"); onOpenRoutine(); }} className="mt-3">
             Open routines
           </Button>
@@ -73,13 +73,13 @@ export default function TodayRoutineCard({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`block truncate text-[15px] font-semibold ${
+                    className={`block truncate text-[16px] font-semibold ${
                       isDone ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-950 dark:text-white"
                     }`}
                   >
                     {ritual.title}
                   </span>
-                  <span className="mt-0.5 block truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                  <span className="mt-0.5 block truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                     {atRisk ? (
                       <span className="font-semibold text-amber-700 dark:text-amber-300">Streak ends tonight</span>
                     ) : (

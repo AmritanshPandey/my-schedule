@@ -197,22 +197,20 @@ option {
   --color-emerald-900: #0C4F28;
   --color-emerald-950: #052E16;
 
-  /* Type scale — one ladder for the whole app.
-     Sizes are deliberately dense: both shells are information surfaces, and
-     inflating the base would mean less visible per screen. Every step is a size
-     already shipping, so adopting the ladder changes nothing visually — the win
-     is that there is now one ladder instead of two plus 22 raw `text-[Npx]`
-     values. `components/ui/Typography.tsx` is a view onto this. */
-  --text-micro:    10px;  /* dense metadata — day letters, axis ticks */
-  --text-label:    11px;  /* eyebrows, pills, badges */
-  --text-caption:  12px;  /* supporting copy */
-  --text-body:     13px;  /* default body */
-  --text-bodylg:   14px;  /* emphasised body, list rows */
-  --text-title:    15px;  /* card and row titles */
+  /* Type scale: one 8-point ladder, shared with the iPhone app
+     (apps/native/tailwind.config.js): 12, 14, 16, 20, 24, then 32, 40...
+     Nothing in between: 13, 14 and 15 side by side read as one muddy size.
+     tests/typeLadder.test.mjs checks every `text-[Npx]` against it. */
+  --text-micro:    10px;  /* only inside packed calendar blocks */
+  --text-label:    12px;  /* pills, badges, column heads */
+  --text-caption:  12px;  /* short captions */
+  --text-body:     14px;  /* default body */
+  --text-bodylg:   14px;  /* supporting lines, small buttons */
+  --text-title:    16px;  /* card and row titles */
   --text-subtitle: 16px;  /* subsection titles; also the iOS-safe control size */
-  --text-lead:     18px;  /* sheet titles */
+  --text-lead:     20px;  /* sheet titles */
   --text-headline: 20px;  /* section headings */
-  --text-display:  28px;  /* page titles, the one headline metric per card */
+  --text-display:  24px;  /* page titles */
 
   /* Radii */
   --radius-pr-sm: 6px;
@@ -513,9 +511,9 @@ option {
   color: rgb(255 255 255);
 }
 
-.note-editor-shell .note-prose h1 { font-size: 1.7rem; font-weight: 700; }
-.note-editor-shell .note-prose h2 { font-size: 1.35rem; font-weight: 700; }
-.note-editor-shell .note-prose h3 { font-size: 1.15rem; font-weight: 700; }
+.note-editor-shell .note-prose h1 { font-size: 1.5rem; font-weight: 700; }
+.note-editor-shell .note-prose h2 { font-size: 1.25rem; font-weight: 700; }
+.note-editor-shell .note-prose h3 { font-size: 1rem; font-weight: 700; }
 
 .note-editor-shell .note-prose ul,
 .note-editor-shell .note-prose ol {
@@ -672,7 +670,7 @@ option {
   .note-editor-shell .note-prose td {
     min-width: 7.25rem;
     padding: 0.7rem 0.75rem;
-    font-size: 0.95rem;
+    font-size: 0.875rem;
   }
 }
 

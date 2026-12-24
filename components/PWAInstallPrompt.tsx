@@ -232,8 +232,8 @@ export default function PWAInstallPrompt() {
                   <img src="/logo-dark.svg" alt="PlanR" className="hidden h-6 w-auto dark:block" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Install</p>
-                  <h2 className="text-[18px] font-semibold text-neutral-950 dark:text-white mt-0.5">
+                  <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Install</p>
+                  <h2 className="text-[20px] font-semibold text-neutral-950 dark:text-white mt-0.5">
                     PlanR
                   </h2>
                 </div>
@@ -246,7 +246,7 @@ export default function PWAInstallPrompt() {
             {/* iOS instructions */}
             {platform === "ios" && (
               <div className="space-y-2.5">
-                <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                   How to install on iPhone / iPad
                 </p>
                 <div className="space-y-2">
@@ -286,7 +286,7 @@ export default function PWAInstallPrompt() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                    <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                       How to install on Android
                     </p>
                     <div className="space-y-2">

@@ -542,7 +542,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Title"
-                className="w-full bg-transparent text-[16px] font-semibold leading-tight text-neutral-900 placeholder-neutral-300 outline-none sm:text-[21px] dark:text-white dark:placeholder-neutral-700"
+                className="w-full bg-transparent text-[16px] font-semibold leading-tight text-neutral-900 placeholder-neutral-300 outline-none sm:text-[20px] dark:text-white dark:placeholder-neutral-700"
               />
             </div>
 
@@ -595,7 +595,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
 
         <div className="border-b border-neutral-100 bg-white px-4 py-3 dark:border-white/[0.06] dark:bg-neutral-950">
           <div className="mx-auto w-full max-w-4xl sm:px-1 lg:max-w-5xl xl:max-w-6xl">
-            <p className="flex flex-wrap items-center gap-1.5 text-[12px] leading-none text-neutral-500 dark:text-neutral-400">
+            <p className="flex flex-wrap items-center gap-1.5 text-[14px] leading-none text-neutral-500 dark:text-neutral-400">
               <span>{formatUpdatedAt(note.updatedAt)}</span>
               <span>·</span>
               <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
@@ -647,7 +647,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
         {/* Linked tasks */}
         <div className="border-b border-neutral-100 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
           <div className="mx-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-5 lg:max-w-5xl xl:max-w-6xl">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
               <IconLink size={12} strokeWidth={2.2} />
               Linked tasks
             </span>
@@ -656,7 +656,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
               return (
                 <span
                   key={task.id}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white py-1 pl-2.5 pr-1 text-[13px] font-semibold text-neutral-700 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-neutral-200"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white py-1 pl-2.5 pr-1 text-[14px] font-semibold text-neutral-700 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-neutral-200"
                 >
                   <button
                     type="button"
@@ -693,7 +693,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
         {linkedPlans.length > 0 && (
           <div className="border-b border-neutral-100 bg-neutral-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
             <div className="mx-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-5 lg:max-w-5xl xl:max-w-6xl">
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
                 <IconSparkles size={12} strokeWidth={2.2} />
                 Linked plans
               </span>
@@ -702,7 +702,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
                 return (
                   <span
                     key={plan.id}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white py-1 pl-2.5 pr-1 text-[13px] font-semibold text-neutral-700 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-neutral-200"
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white py-1 pl-2.5 pr-1 text-[14px] font-semibold text-neutral-700 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-neutral-200"
                   >
                     <button
                       type="button"
@@ -800,7 +800,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
             <span className="relative flex items-center">
               <IconHeading size={18} strokeWidth={2} />
               {editor?.isActive("heading") && (
-                <span className="absolute -right-1.5 -bottom-1 text-[11px] font-bold leading-none">
+                <span className="absolute -right-1.5 -bottom-1 text-[12px] font-bold leading-none">
                   {editor.isActive("heading", { level: 1 }) ? "1" : editor.isActive("heading", { level: 2 }) ? "2" : "3"}
                 </span>
               )}
@@ -860,7 +860,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
                   }
                 }}
                 placeholder="Pill label"
-                className="w-28 bg-transparent text-[13px] font-medium text-neutral-800 outline-none placeholder:text-neutral-300 dark:text-white dark:placeholder:text-neutral-600"
+                className="w-28 bg-transparent text-[14px] font-medium text-neutral-800 outline-none placeholder:text-neutral-300 dark:text-white dark:placeholder:text-neutral-600"
               />
               <Button size="sm" onClick={() => commitPill(pillDraft)}>
                 Add
@@ -946,7 +946,7 @@ export default function NoteEditor({ note, onUpdate, onDelete, onBack, tasks, pl
 function SaveBadge({ state }: { state: SaveState }) {
   if (state === "idle") return null;
   return (
-    <span className="flex items-center gap-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+    <span className="flex items-center gap-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
       {state === "saving" ? (
         "Saving…"
       ) : (

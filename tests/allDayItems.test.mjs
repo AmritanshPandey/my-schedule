@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { splitAllDay, groupAllDay, formatAmountProgress } = await import("@/lib/allDayItems.ts");
+const { splitAllDay, groupAllDay, anytimeList, formatAmountProgress } = await import("@/lib/allDayItems.ts");
 
 const DATE = "2026-12-15";
 
@@ -101,11 +101,11 @@ test("groupAllDay with no items returns no groups", () => {
 });
 
 test("formatAmountProgress", () => {
-  assert.equal(formatAmountProgress({ logged: 750, target: 2000, unit: "ml" }), "750/2000 ml");
-  assert.equal(formatAmountProgress({ logged: 0.5, target: 2, unit: "L" }), "0.5/2 L");
-  assert.equal(formatAmountProgress({ logged: 1.25, target: 2, unit: "L" }), "1.3/2 L");
+  assert.equal(formatAmountProgress({ logged: 750, target: 2000, unit: "ml" }), "750 of 2000 ml");
+  assert.equal(formatAmountProgress({ logged: 0.5, target: 2, unit: "L" }), "0.5 of 2 L");
+  assert.equal(formatAmountProgress({ logged: 1.25, target: 2, unit: "L" }), "1.3 of 2 L");
   assert.equal(formatAmountProgress({ logged: 12, target: null, unit: "pages" }), "12 pages");
-  assert.equal(formatAmountProgress({ logged: 3, target: 5, unit: "" }), "3/5");
+  assert.equal(formatAmountProgress({ logged: 3, target: 5, unit: "" }), "3 of 5");
 });
 
 test("groupAllDay files a one-task routine named like its task with the loose items", () => {
@@ -122,4 +122,29 @@ test("groupAllDay files a one-task routine named like its task with the loose it
     ["r-am", "Morning routine", ["s", "j"]],
     [null, null, ["w"]],
   ]);
+});
+
+test("anytimeList puts loose tasks first, names the routine, and folds what's done", () => {
+  const item = (id, state = "incomplete", over = {}) => ({ task: task({ id, title: id, ...over }), category: null, state });
+  const items = [item("stretch", "incomplete", { routineId: "r1" }), item("rent", "completed"), item("bank"), item("gone", "missed"), item("held", "incomplete", { kind: "commitment" })];
+  const list = anytimeList(items, [{ id: "r1", title: "Healthy basics" }], true);
+  assert.deepEqual(list.rows.map((r) => [r.item.task.id, r.routineTitle]), [["bank", null], ["gone", null], ["held", null], ["stretch", "Healthy basics"]]);
+  assert.deepEqual(list.folded.map((r) => r.item.task.id), ["rent"]);
+  assert.equal(list.done, 1);
+});
+
+test("anytimeList keeps a past day whole: nothing folds", () => {
+  const items = [{ task: task({ id: "a" }), category: null, state: "completed" }, { task: task({ id: "b" }), category: null, state: "missed" }];
+  const list = anytimeList(items, [], false);
+  assert.deepEqual(list.rows.map((r) => r.item.task.id), ["a", "b"]);
+  assert.deepEqual(list.folded, []);
+  assert.deepEqual([list.done, list.total], [1, 2]);
+});
+
+test("splitAllDay carries the ids a tick needs and the steps so far", () => {
+  const pack = task({ subtasks: [{ id: "s1", title: "Passport", completed: true }, { id: "s2", title: "Charger", completed: false }], completedSubtaskIds: ["s1"] });
+  const [item] = splitAllDay([pack], noPlans, noCategories, DATE).allDay;
+  assert.deepEqual(item.checkableIds, ["s1", "s2"]);
+  assert.equal(item.steps.total, 2);
+  assert.equal(splitAllDay([task()], noPlans, noCategories, DATE).allDay[0].steps, undefined);
 });

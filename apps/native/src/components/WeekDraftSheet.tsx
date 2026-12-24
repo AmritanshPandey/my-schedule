@@ -89,7 +89,7 @@ function Draft({ open, onClose, schedule, setSchedule, onToast }: Parameters<typ
           <Text className="mt-6 text-[16px] font-medium leading-relaxed text-neutral-800 dark:text-neutral-200">{weekIsFine(draft)}</Text>
         ) : (
           <View className="mt-5">
-            <Text className="text-[17px] font-semibold leading-snug text-neutral-950 dark:text-white">
+            <Text className="text-[16px] font-semibold leading-snug text-neutral-950 dark:text-white">
               {`${formatDuration(draft.planned)} planned.${draft.usual !== null ? ` You usually finish ${formatDuration(draft.usual)}.` : ''}`}
             </Text>
             {now !== draft.planned && (
@@ -139,8 +139,8 @@ function Draft({ open, onClose, schedule, setSchedule, onToast }: Parameters<typ
                 const changed = m !== before[i];
                 return (
                   <View key={iso} accessible accessibilityLabel={`${spell(iso)}, ${m ? formatDuration(m) : 'free'}${changed ? `, was ${before[i] ? formatDuration(before[i]) : 'free'}` : ''}`} className="min-h-[32px] flex-row items-center gap-3 py-1">
-                    <Text className="w-11 text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">{shortDay(iso)}</Text>
-                    <Text className={`text-[15px] font-medium tabular-nums ${changed ? 'text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{m ? formatDuration(m) : 'Free'}</Text>
+                    <Text className="w-11 text-[14px] font-semibold text-neutral-900 dark:text-neutral-100">{shortDay(iso)}</Text>
+                    <Text className={`text-[14px] font-medium tabular-nums ${changed ? 'text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{m ? formatDuration(m) : 'Free'}</Text>
                     {changed ? <Text className="text-[14px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">{`was ${before[i] ? formatDuration(before[i]) : 'free'}`}</Text> : null}
                   </View>
                 );
@@ -179,7 +179,7 @@ function ChangeRow({ change: c, on, onToggle, editing, onEdit }: { change: WeekC
           onPress={onEdit}
           className="-mr-2 min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 active:bg-black/[0.05] dark:active:bg-white/[0.08]"
         >
-          <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-300">{editing ? 'Done' : 'Edit'}</Text>
+          <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-300">{editing ? 'Done' : 'Edit'}</Text>
         </Pressable>
       ) : null}
     </View>

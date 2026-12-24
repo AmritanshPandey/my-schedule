@@ -105,10 +105,10 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       className="mt-2 w-full rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.10] dark:bg-neutral-900"
     >
       <div className="mb-3 flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
           New plan
         </span>
-        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">Review and edit before creating</span>
+        <span className="text-[12px] text-neutral-500 dark:text-neutral-400">Review and edit before creating</span>
       </div>
 
       {/* Icon preview + Title */}
@@ -121,7 +121,7 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Plan title"
-          className="flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[13px] font-semibold text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20"
+          className="flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[14px] font-semibold text-neutral-900 outline-none transition-colors focus:border-neutral-300 focus:bg-white dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white dark:focus:border-white/20"
         />
       </div>
 
@@ -171,8 +171,8 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       {tasks.length > 0 && (
         <div className="mb-2.5">
           <div className="mb-1.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{tasks.length} task{tasks.length !== 1 ? "s" : ""} generated</p>
-            <button type="button" onClick={() => setTasks([])} className="text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400">Remove all</button>
+            <p className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{tasks.length} task{tasks.length !== 1 ? "s" : ""} generated</p>
+            <button type="button" onClick={() => setTasks([])} className="text-[12px] text-neutral-500 dark:text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400">Remove all</button>
           </div>
           <div className="flex flex-col gap-1">
             {tasks.map((t, i) => {
@@ -185,18 +185,18 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 rounded bg-neutral-200 px-1 py-0.5 text-[11px] font-bold text-neutral-600 dark:bg-white/[0.10] dark:text-neutral-400">
+                      <span className="shrink-0 rounded bg-neutral-200 px-1 py-0.5 text-[12px] font-bold text-neutral-600 dark:bg-white/[0.10] dark:text-neutral-400">
                         {DAY_SHORT[t.day] ?? t.day}
                       </span>
                       {/* min-w-0 is required here: as a flex item, its default
                           min-width is content-based, which silently defeats
                           `truncate` and lets long titles push the row wider
                           than the card. */}
-                      <span className="min-w-0 truncate text-[11px] font-semibold text-neutral-800 dark:text-neutral-200">{t.title}</span>
-                      <span className="ml-auto shrink-0 text-[11px] text-neutral-500 dark:text-neutral-400">{formatDisplayTime(t.startTime)}–{formatDisplayTime(t.endTime)}</span>
+                      <span className="min-w-0 truncate text-[12px] font-semibold text-neutral-800 dark:text-neutral-200">{t.title}</span>
+                      <span className="ml-auto shrink-0 text-[12px] text-neutral-500 dark:text-neutral-400">{formatDisplayTime(t.startTime)}–{formatDisplayTime(t.endTime)}</span>
                     </div>
                     {t.subtasks && t.subtasks.length > 0 && (
-                      <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      <p className="mt-0.5 text-[12px] text-neutral-500 dark:text-neutral-400 truncate">
                         {t.subtasks.join(" · ")}
                       </p>
                     )}
@@ -220,11 +220,11 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
       <div className="mb-3">
       <div className="flex gap-2">
         <div className="flex-1">
-          <label htmlFor={`${id}-start`} className="mb-0.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">Start date</label>
+          <label htmlFor={`${id}-start`} className="mb-0.5 block text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Start date</label>
           <DateInput id={`${id}-start`} ariaLabel="Start date" value={startDate} onChange={(v) => setStart(v)} size="sm" className="w-[144px]" />
         </div>
         <div className="flex-1">
-          <label htmlFor={`${id}-end`} className="mb-0.5 block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">End date</label>
+          <label htmlFor={`${id}-end`} className="mb-0.5 block text-[12px] font-medium text-neutral-500 dark:text-neutral-400">End date</label>
           <DateInput
             id={`${id}-end`}
             ariaLabel="End date"
@@ -256,7 +256,7 @@ function PlanDraftCard({ action, onApply }: { action: Extract<AIActionResult, { 
             payload: { title: title.trim(), description: desc.trim(), emoji: iconName, color, startDate: startDate || undefined, endDate, tasks },
           });
         }}
-        className="w-full rounded-xl bg-emerald-600 py-2 text-[13px] font-bold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+        className="w-full rounded-xl bg-emerald-600 py-2 text-[14px] font-bold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40 dark:bg-emerald-500 dark:hover:bg-emerald-400"
       >
         Create Plan{tasks.length > 0 ? ` + ${tasks.length} task${tasks.length !== 1 ? "s" : ""}` : ""}
       </m.button>
@@ -354,10 +354,10 @@ function ClarificationCard({
       transition={{ duration: 0.25, ease: "easeOut" }}
       className="mt-2 rounded-2xl border border-amber-300/60 bg-amber-50/60 p-3 dark:border-amber-400/25 dark:bg-amber-400/[0.07]"
     >
-      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
+      <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[12px] font-bold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
         Needs an answer
       </span>
-      <p className="mt-1 text-[13px] font-semibold text-neutral-900 dark:text-white">{payload.question}</p>
+      <p className="mt-1 text-[14px] font-semibold text-neutral-900 dark:text-white">{payload.question}</p>
       {payload.options && payload.options.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {payload.options.map((option) => (
@@ -365,7 +365,7 @@ function ClarificationCard({
               key={option}
               type="button"
               onClick={() => onAnswer?.(option)}
-              className="rounded-full border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-400/35 dark:bg-neutral-900 dark:text-amber-200 dark:hover:bg-amber-400/10"
+              className="rounded-full border border-amber-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-400/35 dark:bg-neutral-900 dark:text-amber-200 dark:hover:bg-amber-400/10"
             >
               {option}
             </button>
@@ -413,12 +413,12 @@ function ActionCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+          <span className="inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
             {ACTION_LABELS[action.type]}
           </span>
-          <p className="mt-1 truncate text-[13px] font-semibold text-neutral-900 dark:text-white">{title}</p>
+          <p className="mt-1 truncate text-[14px] font-semibold text-neutral-900 dark:text-white">{title}</p>
           {detail && (
-            <p className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-relaxed ${warn ? "text-amber-600 dark:text-amber-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+            <p className={`mt-0.5 flex items-center gap-1 truncate text-[14px] leading-relaxed ${warn ? "text-amber-600 dark:text-amber-400" : "text-neutral-500 dark:text-neutral-400"}`}>
               {warn && <IconAlertTriangle size={12} strokeWidth={2.2} className="shrink-0" aria-hidden="true" />}
               {detail}
             </p>
@@ -450,10 +450,10 @@ const mdComponents = {
   // default — a long line would otherwise force the whole chat frame wider.
   // Let the block scroll horizontally within itself instead.
   pre: ({ children }: { children?: React.ReactNode }) => (
-    <pre className="my-1.5 max-w-full overflow-x-auto rounded-lg bg-black/10 p-2 text-[11px] dark:bg-white/10">{children}</pre>
+    <pre className="my-1.5 max-w-full overflow-x-auto rounded-lg bg-black/10 p-2 text-[12px] dark:bg-white/10">{children}</pre>
   ),
   code: ({ children }: { children?: React.ReactNode }) => (
-    <code className="break-words rounded bg-black/10 px-1 font-mono text-[11px] dark:bg-white/10">{children}</code>
+    <code className="break-words rounded bg-black/10 px-1 font-mono text-[12px] dark:bg-white/10">{children}</code>
   ),
 };
 
@@ -782,10 +782,10 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
               {ready.state === "needs-download" && (
                 <div className="flex flex-col items-center gap-4 px-6">
                   <div>
-                    <p className="text-[13px] font-semibold text-neutral-800 dark:text-white/90">
+                    <p className="text-[14px] font-semibold text-neutral-800 dark:text-white/90">
                       One-time download to use AI here
                     </p>
-                    <p className="mt-1.5 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                    <p className="mt-1.5 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                       PlanR runs its model inside this tab, so nothing you write leaves your
                       device. It needs {ready.downloadLabel} once, then it&apos;s cached.
                     </p>
@@ -793,7 +793,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
                   <button
                     type="button"
                     onClick={handleDownloadModel}
-                    className="rounded-full bg-neutral-900 px-5 py-2.5 text-[13px] font-bold text-white dark:bg-white dark:text-neutral-900"
+                    className="rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-bold text-white dark:bg-white dark:text-neutral-900"
                   >
                     Download model ({ready.downloadLabel})
                   </button>
@@ -801,14 +801,14 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
               )}
 
               {ready.state === "unsupported" && (
-                <p className="px-6 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                <p className="px-6 text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                   {ready.unsupportedMessage}
                 </p>
               )}
 
               {ready.state === "downloading" && (
                 <div className="flex flex-col items-center gap-3 px-6">
-                  <p className="text-[13px] font-semibold text-neutral-800 dark:text-white/90">
+                  <p className="text-[14px] font-semibold text-neutral-800 dark:text-white/90">
                     Downloading the model… {ready.progress ?? 0}%
                   </p>
                   <div className="h-2.5 w-48 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
@@ -828,7 +828,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
-                className="text-[13px] font-semibold text-neutral-800 dark:text-white/90"
+                className="text-[14px] font-semibold text-neutral-800 dark:text-white/90"
               >
                 What would you like to build?
               </m.p>
@@ -847,7 +847,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
                     disabled={streaming}
                     whileHover={streaming ? {} : { x: 2 }}
                     whileTap={{ scale: 0.98 }}
-                    className="flex items-center justify-between rounded-full border border-neutral-200 bg-neutral-50 px-4 py-3 text-left text-[13px] font-medium text-neutral-900 transition hover:border-neutral-300 hover:bg-neutral-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:border-white/20 dark:hover:bg-white/10"
+                    className="flex items-center justify-between rounded-full border border-neutral-200 bg-neutral-50 px-4 py-3 text-left text-[14px] font-medium text-neutral-900 transition hover:border-neutral-300 hover:bg-neutral-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:border-white/20 dark:hover:bg-white/10"
                   >
                     <span className="flex items-center gap-3">
                       <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 dark:bg-white/10 dark:text-white">
@@ -883,7 +883,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
                     item, so overflow-wrap alone won't force it to shrink —
                     without an explicit max-width an unbroken token still
                     grows the box past the frame before wrapping engages. */}
-                <div className={`min-w-0 max-w-full break-words rounded-2xl px-4 py-3 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${bubbleClass}`}>
+                <div className={`min-w-0 max-w-full break-words rounded-2xl px-4 py-3 text-[14px] leading-relaxed [overflow-wrap:anywhere] ${bubbleClass}`}>
                   {msg.role === "user" ? (
                     msg.text
                   ) : msg.text ? (
@@ -940,7 +940,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
             placeholder={`Ask about ${contextLabel.toLowerCase()}…`}
             rows={3}
             disabled={streaming}
-            className="flex-1 resize-none bg-transparent text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400 disabled:opacity-50 dark:text-white dark:placeholder:text-white/50"
+            className="flex-1 resize-none bg-transparent text-[14px] text-neutral-900 outline-none placeholder:text-neutral-400 disabled:opacity-50 dark:text-white dark:placeholder:text-white/50"
             style={{ minHeight: "72px", maxHeight: "160px" }}
           />
           <m.button
@@ -954,7 +954,7 @@ export function AIPanel({ context, plans, rituals, schedule, activePlan, initial
             <IconSend size={13} strokeWidth={2.5} />
           </m.button>
         </m.div>
-        <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 dark:text-white/50">
+        <p className="mt-1.5 text-[12px] text-neutral-500 dark:text-neutral-400 dark:text-white/50">
           Shift+Enter for new line · Enter to send
         </p>
       </div>

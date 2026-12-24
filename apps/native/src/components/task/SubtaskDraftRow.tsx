@@ -26,7 +26,7 @@ export type { SubtaskDraft };
 
 const SCOPE_LABEL: Record<DeadlineScope, string> = { day: 'Day', week: 'Wk', month: 'Mo' };
 
-const ROW_INPUT = `${FORM_CONTROL_BASE} bg-white px-3 text-[17px] focus:bg-white dark:bg-white/[0.04] dark:focus:bg-white/[0.07]`;
+const ROW_INPUT = `${FORM_CONTROL_BASE} bg-white px-3 text-[16px] focus:bg-white dark:bg-white/[0.04] dark:focus:bg-white/[0.07]`;
 
 /**
  * Native port of components/task/SubtaskDraftRow.tsx — one editable subtask
@@ -178,7 +178,7 @@ function SubtaskForm({
       />
     </View>
   );
-  const timeError = timeInvalid && <Text className="text-[13px] font-semibold text-rose-500 dark:text-rose-400">Use a time like 15min, 1h, or 1h30m.</Text>;
+  const timeError = timeInvalid && <Text className="text-[14px] font-semibold text-rose-500 dark:text-rose-400">Use a time like 15min, 1h, or 1h30m.</Text>;
   const hasFigures = has('setsReps') || has('weight') || has('rest');
   const figureFields = hasFigures && (
     <View className="flex-row flex-wrap gap-2">
@@ -202,7 +202,7 @@ function SubtaskForm({
               onPress={() => setTarget('weightUnit', weightUnit === 'kg' ? 'lb' : 'kg')}
               className="h-11 min-w-11 items-center justify-center px-2"
             >
-              <Text className="text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">{weightUnit}</Text>
             </Pressable>
           }
         />
@@ -214,7 +214,7 @@ function SubtaskForm({
           placeholder="90"
           decimal={false}
           onChange={(n) => onChange(draft.id, { ...draft, restSeconds: n })}
-          suffix={<Text className="pr-3 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">s</Text>}
+          suffix={<Text className="pr-3 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">s</Text>}
         />
       )}
     </View>
@@ -311,7 +311,7 @@ function SubtaskForm({
                     onPress={() => onChange(draft.id, { ...draft, deadlineScope: scope })}
                     className={`h-11 justify-center rounded-xl px-3 ${on ? 'bg-neutral-900 dark:bg-white' : 'border border-neutral-200 dark:border-white/10'}`}
                   >
-                    <Text className={`text-[15px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{SCOPE_LABEL[scope]}</Text>
+                    <Text className={`text-[14px] font-semibold ${on ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`}>{SCOPE_LABEL[scope]}</Text>
                   </Pressable>
                 );
               })}
@@ -334,11 +334,11 @@ function SubtaskForm({
                 onPress={() => addField(f.key)}
                 className="h-11 justify-center rounded-full border border-neutral-200 px-3 active:bg-neutral-100 dark:border-white/10 dark:active:bg-white/[0.06]"
               >
-                <Text className="text-[15px] font-semibold text-neutral-700 dark:text-neutral-200">{f.label}</Text>
+                <Text className="text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">{f.label}</Text>
               </Pressable>
             ))}
             <Pressable accessibilityRole="button" onPress={() => setMenuOpen(false)} className="h-11 justify-center rounded-full px-3">
-              <Text className="text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">Cancel</Text>
+              <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Cancel</Text>
             </Pressable>
           </View>
         ) : (
@@ -349,7 +349,7 @@ function SubtaskForm({
             className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
           >
             <Icon icon={IconPlus} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-            <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
+            <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">Add field</Text>
           </Pressable>
         ))}
 
@@ -453,7 +453,7 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
         className="h-11 flex-row items-center gap-1.5 self-start rounded-full px-3 active:bg-neutral-100 dark:active:bg-white/[0.06]"
       >
         <Icon icon={IconTrendingUp} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
-        <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-300">Increase over time</Text>
+        <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-300">Increase over time</Text>
       </Pressable>
     );
   }
@@ -461,9 +461,9 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
   return (
     <View className="gap-3 rounded-xl bg-white/70 p-3 dark:bg-white/[0.03]">
       <View className="flex-row items-center justify-between">
-        <Text className="text-[15px] font-bold text-neutral-900 dark:text-white">Increase over time</Text>
+        <Text className="text-[14px] font-bold text-neutral-900 dark:text-white">Increase over time</Text>
         <Pressable accessibilityRole="button" onPress={() => onChange(undefined)} className="h-11 justify-center px-2">
-          <Text className="text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">Turn off</Text>
+          <Text className="text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">Turn off</Text>
         </Pressable>
       </View>
       <View className="flex-row gap-2">
@@ -473,7 +473,7 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
           placeholder="5"
           decimal
           onChange={(n) => { if (n != null && n > 0 && n <= 100) set({ percent: n }); }}
-          suffix={<Text className="pr-3 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">%</Text>}
+          suffix={<Text className="pr-3 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">%</Text>}
         />
         <StrengthField
           label="When done at least"
@@ -481,11 +481,11 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
           placeholder="80"
           decimal={false}
           onChange={(n) => { if (n != null && n >= 1 && n <= 100) set({ threshold: Math.round(n) }); }}
-          suffix={<Text className="pr-3 text-[15px] font-semibold text-neutral-500 dark:text-neutral-400">%</Text>}
+          suffix={<Text className="pr-3 text-[14px] font-semibold text-neutral-500 dark:text-neutral-400">%</Text>}
         />
       </View>
       <View>
-        <Text className="mb-1 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Every</Text>
+        <Text className="mb-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Every</Text>
         <View className="flex-row flex-wrap gap-2">
           {CADENCES.map((c) => (
             <ChoiceChip key={c.value} active={value.cadence === c.value} label={c.label} onPress={() => set({ cadence: c.value })} />
@@ -493,7 +493,7 @@ function ProgressionFields({ value, onChange }: { value: SubtaskProgression | un
         </View>
       </View>
       <View>
-        <Text className="mb-1 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">Raise</Text>
+        <Text className="mb-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Raise</Text>
         <View className="flex-row flex-wrap gap-2">
           {FIGURES.map((f) => (
             <ChoiceChip key={f.value} active={value.figure === f.value} label={f.label} onPress={() => set({ figure: f.value })} />
@@ -524,7 +524,7 @@ function StrengthField({
   const [text, setText] = useState(value != null ? String(value) : '');
   return (
     <View className="min-w-[120px] flex-1 basis-[45%]">
-      <Text className="mb-1 text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
+      <Text className="mb-1 text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</Text>
       <View className={`h-11 flex-row items-center ${ROW_INPUT} px-0`}>
         <TextInput
           value={text}
@@ -537,7 +537,7 @@ function StrengthField({
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           accessibilityLabel={label}
           autoComplete="off"
-          className="h-11 min-w-0 flex-1 px-3 text-[17px] font-semibold text-neutral-900 dark:text-white"
+          className="h-11 min-w-0 flex-1 px-3 text-[16px] font-semibold text-neutral-900 dark:text-white"
           style={{ fontVariant: ['tabular-nums'] }}
         />
         {suffix}

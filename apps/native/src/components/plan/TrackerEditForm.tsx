@@ -42,7 +42,7 @@ export function GoalDirectionPicker({ value, onChange }: { value: GoalDirection;
       </View>
       {/* Ties the abstract choice to what it actually changes below — the
           trend badge and entry-list arrows silently flip color on this. */}
-      <Text className="mt-1.5 text-[13px] text-neutral-500 dark:text-neutral-400">
+      <Text className="mt-1.5 text-[14px] text-neutral-500 dark:text-neutral-400">
         Going {value === 'increase_good' ? 'up' : 'down'} will show <Text className="font-semibold text-green-700 dark:text-green-400">green</Text>
       </Text>
     </View>

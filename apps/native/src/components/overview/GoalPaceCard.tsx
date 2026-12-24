@@ -38,7 +38,7 @@ export default function GoalPaceCard({
   return (
     <View testID="overview-goal-pace" className={`${CARD} px-2 pb-1 pt-3`}>
       <View className="flex-row items-center justify-between gap-3 px-2">
-        <Text accessibilityRole="header" className="text-[17px] font-bold text-neutral-950 dark:text-white">
+        <Text accessibilityRole="header" className="text-[16px] font-bold text-neutral-950 dark:text-white">
           Goals & milestones
         </Text>
         {totalCount > rows.length && (
@@ -71,14 +71,14 @@ export default function GoalPaceCard({
               <View className={`h-2.5 w-2.5 shrink-0 rounded-full ${accentStyles(plan.color).dot}`} />
               <View className="min-w-0 flex-1">
                 <Text className="truncate text-[16px] font-bold text-neutral-950 dark:text-white">{milestone.title}</Text>
-                <Text className="mt-0.5 truncate text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+                <Text className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                   {plan.title} · due {formatShortDate(milestone.plannedEndDate)}
                 </Text>
                 {/* How far along it is, so a slipping goal reads before its badge is read. */}
                 {state && state.overallProgress !== null && (
                   <View className="mt-2 flex-row items-center gap-2">
                     <ProgressBar pct={state.overallProgress} size="sm" fillClassName={HEALTH_FILL[health.health]} className="flex-1" />
-                    <Text className="w-9 shrink-0 text-right text-[13px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
+                    <Text className="w-9 shrink-0 text-right text-[12px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                       {state.overallProgress}%
                     </Text>
                   </View>

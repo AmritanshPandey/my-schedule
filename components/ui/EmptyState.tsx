@@ -56,7 +56,7 @@ export default function EmptyState({
           <Icon size={20} strokeWidth={1.8} className="text-neutral-600 dark:text-neutral-300" />
         </div>
         <p className="text-[16px] font-bold text-neutral-950 dark:text-white">{title}</p>
-        <p className="mt-1 max-w-[280px] text-[13px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{description}</p>
+        <p className="mt-1 max-w-[280px] text-[14px] font-medium leading-snug text-neutral-500 dark:text-neutral-400">{description}</p>
         {(action || secondaryAction) && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {action && (

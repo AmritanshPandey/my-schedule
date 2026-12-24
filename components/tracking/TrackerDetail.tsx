@@ -97,15 +97,15 @@ export default function TrackerDetail({
     <div className="flex flex-col gap-6">
       <div className="px-1">
         {figure === null ? (
-          <p className="text-[22px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</p>
+          <p className="text-[20px] font-semibold text-neutral-900 dark:text-white">Nothing logged yet</p>
         ) : (
-          <p className="readout text-[44px] font-semibold leading-[50px] text-neutral-950 dark:text-white">
+          <p className="readout text-[40px] font-semibold leading-[48px] text-neutral-950 dark:text-white">
             {formatFigure(figure, places)}
-            {unit && <span className="text-[18px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400"> {unit}</span>}
+            {unit && <span className="text-[16px] font-medium tracking-normal text-neutral-500 dark:text-neutral-400"> {unit}</span>}
           </p>
         )}
         {(target || verdict) && (
-          <p className="mt-1 text-[15px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-[16px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
             {target}
             {target && verdict ? " · " : ""}
             {verdict && <span data-testid="tracker-verdict" className={`font-semibold ${TONE_CLASS[verdict.tone]}`}>{verdict.text}</span>}
@@ -153,7 +153,7 @@ export default function TrackerDetail({
         <Row>
           <div className="min-w-0 flex-1">
             <p className={LABEL}>Check in</p>
-            <p className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
               <span className={checkIn.due ? `font-semibold ${TONE_CLASS[checkIn.overdue ? "overdue" : "due"]}` : ""}>
                 {checkIn.paused ? "Paused" : checkInStatusLabel(checkIn)}
               </span>
@@ -177,7 +177,7 @@ export default function TrackerDetail({
                 <HealthBadge health={healthFromMilestone(milestoneLink.state.health)} />
               </div>
               {/* Silent when the trend is too scattered to quote. */}
-              {pace && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-neutral-500 dark:text-neutral-400">{pace}</p>}
+              {pace && <p className="mt-1.5 text-[14px] font-medium leading-5 text-neutral-500 dark:text-neutral-400">{pace}</p>}
             </div>
           </Row>
         )}

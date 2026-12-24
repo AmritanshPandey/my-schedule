@@ -86,7 +86,7 @@ function AIParseStatus() {
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -3 }}
         transition={{ duration: 0.22 }}
-        className="text-[13px] font-medium text-neutral-600 dark:text-neutral-400"
+        className="text-[14px] font-medium text-neutral-600 dark:text-neutral-400"
       >
         {AI_PARSE_PHRASES[idx]}
       </m.span>
@@ -310,14 +310,14 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
               the Parsing pill collapsed it and stranded the ✕ in the middle). */}
           {header}
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+            <p className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
               Paste a plan — we&apos;ll turn it into scheduled tasks. One line per task, with day headers like &quot;Monday&quot;.
             </p>
           </div>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+          <p className="text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
             Paste a plan — we&apos;ll turn it into scheduled tasks.
           </p>
         </div>
@@ -357,7 +357,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
           </Button>
         </div>
         <div className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-neutral-900">
-          <div className="border-b border-neutral-100 px-4 py-2.5 text-[11px] font-bold text-neutral-500 dark:border-white/[0.06] dark:text-neutral-400">
+          <div className="border-b border-neutral-100 px-4 py-2.5 text-[12px] font-bold text-neutral-500 dark:border-white/[0.06] dark:text-neutral-400">
             Source
           </div>
           <textarea
@@ -367,7 +367,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
             placeholder={SAMPLE}
             className="h-[210px] w-full resize-y bg-transparent px-4 py-3 font-sans text-[16px] leading-7 text-neutral-900 outline-none placeholder:text-neutral-300 dark:text-white dark:placeholder:text-neutral-600"
           />
-          <span className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-neutral-500 dark:text-neutral-400">
+          <span className="pointer-events-none absolute bottom-2 right-3 text-[12px] text-neutral-500 dark:text-neutral-400">
             {text.length}/2000
           </span>
         </div>
@@ -386,13 +386,13 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
         </AnimatePresence>
 
         {aiError && !aiParsing && (
-          <div className="rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-600 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400">
+          <div className="rounded-xl border border-red-100 bg-red-50 px-3.5 py-2.5 text-[14px] text-red-600 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400">
             {aiError}
           </div>
         )}
 
         {total > 0 && !aiParsing && (
-          <div className="flex items-center gap-2 text-[13px]">
+          <div className="flex items-center gap-2 text-[14px]">
             <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <IconCheck size={12} strokeWidth={3} />
             </span>
@@ -420,16 +420,16 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-bold text-emerald-600 dark:text-emerald-400">
                               <IconSparkles size={11} strokeWidth={2.5} />New plan
                             </span>
                             <span className="truncate text-[16px] font-bold text-neutral-900 dark:text-white">{p.title}</span>
                           </div>
                           {p.description && (
-                            <p className="mt-1 truncate text-[13px] text-neutral-500 dark:text-neutral-400">{p.description}</p>
+                            <p className="mt-1 truncate text-[14px] text-neutral-500 dark:text-neutral-400">{p.description}</p>
                           )}
                           {datesFromSessions && (
-                            <p className="mt-1 text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                            <p className="mt-1 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                               {p.startDate ?? "…"} → {p.endDate}
                             </p>
                           )}
@@ -456,10 +456,10 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
               // answers here instead of twenty-four.
               <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200/70 dark:border-white/[0.07] bg-neutral-50 px-4 py-3.5">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[13px] font-bold text-neutral-700 dark:text-neutral-300">
+                  <span className="text-[14px] font-bold text-neutral-700 dark:text-neutral-300">
                     {curriculum.weeks.length}-week plan detected
                   </span>
-                  <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                  <span className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
                     {total} sessions
                     {curriculum.ignoredLines.length > 0
                       ? ` · ${curriculum.ignoredLines.length} line(s) skipped`
@@ -468,24 +468,24 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                 </div>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Plan name</span>
+                  <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Plan name</span>
                   <input
                     type="text"
                     value={planTitle}
                     onChange={(e) => setPlanTitle(e.target.value)}
                     placeholder="Imported plan"
-                    className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[13px] font-semibold text-neutral-900 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-white"
+                    className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[14px] font-semibold text-neutral-900 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-white"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Week 1 starts</span>
+                  <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">Week 1 starts</span>
                   <DateInput value={startDateISO} onChange={(v) => v && setStartDateISO(v)} size="sm" />
                 </label>
 
                 {needTimeFor.length > 0 && (
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                    <span className="text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
                       Start time for sessions the text doesn&apos;t time
                     </span>
                     {needTimeFor.map((day) => (
@@ -501,7 +501,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                                 key={o.time}
                                 type="button"
                                 onClick={() => { haptic("light"); setStartTimes((p) => ({ ...p, [day]: o.time })); }}
-                                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                                   active
                                     ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900"
                                     : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.04]"
@@ -553,7 +553,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                                 date is the only way to tell week 2's Thursday
                                 from week 3's before committing. */}
                             {t.dateISO && (
-                              <p className="mt-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                              <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                                 {new Date(`${t.dateISO}T12:00:00`).toLocaleDateString(undefined, {
                                   weekday: "short", day: "numeric", month: "short", year: "numeric",
                                 })}
@@ -567,7 +567,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                                     <span className="min-w-0 truncate font-medium text-neutral-600 dark:text-neutral-300">{s.title}</span>
                                     {s.info && <span className="shrink-0 truncate text-neutral-500 dark:text-neutral-400">· {s.info}</span>}
                                     {s.duration && (
-                                      <span className="ml-auto shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-bold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">{s.duration}</span>
+                                      <span className="ml-auto shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[12px] font-bold text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">{s.duration}</span>
                                     )}
                                   </div>
                                 ))}
@@ -602,9 +602,9 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-bold text-neutral-900 dark:text-white">What time should this happen?</p>
-                      <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">{current.task.title} ({current.day.label})</p>
+                      <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{current.task.title} ({current.day.label})</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    <span className="shrink-0 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[12px] font-bold text-amber-700 dark:text-amber-400">
                       {missing.length === 1 ? "Last one" : `${total - missing.length + 1} of ${total}`}
                     </span>
                   </div>
@@ -617,7 +617,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                         className="rounded-2xl border border-amber-500/25 bg-white px-2 py-2.5 text-center transition-colors hover:border-amber-500 dark:bg-neutral-900"
                       >
                         <span className="block text-[12px] font-semibold text-neutral-800 dark:text-neutral-200">{o.label}</span>
-                        <span className="block text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{o.sub}</span>
+                        <span className="block text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{o.sub}</span>
                       </button>
                     ))}
                   </div>
@@ -645,7 +645,7 @@ export function BulkImportFlow({ plans, fallbackDay = "monday", onCommit, onDone
                   </span>
                   <div>
                     <p className="text-[14px] font-bold text-neutral-900 dark:text-white">All set!</p>
-                    <p className="text-[12px] font-medium text-neutral-500 dark:text-neutral-400">Every task has a time.</p>
+                    <p className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Every task has a time.</p>
                   </div>
                 </m.div>
               )}

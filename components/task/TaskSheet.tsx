@@ -724,7 +724,7 @@ export function TaskSheet({
     <>
       {isCreate && timing && <TimingChip label={formatTimingChip(timing.parsed)} onUndo={undoTiming} />}
       {offer && <ExistingBlockOffer message={offer.message} actionLabel={offer.actionLabel} onAction={offer.onAction} />}
-      {guessNote && <p className="mt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</p>}
+      {guessNote && <p className="mt-2 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{guessNote}</p>}
     </>
   );
 
@@ -771,7 +771,7 @@ export function TaskSheet({
                     value: editScope,
                     onChange: applyScope,
                     note: isOccurrenceScope ? (
-                      <p className="mt-2 text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">
+                      <p className="mt-2 text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
                         Changes apply only to {occurrenceDateLabel}: title, time &amp; note.
                         {hasOccurrenceOverride && onResetOccurrence && (
                           <>
@@ -894,10 +894,10 @@ export function TaskSheet({
     <BottomSheet open={copySubtask !== null} onClose={() => setCopySubtask(null)}>
       <div className="flex flex-col px-5 pb-6 pt-4">
         <SheetHeader eyebrow="Copy subtask" title="Add to other tasks" onClose={() => setCopySubtask(null)} />
-        <p className="mb-3 mt-3 text-[13px] text-neutral-600 dark:text-neutral-400">Pick the tasks that should also get this subtask.</p>
+        <p className="mb-3 mt-3 text-[14px] text-neutral-600 dark:text-neutral-400">Pick the tasks that should also get this subtask.</p>
         <div className="mb-5 max-h-[46vh] space-y-2 overflow-y-auto">
           {copyCandidates.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-neutral-600 dark:text-neutral-400">No other tasks to copy into yet.</p>
+            <p className="py-6 text-center text-[14px] text-neutral-600 dark:text-neutral-400">No other tasks to copy into yet.</p>
           ) : (
             copyCandidates.map((c) => {
               const sel = copyTargetIds.includes(c.id);

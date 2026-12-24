@@ -61,7 +61,7 @@ export default function QuickRetimeSheet({ target, onClose, onSave }: QuickRetim
             <TimeInput label="Start" value={start} onChange={setStart} ariaLabel="Start time" />
             <TimeInput label="End" value={end} onChange={setEnd} ariaLabel="End time" />
           </div>
-          <p className="mt-2 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <p className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             Changes just today's occurrence — the rest of the series keeps its usual time.
           </p>
 

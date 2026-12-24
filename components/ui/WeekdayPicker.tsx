@@ -42,7 +42,7 @@ interface WeekdayPickerProps {
 
 // One row of seven equal 44px days, so the week never wraps into a crowded
 // second line on a phone; "Every day" is its own chip above it.
-const DAY = "flex h-11 min-w-0 items-center justify-center rounded-full border text-[14px] font-semibold transition-colors lg:h-10 lg:text-[13px]";
+const DAY = "flex h-11 min-w-0 items-center justify-center rounded-full border text-[14px] font-semibold transition-colors lg:h-10 lg:text-[14px]";
 
 export default function WeekdayPicker({
   selected,

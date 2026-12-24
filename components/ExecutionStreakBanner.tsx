@@ -49,7 +49,7 @@ export default function ExecutionStreakBanner({ data }: { data: ExecutionStreak 
       </div>
       <div className="min-w-0">
         <p className={`text-[14px] font-bold leading-tight ${tone.title}`}>{tone.label}</p>
-        <p className={`text-[12px] leading-snug ${tone.sub}`}>{tone.hint}</p>
+        <p className={`text-[14px] leading-snug ${tone.sub}`}>{tone.hint}</p>
       </div>
     </m.div>
   );

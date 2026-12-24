@@ -53,7 +53,7 @@ export default function GoalDetailView({
 
   return (
     <View className="gap-4 px-4 pb-8">
-      {goal.description ? <Text className="text-[17px] leading-relaxed text-neutral-700 dark:text-neutral-300">{goal.description}</Text> : null}
+      {goal.description ? <Text className="text-[16px] leading-relaxed text-neutral-700 dark:text-neutral-300">{goal.description}</Text> : null}
 
       <View className={`p-4 ${CARD}`}>
         <View className="flex-row items-center justify-between gap-3">
@@ -64,7 +64,7 @@ export default function GoalDetailView({
           <Text className="mt-2 readout text-[24px] font-medium leading-tight text-neutral-950 dark:text-white">{target.text}</Text>
         ) : (
           <View className="mt-2 flex-row flex-wrap items-center justify-between gap-2">
-            <Text className="text-[15px] text-neutral-600 dark:text-neutral-400">No target yet</Text>
+            <Text className="text-[14px] text-neutral-600 dark:text-neutral-400">No target yet</Text>
             <Button size="md" variant="secondary" onPress={onEdit}>Set a target</Button>
           </View>
         )}
@@ -74,7 +74,7 @@ export default function GoalDetailView({
           </View>
         ) : null}
         {goal.targetDate ? <Text className="mt-2 text-[14px] text-neutral-600 dark:text-neutral-400">{`By ${formatDateShort(goal.targetDate)}`}</Text> : null}
-        {hasWork ? <Text className="mt-3 text-[15px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</Text> : null}
+        {hasWork ? <Text className="mt-3 text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</Text> : null}
       </View>
 
       <View className={`overflow-hidden ${CARD}`}>
@@ -82,7 +82,7 @@ export default function GoalDetailView({
         {hasWork ? (
           <GoalWork schedule={schedule} goal={goal} plans={plans} routines={routines} onOpenPlan={onOpenPlan} onOpenRoutine={onOpenRoutine} />
         ) : (
-          <Text className="px-4 pb-3 text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+          <Text className="px-4 pb-3 text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-400">
             A plan has an end date and milestones. A routine repeats for as long as you like.
           </Text>
         )}

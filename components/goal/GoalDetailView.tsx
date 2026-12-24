@@ -72,7 +72,7 @@ export default function GoalDetailView({
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label="Target" className={`p-4 ${CARD}`}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[15px] font-semibold text-neutral-950 dark:text-white">Target</h2>
+            <h2 className="text-[16px] font-semibold text-neutral-950 dark:text-white">Target</h2>
             {judged ? <HealthBadge health={progress.health} size="md" /> : goal.status !== "active" && <GoalStatusPill status={goal.status} />}
           </div>
           {target ? (
@@ -86,12 +86,12 @@ export default function GoalDetailView({
           {target && target.pct !== null && (
             <ProgressBar pct={target.pct} className="mt-3" fillClassName={HEALTH_FILL[progress.health]} />
           )}
-          {goal.targetDate && <p className="mt-2 text-[13px] text-neutral-600 dark:text-neutral-400">By {formatDateShort(goal.targetDate)}</p>}
+          {goal.targetDate && <p className="mt-2 text-[14px] text-neutral-600 dark:text-neutral-400">By {formatDateShort(goal.targetDate)}</p>}
           {hasWork && <p className="mt-3 text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{progress.statusMessage}</p>}
         </section>
 
         <section aria-label="How you'll get there" className={`overflow-hidden ${CARD}`}>
-          <h2 className="px-4 pb-1 pt-4 text-[15px] font-semibold text-neutral-950 dark:text-white">How you&apos;ll get there</h2>
+          <h2 className="px-4 pb-1 pt-4 text-[16px] font-semibold text-neutral-950 dark:text-white">How you&apos;ll get there</h2>
           {hasWork ? (
             <GoalWork schedule={schedule} goal={goal} plans={plans} routines={routines} onOpenPlan={onOpenPlan} onOpenRoutine={onOpenRoutine} />
           ) : (

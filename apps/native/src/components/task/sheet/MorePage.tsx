@@ -101,7 +101,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
           <PageLabel>Occurs with</PageLabel>
           {merge.partner ? (
             <View className="flex-row items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-neutral-800 dark:text-neutral-200">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
                 {merge.partner.title}
               </Text>
               {merge.onUnmerge ? (

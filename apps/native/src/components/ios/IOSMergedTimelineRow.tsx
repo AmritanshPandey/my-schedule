@@ -140,7 +140,7 @@ function HalfRow({ half, readOnly, editMode, onEdit }: { half: IOSMergedTimeline
         >
           {task.title}
         </Text>
-        {subtitle ? <Text className="mt-0.5 truncate text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
+        {subtitle ? <Text className="mt-0.5 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{subtitle}</Text> : null}
       </View>
       {editMode && !readOnly && (
         <IconButton

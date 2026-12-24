@@ -43,7 +43,7 @@ struct WidgetDay: Codable {
   let state: State
   let done: Int
   let total: Int
-  /// Open tasks in Today's order; the first is Next up.
+  /// Open items, timed first; `leading(at:)` puts Next up in front.
   let items: [WidgetItem]
   /// The whole day in time order, done ones included, for the mini timeline.
   /// Absent in snapshots from before it existed.

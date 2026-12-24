@@ -15,7 +15,7 @@ const CHIP_ON = "border-neutral-900 bg-neutral-900 text-white dark:border-white 
 const CHIP_OFF =
   "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-200 dark:hover:border-white/20";
 
-export const CHOICE_CHIP = "inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[14px] font-semibold tabular-nums transition-colors lg:h-10 lg:px-3.5 lg:text-[13px]";
+export const CHOICE_CHIP = "inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[14px] font-semibold tabular-nums transition-colors lg:h-10 lg:px-3.5 lg:text-[14px]";
 
 /** A chip's on/off colours, for a chip-like control with its own shape (a day). */
 export function choiceChipTone(active: boolean): string {
@@ -63,7 +63,7 @@ export const STICKY_SHEET_FOOTER =
 /** What's wrong with a field, under it. Announced when it appears; name it in the field's `aria-describedby`. */
 export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <p id={id} role="alert" className="mt-1.5 text-[13px] font-medium leading-snug text-rose-600 dark:text-rose-400">
+    <p id={id} role="alert" className="mt-1.5 text-[14px] font-medium leading-snug text-rose-600 dark:text-rose-400">
       {children}
     </p>
   );
@@ -101,7 +101,7 @@ export function ChipRow({ label, children, ariaLabel }: { label?: ReactNode; chi
     <div>
       {/* Sentence case, not an eyebrow: a chip row is a quick-pick under a
           field ("Start at · Now Morning"), not a section of its own. */}
-      {label && <p className="mb-2 text-[13px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</p>}
+      {label && <p className="mb-2 text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{label}</p>}
       <div role="group" aria-label={ariaLabel} className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
         {children}
       </div>

@@ -34,7 +34,7 @@ function Box({ checked, onChange, children }: { checked: boolean; onChange: (v: 
 function PageLink({ label, url }: { label: string; url: string }) {
   return (
     <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => {})} className="min-h-[44px] justify-center active:opacity-60">
-      <Text className="text-[15px] font-semibold text-neutral-900 underline dark:text-white">{label}</Text>
+      <Text className="text-[14px] font-semibold text-neutral-900 underline dark:text-white">{label}</Text>
     </Pressable>
   );
 }
@@ -53,13 +53,13 @@ export default function AccountConsentScreen({ onAgree, onDecline }: { onAgree: 
   return (
     <View className="flex-1 bg-[#F0F3F2] dark:bg-[#060807]" style={{ paddingTop: insets.top, paddingBottom: Math.max(20, insets.bottom + 8) }}>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 40, paddingBottom: 20 }}>
-        <Text accessibilityRole="header" className="text-[28px] font-bold text-neutral-900 dark:text-white">Before your plans sync</Text>
+        <Text accessibilityRole="header" className="text-[24px] font-bold text-neutral-900 dark:text-white">Before your plans sync</Text>
         <Text className="mt-2 text-[16px] leading-relaxed text-neutral-600 dark:text-neutral-300">{CONSENT_COPY.signInBody}</Text>
         <View className="mt-6 gap-3">
           <Box checked={terms} onChange={setTerms}>{CONSENT_COPY.terms}</Box>
           <Box checked={health} onChange={setHealth}>{CONSENT_COPY.health}</Box>
         </View>
-        <Text className="mt-4 text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-300">{CONSENT_COPY.withdraw}</Text>
+        <Text className="mt-4 text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-300">{CONSENT_COPY.withdraw}</Text>
         <View className="mt-1 flex-row gap-6">
           <PageLink label="Terms of use" url={TERMS_URL} />
           <PageLink label="Privacy policy" url={PRIVACY_POLICY_URL} />

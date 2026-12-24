@@ -14,7 +14,7 @@ import { inWeekOrder, slotRange } from './slots';
 
 function groupTitle(g: DayGroup): string {
   const days = inWeekOrder(g.days).map((d) => DAY_FULL_LABELS[d].slice(0, 3)).join(', ') || 'No days yet';
-  const times = g.allDay ? 'All day' : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? 'No time yet' : `${g.slots.length} time slots`;
+  const times = g.allDay ? 'Any time' : g.slots.length === 1 ? slotRange(g.slots[0]) : g.slots.length === 0 ? 'No time yet' : `${g.slots.length} time slots`;
   return `${days} · ${times}`;
 }
 
@@ -56,7 +56,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
             className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08]"
           >
             <Icon icon={IconCopy} size={17} strokeWidth={2} className="text-neutral-800 dark:text-neutral-100" />
-            <Text className="text-[15px] font-semibold text-neutral-800 dark:text-neutral-100">Duplicate</Text>
+            <Text className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-100">Duplicate</Text>
           </Pressable>
           {onDelete ? (
             <Pressable
@@ -70,7 +70,7 @@ export default function DayGroupCard({ group, takenDays, slotEnv, onChange, onDu
               className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-[#E11D48]/10 dark:bg-[#E11D48]/[0.14]"
             >
               <Icon icon={IconTrash} size={17} strokeWidth={2} className="text-rose-700 dark:text-rose-300" />
-              <Text className="text-[15px] font-semibold text-rose-700 dark:text-rose-300">Delete</Text>
+              <Text className="text-[14px] font-semibold text-rose-700 dark:text-rose-300">Delete</Text>
             </Pressable>
           ) : null}
         </View>

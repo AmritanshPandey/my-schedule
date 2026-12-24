@@ -67,7 +67,7 @@ export default function AccountConsentDialog({
           <Box checked={terms} onChange={setTerms}>{CONSENT_COPY.terms}</Box>
           <Box checked={health} onChange={setHealth}>{CONSENT_COPY.health}</Box>
         </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+        <p className="mt-3 text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-300">
           {CONSENT_COPY.withdraw} Read the <a href={TERMS_URL} target="_blank" rel="noreferrer" className={LINK}>Terms of use</a> and{" "}
           <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer" className={LINK}>Privacy policy</a>.
         </p>

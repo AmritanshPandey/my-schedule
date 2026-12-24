@@ -45,10 +45,10 @@ export default function GoalPaceCard({
     if (compact) return null;
     return (
       <section data-testid="overview-goal-pace" className={`${CARD} p-4`}>
-        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals</p>
+        <p className="text-[16px] font-bold text-neutral-950 dark:text-white">Goals</p>
         <div className="mt-3 rounded-xl border border-dashed border-neutral-200 px-4 py-5 text-center dark:border-white/[0.09]">
           <IconTarget size={22} strokeWidth={2} className="mx-auto text-neutral-400" aria-hidden />
-          <p className="mt-2 text-[13px] text-neutral-600 dark:text-neutral-400">Nothing under way. Add a plan to a goal to see its pace here.</p>
+          <p className="mt-2 text-[14px] text-neutral-600 dark:text-neutral-400">Nothing under way. Add a plan to a goal to see its pace here.</p>
           {onSeeAll && (
             <Button
               variant="secondary"
@@ -72,7 +72,7 @@ export default function GoalPaceCard({
     return (
       <section data-testid="overview-goal-pace" aria-labelledby="overview-goal-title" className={MOBILE_CARD}>
         <div className="flex items-center justify-between gap-3">
-          <h2 id="overview-goal-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">Goals</h2>
+          <h2 id="overview-goal-title" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Goals</h2>
           {onSeeAll && totalCount > rows.length ? (
             <Button variant="ghost" size="sm" onClick={() => { haptic("light"); onSeeAll(); }} className="-my-2">
               See all {totalCount}
@@ -92,14 +92,14 @@ export default function GoalPaceCard({
                 className="w-full py-4 text-left active:opacity-70"
               >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 truncate text-[17px] font-medium text-neutral-950 dark:text-white">{title}</span>
+                  <span className="min-w-0 truncate text-[16px] font-medium text-neutral-950 dark:text-white">{title}</span>
                   <HealthBadge health={health.health} />
                 </span>
                 {next && <span className="mt-0.5 block truncate text-[14px] text-neutral-500 dark:text-neutral-400">{next}</span>}
                 {progress && (
                   <span className="mt-3 flex items-center gap-4">
                     <ProgressBar pct={progress.pct} className="w-[58%]" fillClassName={HEALTH_FILL[health.health]} />
-                    <span className="readout text-[13px] font-medium text-neutral-600 dark:text-neutral-400">{progress.label}</span>
+                    <span className="readout text-[14px] font-medium text-neutral-600 dark:text-neutral-400">{progress.label}</span>
                   </span>
                 )}
               </button>
@@ -113,7 +113,7 @@ export default function GoalPaceCard({
   return (
     <section data-testid="overview-goal-pace" className={`${CARD} ${compact ? "px-2 pb-1 pt-3" : "p-4"}`}>
       <div className={`flex items-center justify-between gap-3 ${compact ? "px-2" : ""}`}>
-        <p className="text-[14px] font-bold text-neutral-950 dark:text-white">Goals</p>
+        <p className="text-[16px] font-bold text-neutral-950 dark:text-white">Goals</p>
         {onSeeAll && totalCount > rows.length && (
           <Button variant="ghost" size="sm" onClick={() => { haptic("light"); onSeeAll(); }} className="-my-2">
             See all {totalCount}
@@ -134,11 +134,11 @@ export default function GoalPaceCard({
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${accentStyles(plan.color).dot}`} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-[15px] font-bold text-neutral-950 dark:text-white">
+                  <span className="truncate text-[16px] font-bold text-neutral-950 dark:text-white">
                     {title}
                   </span>
                 </span>
-                <span className="mt-0.5 block truncate text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+                <span className="mt-0.5 block truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                   {next
                     ? `${opensGoal && plan.title !== title ? `${plan.title} · ` : ""}${next} · ${milestonesDone} of ${milestonesTotal} milestones`
                     : milestonesTotal > 0
@@ -155,13 +155,13 @@ export default function GoalPaceCard({
                           className="flex-1"
                           fillClassName={HEALTH_FILL[health.health]}
                         />
-                        <span className="min-w-9 shrink-0 text-right text-[11.5px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
+                        <span className="min-w-9 shrink-0 text-right text-[12px] font-bold tabular-nums text-neutral-600 dark:text-neutral-400">
                           {progress.label}
                         </span>
                       </span>
                     )}
                     {!compact && !callout && (
-                      <span className="mt-1.5 line-clamp-2 block text-[12px] leading-snug text-neutral-600 dark:text-neutral-400">
+                      <span className="mt-1.5 line-clamp-2 block text-[14px] leading-snug text-neutral-600 dark:text-neutral-400">
                         {health.reason}
                       </span>
                     )}
@@ -172,7 +172,7 @@ export default function GoalPaceCard({
               {compact && <IconChevronRight size={16} strokeWidth={2.2} className="shrink-0 text-neutral-400 dark:text-neutral-500" />}
             </button>
             {!compact && startDate && (
-              <p className="-mt-1 pb-2 pl-[22px] text-[12px] font-medium text-neutral-500 dark:text-neutral-400">
+              <p className="-mt-1 pb-2 pl-[22px] text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
                 Started {formatShortDate(startDate)}
               </p>
             )}
@@ -182,7 +182,7 @@ export default function GoalPaceCard({
               <div className={`mb-3 flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2.5 dark:bg-amber-400/10 ${compact ? "mx-2" : ""}`}>
                 <IconAlertCircle size={16} strokeWidth={2.2} aria-hidden className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium leading-snug text-amber-900 dark:text-amber-200">{callout.text}</p>
+                  <p className="text-[14px] font-medium leading-snug text-amber-900 dark:text-amber-200">{callout.text}</p>
                   {onAdaptMilestone && (
                     <Button
                       variant="ghost"

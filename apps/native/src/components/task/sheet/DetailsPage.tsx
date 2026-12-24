@@ -39,7 +39,7 @@ function NumberField({ def, value, onChange }: { def: TaskFieldDef; value: strin
       />
       {suffix ? (
         <View pointerEvents="none" className="absolute right-4">
-          <Text className="text-[15px] font-semibold text-neutral-600 dark:text-neutral-400">{suffix}</Text>
+          <Text className="text-[14px] font-semibold text-neutral-600 dark:text-neutral-400">{suffix}</Text>
         </View>
       ) : null}
     </View>

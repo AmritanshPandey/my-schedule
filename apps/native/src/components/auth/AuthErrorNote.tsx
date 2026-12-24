@@ -7,7 +7,7 @@ import { Text } from '../ui/Text';
 export function AuthErrorNote({
   message,
   unavailable = false,
-  className = 'text-[13px]',
+  className = 'text-[14px]',
 }: {
   message: string | null;
   unavailable?: boolean;

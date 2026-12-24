@@ -204,21 +204,21 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
         {allItems.length > 0 && (
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between px-0.5">
-              <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+              <p className="text-[12px] font-bold text-neutral-500 dark:text-neutral-400">
                 Include ({items.length}/{allItems.length})
               </p>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => { haptic("light"); setSelectedIds(new Set(allItems.map((i) => i.id))); }}
-                  className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                  className="text-[12px] font-semibold text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
                 >
                   All
                 </button>
                 <button
                   type="button"
                   onClick={() => { haptic("light"); setSelectedIds(new Set()); }}
-                  className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                  className="text-[12px] font-semibold text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
                 >
                   None
                 </button>
@@ -240,10 +240,10 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
                     } ${checked ? "" : "opacity-45"} hover:bg-neutral-50 dark:hover:bg-white/[0.03]`}
                   >
                     <Icon size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-                    <span className="w-[70px] shrink-0 text-[11px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
+                    <span className="w-[70px] shrink-0 text-[12px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400">
                       {item.time}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-neutral-800 dark:text-neutral-200">
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
                       {item.title}
                     </span>
                     <span
@@ -295,7 +295,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoPick} />
         </div>
 
-        <p className="mt-3 text-center text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+        <p className="mt-3 text-center text-[14px] leading-snug text-neutral-500 dark:text-neutral-400">
           The top stays clear for the clock. Save the image, then set it as your
           Lock Screen from Photos.
         </p>
@@ -305,7 +305,7 @@ export default function DayWallpaperSheet({ open, onClose, schedule, todayKey }:
             {saving ? "Exporting…" : "Save wallpaper"}
           </Button>
           {feedback && (
-            <p className="mt-2 text-center text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+            <p className="mt-2 text-center text-[12px] font-semibold text-neutral-500 dark:text-neutral-400">
               {feedback}
             </p>
           )}

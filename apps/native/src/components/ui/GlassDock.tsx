@@ -80,7 +80,7 @@ export function DockPill({ label, icon, compact = false, onPress }: { label: str
     <Pressable accessibilityRole="button" onPress={onPress} className={`${compact ? 'shrink-0' : 'min-w-0 flex-1'} active:scale-[0.97]`}>
       <Glass interactive className="h-[52px] flex-row items-center justify-center gap-1.5 rounded-full px-5">
         {icon ? <Icon icon={icon} size={18} strokeWidth={2.4} className="text-neutral-900 dark:text-white" /> : null}
-        <Text className="text-[17px] font-semibold text-neutral-900 dark:text-white">{label}</Text>
+        <Text className="text-[16px] font-semibold text-neutral-900 dark:text-white">{label}</Text>
       </Glass>
     </Pressable>
   );

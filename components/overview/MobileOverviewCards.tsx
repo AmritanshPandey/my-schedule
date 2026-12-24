@@ -24,6 +24,7 @@ import {
   IconListCheck,
   IconPlus,
   IconTrendingDown,
+  IconTrendingUp,
   IconMinus,
   IconX,
   IconRun,
@@ -47,7 +48,8 @@ import {
 } from "@/lib/needsAttention";
 import { milestoneOverdueKey, milestoneRiskKey, ritualAttentionKey, slotRiskKey } from "@/lib/attentionDismissal";
 import { checkInStatusLabel, type DueCheckIn } from "@/lib/trackerCadence";
-import { formatMinutesBrief, WEEK_VERDICT_LABEL, type NextUp, type WeekStatus } from "@/lib/overview";
+import { formatMinutesBrief, WEEK_VERDICT_LABEL, weekTally, type NextUp, type WeekStatus } from "@/lib/overview";
+import { weekComparison } from "@/lib/executionAnalytics";
 import type { DayShape } from "@/lib/dayShape";
 import type { ExecutionStreak } from "@/lib/consistency/calculateExecutionStreak";
 import type { ProgressTracker } from "@/lib/useScheduleDB";
@@ -70,7 +72,7 @@ function CardTitle({ icon: Icon, title, trailing, id }: { icon?: typeof IconFlag
   return (
     <div className="flex items-center gap-3">
       {Icon && <Icon size={22} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-neutral-900 dark:text-white" />}
-      <h2 id={id} className="min-w-0 flex-1 truncate text-[17px] font-semibold text-neutral-950 dark:text-white">{title}</h2>
+      <h2 id={id} className="min-w-0 flex-1 truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{title}</h2>
       {trailing}
     </div>
   );
@@ -190,11 +192,11 @@ export function OverviewHero({
 
       {next.kind === "task" ? (
         <>
-          <div className="mt-5 flex items-center justify-between gap-3 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <div className="mt-5 flex items-center justify-between gap-3 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             <NextUpMeta time={next.timeLabel} minutes={taskDurationMinutes(next.task)} />
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
-            <h3 className="min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.task.title}</h3>
+            <h3 className="min-w-0 text-[24px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.task.title}</h3>
             {subtasks && (
               <button
                 type="button"
@@ -229,11 +231,11 @@ export function OverviewHero({
         </>
       ) : next.kind === "session" ? (
         <>
-          <div className="mt-5 flex items-center justify-between gap-3 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
+          <div className="mt-5 flex items-center justify-between gap-3 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
             <NextUpMeta time={next.timeLabel} minutes={next.session.estimatedMinutes ?? 0} />
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
-            <h3 className="min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.session.title}</h3>
+            <h3 className="min-w-0 text-[24px] font-bold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">{next.session.title}</h3>
             {onOpenSession && (
               <button
                 type="button"
@@ -246,7 +248,7 @@ export function OverviewHero({
               </button>
             )}
           </div>
-          <p className="mt-1 truncate text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{headline(next.session)}</p>
+          <p className="mt-1 truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{headline(next.session)}</p>
           <div className="mt-4 flex gap-3 border-t border-neutral-100 pt-4 dark:border-white/[0.07]">
             <Button
               variant="primary"
@@ -266,7 +268,7 @@ export function OverviewHero({
         <div className="mt-5 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-[24px] font-bold leading-tight text-neutral-950 dark:text-white">Day done</h3>
-            <p className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Everything on today&apos;s list is finished.</p>
+            <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Everything on today&apos;s list is finished.</p>
           </div>
           <Button variant="secondary" size="md" trailingIcon={<IconChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />} onClick={() => { haptic("light"); onOpenToday(); }}>
             Today
@@ -275,7 +277,7 @@ export function OverviewHero({
       ) : (
         <>
           <h3 className="mt-5 text-[24px] font-bold leading-tight text-neutral-950 dark:text-white">Plan your day</h3>
-          <p className="mt-0.5 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</p>
+          <p className="mt-0.5 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">Nothing is scheduled for today yet.</p>
           <Button variant="primary" size="lg" fullWidth className="mt-4" icon={<IconPlus size={20} strokeWidth={2.2} aria-hidden="true" />} onClick={() => { haptic("light"); onAddTask(); }}>
             Add a task
           </Button>
@@ -423,7 +425,7 @@ export function AttentionCard({
           type="button"
           aria-expanded={expanded}
           onClick={() => { haptic("light"); setExpanded((v) => !v); }}
-          className="-mx-1 mt-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[15px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+          className="-mx-1 mt-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[16px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
         >
           {expanded ? "Show less" : `+${hidden} more`}
           <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
@@ -475,7 +477,7 @@ export function CheckInsCard({
       <button
         type="button"
         onClick={() => { haptic("light"); onOpenTracking(); }}
-        className="mt-1 flex min-h-[44px] items-center gap-1 text-[15px] font-medium text-neutral-500 dark:text-neutral-400"
+        className="mt-1 flex min-h-[44px] items-center gap-1 text-[16px] font-medium text-neutral-500 dark:text-neutral-400"
       >
         Open Tracking
         <IconChevronRight size={18} strokeWidth={2} aria-hidden="true" />
@@ -510,7 +512,7 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
   return (
     <section data-testid="overview-your-day" aria-labelledby="overview-day-title" className={MOBILE_CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="overview-day-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">Your day</h2>
+        <h2 id="overview-day-title" className="text-[16px] font-semibold text-neutral-950 dark:text-white">Your day</h2>
         <p className="truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
           {formatMinutesBrief(shape.plannedMinutes)} planned · {formatMinutesBrief(shape.freeMinutes)} free
         </p>
@@ -533,7 +535,7 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
         ))}
         {nowInside && <span aria-hidden="true" className="absolute -inset-y-1 w-[3px] rounded-full bg-neutral-950 dark:bg-white" style={{ left: at(nowMinutes) }} />}
       </div>
-      <div className="mt-2 flex justify-between text-[13px] font-medium text-neutral-600 dark:text-neutral-400">
+      <div className="mt-2 flex justify-between text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
         {ticks.map((t) => <span key={t}>{clockLabel(t)}</span>)}
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
@@ -552,34 +554,48 @@ export function YourDayCard({ shape, nowMinutes }: { shape: DayShape; nowMinutes
 
 // ── This week ───────────────────────────────────────────────────────────────
 
-/** The week so far as one figure (how much of what was due got done), over a column per day. */
+/** The week so far as one figure (how much of what was due got done), over a column per day and the counts behind it. */
 export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpenDay: (dateISO: string) => void }) {
   if (!status.hasData) return null;
+  const comparison = status.verdict ? weekComparison(status.vsLastWeekPct) : null;
   return (
     <section data-testid="overview-week" aria-labelledby="overview-week-title" className={MOBILE_CARD}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="overview-week-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">This week</h2>
+        <h2 id="overview-week-title" className="text-[16px] font-semibold text-neutral-950 dark:text-white">This week</h2>
         {status.verdict && (
-          <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
+          <span className={`rounded-full px-3 py-1 text-[14px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
         )}
       </div>
       {status.verdict ? (
         <p className="mt-3 flex items-baseline gap-2">
-        <span className="readout text-[44px] font-semibold leading-none text-neutral-950 dark:text-white">
-          {status.verdictPct}<span className="text-[30px]">%</span>
-        </span>
-        <span className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">of what&apos;s due so far</span>
-      </p>
+          <span className="readout text-[40px] font-semibold leading-none text-neutral-950 dark:text-white">
+            {status.verdictPct}<span className="text-[24px]">%</span>
+          </span>
+          <span className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what&apos;s due so far</span>
+        </p>
       ) : (
-        <p className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
+        <p className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
+      )}
+      {comparison && comparison.direction !== "level" && (
+        <p className="mt-2 flex items-start gap-1.5 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">
+          {comparison.direction === "up" ? (
+            <IconTrendingUp size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-emerald-700 dark:text-emerald-400" />
+          ) : (
+            <IconTrendingDown size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-rose-700 dark:text-rose-400" />
+          )}
+          {comparison.text}
+        </p>
       )}
       <div className="mt-4">
-        <WeekDayBars days={status.days} height={76} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
+        <WeekDayBars roomy days={status.days} height={84} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
       </div>
-      <p className="mt-4 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
-        {status.tasksDone} of {status.tasksTotal} tasks
-        {status.partial > 0 && ` · ${status.partial} partly done`}
-      </p>
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
+        {weekTally(status.days).map(({ count, label }) => (
+          <li key={label}>
+            <span className="readout font-semibold text-neutral-950 dark:text-white">{count}</span> {label}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -108,7 +108,7 @@ function TrackerRow({
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold text-neutral-950 dark:text-white">{tracker.title}</span>
-          <span className={`mt-0.5 block truncate text-[13px] font-medium ${TONE_CLASS[status.tone === "behind" ? "quiet" : status.tone]}`}>
+          <span className={`mt-0.5 block truncate text-[14px] font-medium ${TONE_CLASS[status.tone === "behind" ? "quiet" : status.tone]}`}>
             {context && <span className="text-neutral-500 dark:text-neutral-400">{context} · </span>}
             {status.text}
           </span>
@@ -117,10 +117,10 @@ function TrackerRow({
           {figure !== null && (
             <span className="block truncate text-[16px] font-semibold text-neutral-950 dark:text-white">
               {formatFigure(figure, figurePlaces(stat))}
-              {unit && <span className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400"> {unit}</span>}
+              {unit && <span className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400"> {unit}</span>}
             </span>
           )}
-          {target && <span className="mt-0.5 block truncate text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{target}</span>}
+          {target && <span className="mt-0.5 block truncate text-[14px] font-medium text-neutral-500 dark:text-neutral-400">{target}</span>}
         </span>
       </button>
       <IconButton
@@ -143,7 +143,7 @@ function TrackerRow({
 function CategoryRows({ rows, openId, onOpen }: { rows: readonly CategorySummary[]; openId: string | null; onOpen: (id: string) => void }) {
   return (
     <section aria-labelledby="tracking-categories">
-      <h2 id="tracking-categories" className="mb-2.5 px-1 text-[15px] font-semibold text-neutral-950 dark:text-white">Last 4 weeks</h2>
+      <h2 id="tracking-categories" className="mb-2.5 px-1 text-[16px] font-semibold text-neutral-950 dark:text-white">Last 4 weeks</h2>
       <ul className={`${CARD} ${DIVIDE} overflow-hidden`}>
         {rows.map((row) => (
           <li key={row.category.id}>
@@ -156,7 +156,7 @@ function CategoryRows({ rows, openId, onOpen }: { rows: readonly CategorySummary
               }}
               className={`flex min-h-[52px] w-full items-center gap-2 px-4 py-2.5 text-left ${ROW_BUTTON} ${openId === row.category.id ? ROW_OPEN : ROW_HOVER}`}
             >
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-neutral-900 dark:text-white">{row.category.title}</span>
+              <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-neutral-900 dark:text-white">{row.category.title}</span>
               <span className="text-[14px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{summaryText(row)}</span>
               <IconChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-neutral-400" />
             </button>

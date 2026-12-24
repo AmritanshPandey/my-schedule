@@ -106,7 +106,7 @@ export default function AdaptMilestoneSheet({
             {/* The diagnosis, restated. The user may have arrived from a badge
                 rather than from the detail view, so the sheet has to say what
                 it is reacting to rather than assume they just read it. */}
-            <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+            <p className="text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-400">
               {state.statusMessage}
             </p>
 
@@ -127,7 +127,7 @@ export default function AdaptMilestoneSheet({
               {selected ? selected.label : "Choose an adjustment"}
             </Button>
 
-            <p className="text-center text-[11.5px] text-neutral-500 dark:text-neutral-400">
+            <p className="text-center text-[14px] text-neutral-500 dark:text-neutral-400">
               Nothing is deleted. You can change any of this again afterwards.
             </p>
           </>
@@ -182,7 +182,7 @@ function OfferRow({
           <span className="block text-[14px] font-bold text-neutral-950 dark:text-white">
             {offer.label}
           </span>
-          <span className="mt-0.5 block text-[12.5px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <span className="mt-0.5 block text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             {offer.rationale}
           </span>
         </span>
@@ -200,7 +200,7 @@ function OfferRow({
             {offer.changes.map((change, i) => (
               <li
                 key={i}
-                className="flex items-start gap-1.5 text-[12.5px] leading-relaxed text-neutral-700 dark:text-neutral-300"
+                className="flex items-start gap-1.5 text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300"
               >
                 <IconArrowRight
                   size={13}
@@ -215,10 +215,10 @@ function OfferRow({
           {extend && extend.downstreamCount > 0 && (
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-200/70 pt-3 dark:border-white/[0.08]">
               <div className="min-w-0">
-                <p className="text-[12.5px] font-semibold text-neutral-800 dark:text-neutral-200">
+                <p className="text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">
                   Move later milestones too
                 </p>
-                <p className="text-[11.5px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                <p className="text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
                   {cascade
                     ? "Everything after this shifts by the same amount."
                     : "Later milestones keep their dates, so the time left for them shrinks."}

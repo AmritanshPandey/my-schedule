@@ -233,7 +233,7 @@ function IOSTimelineRow({
   } else if (partlyDone) {
     trailing = (
       <View className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
-        <Text className="text-[13px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
+        <Text className="text-[12px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">{`${completedCount}/${totalCount}`}</Text>
       </View>
     );
   } else if (canStart) {
@@ -255,7 +255,7 @@ function IOSTimelineRow({
     trailing = (
       <View className="shrink-0 flex-row items-center gap-1.5">
         <Icon icon={IconListCheck} size={16} strokeWidth={2} className="text-neutral-500 dark:text-neutral-400" />
-        <Text className="text-[15px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+        <Text className="text-[14px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
           {countText}
         </Text>
       </View>
@@ -330,7 +330,7 @@ function IOSTimelineRow({
         >
           <View className="min-w-0 flex-1">
             <Text
-              className={`line-clamp-2 text-[17px] font-bold leading-tight ${
+              className={`line-clamp-2 text-[16px] font-bold leading-tight ${
                 !tracked || done
                   ? 'text-neutral-500 dark:text-neutral-400'
                   : missed

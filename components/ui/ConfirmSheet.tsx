@@ -31,7 +31,7 @@ export default function ConfirmSheet({
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="px-5 pb-8 pt-2">
-        <h2 className="mb-1 text-[18px] font-bold text-neutral-900 dark:text-white">
+        <h2 className="mb-1 text-[20px] font-bold text-neutral-900 dark:text-white">
           {title}
         </h2>
         {description && (

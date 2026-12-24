@@ -435,7 +435,7 @@ export default function AIPlanCreatorSheet({
 
               {/* Error */}
               {errorMsg && !streaming && (
-                <p className="text-[13px] text-red-500 dark:text-red-400">{errorMsg}</p>
+                <p className="text-[14px] text-red-500 dark:text-red-400">{errorMsg}</p>
               )}
             </div>
 
@@ -458,7 +458,7 @@ export default function AIPlanCreatorSheet({
         <SheetHeader eyebrow="AI" title="Plan with AI" onClose={onClose} />
 
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-500/15 dark:bg-emerald-500/5">
-          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+          <p className="mb-1 flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 dark:text-emerald-400">
             <IconSparkles size={11} strokeWidth={2.2} />
             One quick thing
           </p>
@@ -490,7 +490,7 @@ export default function AIPlanCreatorSheet({
         )}
 
         {errorMsg && !streaming && (
-          <p className="text-[13px] text-red-500 dark:text-red-400">{errorMsg}</p>
+          <p className="text-[14px] text-red-500 dark:text-red-400">{errorMsg}</p>
         )}
 
         <div className="flex gap-2">
@@ -558,7 +558,7 @@ export default function AIPlanCreatorSheet({
                   className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl py-3 transition-all duration-150 ${sel ? ic.solid : `${ic.tint} ${ic.text}`}`}
                 >
                   <Icon size={22} strokeWidth={1.6} />
-                  <span className={`text-[11px] font-semibold leading-tight ${sel ? "text-white/85" : ""}`}>{label}</span>
+                  <span className={`text-[12px] font-semibold leading-tight ${sel ? "text-white/85" : ""}`}>{label}</span>
                 </button>
               );
             })}
@@ -603,13 +603,13 @@ export default function AIPlanCreatorSheet({
               return (
                 <div
                   key={severity}
-                  className={`rounded-xl border px-3.5 py-2.5 text-[12px] leading-snug ${
+                  className={`rounded-xl border px-3.5 py-2.5 text-[14px] leading-snug ${
                     isError
                       ? "border-red-100 bg-red-50 text-red-700 dark:border-red-500/15 dark:bg-red-500/5 dark:text-red-300"
                       : "border-amber-100 bg-amber-50 text-amber-800 dark:border-amber-500/15 dark:bg-amber-500/5 dark:text-amber-300"
                   }`}
                 >
-                  <p className="mb-1 font-semibold text-[11px]">
+                  <p className="mb-1 font-semibold text-[12px]">
                     {isError ? "Needs attention" : "Worth a look"}
                   </p>
                   <ul className="space-y-0.5">
@@ -636,8 +636,8 @@ export default function AIPlanCreatorSheet({
                   className="flex items-center gap-3 border-b border-neutral-100 px-3 py-2.5 last:border-0 dark:border-white/[0.06]"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-neutral-800 dark:text-neutral-200">{t.title}</p>
-                    <p className="text-[11px] capitalize text-neutral-500 dark:text-neutral-400">
+                    <p className="truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{t.title}</p>
+                    <p className="text-[14px] capitalize text-neutral-500 dark:text-neutral-400">
                       {t.day} · {formatDisplayTime(t.startTime)}–{formatDisplayTime(t.endTime)}
                     </p>
                   </div>
@@ -667,9 +667,9 @@ export default function AIPlanCreatorSheet({
                   className="flex items-center gap-3 border-b border-neutral-100 px-3 py-2.5 last:border-0 dark:border-white/[0.06]"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-neutral-800 dark:text-neutral-200">{m.title}</p>
+                    <p className="truncate text-[14px] font-semibold text-neutral-800 dark:text-neutral-200">{m.title}</p>
                     {m.targetDate && (
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{m.targetDate}</p>
+                      <p className="text-[14px] text-neutral-500 dark:text-neutral-400">{m.targetDate}</p>
                     )}
                   </div>
                   <button
