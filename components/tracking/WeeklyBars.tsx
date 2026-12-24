@@ -1,38 +1,34 @@
 "use client";
 
 import { formatChartValue, weekLabel, type AnalysisWeek } from "@/lib/categoryAnalysis";
+import { barScale } from "@/lib/chartReading";
+import ColumnChart from "@/components/ui/ColumnChart";
 
-const PLOT = 96;
-
-/** One slim bar per week, the current week last and in ink; earlier weeks are quiet. */
+/** One bar per week, this week strong and the earlier ones pale. */
 export default function WeeklyBars({ weeks, unit, label }: { weeks: readonly AnalysisWeek[]; unit: string; label: string }) {
-  const max = Math.max(...weeks.map((w) => w.value), unit === "%" ? 100 : 0, 1);
-  const summary = weeks.map((w) => `${weekLabel(w.weekStart)}: ${formatChartValue(w.value, unit)}`).join(", ");
   const labelEvery = weeks.length > 6 ? Math.ceil(weeks.length / 4) : 1;
-
+  const last = weeks.length - 1;
+  // An empty plot would need a made-up scale.
+  if (weeks.every((w) => w.value === 0)) {
+    return <p className="py-4 text-[14px] text-neutral-600 dark:text-neutral-400">Nothing in the last {weeks.length} weeks yet.</p>;
+  }
   return (
-    <div role="img" aria-label={`${label} per week. ${summary}`} className="flex">
-      {weeks.map((w, i) => {
-        const last = i === weeks.length - 1;
-        return (
-          <div key={w.weekStart} aria-hidden="true" className="flex min-w-0 flex-1 flex-col items-center">
-            <div className="flex w-full flex-col items-center justify-end border-b border-neutral-200 dark:border-white/10" style={{ height: PLOT + 20 }}>
-              {last && w.value > 0 && (
-                <span className="mb-1 whitespace-nowrap text-[12px] font-semibold leading-4 tabular-nums text-neutral-950 dark:text-white">{formatChartValue(w.value, unit)}</span>
-              )}
-              {w.value > 0 && (
-                <span
-                  className={`w-1/2 max-w-6 rounded-t-md ${last ? "bg-neutral-950 dark:bg-white" : "bg-neutral-300 dark:bg-neutral-600"}`}
-                  style={{ height: Math.max(3, (w.value / max) * PLOT) }}
-                />
-              )}
-            </div>
-            <span className="mt-1.5 h-4 whitespace-nowrap text-[12px] font-medium leading-4 text-neutral-500 dark:text-neutral-400">
-              {last || (weeks.length - 1 - i) % labelEvery === 0 ? (last ? "This wk" : weekLabel(w.weekStart)) : ""}
-            </span>
-          </div>
-        );
+    <ColumnChart
+      label={`${label} per week`}
+      scale={barScale(Math.max(...weeks.map((w) => w.value), unit === "%" ? 100 : 0))}
+      unit={unit === "%" ? "%" : ""}
+      columns={weeks.map((w, i) => {
+        const figure = formatChartValue(w.value, unit);
+        const note = i === last ? "This week" : `Week of ${weekLabel(w.weekStart)}`;
+        return {
+          key: w.weekStart,
+          value: w.value,
+          figure,
+          note,
+          spoken: `${note}: ${figure}`,
+          tick: (last - i) % labelEvery === 0 ? (i === last ? "This wk" : weekLabel(w.weekStart)) : "",
+        };
       })}
-    </div>
+    />
   );
 }

@@ -4,6 +4,7 @@
  * iPhone app. Pure.
  */
 import type { ExecutionWeek } from "./executionAnalytics";
+import type { WeekDayStatus } from "./overview";
 
 const MAX_TICKS = 5;
 
@@ -22,6 +23,15 @@ export function cleanTicks(min: number, max: number): number[] {
     }
   }
   return [min, max];
+}
+
+/** A bar chart's scale: zero, a round middle, and a top that every bar fits under. */
+export function barScale(max: number): [number, number, number] {
+  const need = Number.isFinite(max) ? Math.max(1, max / 2) : 1;
+  for (let decade = 1; ; decade *= 10) {
+    const half = (decade === 1 ? [1, 2, 3, 4, 5] : [1, 1.5, 2, 2.5, 3, 4, 5, 7.5]).map((n) => n * decade).find((n) => n >= need);
+    if (half !== undefined) return [0, half, half * 2];
+  }
 }
 
 /** Index of the point nearest `x`; null when there are none. */
@@ -49,6 +59,29 @@ export function weekReading(week: WeekCounts): string {
     week.partial > 0 ? `${week.partial} partly done` : "",
     week.missed > 0 ? `${week.missed} missed` : "",
   ].filter(Boolean).join(", ");
+}
+
+type DayCounts = Pick<WeekDayStatus, "done" | "partial" | "missed" | "total">;
+
+/** One day's tasks by outcome. `left` is what has none yet. */
+export function dayParts({ done, partial, missed, total }: DayCounts): { done: number; partial: number; missed: number; left: number } {
+  return { done, partial, missed, left: Math.max(0, total - done - partial - missed) };
+}
+
+export interface WeekOutcome { key: "done" | "partial" | "missed" | "unmarked" | "left"; count: number; text: string }
+
+/** The key under the week's bars: each outcome that happened, counted. A past day's unmarked tasks aren't "to go". */
+export function weekOutcomes(days: ReadonlyArray<DayCounts & Pick<WeekDayStatus, "isToday" | "isFuture">>): WeekOutcome[] {
+  const count = (of: (day: (typeof days)[number]) => number) => days.reduce((sum, day) => sum + of(day), 0);
+  const open = (day: (typeof days)[number]) => day.isToday || day.isFuture;
+  const all: WeekOutcome[] = [
+    { key: "done", count: count((d) => d.done), text: "done" },
+    { key: "partial", count: count((d) => d.partial), text: "partly done" },
+    { key: "missed", count: count((d) => d.missed), text: "missed" },
+    { key: "unmarked", count: count((d) => (open(d) ? 0 : dayParts(d).left)), text: "not marked" },
+    { key: "left", count: count((d) => (open(d) ? dayParts(d).left : 0)), text: "to go" },
+  ];
+  return all.filter((outcome) => outcome.count > 0);
 }
 
 export interface ChartBox { width: number; height: number; left: number; right: number; top: number; bottom: number }

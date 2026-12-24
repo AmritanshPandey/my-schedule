@@ -10,6 +10,7 @@ import type { TrackerStat } from '@planr/core/lib/trackerStats';
 import ProgressChart from '../src/components/ProgressChart';
 import WeekDayBars from '../src/components/overview/WeekDayBars';
 import TrackerChart from '../src/components/tracking/TrackerChart';
+import WeeklyBars from '../src/components/tracking/WeeklyBars';
 
 // A chart has more points than labels, so tapping one has to say what it is.
 
@@ -38,10 +39,11 @@ test('tapping the plan chart reads the nearest entry, and tapping it again lets 
     { id: 'b', date: '2026-11-08', value: 24.5 },
     { id: 'c', date: '2026-11-15', value: 30 },
   ] as unknown as MetricEntry[];
-  const root = render(<ProgressChart entries={entries} color="orange" metric={{ name: 'Long run', unit: 'km' }} goalValue={35} />);
+  const root = render(<ProgressChart entries={entries} metric={{ name: 'Long run', unit: 'km' }} goalValue={35} />);
   layout(root);
   expect(chartOf(root).props.accessibilityLabel).toBe('Long run chart, target 35 km');
   expect(text()).toContain('Target 35');
+  expect(text()).toContain('"30 km"'); // At rest it reads the latest.
   expect(text()).not.toContain('"24.5 km"');
 
   tap(root, 180);
@@ -57,6 +59,9 @@ test('the week says each day in words, not only in colour', () => {
   const opened: string[] = [];
   const root = render(<WeekDayBars days={[day({}), day({ day: 'tuesday', label: 'Tue', dateISO: '2026-11-24', done: 0, credit: 0, pct: 0, missed: 5 })]} onOpenDay={(d) => opened.push(d)} />);
   const [mon, tue] = pressables(root);
+  // The key counts what the colours show.
+  expect(text()).toContain('"5 done"');
+  expect(text()).toContain('"5 missed"');
   expect(mon.props.accessibilityLabel).toBe('Mon: 5 of 5 done');
   expect(tue.props.accessibilityLabel).toBe('Tue: 0 of 5 done, 5 missed');
   ReactTestRenderer.act(() => tue.props.onPress());
@@ -75,4 +80,24 @@ test('tapping a tracker reads the nearest entry in its own unit', () => {
   tap(root, 160);
   expect(chartOf(root).props.accessibilityValue.text).toBe('12.5 reps on Nov 11');
   expect(text()).toContain('"12.5 reps"');
+});
+
+test('tapping a week on a category page reads it, and tapping it again goes back to this week', () => {
+  const weeks = [['2026-11-02', 3], ['2026-11-09', 4], ['2026-11-16', 2]].map(([weekStart, value]) => ({ weekStart, value })) as unknown as React.ComponentProps<typeof WeeklyBars>['weeks'];
+  const root = render(<WeeklyBars weeks={weeks} unit="km" label="Distance" />);
+  layout(root);
+  const value = () => chartOf(root).props.accessibilityValue.text;
+  expect(chartOf(root).props.accessibilityLabel).toBe('Distance per week');
+  expect(value()).toBe('This week: 2 km');
+  tap(root, 60);
+  expect(value()).toMatch(/^Week of .*: 3 km$/);
+  tap(root, 60);
+  expect(value()).toBe('This week: 2 km');
+});
+
+test('weeks with nothing logged say so instead of drawing an empty scale', () => {
+  const weeks = ['2026-11-09', '2026-11-16'].map((weekStart) => ({ weekStart, value: 0 })) as unknown as React.ComponentProps<typeof WeeklyBars>['weeks'];
+  const root = render(<WeeklyBars weeks={weeks} unit="kg" label="Volume" />);
+  expect(root.findAll((n) => n.props.accessibilityRole === 'adjustable')).toHaveLength(0);
+  expect(text()).toContain('Nothing in the last 2 weeks yet.');
 });

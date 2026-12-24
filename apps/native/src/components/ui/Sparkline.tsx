@@ -1,4 +1,4 @@
-import Svg, { Circle, Polygon, Polyline } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Polygon, Polyline, Stop } from 'react-native-svg';
 import { useColorScheme } from 'nativewind';
 
 /**
@@ -7,16 +7,15 @@ import { useColorScheme } from 'nativewind';
  * Renders nothing below 2 points.
  */
 const TONES = {
-  positive: { light: '#10B981', dark: '#34D399' },
+  good: { light: '#00A63E', dark: '#00C950' },
   negative: { light: '#F43F5E', dark: '#FB7185' },
-  neutral: { light: '#A3A3A3', dark: '#737373' },
 } as const;
 
 export type SparklineTone = keyof typeof TONES;
 
 export default function Sparkline({
   values,
-  tone = 'neutral',
+  tone = 'good',
   width = 56,
   height = 26,
 }: {
@@ -42,8 +41,14 @@ export default function Sparkline({
 
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Polygon points={`0,${height} ${points} ${width - inset},${height}`} fill={color} opacity={0.12} />
-      <Polyline points={points} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+      <Defs>
+        <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={color} stopOpacity={0.24} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Polygon points={`0,${height} ${points} ${width - inset},${height}`} fill="url(#wash)" />
+      <Polyline points={points} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       <Circle cx={width - inset} cy={lastY} r={2.5} fill={color} />
     </Svg>
   );

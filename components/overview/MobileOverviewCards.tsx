@@ -54,6 +54,7 @@ import type { ExecutionStreak } from "@/lib/consistency/calculateExecutionStreak
 import type { ProgressTracker } from "@/lib/useScheduleDB";
 import { taskDurationMinutes } from "@/lib/intelligence/taskStats";
 import { VERDICT_PILL } from "./tone";
+import ChartHeader from "@/components/ui/ChartHeader";
 import WeekDayBars from "./WeekDayBars";
 
 /** The phone Overview's card: white on the page tint, no border, generous radius. */
@@ -573,24 +574,17 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
   if (!status.hasData) return null;
   return (
     <section data-testid="overview-week" aria-labelledby="overview-week-title" className={MOBILE_CARD}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="overview-week-title" className="text-[17px] font-semibold text-neutral-950 dark:text-white">This week</h2>
-        {status.verdict && (
-          <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
+      <ChartHeader
+        id="overview-week-title"
+        label="This week"
+        figure={status.verdict ? `${status.verdictPct}%` : undefined}
+        note={status.verdict ? "of what’s due so far" : status.verdictNote ?? undefined}
+        right={status.verdict && (
+          <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
         )}
-      </div>
-      {status.verdict ? (
-        <p className="mt-3 flex items-baseline gap-2">
-        <span className="readout text-[44px] font-semibold leading-none text-neutral-950 dark:text-white">
-          {status.verdictPct}<span className="text-[30px]">%</span>
-        </span>
-        <span className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">of what&apos;s due so far</span>
-      </p>
-      ) : (
-        <p className="mt-3 text-[15px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
-      )}
+      />
       <div className="mt-4">
-        <WeekDayBars days={status.days} height={76} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
+        <WeekDayBars days={status.days} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
       </div>
       <p className="mt-4 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
         {status.tasksDone} of {status.tasksTotal} tasks
