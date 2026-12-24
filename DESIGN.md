@@ -430,34 +430,40 @@ The colored task block on the desktop week grid (and its taller mobile list twin
 ### Signature Component — The Instruments
 Three live readouts are the system's signature, all reading on one status ramp (green ≥70%,
 amber 40–69%, rose <40%) so a glance answers "on track / at risk / behind":
-- **Week bars:** Seven columns, height = that day's completion, all in one green. A tick marks a day
-  that got everything, a rose foot marks one that got nothing, and today sits on a tonal column. Every
-  day prints its count, so colour is never the reading.
+- **Week bars:** Seven columns, height = how many tasks the day held, stacked from the foot: done
+  (green), partly done (amber), missed (rose), then not marked or still to go (gray), with a 2px gap
+  between. Today sits on a tonal column. Every day prints its count and a key counts each outcome, so
+  colour is never the reading.
 - **Consistency ring:** A 44px SVG `stroke-dasharray` ring with the percentage in a punched-out
   center (tabular-nums). The fill color is the status ramp; the track is `neutral-200`.
-- **Execution trend:** One column a week on a single 0–100% scale. This week is green, earlier weeks
-  are quiet, and their average is a dashed line. Picking a week splits it by outcome in the bar below.
+- **Execution trend:** One column a week on a single 0–100% scale. The week being read is solid green,
+  the others are the same green at a quarter strength, and their average is a dashed line. Picking a week
+  splits it by outcome in the bar below, in the same words and counts as the week bars.
+- **Day ring:** A 24px ring with clear gaps between parts. The middle says how much of the day is planned.
 - **Accuracy calendar:** Done days are filled green. Missed and partly done days stay quiet and carry a
   small rose or amber dot. Never a red and green checkerboard: it shouts, and it fails colour-blind readers.
 
-**Chart rules.** One scale per chart. History is quiet and the current period carries the colour. Words
-and figures are ink, never the line's colour. Gridlines are solid hairlines on round numbers; only
-references (goal, plan, average) are dashed, and each is named. Lines end in one dot. Points are placed
-by date, so a gap in logging looks like one. A chart with more points than labels can be read by
-pointing, tapping or arrow keys (`useChartCursor`; `ChartTip` on the iPhone), and the reading sits above
-the plot. Maths is shared in `packages/core/lib/chartReading.ts`.
+**Chart rules.** A chart card opens with one header (`ChartHeader`): a small gray label, the figure in
+bold, then a hairline. One scale per chart, three to five round numbers at the left on light dashed
+gridlines over a solid baseline. The mark is the progress green: the current period is solid, history is
+pale, and a line sits on a fill that fades to nothing. A sparkline turns rose when its tracker moves the
+wrong way. Words and figures are ink, never the line's colour. References (goal, plan, average) use a
+longer, darker dash than the grid, and each is named. The reading is a dark bubble (`ChartTip`) above the
+plot, dropped to its point by a dashed line. It shows the latest value at rest, and pointing, tapping or
+arrow keys move it (`useChartCursor`). Points are placed by date, so a gap in logging looks like one.
+Maths is shared in `packages/core/lib/chartReading.ts`. Not used: pies, bubbles, candlesticks, tinted
+card backgrounds, or a second hue for decoration.
 
 These are the instruments of Mission Control: never decorative, always reporting real state.
 
 ### Tracking
 A list, then a page. Each tracker is one row in one card: name, one short status, latest figure, its
 target, and a round `+`. Due trackers come first. Charts never appear in the list. The tracker's page
-carries one big figure, one verdict against the plan, and a quiet chart: an ink line with an end dot,
-the plan dashed in gray, and only the first and last dates. No grid, area fill or value axis. The
+carries one big figure, one verdict against the plan, and its chart: a green line over a soft fill,
+the plan dashed in gray, and only the first and last dates. The
 milestone's health sits on its own labelled row, never beside the figure. On desktop the page opens to
 the right of the list. Gaps are rounded to the precision the person logs in
-(`packages/core/lib/trackerDisplay.ts`). Category pages use the same ink: bars are slim, with only the
-current week solid.
+(`packages/core/lib/trackerDisplay.ts`). Category pages use the trend's bars.
 
 ### The Overview
 One set of selectors (`lib/overview.ts`) feeds every surface, so the numbers match everywhere.

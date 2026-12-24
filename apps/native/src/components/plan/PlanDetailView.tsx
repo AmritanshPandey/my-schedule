@@ -627,11 +627,11 @@ export default function PlanDetailView({
           <View className="px-4 pb-4">
             {entries.length > 0 ? (
               <>
-                <ProgressChart entries={entries} color={plan.color} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
-                {/* The chart/trend-badge color is driven by goalDirection, set
+                <ProgressChart entries={entries} metric={{ name: tracker.title, unit: tracker.unit ?? '' }} goalValue={trackerTarget(schedule, tracker)?.value} />
+                {/* The trend badge's color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
                 <Text className="mt-2 text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <Text className="font-semibold text-green-600 dark:text-green-400">Green</Text> means moving toward your target
+                  “Trending” turns <Text className="font-semibold text-green-700 dark:text-green-400">green</Text> when you're moving toward your target
                 </Text>
               </>
             ) : (

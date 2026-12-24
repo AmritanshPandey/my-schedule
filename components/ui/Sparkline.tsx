@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * Inline trend line for a dense list row — not a full chart (see the tracker
  * detail chart in ReviewView for that). Static: an end dot marks the latest
@@ -21,6 +23,7 @@ export default function Sparkline({
   width?: number;
   height?: number;
 }) {
+  const wash = useId();
   if (values.length < 2) return null;
 
   const min = Math.min(...values);
@@ -46,12 +49,18 @@ export default function Sparkline({
       aria-hidden="true"
       focusable="false"
     >
-      <polygon points={areaPoints} fill="currentColor" opacity={0.12} />
+      <defs>
+        <linearGradient id={wash} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity={0.24} />
+          <stop offset="1" stopColor="currentColor" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPoints} fill={`url(#${wash})`} />
       <polyline
         points={linePoints}
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.6}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

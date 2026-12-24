@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { IconChartPie, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import type { DayKey, Schedule, TaskCategory } from "@/lib/useScheduleDB";
 import { DAYS } from "@/lib/scheduleConstants";
 import { categoryHex } from "@/lib/colorSystem";
 import { addDaysToISO } from "@/lib/dateUtils";
 import { haptic } from "@/lib/haptics";
 import { CARD } from "@/components/ui/surfaces";
+import ChartHeader from "@/components/ui/ChartHeader";
 import {
   buildActiveHours,
   buildDayBreakdown,
@@ -26,7 +27,9 @@ import { getSlots } from "@/lib/taskMutations";
 import { parseTimeToMinutes, toScheduleDayMinutes } from "@/lib/timeUtils";
 
 const SIZE = 132;
-const STROKE = 18;
+const STROKE = 24;
+/** Clear space between arcs, so neighbours read as separate parts. */
+const GAP = 2.5;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -193,16 +196,12 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
 
   return (
     <section data-testid="overview-day-breakdown" className={`${CARD} px-5 py-4`}>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <IconChartPie size={15} strokeWidth={2} className="shrink-0 text-neutral-500 dark:text-neutral-400" />
-          <p className="truncate text-[13px] font-bold text-neutral-800 dark:text-neutral-200">Where the day goes</p>
-        </div>
-        {committedMinutes > 0 && (
-          <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-bold tabular-nums text-neutral-500 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-400">
-            {formatMinutesCompact(committedMinutes)}
-          </span>
-        )}
+      <div className="mb-3">
+        <ChartHeader
+          label="Where the day goes"
+          figure={committedMinutes > 0 ? formatMinutesCompact(committedMinutes) : undefined}
+          note={committedMinutes > 0 ? "planned" : undefined}
+        />
       </div>
 
       {/* Weekday filter. Seven 1-char chips keep it to a single row on the
@@ -264,7 +263,7 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
                 r={RADIUS}
                 fill="none"
                 strokeWidth={STROKE}
-                className="stroke-neutral-100 dark:stroke-white/[0.06]"
+                className="stroke-transparent"
               />
               {segments.map((seg) => {
                 const slice = slices.find((s) => s.id === seg.id)!;
@@ -282,9 +281,8 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
                     r={RADIUS}
                     fill="none"
                     strokeWidth={STROKE}
-                    // A hairline gap between arcs keeps adjacent wedges legible
-                    // without a stroke that would misreport the proportions.
-                    strokeDasharray={`${Math.max(0, seg.dash - 1.5)} ${CIRCUMFERENCE}`}
+                    // Even a five-minute part keeps a sliver.
+                    strokeDasharray={`${Math.max(1, seg.dash - GAP)} ${CIRCUMFERENCE}`}
                     strokeDashoffset={-seg.offset}
                     stroke={isHeld || isFree ? undefined : categoryHex(slice.color ?? "cyan")}
                     // Dim the other wedges when a legend row is active, so the
@@ -303,13 +301,13 @@ export default function DayBreakdownCard({ activities, plans, categories, todayK
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
               <span className="text-[22px] font-extrabold leading-none tabular-nums text-neutral-950 dark:text-white">
-                {formatMinutesCompact(hoveredSlice ? hoveredSlice.minutes : committedMinutes)}
+                {hoveredSlice ? formatMinutesCompact(hoveredSlice.minutes) : `${Math.round((committedMinutes / SCHEDULE_DAY_MINUTES) * 100)}%`}
               </span>
               {/* neutral-500/400 rather than 400/500: #A1A1A1 on white is
                   2.5:1 and fails AA at this size, as does neutral-500 on the
                   dark card. This pairing clears 4.5:1 in both themes. */}
               <span className="mt-1 max-w-full truncate text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
-                {hoveredSlice ? hoveredSlice.label : "Committed"}
+                {hoveredSlice ? hoveredSlice.label : "planned"}
               </span>
             </div>
           </div>

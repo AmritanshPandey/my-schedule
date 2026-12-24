@@ -57,6 +57,7 @@ import HealthBadge, { HEALTH_FILL } from '../ui/HealthBadge';
 import ProgressBar from '../ui/ProgressBar';
 import { Icon, type TablerIcon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import ChartHeader from '../ui/ChartHeader';
 import WeekDayBars from './WeekDayBars';
 
 /** White on the page tint, no border, generous radius. */
@@ -639,27 +640,16 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
   if (!status.hasData) return null;
   return (
     <View testID="overview-week" className={CARD}>
-      <View className="flex-row items-center justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[17px] font-semibold text-neutral-950 dark:text-white">
-          This week
-        </Text>
-        {status.verdict && (
+      <ChartHeader
+        label="This week"
+        figure={status.verdict ? `${status.verdictPct}%` : undefined}
+        note={status.verdict ? 'of what’s due so far' : status.verdictNote ?? undefined}
+        right={status.verdict && (
           <View className={`rounded-full px-3 py-1 ${VERDICT_PILL[status.verdict].box}`}>
             <Text className={`text-[14px] font-semibold ${VERDICT_PILL[status.verdict].text}`}>{WEEK_VERDICT_LABEL[status.verdict]}</Text>
           </View>
         )}
-      </View>
-      {status.verdict ? (
-        <View className="mt-3 flex-row items-baseline gap-2">
-        <Text className="readout text-[44px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
-          {status.verdictPct}
-          <Text className="readout text-[30px] font-semibold">%</Text>
-        </Text>
-        <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
-      </View>
-      ) : (
-        <Text className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</Text>
-      )}
+      />
       <View className="mt-4">
         <WeekDayBars
           days={status.days}
