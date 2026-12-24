@@ -64,9 +64,9 @@ const draft = (over: Partial<SubtaskDraft> = {}): SubtaskDraft => ({ id: 's1', t
 
 test('a Time-only category row shows name and time only', () => {
   const root = render(draft(), ['time']);
-  expect(labelled(root, 'Subtask name').length).toBeGreaterThan(0);
-  expect(labelled(root, 'Subtask time (minutes or hours)').length).toBeGreaterThan(0);
-  for (const l of ['Sets', 'Reps', 'Weight', 'Rest', 'Subtask detail', 'Subtask info', 'Quantity', 'Cost']) expect(labelled(root, l)).toHaveLength(0);
+  expect(labelled(root, 'Step name').length).toBeGreaterThan(0);
+  expect(labelled(root, 'Step time (minutes or hours)').length).toBeGreaterThan(0);
+  for (const l of ['Sets', 'Reps', 'Weight', 'Rest', 'Step detail', 'Step info', 'Quantity', 'Cost']) expect(labelled(root, l)).toHaveLength(0);
   expect(JSON.stringify(root.toJSON())).not.toContain('Deadline');
   expect(JSON.stringify(root.toJSON())).not.toContain('Increase over time');
 });
@@ -100,9 +100,9 @@ test('a filled deadline shows even when the category hides it', () => {
 
 test('a value cleared from an added field keeps the field until the row re-opens', () => {
   const root = render(draft({ info: 'warm up' }), []);
-  expect(labelled(root, 'Subtask info').length).toBeGreaterThan(0);
+  expect(labelled(root, 'Step info').length).toBeGreaterThan(0);
   ReactTestRenderer.act(() => {
-    labelled(root, 'Subtask info')[0].props.onChangeText('');
+    labelled(root, 'Step info')[0].props.onChangeText('');
   });
-  expect(labelled(root, 'Subtask info').length).toBeGreaterThan(0);
+  expect(labelled(root, 'Step info').length).toBeGreaterThan(0);
 });

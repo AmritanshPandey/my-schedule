@@ -77,7 +77,7 @@ export default function DayAllocationPage({ draft, env, onCommit, onBack }: DayA
 
   return (
     <SheetPage
-      title="Day allocation"
+      title="Schedule"
       leading="back"
       onLeading={onBack}
       footer={

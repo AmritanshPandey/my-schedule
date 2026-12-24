@@ -113,6 +113,19 @@ export function gettingStartedDays(milestone: Pick<Milestone, "startDate" | "pla
   const length = daysBetweenInclusive(milestone.startDate, milestone.plannedEndDate);
   return Math.min(GETTING_STARTED_DAYS, Math.max(MIN_GETTING_STARTED_DAYS, Math.ceil(length * 0.3)));
 }
+
+/**
+ * A plan in its own first week. Its first milestone is often a week long, and
+ * the short grace above would call it off track after one skipped day, before
+ * the plan itself is judged (lib/health.ts waits PROVING_DAYS). Later milestones
+ * keep the short grace, and so does a plan too short to spend a week waiting.
+ */
+export function isPlanNew(plan: Pick<Plan, "startDate" | "endDate">, todayISO: string): boolean {
+  if (!plan.startDate || todayISO < plan.startDate) return false;
+  if (plan.endDate && daysBetweenInclusive(plan.startDate, plan.endDate) < GETTING_STARTED_DAYS * 2) return false;
+  return daysBetweenInclusive(plan.startDate, todayISO) <= GETTING_STARTED_DAYS;
+}
+
 /** Forecast this many days (or more) before the target reads "ahead". */
 export const AHEAD_BUFFER_DAYS = 5;
 /** Forecast up to this many days after the target still reads "at_risk", not "delayed". */
@@ -631,6 +644,8 @@ export function calculateMilestoneHealth(input: {
    *  task completed or a tracker entry). Optional/absent = unknown, and the
    *  grace-period check below is skipped, same as before this field existed. */
   hasLoggedActivity?: boolean;
+  /** The plan is in its first week (isPlanNew), so nothing is graded yet. */
+  planIsNew?: boolean;
 }): MilestoneHealth {
   const { milestone, hasData, overallProgress, consistency, forecastDate, daysAheadBehind } = input;
   const paceGap = input.paceGap ?? null;
@@ -642,7 +657,7 @@ export function calculateMilestoneHealth(input: {
   if (!hasData) return "getting_started";
 
   const elapsedDays = daysBetweenInclusive(milestone.startDate, todayStr);
-  const stillEarly = elapsedDays < gettingStartedDays(milestone);
+  const stillEarly = !!input.planIsNew || elapsedDays < gettingStartedDays(milestone);
   if (overallProgress === null && stillEarly) return "getting_started";
   // Nothing logged yet inside the grace period: a zero rate on day one is
   // not evidence of falling behind, so it can't read as at_risk/delayed.
@@ -841,6 +856,7 @@ export function calculateMilestoneState(params: {
 
   const health = calculateMilestoneHealth({
     milestone, now, hasData, overallProgress, consistency, forecastDate, daysAheadBehind, paceGap, hasLoggedActivity,
+    planIsNew: isPlanNew(plan, localISODate(now)),
   });
 
   // Whether consistency (not pace) is the reason health isn't higher — lets

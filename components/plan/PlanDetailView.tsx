@@ -329,7 +329,7 @@ export default function PlanDetailView({
       return {
         id,
         label: t.title,
-                meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} subtasks` : ""}`,
+                meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} steps` : ""}`,
         badge: t.icon,
       };
     });
@@ -361,7 +361,7 @@ export default function PlanDetailView({
       return {
         id,
         label: t.title,
-        meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} subtasks` : ""}`,
+        meta: `${t.day.charAt(0).toUpperCase() + t.day.slice(1)} · ${formatDisplayTime(t.startTime)}–${formatDisplayTime(t.endTime)}${t.subtasks.length > 0 ? ` · ${t.subtasks.length} steps` : ""}`,
         badge: t.icon,
       };
     });
@@ -964,14 +964,13 @@ export default function PlanDetailView({
               <>
                 <ProgressChart
                   entries={entries}
-                  color={plan.color}
                   metric={{ name: tracker.title, unit: tracker.unit ?? "" }}
                   goalValue={trackerTarget(schedule, tracker)?.value}
                 />
-                {/* The chart/trend-badge color is driven by goalDirection, set
+                {/* The trend badge's color is driven by goalDirection, set
                     once in the tracker form and otherwise invisible here. */}
                 <p className="mt-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <span className="font-semibold text-green-600 dark:text-green-400">Green</span> means moving toward your target
+                  “Trending” turns <span className="font-semibold text-green-700 dark:text-green-400">green</span> when you&apos;re moving toward your target
                 </p>
               </>
             ) : (
@@ -2645,7 +2644,7 @@ export default function PlanDetailView({
               {subtaskCount > 0 && (
                 <div className="mb-6">
                   <p className="mb-2.5 text-[12px] font-bold text-neutral-600 dark:text-neutral-400">
-                    Subtasks · {subtaskCount}
+                    Steps · {subtaskCount}
                   </p>
                   <div className="space-y-1.5">
                     {taskItems.map((st) => (

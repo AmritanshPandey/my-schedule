@@ -1,5 +1,6 @@
 "use client";
 
+import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { dayTitle } from "@/lib/leadSentence";
 import { dismissSplash } from "@/lib/splash";
 import { dayKeyOfISO } from "@/lib/scheduleConstants";
@@ -17,7 +18,7 @@ import { ritualScheduledOnDate } from "@/lib/ritualRecurrence";
 import { TaskBlockCard } from "@/components/TaskBlockCard";
 import MergedTaskBlockCard from "@/components/MergedTaskBlockCard";
 import Skeleton from "@/components/ui/Skeleton";
-import type { TaskSaveData } from "@/lib/taskDraft";
+import { placeForNewTask, saveTask, type TaskSave } from "@/lib/taskPlace";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import type { CreateTaskFromNoteInput } from "@/components/notes/NotesView";
 import { addRoutineToGoal, routineTaskId } from "@/lib/goalGroups";
@@ -167,7 +168,6 @@ import {
   createTaskDeleteSnapshot,
   uid,
   sortTasksByTime,
-  updateTaskDays,
   updateTaskPerDay,
   swapDays,
   duplicateDay,
@@ -190,7 +190,6 @@ import { isTaskScheduledOn, occurrenceNote, resolveOccurrence, diffException } f
 import type { AIGeneratedTask } from "@/lib/aiActions";
 import { applyScheduleRules, validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
-import { defaultPlanForNewTask } from "@/lib/firstPlan";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
 import {
@@ -898,7 +897,7 @@ export default function ScheduleApp() {
    * before the getting-started guide. Deriving it means the first tab mounted
    * is already the correct one.
    */
-  const [tabSelection, setTabSelection] = useState<number | null>(null);
+  const [tabSelection, setTabSelection] = useState<number | null>(() => recallPlace()?.tab ?? null);
   // iOS safe mode always opens on Overview; so does a true first launch (no
   // stored data), once the DB has actually reported back.
   const activeTab = tabSelection ?? (iosSafeMode || (ready && isFirstLaunch) ? 4 : 0);
@@ -935,12 +934,14 @@ export default function ScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
+  const [taskSheetGoalId, setTaskSheetGoalId] = useState<string | null>(null);
   // The specific date the edit sheet was opened on (enables "this day only").
   const [taskSheetDateISO, setTaskSheetDateISO] = useState<string>("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => recallPlace()?.planId ?? null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(() => recallPlace()?.goalId ?? null);
+  useEffect(() => rememberPlace({ tab: activeTab, planId: selectedPlanId, goalId: selectedGoalId }), [activeTab, selectedPlanId, selectedGoalId]);
   /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
   const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
   /** The goal a new plan or routine is being added to. */
@@ -1090,11 +1091,12 @@ export default function ScheduleApp() {
   // force-flushes to the cloud and confirms, for reassurance after a batch of
   // drag edits. For guests flushNow() is a no-op, so we confirm the local write.
   async function handleTimelineSave() {
-    if (savingTimeline) return;
+    // Until it is ready, the schedule here can still be the last account's.
+    if (savingTimeline || !ready) return;
     haptic("light");
     setSavingTimeline(true);
     try {
-      await flushNow(scheduleRef.current);
+      await flushNow(scheduleRef.current, user?.uid ?? null);
       setToastMessage(isGuest ? "Saved on this device" : "Saved & synced");
     } catch {
       setToastMessage("Saved locally — cloud sync will retry");
@@ -1159,7 +1161,7 @@ export default function ScheduleApp() {
 
   useEffect(() => {
     if (!toastState) return;
-    const t = setTimeout(() => setToastMessage(null), 2500);
+    const t = setTimeout(() => setToastMessage(null), toastState.actionLabel ? 5000 : 2500);
     return () => clearTimeout(t);
   }, [toastState]);
 
@@ -1218,10 +1220,15 @@ export default function ScheduleApp() {
 
   // ── TaskSheet open/close helpers ──────────────────────────────────────────
 
-  function openCreateSheet(initialPid?: string | null, initialRoutineId?: string | null) {
+  function openCreateSheet(initialPid?: string | null, initialRoutineId?: string | null, initialGoalId?: string | null) {
+    // Opened from nowhere in particular: the only goal there is, while nothing is scheduled yet.
+    const start = initialPid || initialRoutineId || initialGoalId ? {} : placeForNewTask(scheduleRef.current);
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
-    setTaskSheetPlanId(initialPid ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
+    setTaskSheetPlanId(initialPid ?? start.planId ?? null);
+    setTaskSheetGoalId(initialGoalId ?? start.goalId ?? null);
+    // From Today, a task starts on the day in view; anywhere else, today.
+    setTaskSheetDateISO(activeTab === 0 && activeDateISO > todayISO() ? activeDateISO : todayISO());
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
@@ -1275,6 +1282,10 @@ export default function ScheduleApp() {
     setTaskSheetInitialEndTime(minutesToInputTime(endMin));
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
+    setTaskSheetGoalId(null);
+    // The date under the drag, when it's in the week Today is showing; else the sheet finds the day's next date.
+    const dragged = activeTab === 0 ? getWeekDates(weekOffset).find((d) => d.day === day) : undefined;
+    setTaskSheetDateISO(dragged && localISODate(dragged.date) >= todayISO() ? localISODate(dragged.date) : "");
     setTaskSheetTask(null);
     setTaskSheetMode("create");
     setTaskSheetInitialType("task");
@@ -1568,6 +1579,7 @@ export default function ScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
+    setTaskSheetGoalId(null);
     setTaskSheetInitialPage(undefined);
     setTaskSheetInitialStartTime("");
     setTaskSheetInitialEndTime("");
@@ -1575,12 +1587,8 @@ export default function ScheduleApp() {
 
   // ── Unified create + edit save handler ────────────────────────────────────
 
-  function handleTaskSheetSave(data: TaskSaveData) {
-    const linkedPlan = schedule.plans.find((plan) => plan.id === data.taskDraft.planId);
-    const taskDraft =
-      linkedPlan?.startDate && (!data.taskDraft.activeFrom || data.taskDraft.activeFrom < linkedPlan.startDate)
-        ? { ...data.taskDraft, activeFrom: linkedPlan.startDate }
-        : data.taskDraft;
+  function handleTaskSheetSave(data: TaskSave) {
+    const { taskDraft } = data;
 
     // "This day only" — write a minimal per-date override instead of editing the
     // recurring template across every weekday copy.
@@ -1599,22 +1607,7 @@ export default function ScheduleApp() {
       closeTaskSheet();
       return;
     }
-    if (data.taskId) {
-      // Edit mode — custom-per-day writes each weekday its own slots.
-      if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
-      } else {
-        setSchedule(updateTaskDays(data.taskId, taskDraft, data.repeatDays, data.planItems));
-      }
-    } else {
-      // Create mode
-      setSchedule((prev) => {
-        const next = createTask(taskDraft, data.repeatDays, data.planItems)(prev);
-        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
-        const planId = data.taskDraft.planId;
-        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
-      });
-    }
+    setSchedule(saveTask(data));
     closeTaskSheet();
   }
 
@@ -2711,7 +2704,7 @@ export default function ScheduleApp() {
           prev
         )
       );
-      setToastMessage(`Added ${action.payload.subtasks.length} subtask${action.payload.subtasks.length > 1 ? "s" : ""} to "${action.payload.taskTitle}"`);
+      setToastMessage(`Added ${action.payload.subtasks.length} step${action.payload.subtasks.length > 1 ? "s" : ""} to "${action.payload.taskTitle}"`);
       return;
     }
 
@@ -4654,6 +4647,7 @@ export default function ScheduleApp() {
                 onDelete={() => handleDeleteGoal(selectedGoal.id)}
                 onOpenPlan={setSelectedPlanId}
                 onOpenRoutine={openGoalRoutine}
+                onAddTask={() => openCreateSheet(null, null, selectedGoal.id)}
                 onAddPlan={() => addPlanTo(selectedGoal.id)}
                 onAddRoutine={() => setAddRoutineGoalId(selectedGoal.id)}
               />
@@ -4957,6 +4951,8 @@ export default function ScheduleApp() {
           isOpen={taskSheetOpen}
           initialPlanId={taskSheetPlanId}
           initialRoutineId={taskSheetRoutineId}
+          initialGoalId={taskSheetGoalId}
+          goals={schedule.goals ?? []}
           routines={schedule.routines ?? []}
           initialTaskType={taskSheetInitialType}
           initialStartTime={taskSheetInitialStartTime}
@@ -4993,21 +4989,8 @@ export default function ScheduleApp() {
             setTimeout(() => openEditSheet(task), 350);
           }}
           onMakeCopy={(data) => {
-            const newId = uid();
-            const newTask: Task = { ...data.taskDraft, id: newId };
-            const days = data.repeatDays.length > 0 ? data.repeatDays : [activeDay];
-            // A Custom (per-day) schedule keeps each day's own times.
-            if (data.perDaySlots) {
-              setSchedule(updateTaskPerDay(newId, data.taskDraft, data.perDaySlots, days, null, data.perDayAllDay));
-            } else {
-              setSchedule((prev) => ({
-                ...prev,
-                activities: days.reduce(
-                  (acc, day) => ({ ...acc, [day]: [...acc[day], newTask] }),
-                  { ...prev.activities }
-                ),
-              }));
-            }
+            const newTask: Task = { ...data.taskDraft, id: data.id };
+            setSchedule(saveTask(data));
             closeTaskSheet();
             setToastMessage("Task duplicated");
             setTimeout(() => openEditSheet(newTask), 350);
@@ -5015,7 +4998,7 @@ export default function ScheduleApp() {
           onCopySubtaskToTasks={(entry, targetTaskIds) => {
             setSchedule(addSubtaskToTasks(targetTaskIds, entry));
             setToastMessage(
-              `Subtask copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`
+              `Step copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`
             );
           }}
           onMergeTask={(taskId, partnerId) => {

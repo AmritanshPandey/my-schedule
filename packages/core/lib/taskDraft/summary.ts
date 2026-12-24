@@ -8,6 +8,7 @@ import { DAYS, DAY_FULL_LABELS, dayKeyOfISO, type DayKey } from "../scheduleCons
 import type { Plan, Routine, TaskCategory } from "../scheduleTypes";
 import { formatFieldValue, type TaskFieldTemplate } from "../taskFields";
 import { defaultSubtaskMode } from "../subtaskMode";
+import { SUBTASK_MODE_LABEL } from "../subtaskModeCopy";
 import { formatDisplayTime, formatMinutes, parseTimeToMinutes } from "../timeUtils";
 import type { DraftSlot, RepeatEvery, TaskDraft } from "./types";
 
@@ -234,7 +235,7 @@ export function subtaskChips(d: TaskDraft): Chip[] {
   const count = d.subtasks.filter((t) => t.title.trim().length > 0).length;
   if (count === 0) return [];
   const mode = d.subtaskMode ?? defaultSubtaskMode(d.schedule.mode === "once");
-  return [{ label: plural(count, "subtask") }, { label: mode === "steps" ? "Steps" : "Checklist" }];
+  return [{ label: plural(count, "step") }, { label: SUBTASK_MODE_LABEL[mode] }];
 }
 
 export function moreChips(d: TaskDraft): Chip[] {

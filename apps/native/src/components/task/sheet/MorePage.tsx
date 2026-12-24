@@ -37,7 +37,7 @@ export default function MorePage({ draft, defaultLead, merge, onCommit, onBack }
 
   return (
     <SheetPage
-      title="More"
+      title={draft.taskType === 'commitment' ? 'Note and reminder' : 'Note, reminder and streak'}
       leading="back"
       onLeading={onBack}
       footer={

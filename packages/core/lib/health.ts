@@ -10,7 +10,7 @@
  *    last two weeks' work got done. A milestone on pace can't cover for work
  *    that has stopped.
  *  - Goal: its figure, when it has one with a trend worth trusting. Otherwise
- *    its worst running plan.
+ *    the worst of its running plans and its repeating tasks, taken together.
  *
  * Bad news and good news both wait for a week of record (PROVING_DAYS): one
  * tick on day one is 100%, and means nothing.
@@ -18,7 +18,7 @@
  * Pure and React-free.
  */
 
-import type { Goal, Milestone, Plan, Schedule } from "./scheduleTypes";
+import type { Goal, Milestone, Plan, Schedule, Task } from "./scheduleTypes";
 import { DAYS } from "./scheduleConstants";
 import { addDaysToISO, formatDateShort, localISODate } from "./dateUtils";
 import { calculateMilestoneState, type MilestoneHealth, type MilestoneState } from "./milestoneHealth";
@@ -26,7 +26,7 @@ import { goalFinishTracker, trackerTarget } from "./goalTarget";
 import { plansForGoal } from "./goalMutations";
 import { MIN_TRUSTWORTHY_FIT, trackerPace } from "./paceModel";
 import { isPlanRunning } from "./planLifecycle";
-import { isPlanTask } from "./planTasks";
+import { isPlanTask, routinesForGoal } from "./planTasks";
 import { routinesOf } from "./routines";
 import { sessionState } from "./sessions";
 import { isTrackedTask } from "./taskCompletion";
@@ -155,19 +155,26 @@ function occurrencesOf(schedule: Schedule): Map<string, OccurrenceProgress> {
 const reading = (health: Health, reason = "", followThroughPct: number | null = null, milestoneId: string | null = null): HealthReading =>
   ({ health, reason, followThroughPct, milestoneId });
 
+/** A stream of work to judge: which tasks, when it began, and whose sessions count with it. */
+interface Work {
+  owns: (task: Task) => boolean;
+  startDate?: string;
+  planId?: string;
+}
+
 /**
- * How the plan's own work has gone lately, from what was recorded: done against
- * missed, a partly done day counting its share. Days that asked for nothing
- * (rest days, time off) aren't in it.
+ * How some work has gone lately, from what was recorded: done against missed, a
+ * partly done day counting its share. Days that asked for nothing (rest days,
+ * time off) aren't in it.
  */
-function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthReading {
-  if (plan.startDate && plan.startDate > todayISO) return reading("not_started", `Starts ${formatDateShort(plan.startDate)}.`);
+function workDoing(schedule: Schedule, { owns, startDate, planId }: Work, todayISO: string): HealthReading {
+  if (startDate && startDate > todayISO) return reading("not_started", `Starts ${formatDateShort(startDate)}.`);
 
   const from = addDaysToISO(todayISO, -(DOING_WINDOW_DAYS - 1));
   const scope = trackingScope(schedule.preferences);
   const taskIds = new Set<string>();
   for (const day of DAYS) {
-    for (const task of schedule.activities[day] ?? []) if (isPlanTask(task, plan.id)) taskIds.add(task.id);
+    for (const task of schedule.activities[day] ?? []) if (owns(task)) taskIds.add(task.id);
   }
 
   let firstRecord: string | null = null;
@@ -175,7 +182,7 @@ function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthRead
   let total = 0;
   let credit = 0;
   const add = (dateISO: string, share: number, isDone: boolean) => {
-    if (dateISO > todayISO || (plan.startDate && dateISO < plan.startDate) || isOffTracking(scope, dateISO)) return;
+    if (dateISO > todayISO || (startDate && dateISO < startDate) || isOffTracking(scope, dateISO)) return;
     if (firstRecord === null || dateISO < firstRecord) firstRecord = dateISO;
     if (dateISO < from) return;
     total++;
@@ -191,7 +198,7 @@ function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthRead
     add(dateISO, outcome.credit, outcome.state === "done");
   }
   for (const session of schedule.sessions ?? []) {
-    if (session.planId !== plan.id) continue;
+    if (!planId || session.planId !== planId) continue;
     const state = sessionState(session, todayISO);
     if (state === "done" || state === "missed") add(session.dateISO, state === "done" ? 1 : 0, state === "done");
   }
@@ -206,16 +213,16 @@ function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthRead
   }
 
   // Nothing recorded lately. That is only a problem if something was due.
-  const begun = plan.startDate ?? start;
+  const begun = startDate ?? start;
   if (begun === null) return reading("not_started");
   // Dates listed first, not stepped in a for loop: Turbopack's dev build left
   // addDaysToISO unresolved in that loop's step and Overview crashed.
   // tests/e2e/first-run.spec.ts reaches this line in a browser.
   const wasDue = Array.from({ length: DOING_WINDOW_DAYS - 1 }, (_, i) => addDaysToISO(from, i)).some((dateISO) => {
-    if (plan.startDate && dateISO < plan.startDate) return false;
+    if (startDate && dateISO < startDate) return false;
     const day = DAYS[(new Date(`${dateISO}T12:00:00`).getDay() + 6) % 7];
     return (schedule.activities[day] ?? []).some(
-      (task) => isPlanTask(task, plan.id) && isTrackedTask(task) && isTaskScheduledOn(task, dateISO, true, scope),
+      (task) => owns(task) && isTrackedTask(task) && isTaskScheduledOn(task, dateISO, true, scope),
     );
   });
   if (wasDue) {
@@ -224,7 +231,7 @@ function planDoing(schedule: Schedule, plan: Plan, todayISO: string): HealthRead
       : reading("off_track", "Nothing done in the last 2 weeks.");
   }
   if (start !== null) return reading("too_early", "Nothing was due in the last 2 weeks.");
-  return reading(taskIds.size > 0 && plan.startDate === todayISO ? "too_early" : "not_started");
+  return reading(taskIds.size > 0 && startDate === todayISO ? "too_early" : "not_started");
 }
 
 // ── Plans ────────────────────────────────────────────────────────────────────
@@ -237,7 +244,7 @@ export function planHealth(schedule: Schedule, plan: Plan, now: Date = new Date(
     return reading("done", states.length === 1 ? "Its milestone is done." : `All ${states.length} milestones done.`);
   }
 
-  const doing = planDoing(schedule, plan, localISODate(now));
+  const doing = workDoing(schedule, { owns: (t) => isPlanTask(t, plan.id), startDate: plan.startDate, planId: plan.id }, localISODate(now));
   // One with nothing to measure, or not begun, can't speak for the plan.
   const underWay = open.filter((s) => s.hasData && s.health !== "not_started");
   if (underWay.length === 0) return doing;
@@ -287,9 +294,23 @@ export function combineHealth(
   return result;
 }
 
+/** A goal's repeating tasks, judged together: they have no plan to speak for them. */
+function repeatingWork(schedule: Schedule, goalId: string, todayISO: string): HealthReading | null {
+  const routines = new Set(routinesForGoal(schedule, goalId, todayISO).map((r) => r.id));
+  if (routines.size === 0) return null;
+  const owns = (task: Task) => !task.planId && !!task.routineId && routines.has(task.routineId);
+  // It began with the first of them. Without a date on any, only a record can say.
+  const starts = DAYS.flatMap((day) => (schedule.activities[day] ?? []).filter(owns)).map((t) => t.activeFrom).filter((d): d is string => !!d);
+  return workDoing(schedule, { owns, startDate: starts.sort()[0] }, todayISO);
+}
+
 export function goalHealth(schedule: Schedule, goal: Goal, now: Date = new Date()): HealthReading {
   const plans = plansForGoal(schedule, goal.id).filter(isPlanRunning).map((plan) => planHealth(schedule, plan, now));
-  const work = plans.length > 0 ? plans.reduce((a, b) => (HEALTH_RANK[b.health] < HEALTH_RANK[a.health] ? b : a)) : reading("not_started");
+  const worst = (all: HealthReading[]) => all.reduce((a, b) => (HEALTH_RANK[b.health] < HEALTH_RANK[a.health] ? b : a), all[0] ?? reading("not_started"));
+  const repeating = repeatingWork(schedule, goal.id, localISODate(now));
+  const planned = worst(plans);
+  // Every plan finished is the result, whatever still repeats.
+  const work = repeating && planned.health !== "done" ? worst([...plans, repeating]) : planned;
   return combineHealth(resultHealth(schedule, goal, now), work);
 }
 

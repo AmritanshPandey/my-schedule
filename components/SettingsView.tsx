@@ -215,9 +215,10 @@ export function SettingsView({
     setBusy(true); try { await logout(); } finally { setBusy(false); }
   }
   const handleClear = useCallback(async () => {
+    const uid = user?.uid ?? null; // the account can change while this device is cleared
     setClearPhase("clearing");
-    try { await onClearData(); await deleteCloudData(); } finally { setClearPhase("idle"); onClose?.(); }
-  }, [onClearData, onClose]);
+    try { await onClearData(); await deleteCloudData(uid); } finally { setClearPhase("idle"); onClose?.(); }
+  }, [user, onClearData, onClose]);
   const dayStartTime = schedule.preferences?.dayStartTime ?? "";
   const handleDayStartChange = useCallback((value: string) => {
     onUpdatePreferences?.({ dayStartTime: normalizeDayStartTime(value) });

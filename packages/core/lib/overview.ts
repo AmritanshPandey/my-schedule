@@ -35,7 +35,7 @@ import { calculateExecutionStreak, type ExecutionStreak } from "./consistency/ca
 import { ritualScheduledOnDate } from "./consistency/calculateRitualStreak";
 import { completedRitualIdsOn, isSentinelRow } from "./consistency/ritualDayStatus";
 import { goalHealth, HEALTH_LABEL, HEALTH_RANK, healthFromMilestone, milestoneStateOf, needsAttention, planHealth, type HealthReading } from "./health";
-import type { MilestoneState } from "./milestoneHealth";
+import { isPlanNew, type MilestoneState } from "./milestoneHealth";
 import { taskDurationMinutes } from "./intelligence/taskStats";
 import { categoriesById, taskIdentity } from "./taskIdentity";
 import { describeRecurrence } from "./ritualRecurrence";
@@ -338,8 +338,15 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
   const dayFinished = days.some((day) => day.dateISO < todayISO && day.done + day.partial + day.missed > 0);
   const tone = statusTone(verdictPct);
   const trend = computeExecutionTrend(schedule, 8, new Date(`${todayISO}T12:00:00`));
+  // Someone whose only plans are in their first week, with no record before
+  // them, isn't graded here either: the plan's own verdict waits (health.ts).
+  const plansStart = schedule.plans.map((plan) => plan.startDate ?? "").sort()[0];
+  const firstWeek =
+    schedule.plans.length > 0 &&
+    schedule.plans.every((plan) => isPlanNew(plan, todayISO)) &&
+    ![...occurrences.keys()].some((key) => key.slice(key.lastIndexOf("|") + 1) < plansStart);
   const verdict: WeekVerdict | null =
-    !dayFinished ? null : tone === "good" ? "on_pace" : tone === "warn" ? "behind" : "off_track";
+    !dayFinished || firstWeek ? null : tone === "good" ? "on_pace" : tone === "warn" ? "behind" : "off_track";
 
   return {
     days,
@@ -354,7 +361,7 @@ export function selectWeekStatus(schedule: Schedule, todayISO: string): WeekStat
     partial: trend.currentPartial,
     streak: calculateExecutionStreak(schedule, todayISO),
     verdict,
-    verdictNote: verdict ? null : judgedDue > 0 ? "Too early to say. A verdict comes once a day is finished." : "Fresh week. Nothing finished yet.",
+    verdictNote: verdict ? null : firstWeek && judgedDue > 0 ? "Too early to say. A verdict comes after your first week." : judgedDue > 0 ? "Too early to say. A verdict comes once a day is finished." : "Fresh week. Nothing finished yet.",
     verdictPct,
     hasData: tasksTotal > 0 || routinesDue > 0,
   };
@@ -365,23 +372,6 @@ export function weekDayReading(day: WeekDayStatus): string {
   if (day.total === 0) return `${day.label}: nothing planned`;
   if (day.isFuture && day.done === 0) return `${day.label}: ${day.total} planned`;
   return `${day.label}: ${day.done} of ${day.total} done${day.partial ? `, ${day.partial} partly done` : ""}${day.missed ? `, ${day.missed} missed` : ""}`;
-}
-
-/**
- * The week in counts that add up to the headline: verdictPct is done (plus
- * partial credit) over done + partly done + missed, and what's left is still
- * to go. A past day with nothing recorded is in none of them. Zeros are left
- * out, except done.
- */
-export function weekTally(days: WeekDayStatus[]): { count: number; label: string }[] {
-  const sum = (of: (day: WeekDayStatus) => number) => days.reduce((n, day) => n + of(day), 0);
-  const open = (day: WeekDayStatus) => (day.isToday || day.isFuture ? day.total - day.done - day.partial - day.missed : 0);
-  return [
-    { count: sum((d) => d.done), label: "done" },
-    { count: sum((d) => d.partial), label: "partly done" },
-    { count: sum((d) => d.missed), label: "missed" },
-    { count: sum(open), label: "to go" },
-  ].filter((part) => part.label === "done" || part.count > 0);
 }
 
 // ── Goals ────────────────────────────────────────────────────────────────────

@@ -61,14 +61,14 @@ async function openSubtasks(page: Page, title: (typeof TASKS)[number]) {
     await page.getByText(title, { exact: true }).last().click();
   } else {
     await page.getByRole("button", { name: "Overview", exact: true }).first().click();
-    const chips = page.getByTestId("overview-dashboard").getByRole("button", { name: /^Open (subtasks|task details)/ });
+    const chips = page.getByTestId("overview-dashboard").getByRole("button", { name: /^Open (steps|task details)/ });
     await chips.nth(TASKS.indexOf(title)).click();
   }
   await page.getByRole("button", { name: "Edit task" }).click();
   await subtasksRow(page).click();
 }
 
-const subtasksRow = (page: Page) => page.getByRole("button", { name: /^Subtasks/ });
+const subtasksRow = (page: Page) => page.getByRole("button", { name: /^(Steps|Exercises|Checklist|Items|Ingredients)/ });
 const line = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const save = (page: Page) => page.getByRole("button", { name: "Save", exact: true }).click();
 
@@ -142,10 +142,10 @@ test("values the category doesn't show are still there", async ({ page }) => {
   await expect(page.getByLabel("Weight", { exact: true })).toHaveValue("60");
 });
 
-test("without a category they are subtasks", async ({ page }) => {
+test("without a category they are steps", async ({ page }) => {
   await openSubtasks(page, "Loose ends");
-  await expect(page.getByRole("heading", { name: "Subtasks" })).toBeVisible();
-  await page.getByLabel("Add subtask", { exact: true }).fill("Call the bank 10min");
+  await expect(page.getByRole("heading", { name: "Steps" })).toBeVisible();
+  await page.getByLabel("Add step", { exact: true }).fill("Call the bank 10min");
   await page.keyboard.press("Enter");
   await expect(line(page, "Edit Call the bank, 10m")).toBeVisible();
 });
@@ -203,7 +203,7 @@ test("nothing to show for all without a category", async ({ page }) => {
   await openSubtasks(page, "Loose ends");
   await line(page, "Edit Post letter").click();
   await addDetail(page);
-  await expect(page.getByLabel("Subtask detail")).toBeVisible();
+  await expect(page.getByLabel("Step detail")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Show for all/ })).toHaveCount(0);
 });
 

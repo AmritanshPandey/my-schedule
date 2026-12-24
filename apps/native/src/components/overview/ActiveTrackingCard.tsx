@@ -104,7 +104,7 @@ export default function ActiveTrackingCard({
                     {trend && <TrendChange direction={trend.direction} state={trend.state} pct={trend.pct} />}
                   </View>
                 </View>
-                <Sparkline values={series} tone={trend?.state === 'positive' ? 'positive' : trend?.state === 'negative' ? 'negative' : 'neutral'} />
+                <Sparkline values={series} tone={trend?.state === 'negative' ? 'negative' : 'good'} />
                 <IconButton
                   label={`Log ${tracker.title}`}
                   variant="primary"

@@ -10,6 +10,10 @@ import { typography } from './Typography';
  * one line rather than wrapping into a second crowded row.
  */
 
+/** The chip's own shape, for controls that open something from one (a date, a menu). */
+export const chipClass = (active: boolean) => `h-11 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-80 ${active ? CHIP_ON : CHIP_OFF}`;
+export const chipTextClass = (active: boolean) => `text-[14px] font-semibold tabular-nums ${active ? 'text-white dark:text-neutral-900' : 'text-neutral-700 dark:text-neutral-200'}`;
+
 const CHIP_ON = 'border-neutral-900 bg-neutral-900 dark:border-white dark:bg-white';
 const CHIP_OFF = 'border-neutral-200 bg-white dark:border-white/10 dark:bg-white/[0.04]';
 

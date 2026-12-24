@@ -274,7 +274,7 @@ function ListTaskCardInner({
       variant="secondary"
       size="sm"
       onClick={(e) => { e.stopPropagation(); onOpenSubtasks(); }}
-      aria-label="Open subtasks"
+      aria-label="Open steps"
       icon={<IconListCheck size={15} strokeWidth={2} />}
       trailingIcon={<IconArrowUpRight size={15} strokeWidth={2.2} />}
       className="tabular-nums"

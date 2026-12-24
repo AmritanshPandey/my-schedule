@@ -99,7 +99,7 @@ function startOn(schedule: Schedule, taskId: string, dateISO: string): { task: T
 }
 
 /** Whether a start is still ahead and free today, leaving `exceptId` out of the way. */
-function freeStarts(schedule: Schedule, todayISO: string, minutes: number, now: Date, exceptId?: string): (start: number) => boolean {
+export function freeStarts(schedule: Schedule, todayISO: string, minutes: number, now: Date, exceptId?: string): (start: number) => boolean {
   const earliest = minutesNow(now) + LEAD_MINUTES;
   const gaps = findAvailableSlots(
     (schedule.activities[dayOf(todayISO)] ?? []).filter((t) => t.id !== exceptId),
@@ -151,7 +151,7 @@ function fromSlot(schedule: Schedule, row: UnreliableSlotTask, now: Date, todayI
 const WEEKDAY: Record<DayKey, string> = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
 
 /** Whether today already has this task in it, as itself or as a catch-up copy. */
-function alreadyToday(schedule: Schedule, task: Task, todayISO: string): boolean {
+export function alreadyToday(schedule: Schedule, task: Task, todayISO: string): boolean {
   const root = task.continuesTaskId ?? task.id;
   const name = task.title.trim().toLowerCase();
   return (schedule.activities[dayOf(todayISO)] ?? []).some(

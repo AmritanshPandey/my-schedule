@@ -1,5 +1,6 @@
 "use client";
 
+import { catchUpLabel, type CatchUp } from "@planr/core/lib/catchUp";
 import { useState } from "react";
 
 /**
@@ -48,13 +49,14 @@ import {
 } from "@/lib/needsAttention";
 import { milestoneOverdueKey, milestoneRiskKey, ritualAttentionKey, slotRiskKey } from "@/lib/attentionDismissal";
 import { checkInStatusLabel, type DueCheckIn } from "@/lib/trackerCadence";
-import { formatMinutesBrief, WEEK_VERDICT_LABEL, weekTally, type NextUp, type WeekStatus } from "@/lib/overview";
+import { formatMinutesBrief, WEEK_VERDICT_LABEL, type NextUp, type WeekStatus } from "@/lib/overview";
 import { weekComparison } from "@/lib/executionAnalytics";
 import type { DayShape } from "@/lib/dayShape";
 import type { ExecutionStreak } from "@/lib/consistency/calculateExecutionStreak";
 import type { ProgressTracker } from "@/lib/useScheduleDB";
 import { taskDurationMinutes } from "@/lib/intelligence/taskStats";
 import { VERDICT_PILL } from "./tone";
+import ChartHeader from "@/components/ui/ChartHeader";
 import WeekDayBars from "./WeekDayBars";
 
 /** The phone Overview's card: white on the page tint, no border, generous radius. */
@@ -298,10 +300,13 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * missed tasks (each a decision: did it, redo it, or let it go), then plan-level
  * drift. Each row opens its fix; × dismisses it for today, and Clear all
  * dismisses every row it can. A missed task has its own recovery sheet, so it
- * has no ×. "+N more" expands the card in place.
+ * has no ×, and two or more can go to today together. "+N more" expands the
+ * card in place.
  */
 export function AttentionCard({
   data,
+  catchUp,
+  onCatchUp,
   onNavigate,
   onHandleMissed,
   onAdaptMilestone,
@@ -310,6 +315,9 @@ export function AttentionCard({
   onDismissOne,
 }: {
   data: NeedsAttention;
+  /** Set when the missed tasks can go to today in one go. */
+  catchUp: CatchUp | null;
+  onCatchUp: () => void;
   onNavigate: (tab: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
   onAdaptMilestone: (milestoneId: string) => void;
@@ -420,16 +428,25 @@ export function AttentionCard({
           </li>
         ))}
       </ul>
-      {hidden > 0 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => { haptic("light"); setExpanded((v) => !v); }}
-          className="-mx-1 mt-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[16px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
-        >
-          {expanded ? "Show less" : `+${hidden} more`}
-          <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
-        </button>
+      {(hidden > 0 || catchUp) && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {hidden > 0 && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => { haptic("light"); setExpanded((v) => !v); }}
+              className="-mx-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[16px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+            >
+              {expanded ? "Show less" : `+${hidden} more`}
+              <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {catchUp && (
+            <Button variant="secondary" size="md" onClick={() => { haptic("light"); onCatchUp(); }}>
+              {catchUpLabel(catchUp)}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );
@@ -560,42 +577,29 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
   const comparison = status.verdict ? weekComparison(status.vsLastWeekPct) : null;
   return (
     <section data-testid="overview-week" aria-labelledby="overview-week-title" className={MOBILE_CARD}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="overview-week-title" className="text-[16px] font-semibold text-neutral-950 dark:text-white">This week</h2>
-        {status.verdict && (
-          <span className={`rounded-full px-3 py-1 text-[14px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
+      <ChartHeader
+        id="overview-week-title"
+        label="This week"
+        figure={status.verdict ? `${status.verdictPct}%` : undefined}
+        note={status.verdict ? "of what’s due so far" : status.verdictNote ?? undefined}
+        right={status.verdict && (
+          <span className={`shrink-0 rounded-full px-3 py-1 text-[14px] font-semibold ${VERDICT_PILL[status.verdict]}`}>{WEEK_VERDICT_LABEL[status.verdict]}</span>
         )}
-      </div>
-      {status.verdict ? (
-        <p className="mt-3 flex items-baseline gap-2">
-          <span className="readout text-[40px] font-semibold leading-none text-neutral-950 dark:text-white">
-            {status.verdictPct}<span className="text-[24px]">%</span>
-          </span>
-          <span className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what&apos;s due so far</span>
-        </p>
-      ) : (
-        <p className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</p>
-      )}
-      {comparison && comparison.direction !== "level" && (
-        <p className="mt-2 flex items-start gap-1.5 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">
-          {comparison.direction === "up" ? (
-            <IconTrendingUp size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-emerald-700 dark:text-emerald-400" />
-          ) : (
-            <IconTrendingDown size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-rose-700 dark:text-rose-400" />
-          )}
-          {comparison.text}
-        </p>
-      )}
+      >
+        {comparison && comparison.direction !== "level" && (
+          <p className="mt-1 flex items-start gap-1.5 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">
+            {comparison.direction === "up" ? (
+              <IconTrendingUp size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-emerald-700 dark:text-emerald-400" />
+            ) : (
+              <IconTrendingDown size={17} strokeWidth={2.2} aria-hidden className="mt-px shrink-0 text-rose-700 dark:text-rose-400" />
+            )}
+            {comparison.text}
+          </p>
+        )}
+      </ChartHeader>
       <div className="mt-4">
-        <WeekDayBars roomy days={status.days} height={84} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
+        <WeekDayBars days={status.days} onOpenDay={(dateISO) => { haptic("light"); onOpenDay(dateISO); }} />
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-neutral-100 pt-3 text-[14px] font-medium text-neutral-500 dark:border-white/[0.07] dark:text-neutral-400">
-        {weekTally(status.days).map(({ count, label }) => (
-          <li key={label}>
-            <span className="readout font-semibold text-neutral-950 dark:text-white">{count}</span> {label}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

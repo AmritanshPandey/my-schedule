@@ -27,6 +27,8 @@ interface GoalDetailViewProps {
   onDelete: () => void;
   onOpenPlan: (planId: string) => void;
   onOpenRoutine: (routineId: string) => void;
+  /** A new task for this goal; where it is kept is worked out from how it repeats. */
+  onAddTask: () => void;
   onAddPlan: () => void;
   onAddRoutine: () => void;
   /** The phone shell's own header already has the title, back, edit and delete. */
@@ -35,7 +37,7 @@ interface GoalDetailViewProps {
 
 /** One goal: its target, how it's going, and the plans and routines that get there. */
 export default function GoalDetailView({
-  goal, schedule, setSchedule, onBack, onEdit, onDelete, onOpenPlan, onOpenRoutine, onAddPlan, onAddRoutine, hideHeader = false,
+  goal, schedule, setSchedule, onBack, onEdit, onDelete, onOpenPlan, onOpenRoutine, onAddTask, onAddPlan, onAddRoutine, hideHeader = false,
 }: GoalDetailViewProps) {
   const progress = useMemo(() => calculateGoalProgress(schedule, goal), [schedule, goal]);
   const target = goalTargetReading(schedule, goal.id);
@@ -96,10 +98,11 @@ export default function GoalDetailView({
             <GoalWork schedule={schedule} goal={goal} plans={plans} routines={routines} onOpenPlan={onOpenPlan} onOpenRoutine={onOpenRoutine} />
           ) : (
             <p className="px-4 pb-3 text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-400">
-              A plan has an end date and milestones. A routine repeats for as long as you like.
+              Add a task and it counts toward this goal. A plan adds an end date and milestones.
             </p>
           )}
           <div className="flex flex-wrap gap-2 border-t border-neutral-100 p-3 dark:border-white/[0.06]">
+            <Button size="md" onClick={onAddTask}><IconPlus size={16} strokeWidth={2.2} className="mr-1.5" aria-hidden />Add task</Button>
             <Button size="md" variant="secondary" onClick={onAddPlan}><IconPlus size={16} strokeWidth={2.2} className="mr-1.5" aria-hidden />Add plan</Button>
             <Button size="md" variant="secondary" onClick={onAddRoutine}><IconPlus size={16} strokeWidth={2.2} className="mr-1.5" aria-hidden />Add routine</Button>
           </div>

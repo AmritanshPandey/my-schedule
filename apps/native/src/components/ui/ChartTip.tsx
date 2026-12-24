@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from './Text';
 
+/** The line of every chart: the progress green, by theme. */
+export const chartGreen = (dark: boolean) => (dark ? '#00C950' : '#00A63E');
+
 /** The reading over a tapped point: the figure first, then the day it's from. Kept inside the chart's width. */
 export default function ChartTip({ x, top, width, value, note }: { x: number; top: number; width: number; value: string; note: string }) {
   const [own, setOwn] = useState({ width: 0, height: 0 });

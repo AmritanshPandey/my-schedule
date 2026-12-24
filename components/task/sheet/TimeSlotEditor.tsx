@@ -23,25 +23,36 @@ interface TimeSlotEditorProps {
   /** "Free today" / "Free Tuesday". */
   freeLabel: string;
   freeSlots?: FreeSlotsFor;
-  onCancel: () => void;
+  onCancel?: () => void;
   onSave: (slot: DraftSlot) => void;
+  /** Applies every change at once, with no title, preview or buttons: the When row shows the time itself. */
+  live?: boolean;
 }
 
 /** The inline "New time slot" panel: a length, a start, a preview, Cancel / Save. */
-export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, freeSlots, onCancel, onSave }: TimeSlotEditorProps) {
+export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, freeSlots, onCancel, onSave, live }: TimeSlotEditorProps) {
   const customId = useId();
   const initialMinutes = (initial && slotMinutes(initial)) || defaultMinutes || 30;
   const [minutes, setMinutes] = useState(initialMinutes);
   const [custom, setCustom] = useState(!DURATIONS.includes(initialMinutes as (typeof DURATIONS)[number]));
   const [start, setStart] = useState(initial ? displayToInputTime(initial.startTime) : "");
 
-  const startMinutes = parseTimeToMinutes(start);
-  const preview = startMinutes !== null && minutes > 0 ? slotFrom(startMinutes, minutes) : null;
+  const slotOf = (startValue: string, length: number) => {
+    const at = parseTimeToMinutes(startValue);
+    return at !== null && length > 0 ? slotFrom(at, length) : null;
+  };
+  const preview = slotOf(start, minutes);
+  function change(nextStart: string, nextMinutes: number) {
+    setStart(nextStart);
+    setMinutes(nextMinutes);
+    const slot = live ? slotOf(nextStart, nextMinutes) : null;
+    if (slot) onSave(slot);
+  }
   const free = freeSlots?.(minutes) ?? [];
 
   return (
-    <section aria-label={initial ? "Edit time slot" : "New time slot"} className="space-y-4 border-t border-dashed border-neutral-300 pt-4 dark:border-white/15">
-      <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">{initial ? "Edit time slot" : "New time slot"}</p>
+    <section aria-label={initial ? "Edit time slot" : "New time slot"} className={live ? "space-y-4" : "space-y-4 border-t border-dashed border-neutral-300 pt-4 dark:border-white/15"}>
+      {!live && <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">{initial ? "Edit time slot" : "New time slot"}</p>}
 
       <ChipRow label="Duration">
         {DURATIONS.map((m) => (
@@ -49,7 +60,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
             key={m}
             active={!custom && minutes === m}
             label={m === 60 ? "1h" : `${m}m`}
-            onClick={() => { setCustom(false); setMinutes(m); }}
+            onClick={() => { setCustom(false); change(start, m); }}
           />
         ))}
         <ChoiceChip active={custom} label="Custom" onClick={() => setCustom(true)} />
@@ -65,7 +76,7 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
             max={1440}
             step={5}
             value={minutes || ""}
-            onChange={(e) => setMinutes(Math.max(0, Math.min(1440, Math.round(Number(e.target.value) || 0))))}
+            onChange={(e) => change(start, Math.max(0, Math.min(1440, Math.round(Number(e.target.value) || 0))))}
             className={`${FORM_INPUT_CLASS} !w-28`}
           />
         </div>
@@ -76,17 +87,17 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
           {free.map((g) => {
             const value = minutesToInputTime(g.startMinutes);
             const label = `${formatDisplayTime(value)} – ${formatDisplayTime(minutesToInputTime(g.endMinutes % 1440))}`;
-            return <ChoiceChip key={g.startMinutes} active={start === value} label={label} onClick={() => setStart(value)} />;
+            return <ChoiceChip key={g.startMinutes} active={start === value} label={label} onClick={() => change(value, minutes)} />;
           })}
         </ChipRow>
       )}
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-[16px] font-semibold text-neutral-900 dark:text-white">Start at</p>
-        <div className="w-48 shrink-0"><TimeInput value={start} onChange={setStart} ariaLabel="Start at" /></div>
+        <div className="w-48 shrink-0"><TimeInput value={start} onChange={(v) => change(v, minutes)} ariaLabel="Start at" /></div>
       </div>
 
-      {preview && (
+      {preview && !live && (
         <p aria-live="polite" className="flex h-11 items-center gap-2.5 rounded-full border border-neutral-200 px-4 text-[14px] font-semibold tabular-nums text-neutral-800 dark:border-white/10 dark:text-neutral-100">
           <IconClock size={18} strokeWidth={2} aria-hidden="true" />
           {slotRange(preview)}
@@ -94,10 +105,12 @@ export default function TimeSlotEditor({ initial, defaultMinutes, freeLabel, fre
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-        <Button onClick={() => preview && onSave(preview)} disabled={!preview}>Save</Button>
-      </div>
+      {!live && (
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+          <Button onClick={() => preview && onSave(preview)} disabled={!preview}>Save</Button>
+        </div>
+      )}
     </section>
   );
 }

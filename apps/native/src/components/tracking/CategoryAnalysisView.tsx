@@ -4,6 +4,7 @@ import { IconTrophy } from '@tabler/icons-react-native';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import {
   buildCategoryAnalysis,
+  formatChartValue,
   formatDelta,
   formatMinutes,
   weekLabel,
@@ -15,6 +16,7 @@ import { formatDateShort } from '@planr/core/lib/dateUtils';
 import { CARD } from '../ui/surfaces';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import ChartHeader from '../ui/ChartHeader';
 import SegmentedControl from '../ui/SegmentedControl';
 import WeeklyBars from './WeeklyBars';
 import CategoryNote from './CategoryNote';
@@ -122,8 +124,14 @@ export default function CategoryAnalysisView({
           </View>
 
           <View className={`${CARD} px-4 pb-3 pt-3`}>
-            <Text accessibilityRole="header" className={`${H2} mb-2`}>{analysis.chart.label} per week</Text>
-            <WeeklyBars weeks={analysis.weekly} unit={analysis.chart.unit} label={analysis.chart.label} />
+            <ChartHeader
+              label={`${analysis.chart.label} per week`}
+              figure={formatChartValue(analysis.weekly[analysis.weekly.length - 1].value, analysis.chart.unit)}
+              note="this week"
+            />
+            <View className="mt-3">
+              <WeeklyBars weeks={analysis.weekly} unit={analysis.chart.unit} label={analysis.chart.label} />
+            </View>
           </View>
 
           {kind === 'strength' && analysis.exercises.length > 0 && (

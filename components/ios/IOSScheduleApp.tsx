@@ -28,7 +28,7 @@ import {
   IconTemplate,
   IconTrash,
 } from "@tabler/icons-react";
-import type { TaskSaveData } from "@/lib/taskDraft";
+import { placeForNewTask, saveTask, type TaskSave } from "@/lib/taskPlace";
 import type { MilestoneSaveData } from "@/components/plan/MilestoneSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { CategoryDraft } from "@/components/category/CategorySheet";
@@ -81,15 +81,12 @@ import { quickAmountsForUnit } from "@/lib/quickAmounts";
 import { valueForDate } from "@/lib/metricEntries";
 import {
   applyTaskDelete,
-  createTask,
   addTimesToTask,
   createTaskDeleteSnapshot,
   getSlots,
   removeTaskSlot,
   deleteTimeOptions,
   uid,
-  updateTaskDays,
-  updateTaskPerDay,
   swapDays,
   duplicateDay,
   clearDay,
@@ -104,7 +101,7 @@ import { completionForDate, getTaskCheckableItems, getTaskSubtaskSummary, isTask
 import { diffException, occurrenceNote, resolveOccurrence } from "@/lib/taskOccurrence";
 import { validateDatedTasks } from "@/lib/scheduleRules";
 import { resolveTimes as resolveParsedTimes } from "@/lib/scheduleParser";
-import { defaultPlanForNewTask } from "@/lib/firstPlan";
+import { recallPlace, rememberPlace } from "@/lib/shellPlace";
 import { applyTemplate } from "@/lib/templates";
 import type { Template } from "@/lib/templates";
 import { cascadeMilestoneDates, moveMilestone, normalizeMilestoneTimeline } from "@/lib/roadmapDates";
@@ -131,6 +128,7 @@ import { deletePlan, keptRoutineDeletionCopy } from "@/lib/planDeletion";
 import { planForNoteTask } from "@/lib/planTasks";
 import { selectDayTasks } from "@/lib/dayTasks";
 import { listedPlans } from "@/lib/goalTarget";
+import { catchUpDoneLine, moveMissedToToday, selectCatchUp } from "@planr/core/lib/catchUp";
 import { dismissAllAttention, dismissibleCount, dismissAttentionKey } from "@/lib/attentionDismissal";
 import { applyAdaptation } from "@/lib/milestoneAdaptation";
 import { calculateMilestoneState, type MilestoneState } from "@/lib/milestoneHealth";
@@ -301,7 +299,7 @@ function IOSHeader({
   if (brand) {
     return (
       <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-        <div className="flex h-14 items-center justify-between gap-3">
+        <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between gap-3">
           <h1 className="sr-only">{title}</h1>
           <PlanrWordmark className="pl-1" />
           {onMenu && (
@@ -325,7 +323,7 @@ function IOSHeader({
     // Dropping the full-width backdrop blur is also the cheaper option: blur
     // is only paid for on the two small capsules.
     <header data-glass data-scroll-edge className="ios-scroll-edge fixed inset-x-0 top-0 z-30 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
-      <div className="flex h-12 items-center justify-between gap-3">
+      <div className="mx-auto flex h-12 max-w-[720px] items-center justify-between gap-3">
         <div className="min-w-0">
           {onBack ? (
             <button
@@ -457,7 +455,10 @@ export default function IOSScheduleApp() {
   // whole Today list (the desktop isolates this to a leaf layer; the mobile list
   // is small enough to re-render).
   const nowMinutes = useNowMinutes();
-  const [activeTab, setActiveTab] = useState(4);
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = recallPlace()?.tab;
+    return tab !== undefined && [0, 1, 2, 4, 5, 6, 8].includes(tab) ? tab : 4;
+  });
   // The tracker or category open inside Tracking; leaving the tab closes it.
   const [trackingPage, setTrackingPage] = useState<TrackingPage>(null);
   useEffect(() => {
@@ -509,8 +510,9 @@ export default function IOSScheduleApp() {
     }
   }, []);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => recallPlace()?.planId ?? null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(() => recallPlace()?.goalId ?? null);
+  useEffect(() => rememberPlace({ tab: activeTab, planId: selectedPlanId, goalId: selectedGoalId }), [activeTab, selectedPlanId, selectedGoalId]);
   /** The goal form: a goal to edit, or a new one (for a plan that has none, when it names one). */
   const [goalForm, setGoalForm] = useState<{ goalId?: string; forPlanId?: string } | null>(null);
   /** The goal a new plan or routine is being added to. */
@@ -522,6 +524,7 @@ export default function IOSScheduleApp() {
   const [taskSheetTask, setTaskSheetTask] = useState<Task | null>(null);
   const [taskSheetPlanId, setTaskSheetPlanId] = useState<string | null>(null);
   const [taskSheetRoutineId, setTaskSheetRoutineId] = useState<string | null>(null);
+  const [taskSheetGoalId, setTaskSheetGoalId] = useState<string | null>(null);
   const [taskSheetDateISO, setTaskSheetDateISO] = useState("");
   const [taskSheetInitialPage, setTaskSheetInitialPage] = useState<"details" | undefined>(undefined);
   const [taskSheetInitialType, setTaskSheetInitialType] = useState<TaskTypeValue>("task");
@@ -569,9 +572,13 @@ export default function IOSScheduleApp() {
     });
   }
   const [entryTracker, setEntryTracker] = useState<ProgressTracker | null>(null);
-  const openTracker =
-    activeTab === 8 && trackingPage?.kind === "tracker" ? schedule.progressTrackers.find((t) => t.id === trackingPage.id) : undefined;
-  /** Edit goes back to the tracker, the tracker to the list. */
+  const openTracking =
+    activeTab !== 8 || !trackingPage
+      ? undefined
+      : trackingPage.kind === "tracker"
+        ? schedule.progressTrackers.find((t) => t.id === trackingPage.id)
+        : schedule.categories.find((c) => c.id === trackingPage.id);
+  /** Edit goes back to the tracker; a tracker or category goes back to the list. */
   const closeTrackingPage = () => setTrackingPage((p) => (p?.kind === "tracker" && p.editing ? { kind: "tracker", id: p.id } : null));
   // Quick log for a counted task tapped in the Any time list.
   const [logTask, setLogTask] = useState<{ task: Task; dateISO: string } | null>(null);
@@ -659,9 +666,9 @@ export default function IOSScheduleApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2200);
+    const id = window.setTimeout(() => setToast(null), toastState?.actionLabel ? 5000 : 2200);
     return () => window.clearTimeout(id);
-  }, [toast, setToast]);
+  }, [toastState, toast, setToast]);
 
   const plansById = useMemo(() => new Map(schedule.plans.map((plan) => [plan.id, plan])), [schedule.plans]);
 
@@ -836,12 +843,16 @@ export default function IOSScheduleApp() {
   }, [schedule, todayKey]);
 	  const openConfirm = useCallback((state: ConfirmState) => setConfirmState(state), []);
 
-  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null) {
-    setTaskSheetPlanId(initialPlanId ?? (initialRoutineId ? null : defaultPlanForNewTask(scheduleRef.current)));
+  function openCreateSheet(initialPlanId?: string | null, initialType: TaskTypeValue = "task", initialRoutineId?: string | null, initialGoalId?: string | null) {
+    // Opened from nowhere in particular: the only goal there is, while nothing is scheduled yet.
+    const start = initialPlanId || initialRoutineId || initialGoalId ? {} : placeForNewTask(scheduleRef.current);
+    setTaskSheetPlanId(initialPlanId ?? start.planId ?? null);
+    setTaskSheetGoalId(initialGoalId ?? start.goalId ?? null);
+    // From Today, a task starts on the day in view; anywhere else, today.
+    setTaskSheetDateISO(activeTab === 0 && activeDateISO > todayISO() ? activeDateISO : todayISO());
     setTaskSheetRoutineId(initialRoutineId ?? null);
     setTaskSheetTask(null);
     setTaskSheetMode("create");
-    setTaskSheetDateISO("");
     setTaskSheetInitialType(initialType);
     setTaskSheetOpen(true);
   }
@@ -880,11 +891,12 @@ export default function IOSScheduleApp() {
     setTaskSheetTask(null);
     setTaskSheetPlanId(null);
     setTaskSheetRoutineId(null);
+    setTaskSheetGoalId(null);
     setTaskSheetDateISO("");
     setTaskSheetInitialPage(undefined);
   }
 
-  function handleTaskSheetSave(data: TaskSaveData) {
+  function handleTaskSheetSave(data: TaskSave) {
     if (data.taskId && data.scope === "occurrence" && taskSheetDateISO && taskSheetTask) {
       const patch = diffException(taskSheetTask, {
         title: data.taskDraft.title,
@@ -896,20 +908,7 @@ export default function IOSScheduleApp() {
       closeTaskSheet();
       return;
     }
-    if (data.taskId) {
-      if (data.perDaySlots) {
-        setSchedule(updateTaskPerDay(data.taskId, data.taskDraft, data.perDaySlots, data.repeatDays, data.planItems, data.perDayAllDay));
-      } else {
-        setSchedule(updateTaskDays(data.taskId, data.taskDraft, data.repeatDays, data.planItems));
-      }
-    } else {
-      setSchedule((prev) => {
-        const next = createTask(data.taskDraft, data.repeatDays, data.planItems)(prev);
-        // The new-task form's next guess: the plan last added to (lib/taskGuess.ts).
-        const planId = data.taskDraft.planId;
-        return planId ? { ...next, preferences: { ...next.preferences, lastTaskPlanId: planId } } : next;
-      });
-    }
+    setSchedule(saveTask(data));
     closeTaskSheet();
   }
 
@@ -1151,6 +1150,18 @@ export default function IOSScheduleApp() {
       message: `Cleared ${cleared} item${cleared === 1 ? "" : "s"}`,
       actionLabel: "Undo",
       onAction: () => setSchedule((prev) => ({ ...prev, preferences: previous })),
+    });
+  }
+
+  /** Move every missed task to today, as one change with one Undo. */
+  function handleCatchUp() {
+    const catchUp = selectCatchUp(schedule, needsAttention.missedTasks, todayISO());
+    if (!catchUp) return;
+    setSchedule((prev) => moveMissedToToday(prev, needsAttention.missedTasks, todayISO(), new Date()));
+    setToast({
+      message: catchUpDoneLine(catchUp),
+      actionLabel: "Undo",
+      onAction: () => { undo(); haptic("light"); },
     });
   }
 
@@ -1705,6 +1716,7 @@ export default function IOSScheduleApp() {
             onAdaptMilestone={setAdaptingMilestoneId}
             onReviewUnreliableSlot={(row) => openEditSheet(row.task)}
             onClearAttention={handleClearAttention}
+            onCatchUp={handleCatchUp}
             onDismissAttentionOne={handleDismissAttentionOne}
             onLogTracker={(tracker) => setEntryTracker(tracker)}
             onMissedTask={(taskId, ids) => handleMarkTaskMissed(taskId, ids, todayKey, todayISO())}
@@ -1862,6 +1874,7 @@ export default function IOSScheduleApp() {
                 onDelete={() => handleDeleteGoal(selectedGoal.id)}
                 onOpenPlan={setSelectedPlanId}
                 onOpenRoutine={openGoalRoutine}
+                onAddTask={() => openCreateSheet(null, "task", null, selectedGoal.id)}
                 onAddPlan={() => addPlanTo(selectedGoal.id)}
                 onAddRoutine={() => setAddRoutineGoalId(selectedGoal.id)}
               />
@@ -1991,6 +2004,7 @@ export default function IOSScheduleApp() {
             <div data-tour="tracking-view">
               <TrackingView
                 phoneShell
+                schedule={schedule}
                 milestones={schedule.milestones}
                 trackers={schedule.progressTrackers}
                 goals={schedule.goals}
@@ -2005,7 +2019,7 @@ export default function IOSScheduleApp() {
                 onUpdateTracker={(trackerId, data) => setSchedule((prev) => updateTracker(prev, trackerId, data))}
                 onDeleteTracker={handleDeleteTracker}
                 onNavigateToPlans={() => setActiveTab(1)}
-                page={openTracker ? trackingPage : null}
+                page={openTracking ? trackingPage : null}
                 onPage={setTrackingPage}
               />
             </div>
@@ -2026,10 +2040,10 @@ export default function IOSScheduleApp() {
     <main className="min-h-dvh shrink-0 bg-ground text-neutral-900 dark:text-white">
       {!subtasksRef && activeTab !== 6 && (
         <IOSHeader
-          title={selectedPlan ? selectedPlan.title : selectedGoal && activeTab === 1 ? selectedGoal.title : openTracker ? openTracker.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Goals" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
+          title={selectedPlan ? selectedPlan.title : selectedGoal && activeTab === 1 ? selectedGoal.title : openTracking ? openTracking.title : activeTab === 0 ? "Today" : activeTab === 1 ? "Goals" : activeTab === 2 ? "Routine" : activeTab === 8 ? "Tracking" : activeTab === 5 ? "Settings" : activeTab === 6 ? "Notes" : "Overview"}
           brand={isMainTab && !selectedPlan && !(selectedGoal && activeTab === 1)}
           onMenu={() => { haptic("light"); setMenuOpen(true); }}
-          onBack={selectedPlan ? () => setSelectedPlanId(null) : selectedGoal && activeTab === 1 ? showGoalsList : openTracker ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
+          onBack={selectedPlan ? () => setSelectedPlanId(null) : selectedGoal && activeTab === 1 ? showGoalsList : openTracking ? closeTrackingPage : !isMainTab ? () => setActiveTab(lastMainTabRef.current) : undefined}
           actions={
             selectedPlan
               ? [
@@ -2064,7 +2078,7 @@ export default function IOSScheduleApp() {
                   { icon: IconTrash, label: "Delete goal", destructive: true, onClick: () => { haptic("light"); handleDeleteGoal(selectedGoal.id); } },
                   { icon: IconEdit, label: "Edit goal", onClick: () => { haptic("light"); setGoalForm({ goalId: selectedGoal.id }); } },
                 ]
-              : openTracker && trackingPage?.kind === "tracker" && !trackingPage.editing
+              : openTracking && trackingPage?.kind === "tracker" && !trackingPage.editing
               ? [
                   {
                     icon: IconTrash,
@@ -2072,7 +2086,7 @@ export default function IOSScheduleApp() {
                     destructive: true,
                     onClick: () => {
                       haptic("light");
-                      handleDeleteTracker(openTracker.id);
+                      handleDeleteTracker(openTracking.id);
                     },
                   },
                   {
@@ -2080,7 +2094,7 @@ export default function IOSScheduleApp() {
                     label: "Edit tracker",
                     onClick: () => {
                       haptic("light");
-                      setTrackingPage({ kind: "tracker", id: openTracker.id, editing: true });
+                      setTrackingPage({ kind: "tracker", id: openTracking.id, editing: true });
                     },
                   },
                 ]
@@ -2100,7 +2114,7 @@ export default function IOSScheduleApp() {
           }
         />
       )}
-      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950" : "pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
+      <div className={subtasksRef || activeTab === 6 ? "h-dvh bg-white pt-[env(safe-area-inset-top)] dark:bg-neutral-950 [&>*]:mx-auto [&>*]:max-w-[752px]" : "mx-auto max-w-[752px] pb-36 pt-[calc(env(safe-area-inset-top)+76px)]"}>{content}</div>
 
       <DayActionsSheet
         open={dayActionsOpen}
@@ -2245,6 +2259,8 @@ export default function IOSScheduleApp() {
             isOpen={taskSheetOpen}
             initialPlanId={taskSheetPlanId}
             initialRoutineId={taskSheetRoutineId}
+            initialGoalId={taskSheetGoalId}
+            goals={schedule.goals ?? []}
             routines={schedule.routines ?? []}
             initialTaskType={taskSheetInitialType}
             occurrenceDateISO={taskSheetDateISO}
@@ -2267,7 +2283,7 @@ export default function IOSScheduleApp() {
             onResetOccurrence={taskSheetTask && taskSheetDateISO ? () => setSchedule(clearTaskException(taskSheetTask.id, taskSheetDateISO)) : undefined}
             onCopySubtaskToTasks={(entry, targetTaskIds) => {
               setSchedule(addSubtaskToTasks(targetTaskIds, entry));
-              setToast(`Subtask copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
+              setToast(`Step copied to ${targetTaskIds.length} task${targetTaskIds.length === 1 ? "" : "s"}`);
             }}
             onMergeTask={(taskId, partnerId) => {
               setSchedule(mergeTasks(taskId, partnerId));
@@ -2448,12 +2464,13 @@ export default function IOSScheduleApp() {
       })()}
       {confirmState && <ConfirmOverlay state={confirmState} onClose={() => setConfirmState(null)} />}
       {toastState && (
-        <div className="fixed bottom-28 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 text-[14px] font-semibold text-white dark:border-white/[0.10] dark:bg-white dark:text-neutral-900">
+        <div className="fixed bottom-28 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-full border border-neutral-800 bg-neutral-900 px-5 py-2.5 text-[14px] font-semibold text-white dark:border-white/[0.10] dark:bg-white dark:text-neutral-900">
           <span>{toastState.message}</span>
           {toastState.actionLabel && toastState.onAction && (
             <button
               type="button"
-              onClick={toastState.onAction}
+              // Close first, so an action that shows its own message keeps it.
+              onClick={() => { const act = toastState.onAction; setToast(null); act?.(); }}
               className="-mr-1 rounded-full bg-white/10 px-2.5 py-1 text-[14px] font-bold text-white transition-colors active:bg-white/20 dark:bg-neutral-900/10 dark:text-neutral-900 dark:active:bg-neutral-900/20"
             >
               {toastState.actionLabel}

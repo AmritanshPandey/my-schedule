@@ -282,11 +282,11 @@ export default function CategorySheet({ open, category, categories, onClose, onS
           </div>
 
           <div>
-            <p className={`mb-1 ${typography.eyebrow}`}>Subtask fields</p>
+            <p className={`mb-1 ${typography.eyebrow}`}>Step fields</p>
             <p className="mb-2 text-[14px] text-neutral-500 dark:text-neutral-400">
-              What a subtask row asks for here. Any subtask can still add the rest.
+              What a step asks for here. Any step can still add the rest.
             </p>
-            <div role="group" aria-label="Subtask fields" className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 dark:divide-white/[0.08] dark:border-white/10">
+            <div role="group" aria-label="Step fields" className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 dark:divide-white/[0.08] dark:border-white/10">
               {SUBTASK_FIELDS.map(({ key, label }) => {
                 const on = shownSubtaskFields.includes(key);
                 const blocked = key === "progression" && !shownSubtaskFields.includes("setsReps");

@@ -8,7 +8,6 @@ import {
   getReminderSettings,
   setReminderSettings,
   notificationSupport,
-  requestNotificationPermission,
   type NotificationSupport,
   type ReminderSettings,
 } from "@/lib/reminders";
@@ -18,6 +17,7 @@ import { REMINDER_LEAD_OPTIONS, leadLabel, ENDING_SOON_MINUTES } from "@planr/co
 import Toggle from "@/components/ui/Toggle";
 import { useAuth } from "@/contexts/AuthProvider";
 import { subscribeToPush, unsubscribeFromPush, isPushSupported } from "@/lib/push/webPush";
+import { turnOnReminders } from "@/lib/push/turnOnReminders";
 import { savePushConfig, savePushSubscription, removePushSubscription } from "@/lib/push/pushConfig";
 
 const NUDGE_OPTIONS = Array.from({ length: 12 }, (_, i) => {
@@ -106,18 +106,9 @@ export default function RemindersRows() {
       }
       return;
     }
-    const perm = support === "granted" ? "granted" : await requestNotificationPermission();
-    setSupport(perm);
-    patch({ enabled: perm === "granted" });
-    if (perm === "granted") {
-      try {
-        const sub = await subscribeToPush();
-        if (sub) void savePushSubscription(uid, sub);
-      } catch {
-        // push subscription can fail (e.g. no VAPID key yet) — foreground still works
-      }
-    }
-  }, [support, patch, uid]);
+    setSupport(await turnOnReminders(uid));
+    setSettings(getReminderSettings());
+  }, [patch, uid]);
 
   if (!settings) return null;
 

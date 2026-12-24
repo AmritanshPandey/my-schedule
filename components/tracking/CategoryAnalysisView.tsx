@@ -5,6 +5,7 @@ import { IconTrophy } from "@tabler/icons-react";
 import type { Schedule } from "@/lib/useScheduleDB";
 import {
   buildCategoryAnalysis,
+  formatChartValue,
   formatDelta,
   formatMinutes,
   weekLabel,
@@ -14,6 +15,7 @@ import {
 import { formatDistance, formatPace } from "@/lib/sessions";
 import { formatDateShort } from "@/lib/dateUtils";
 import { CARD } from "@/components/ui/surfaces";
+import ChartHeader from "@/components/ui/ChartHeader";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import WeeklyBars from "@/components/tracking/WeeklyBars";
 
@@ -115,10 +117,15 @@ export default function CategoryAnalysisView({
           </dl>
 
           <section aria-labelledby="analysis-chart" className={`${CARD} px-4 pb-3 pt-3`}>
-            <h2 id="analysis-chart" className="mb-2 text-[16px] font-semibold text-neutral-950 dark:text-white">
-              {analysis.chart.label} per week
-            </h2>
+            <ChartHeader
+              id="analysis-chart"
+              label={`${analysis.chart.label} per week`}
+              figure={formatChartValue(analysis.weekly[analysis.weekly.length - 1].value, analysis.chart.unit)}
+              note="this week"
+            />
+            <div className="mt-3">
             <WeeklyBars weeks={analysis.weekly} unit={analysis.chart.unit} label={analysis.chart.label} />
+            </div>
           </section>
 
           {kind === "strength" && analysis.exercises.length > 0 && (

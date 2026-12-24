@@ -64,12 +64,8 @@ export default function ActiveTrackingCard({
           {shown.map(({ stat, checkIn }) => {
             const { tracker, latestValue, trend, series } = stat;
             const unit = tracker.unit?.trim() ?? "";
-            const lineTone =
-              trend?.state === "positive"
-                ? "text-emerald-500 dark:text-emerald-400"
-                : trend?.state === "negative"
-                ? "text-rose-500 dark:text-rose-400"
-                : "text-neutral-400 dark:text-neutral-500";
+            // Moving the wrong way is the one line that isn't green.
+            const lineTone = trend?.state === "negative" ? "text-rose-500 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-500";
             return (
               <li key={tracker.id} className="flex items-center gap-3 py-3">
                 <span className="min-w-0 flex-1">

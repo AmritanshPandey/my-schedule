@@ -5,6 +5,7 @@
  */
 import { formatDateShort } from "./dateUtils";
 import type { GoalDirection, MetricEntry } from "./scheduleTypes";
+import { cleanTicks } from "./chartReading";
 import { checkInStatusLabel, type CheckInState } from "./trackerCadence";
 import type { PlanGap } from "./milestoneTargets";
 import type { TrackerStat } from "./trackerStats";
@@ -102,7 +103,13 @@ export interface TrackerChart {
   start: string;
   end: string | null;
   summary: string;
+  /** Round figures up the side, and the plot's floor. */
+  ticks: Array<{ value: number; y: number }>;
+  baseY: number;
 }
+
+/** Just room for the end dot and the round line caps. */
+const BARE = { left: 6, right: 6, top: 6, bottom: 6 };
 
 const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T12:00:00Z`) / 86_400_000);
 
@@ -115,6 +122,7 @@ export function trackerChart(
   path: ReadonlyArray<{ date: string; value: number }> | null,
   width: number,
   height: number,
+  pad: { left: number; right: number; top: number; bottom: number } = BARE,
 ): TrackerChart | null {
   const plan = !stat.isDaily && path && path.length > 1 ? path : null;
   const points = stat.points;
@@ -129,10 +137,11 @@ export function trackerChart(
   const last = days[days.length - 1];
   const length = dayNumber(last) - dayNumber(first);
 
-  // Room for the end dot and the round line caps.
-  const inset = 6;
-  const x = (iso: string) => (length === 0 ? width / 2 : inset + ((dayNumber(iso) - dayNumber(first)) / length) * (width - inset * 2));
-  const y = (value: number) => (span === 0 ? height / 2 : height - inset - ((value - min) / span) * (height - inset * 2));
+  const plotWidth = width - pad.left - pad.right;
+  const plotHeight = height - pad.top - pad.bottom;
+  const baseY = height - pad.bottom;
+  const x = (iso: string) => pad.left + (length === 0 ? plotWidth / 2 : ((dayNumber(iso) - dayNumber(first)) / length) * plotWidth);
+  const y = (value: number) => (span === 0 ? pad.top + plotHeight / 2 : baseY - ((value - min) / span) * plotHeight);
 
   const places = figurePlaces(stat);
   const unit = stat.tracker.unit?.trim() ? ` ${stat.tracker.unit.trim()}` : "";
@@ -147,11 +156,13 @@ export function trackerChart(
     line: points.map((p) => ({ x: x(p.date), y: y(p.value) })),
     reference: plan
       ? plan.map((p) => ({ x: x(p.date), y: y(p.value) }))
-      : target !== null ? [{ x: 0, y: y(target) }, { x: width, y: y(target) }] : [],
+      : target !== null ? [{ x: pad.left, y: y(target) }, { x: width - pad.right, y: y(target) }] : [],
     referenceLabel,
     start: formatDateShort(first),
     end: length === 0 ? null : formatDateShort(last),
     summary: `${stat.tracker.title}: ${logged}${aim}.`,
+    ticks: cleanTicks(min, min + span).map((value) => ({ value, y: y(value) })),
+    baseY,
   };
 }
 

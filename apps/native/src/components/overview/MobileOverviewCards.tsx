@@ -4,6 +4,7 @@
  * (Your day), how the week is going (This week) and goal pace. Native twin of
  * components/overview/MobileOverviewCards.tsx — keep the two in step.
  */
+import { catchUpLabel, type CatchUp } from '@planr/core/lib/catchUp';
 import { stepsLeftLabel } from '@planr/core/lib/subtaskModeCopy';
 import { doneBarColors } from '@planr/core/lib/doneBarColors';
 import { useColorScheme } from 'nativewind';
@@ -47,7 +48,7 @@ import {
 import { milestoneOverdueKey, milestoneRiskKey, ritualAttentionKey, slotRiskKey } from '@planr/core/lib/attentionDismissal';
 import { checkInStatusLabel, type DueCheckIn } from '@planr/core/lib/trackerCadence';
 import { weekComparison } from '@planr/core/lib/executionAnalytics';
-import { formatMinutesBrief, WEEK_VERDICT_LABEL, weekTally, type GoalPaceRow, type NextUp, type WeekStatus, type WeekVerdict } from '@planr/core/lib/overview';
+import { formatMinutesBrief, WEEK_VERDICT_LABEL, type GoalPaceRow, type NextUp, type WeekStatus, type WeekVerdict } from '@planr/core/lib/overview';
 import type { DayShape } from '@planr/core/lib/dayShape';
 import type { ExecutionStreak } from '@planr/core/lib/consistency/calculateExecutionStreak';
 import type { ProgressTracker } from '@planr/core/lib/scheduleTypes';
@@ -58,6 +59,7 @@ import HealthBadge, { HEALTH_FILL } from '../ui/HealthBadge';
 import ProgressBar from '../ui/ProgressBar';
 import { Icon, type TablerIcon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import ChartHeader from '../ui/ChartHeader';
 import WeekDayBars from './WeekDayBars';
 
 /** White on the page tint, no border, generous radius. */
@@ -330,6 +332,8 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 export function AttentionCard({
   data,
+  catchUp,
+  onCatchUp,
   onNavigate,
   onHandleMissed,
   onAdaptMilestone,
@@ -338,6 +342,9 @@ export function AttentionCard({
   onDismissOne,
 }: {
   data: NeedsAttention;
+  /** Set when the missed tasks can go to today in one go. */
+  catchUp: CatchUp | null;
+  onCatchUp: () => void;
   onNavigate: (tab: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
   onAdaptMilestone: (milestoneId: string) => void;
@@ -468,21 +475,37 @@ export function AttentionCard({
           </View>
         ))}
       </View>
-      {hidden > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          onPress={() => {
-            haptic('light');
-            setExpanded((v) => !v);
-          }}
-          className="mt-1 min-h-[44px] flex-row items-center gap-1 self-start"
-        >
-          <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
-          <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
-            <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
-          </View>
-        </Pressable>
+      {(hidden > 0 || catchUp) && (
+        <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {hidden > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => {
+                haptic('light');
+                setExpanded((v) => !v);
+              }}
+              className="min-h-[44px] flex-row items-center gap-1 self-start"
+            >
+              <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
+              <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
+                <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
+              </View>
+            </Pressable>
+          )}
+          {catchUp && (
+            <Button
+              variant="secondary"
+              size="md"
+              onPress={() => {
+                haptic('light');
+                onCatchUp();
+              }}
+            >
+              {catchUpLabel(catchUp)}
+            </Button>
+          )}
+        </View>
       )}
     </View>
   );
@@ -620,38 +643,28 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
   const comparison = status.verdict ? weekComparison(status.vsLastWeekPct) : null;
   return (
     <View testID="overview-week" className={CARD}>
-      <View className="flex-row items-center justify-between gap-3">
-        <Text accessibilityRole="header" className="text-[16px] font-semibold text-neutral-950 dark:text-white">
-          This week
-        </Text>
-        {status.verdict && (
+      <ChartHeader
+        label="This week"
+        figure={status.verdict ? `${status.verdictPct}%` : undefined}
+        note={status.verdict ? 'of what’s due so far' : status.verdictNote ?? undefined}
+        right={status.verdict && (
           <View className={`rounded-full px-3 py-1 ${VERDICT_PILL[status.verdict].box}`}>
             <Text className={`text-[14px] font-semibold ${VERDICT_PILL[status.verdict].text}`}>{WEEK_VERDICT_LABEL[status.verdict]}</Text>
           </View>
         )}
-      </View>
-      {status.verdict ? (
-        <View className="mt-3 flex-row items-baseline gap-2">
-          <Text className="readout text-[40px] font-semibold leading-[48px] tracking-[-1px] text-neutral-950 dark:text-white">
-            {status.verdictPct}
-            <Text className="readout text-[24px] font-semibold">%</Text>
-          </Text>
-          <Text className="text-[16px] font-medium text-neutral-700 dark:text-neutral-300">of what's due so far</Text>
-        </View>
-      ) : (
-        <Text className="mt-3 text-[16px] font-medium text-neutral-700 dark:text-neutral-300">{status.verdictNote}</Text>
-      )}
-      {comparison && comparison.direction !== 'level' && (
-        <View className="mt-2 flex-row items-start gap-1.5">
-          <Icon
-            icon={comparison.direction === 'up' ? IconTrendingUp : IconTrendingDown}
-            size={18}
-            strokeWidth={2.2}
-            className={comparison.direction === 'up' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}
-          />
-          <Text className="min-w-0 flex-1 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">{comparison.text}</Text>
-        </View>
-      )}
+      >
+        {comparison && comparison.direction !== 'level' && (
+          <View className="mt-1 flex-row items-start gap-1.5">
+            <Icon
+              icon={comparison.direction === 'up' ? IconTrendingUp : IconTrendingDown}
+              size={18}
+              strokeWidth={2.2}
+              className={comparison.direction === 'up' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}
+            />
+            <Text className="min-w-0 flex-1 text-[14px] font-medium leading-5 text-neutral-600 dark:text-neutral-400">{comparison.text}</Text>
+          </View>
+        )}
+      </ChartHeader>
       <View className="mt-4">
         <WeekDayBars
           days={status.days}
@@ -660,13 +673,6 @@ export function WeekBarsCard({ status, onOpenDay }: { status: WeekStatus; onOpen
             onOpenDay(dateISO);
           }}
         />
-      </View>
-      <View className="mt-4 flex-row flex-wrap gap-x-5 gap-y-1 border-t border-neutral-100 pt-3 dark:border-white/[0.07]">
-        {weekTally(status.days).map(({ count, label }) => (
-          <Text key={label} className="text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
-            <Text className="readout font-semibold text-neutral-950 dark:text-white">{count}</Text> {label}
-          </Text>
-        ))}
       </View>
     </View>
   );

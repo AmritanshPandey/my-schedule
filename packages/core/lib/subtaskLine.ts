@@ -149,10 +149,10 @@ export function subtaskLineHint(fields: readonly SubtaskFieldKey[]): string {
   return shows("time") ? "Warm up 10min" : "Name";
 }
 
-/** What a task's subtasks are called: "Exercises" / "exercise" / "exercises". */
+/** What a task's subtasks are called: "Steps" / "step" / "steps", or a category's own word ("Exercises"). */
 export function subtaskWords(template: TaskFieldTemplate | null): { heading: string; one: string; many: string } {
-  const one = template?.itemLabel ?? "subtask";
-  return { heading: template?.listLabel ?? "Subtasks", one, many: `${one}s` };
+  const one = template?.itemLabel ?? "step";
+  return { heading: template?.listLabel ?? "Steps", one, many: `${one}s` };
 }
 
 /** A category's subtask fields with one more shown, in menu order. */

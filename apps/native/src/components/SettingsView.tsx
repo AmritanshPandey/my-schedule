@@ -161,15 +161,16 @@ export function SettingsView({ schedule, setSchedule, onClearData, onRestoreData
     }
   }
   const handleClear = useCallback(async () => {
+    const uid = user?.uid ?? null; // the account can change while this device is cleared
     setClearPhase('clearing');
     try {
       await onClearData();
-      await deleteCloudData();
+      await deleteCloudData(uid);
     } finally {
       setClearPhase('idle');
       onClose?.();
     }
-  }, [onClearData, onClose]);
+  }, [user, onClearData, onClose]);
   // Deletes every cloud copy and the login (lib/accountErase.ts), then
   // this device's copy, then signs out. The App Store's account-deletion row.
   const handleDeleteAccount = useCallback(async () => {

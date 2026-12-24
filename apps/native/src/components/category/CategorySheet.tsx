@@ -263,9 +263,9 @@ export default function CategorySheet({
           })()}
 
           <View>
-            <Text className={`mb-1 ${typography.eyebrow}`}>Subtask fields</Text>
-            <Text className="mb-2 text-[14px] text-neutral-500 dark:text-neutral-400">What a subtask row asks for here. Any subtask can still add the rest.</Text>
-            <View accessibilityLabel="Subtask fields" className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10">
+            <Text className={`mb-1 ${typography.eyebrow}`}>Step fields</Text>
+            <Text className="mb-2 text-[14px] text-neutral-500 dark:text-neutral-400">What a step asks for here. Any step can still add the rest.</Text>
+            <View accessibilityLabel="Step fields" className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10">
               {SUBTASK_FIELDS.map(({ key, label }, i) => {
                 const on = shownSubtaskFields.includes(key);
                 const blocked = key === 'progression' && !shownSubtaskFields.includes('setsReps');

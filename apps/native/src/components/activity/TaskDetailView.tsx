@@ -219,7 +219,7 @@ export default function TaskDetailView({
   ) : null;
 
   const tracked = isTrackedTask(task);
-  const eyebrow = linkedPlan?.title ?? (tracked ? 'Task' : 'Block');
+  const eyebrow = linkedPlan?.title ?? (tracked ? 'Task' : 'Held time');
 
 
   const skipToggle =

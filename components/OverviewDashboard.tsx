@@ -308,7 +308,7 @@ export default function OverviewDashboard({
                   </div>
                   {hasScheduledTasks && (
                     <div data-testid="overview-progress-card" className="min-w-0 max-xl:order-3">
-                      <CompletionTrendCard schedule={schedule} />
+                      <CompletionTrendCard schedule={schedule} days={weekStatus.days} />
                     </div>
                   )}
                 </div>

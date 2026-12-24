@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Dimensions, Pressable, View } from 'react-native';
+import { Dimensions, Keyboard, Pressable, View } from 'react-native';
 import { IconCheck } from '@tabler/icons-react-native';
 import BottomSheet from './BottomSheet';
+import { chipClass, chipTextClass } from './FormChips';
 import { SETTINGS_CONTROL_CLASS } from './Input';
 import { Icon, type TablerIcon } from './Icon';
 import { Text } from './Text';
@@ -21,6 +22,8 @@ interface SelectProps {
   icon: TablerIcon;
   /** Renders the value muted — the web's `!text-neutral-500` for an unset choice. */
   muted?: boolean;
+  /** A chip as wide as its value, led by this glyph. */
+  chip?: TablerIcon;
   className?: string;
 }
 
@@ -30,7 +33,7 @@ interface SelectProps {
  * bottom-sheet list with the current one checked — the phone equivalent of the
  * picker Safari shows for a select.
  */
-export default function Select({ value, options, onChange, label, icon, muted = false, className = '' }: SelectProps) {
+export default function Select({ value, options, onChange, label, icon, muted = false, chip, className = '' }: SelectProps) {
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value);
 
@@ -39,13 +42,18 @@ export default function Select({ value, options, onChange, label, icon, muted = 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${current?.label ?? ''}`}
-        onPress={() => setOpen(true)}
-        className={`${SETTINGS_CONTROL_CLASS} flex-row items-center justify-between pr-3 ${className}`}
+        onPress={() => {
+          // The keyboard would cover the options.
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        className={chip ? `max-w-full ${chipClass(false)} ${className}` : `${SETTINGS_CONTROL_CLASS} flex-row items-center justify-between pr-3 ${className}`}
       >
-        <Text className={`flex-1 truncate text-[16px] font-semibold ${muted ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
+        {chip ? <Icon icon={chip} size={16} strokeWidth={2} className={chipTextClass(false)} /> : null}
+        <Text numberOfLines={1} className={chip ? `shrink ${chipTextClass(false)}` : `flex-1 truncate text-[16px] font-semibold ${muted ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
           {current?.label ?? ''}
         </Text>
-        <Icon icon={icon} size={14} strokeWidth={2} className="ml-2 text-neutral-500 dark:text-neutral-400" />
+        <Icon icon={icon} size={chip ? 16 : 14} strokeWidth={2} className={chip ? chipTextClass(false) : 'ml-2 text-neutral-500 dark:text-neutral-400'} />
       </Pressable>
 
       <BottomSheet open={open} onClose={() => setOpen(false)} maxHeight={Dimensions.get('window').height * 0.6}>
@@ -61,8 +69,8 @@ export default function Select({ value, options, onChange, label, icon, muted = 
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 onPress={() => {
-                  onChange(option.value);
                   setOpen(false);
+                  onChange(option.value);
                 }}
                 className={`min-h-[48px] flex-row items-center gap-3 py-3 active:bg-neutral-50 dark:active:bg-white/[0.04] ${
                   i > 0 ? 'border-t border-neutral-100 dark:border-white/[0.06]' : ''

@@ -296,13 +296,15 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
     await page.getByText("New task").first().click();
   }
 
-  // The task sheet is a page stack: name and rows on the main page, each row a sub-page.
+  // A name and when it happens; the rest is behind More options, each a sub-page.
   const sheet = page.getByRole("dialog").last();
   const title = sheet.getByRole("textbox", { name: "Task name" });
   await expect(title).toBeVisible();
   await title.fill("Playwright text input check");
 
-  await sheet.getByRole("button", { name: /^More/ }).click();
+  await expect(sheet.getByRole("button", { name: /^(Goal|Category|Steps|Note)/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "More options" }).click();
+  await sheet.getByRole("button", { name: /^Note, reminder/ }).click();
   const note = sheet.getByLabel("Task note");
   await note.fill("Line one");
   await note.press("Enter");
@@ -310,23 +312,25 @@ async function exerciseTaskSheetInputs(page: Page, isMobile: boolean) {
   await expect(note).toHaveValue("Line one\nLine two");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
 
-  // Day allocation: Once / Repeat / Range / Custom is a SegmentedControl radiogroup.
-  await sheet.getByRole("button", { name: /^Day allocation/ }).click();
+  // The full schedule page: Once / Repeat / Range / Custom is a SegmentedControl radiogroup.
+  await sheet.getByRole("combobox", { name: "Repeats" }).selectOption("custom");
   await sheet.getByRole("radio", { name: "Once" }).click();
   await pickDate(page, "Date", 26);
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("button", { name: /^Schedule/ })).toBeVisible();
+  await expect(sheet.getByRole("group", { name: "When" })).toContainText("26");
+  // More options was open before the schedule page, and still is.
+  await expect(sheet.getByRole("button", { name: "Fewer options" })).toBeVisible();
 
-  await sheet.getByRole("button", { name: /^Subtasks/ }).click();
-  const addLine = sheet.getByRole("textbox", { name: /^Add (subtask|exercise|item|ingredient)$/ });
-  // Labels use the category's word: "Exercise name", "Subtask name".
+  await sheet.getByRole("button", { name: /^(Steps|Exercises|Checklist|Items|Ingredients)/ }).click();
+  const addLine = sheet.getByRole("textbox", { name: /^Add (step|exercise|item|ingredient)$/ });
+  // Labels use the category's word: "Exercise name", "Step name".
   const noun = (await addLine.getAttribute("aria-label"))!.replace("Add ", "");
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   await addLine.fill("Prepare input states");
   await addLine.press("Enter");
   await sheet.getByRole("button", { name: "Edit Prepare input states" }).click();
   await page.getByLabel(`${Noun} time (minutes or hours)`).fill("10m");
-  // A subtask row shows only its category's fields; the rest come from "+ Add field".
+  // A step's row shows only its category's fields; the rest come from "+ Add field".
   const ensureField = async (name: string, label: string) => {
     if ((await page.getByLabel(label).count()) > 0) return;
     await sheet.getByRole("button", { name: "Add field" }).first().click();

@@ -298,7 +298,7 @@ export function TaskBlockCard({
           {subtaskPill?.hasItems && (
             <button
               type="button"
-              aria-label="Open subtasks"
+              aria-label="Open steps"
               onClick={(e) => { e.stopPropagation(); onOpenSubtasks?.(); }}
               className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-2 py-0.5 text-[12px] font-bold tabular-nums text-neutral-700 dark:border-white/20 dark:text-neutral-200"
             >

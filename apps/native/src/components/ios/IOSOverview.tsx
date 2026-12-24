@@ -20,6 +20,10 @@ import FirstPlanCard from '../onboarding/FirstPlanCard';
 import { needsFirstPlan } from '@planr/core/lib/firstPlan';
 import InsightsCard, { type InsightToast } from '../intelligence/InsightsCard';
 import { AttentionCard, CheckInsCard, GoalPaceMobileCard, OverviewHero, WeekBarsCard, YourDayCard } from '../overview/MobileOverviewCards';
+import ComebackCard from '../overview/ComebackCard';
+import ReminderOffer from '../overview/ReminderOffer';
+import { selectCatchUp } from '@planr/core/lib/catchUp';
+import { selectComeback, startFromToday, withoutMissedTasks } from '@planr/core/lib/comeback';
 import WeekDraftCard, { useWeekDraft } from '../overview/WeekDraftCard';
 
 /** Goal rows on the phone: enough to see what's slipping, not a second Goals tab. */
@@ -53,6 +57,7 @@ export default function IOSOverview({
   onAdaptMilestone,
   onReviewUnreliableSlot,
   onClearAttention,
+  onCatchUp,
   onDismissAttentionOne,
   onLogTracker,
   onToast,
@@ -84,6 +89,8 @@ export default function IOSOverview({
   onAdaptMilestone: (milestoneId: string) => void;
   onReviewUnreliableSlot: (row: UnreliableSlotTask) => void;
   onClearAttention: () => void;
+  /** Move every missed task to today. */
+  onCatchUp: () => void;
   onDismissAttentionOne: (key: string) => void;
   onLogTracker: (tracker: ProgressTracker) => void;
   /** Today's routine ring: mark done (fully followed) or take the mark back. */
@@ -112,6 +119,21 @@ export default function IOSOverview({
   const goalPace = useMemo(() => selectGoalPace(schedule, { limit: MOBILE_GOAL_ROWS, withMilestoneOnly: true }), [schedule]);
   const [showMore, setShowMore] = useState(false);
 
+  // Back after days away: one choice stands in for the pile of missed rows.
+  const [reviewingMissed, setReviewingMissed] = useState(false);
+  const comeback = useMemo(() => selectComeback(schedule, needsAttention, todayISO), [schedule, needsAttention, todayISO]);
+  const foldMissed = comeback !== null && !reviewingMissed;
+  const catchUp = useMemo(() => selectCatchUp(schedule, needsAttention.missedTasks, todayISO), [schedule, needsAttention, todayISO]);
+  function handleStartFromToday() {
+    const previous = schedule.preferences;
+    setSchedule((prev) => startFromToday(prev, needsAttention));
+    onToast({
+      message: 'Starting from today',
+      actionLabel: 'Undo',
+      onAction: () => setSchedule((prev) => ({ ...prev, preferences: previous })),
+    });
+  }
+
   // Someone with nothing yet gets the question alone, not a page of empty cards.
   if (!setupDismissed && needsFirstPlan(schedule)) {
     return (
@@ -136,8 +158,14 @@ export default function IOSOverview({
         onToggleSession={onToggleSession}
       />
 
+      {nextUp.kind === 'day-done' ? <ReminderOffer /> : null}
+
+      {foldMissed ? <ComebackCard comeback={comeback} onStart={handleStartFromToday} onReview={() => setReviewingMissed(true)} /> : null}
+
       <AttentionCard
-        data={needsAttention}
+        data={foldMissed ? withoutMissedTasks(needsAttention) : needsAttention}
+        catchUp={foldMissed ? null : catchUp}
+        onCatchUp={onCatchUp}
         onNavigate={onNavigate}
         onHandleMissed={onHandleMissed}
         onAdaptMilestone={onAdaptMilestone}

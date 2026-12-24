@@ -510,8 +510,8 @@ function Collapsible({
 
 const INSTRUCTION_FIELDS: { key: "plan" | "task" | "subtask" | "milestone"; label: string; placeholder: string }[] = [
   { key: "plan", label: "Plan", placeholder: "e.g. Prefer morning sessions. Keep plans under 12 weeks unless I say otherwise." },
-  { key: "task", label: "Tasks", placeholder: "e.g. Titles under 5 words. Always include a warm-up subtask for workouts." },
-  { key: "subtask", label: "Subtasks", placeholder: "e.g. 3 steps max. Phrase each as an imperative verb." },
+  { key: "task", label: "Tasks", placeholder: "e.g. Titles under 5 words. Always include a warm-up step for workouts." },
+  { key: "subtask", label: "Steps", placeholder: "e.g. 3 steps max. Phrase each as an imperative verb." },
   { key: "milestone", label: "Milestones", placeholder: "e.g. Space milestones every 2 weeks, not evenly by default." },
 ];
 
@@ -524,7 +524,7 @@ const INSTRUCTION_FIELDS: { key: "plan" | "task" | "subtask" | "milestone"; labe
 const DEFAULT_INSTRUCTIONS: AIInstructions = {
   plan: "Use a realistic timeframe based on the goal's actual scope, and give the plan a clear, specific title.",
   task: "Match taskType to what each item really is — fixed held time like an appointment or commute is a commitment, everything else is a task (give practice blocks their steps as subtasks).",
-  subtask: "Each subtask should be one concrete, checkable action, not a vague goal.",
+  subtask: "Each step should be one concrete, checkable action, not a vague goal.",
   milestone: "Space milestones evenly across the plan's full timeframe, not bunched near the start.",
 };
 

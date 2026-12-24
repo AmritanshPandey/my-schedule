@@ -2,10 +2,11 @@
 
 import type { TaskDraft } from "./types";
 
-export type Missing = "title" | "schedule" | "slots" | "range" | "end";
+export type Missing = "title" | "schedule" | "slots" | "time" | "range" | "end";
 export type Validation = { ok: true } | { ok: false; missing: Missing };
 
-export function validateDraft(d: TaskDraft): Validation {
+/** `loaded` is the draft as an edit opened it. */
+export function validateDraft(d: TaskDraft, loaded?: TaskDraft): Validation {
   const s = d.schedule;
   if (!d.title.trim()) return { ok: false, missing: "title" };
   // No plan is fine: a task can stand on its own, and a block never has one.
@@ -25,5 +26,10 @@ export function validateDraft(d: TaskDraft): Validation {
 
   const needsSlots = s.mode === "custom" ? s.groups.some((g) => !g.allDay && g.slots.length === 0) : !s.allDay && s.slots.length === 0;
   if (needsSlots) return { ok: false, missing: "slots" };
+  // Held time with no time holds nothing. A block already saved as all day may stay so.
+  if (holdsAllDay(d) && !(loaded && holdsAllDay(loaded))) return { ok: false, missing: "time" };
   return { ok: true };
 }
+
+const holdsAllDay = ({ taskType, schedule: s }: TaskDraft) =>
+  taskType === "commitment" && (s.mode === "custom" ? s.groups.some((g) => g.allDay) : s.allDay);

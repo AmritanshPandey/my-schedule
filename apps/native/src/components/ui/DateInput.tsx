@@ -5,6 +5,7 @@ import { useColorScheme } from 'nativewind';
 import { IconCalendar, IconX } from '@tabler/icons-react-native';
 import { localISODate, todayISO } from '@planr/core/lib/dateUtils';
 import { FORM_LABEL } from './Input';
+import { chipClass, chipTextClass } from './FormChips';
 import { Icon } from './Icon';
 import SystemPickerSheet, { closeAfterTouch } from './SystemPickerSheet';
 import { Text } from './Text';
@@ -37,6 +38,8 @@ interface DateInputProps {
   compact?: boolean;
   /** A small centred pill reading "Today" until another day is picked. */
   pill?: boolean;
+  /** A choice chip beside others ("Today · Tomorrow · Pick a day"); the calendar opens in a panel. */
+  chip?: { label: string; active: boolean };
   className?: string;
 }
 
@@ -68,6 +71,7 @@ export default function DateInput({
   error,
   compact = false,
   pill = false,
+  chip,
   className = '',
 }: DateInputProps) {
   const [open, setOpen] = useState(false);
@@ -96,12 +100,19 @@ export default function DateInput({
     DateTimePickerAndroid.open({ value: current, mode: 'date', onChange: handle, minimumDate, maximumDate });
   }
 
-  const field = pill
+  const field = chip
+    ? `${chipClass(chip.active)} ${className}`
+    : pill
     ? `h-11 flex-row items-center gap-2 self-center rounded-full bg-black/[0.05] px-4 active:opacity-60 dark:bg-white/[0.08] ${className}`
     : `h-11 w-full flex-row items-center gap-2 rounded-xl border bg-neutral-50 ${compact ? 'gap-1.5 px-3' : 'px-4'} dark:bg-white/[0.04] ${
     error ? 'border-rose-600 dark:border-rose-400' : open ? 'border-emerald-600/60 dark:border-emerald-400/50' : 'border-neutral-200 dark:border-white/10'
   } ${disabled ? 'opacity-60' : ''} ${className}`;
-  const contents = pill ? (
+  const contents = chip ? (
+    <>
+      <Icon icon={IconCalendar} size={16} strokeWidth={2} className={chipTextClass(chip.active)} />
+      <Text numberOfLines={1} className={chipTextClass(chip.active)}>{chip.label}</Text>
+    </>
+  ) : pill ? (
     <>
       <Icon icon={IconCalendar} size={16} strokeWidth={2} className="text-neutral-600 dark:text-neutral-300" />
       <Text className="text-[14px] font-semibold text-neutral-900 dark:text-neutral-100">{value === todayISO() ? 'Today' : value ? display(value) : placeholder}</Text>
@@ -127,12 +138,13 @@ export default function DateInput({
     ) : null;
 
   return (
-    <View className="w-full" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View className={chip ? undefined : 'w-full'} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {label && <Text className={FORM_LABEL}>{label}</Text>}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label ?? ariaLabel ?? 'Date'}
-        accessibilityHint={[value ? display(value) : placeholder, error].filter(Boolean).join('. ')}
+        accessibilityState={chip ? { selected: chip.active } : undefined}
+        accessibilityHint={chip ? (chip.active ? display(value) : undefined) : [value ? display(value) : placeholder, error].filter(Boolean).join('. ')}
         onPress={openPicker}
         className={field}
       >
@@ -162,7 +174,7 @@ export default function DateInput({
           open={open && !inline}
           onClose={() => setOpen(false)}
           mode="date"
-          title={label ?? 'Date'}
+          title={label ?? ariaLabel ?? 'Date'}
           value={current}
           minimumDate={minimumDate}
           maximumDate={maximumDate}

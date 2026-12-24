@@ -17,8 +17,8 @@ export const IOS_SW_PUSH_ONLY = true;
 
 /** @deprecated Kept so diagnostics keep reporting a stable field. */
 export const DISABLE_SW_ON_IOS = false;
-export const PHONE_SHELL_MAX_SHORT_EDGE = 500;
-export const PHONE_SHELL_MAX_LONG_EDGE = 1024;
+/** Matches Tailwind's `lg`, where the desktop layout's own styles begin. */
+export const DESKTOP_MIN_WIDTH = 1024;
 
 const logged = new Set<string>();
 const BOOT_LOG_KEY = "planr-boot-log";
@@ -76,16 +76,10 @@ export function isIOSSafeMode(): boolean {
   return isIOSDevice();
 }
 
-export function isPhoneViewportDimensions(width: number, height: number): boolean {
+/** Phones, tablets and narrow windows share one layout; from 1024px it's desktop. */
+export function usesPhoneLayout(width: number, height: number): boolean {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
-  const shortEdge = Math.min(width, height);
-  const longEdge = Math.max(width, height);
-  return shortEdge <= PHONE_SHELL_MAX_SHORT_EDGE && longEdge <= PHONE_SHELL_MAX_LONG_EDGE;
-}
-
-export function isPhoneViewportSize(): boolean {
-  if (typeof window === "undefined") return false;
-  return isPhoneViewportDimensions(window.innerWidth, window.innerHeight);
+  return width < DESKTOP_MIN_WIDTH;
 }
 
 export function shouldUseIOSAppShell(): boolean {
@@ -100,5 +94,5 @@ export function shouldUseIOSAppShell(): boolean {
     /* best effort */
   }
 
-  return isPhoneViewportSize();
+  return usesPhoneLayout(window.innerWidth, window.innerHeight);
 }

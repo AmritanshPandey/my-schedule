@@ -108,3 +108,14 @@ export function guessTaskDefaults(schedule: Schedule, title: string, todayISO: s
   // (or the last one used) put loose tasks like "Pay rent" into a fitness plan.
   return { source: "default" };
 }
+
+/**
+ * Guesses follow the title after a pause, so a quick save can carry one made
+ * for an earlier name. True when `name` would not have been given the guess
+ * made for `guessedFor`.
+ */
+export function guessIsStale(schedule: Schedule, guessedFor: string, name: string, todayISO: string): boolean {
+  if (name === guessedFor) return false;
+  const guess = (title: string) => JSON.stringify(guessTaskDefaults(schedule, title, todayISO));
+  return guess(name) !== guess(guessedFor);
+}

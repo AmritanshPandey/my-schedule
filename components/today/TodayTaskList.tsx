@@ -208,7 +208,7 @@ function TodayTaskRow({
             onOpenSubtasks(task.id);
           }}
           aria-label={
-            subTotal > 0 ? `Open subtasks (${subDone} of ${subTotal} done)` : "Open task details"
+            subTotal > 0 ? `Open steps (${subDone} of ${subTotal} done)` : "Open task details"
           }
           icon={subTotal > 0 ? <IconListCheck size={15} strokeWidth={2} /> : undefined}
           trailingIcon={<IconArrowUpRight size={15} strokeWidth={2.2} />}

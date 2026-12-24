@@ -4,10 +4,14 @@ import { IconCheck } from '@tabler/icons-react-native';
 import {
   FIRST_PLAN_STARTERS,
   firstPlanEndISO,
+  STARTER_DEFAULT_TASKS,
+  TIMES_OF_DAY,
   startFirstPlan,
   starterFor,
   starterTaskWhen,
+  starterTasks,
   type FirstPlanStarter,
+  type TimeOfDay,
 } from '@planr/core/lib/firstPlan';
 import type { Schedule } from '@planr/core/lib/scheduleTypes';
 import { formatDateShort } from '@planr/core/lib/dateUtils';
@@ -21,7 +25,7 @@ import Toggle from '../ui/Toggle';
 
 /**
  * Native twin of components/onboarding/FirstPlanCard.tsx: the first thing a
- * new user sees. One question becomes a plan with work in it and one step for
+ * new user sees. One question becomes a goal with work in it and one step for
  * today (@planr/core/lib/firstPlan). Keep the two in step.
  */
 export default function FirstPlanCard({
@@ -38,7 +42,8 @@ export default function FirstPlanCard({
   const [asked, setAsked] = useState(true);
   const [starter, setStarter] = useState<FirstPlanStarter | null>(null);
   const [firstStep, setFirstStep] = useState('');
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set(STARTER_DEFAULT_TASKS));
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('morning');
   const [everyDay, setEveryDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +52,8 @@ export default function FirstPlanCard({
     setTitle(name);
     setStarter(match);
     setFirstStep(match?.firstStep ?? '');
-    setSkipped(new Set());
+    setPicked(new Set(STARTER_DEFAULT_TASKS));
+    if (match) setTimeOfDay(match.timeOfDay);
     setEveryDay(false);
     setError(null);
     setAsked(false);
@@ -74,7 +80,8 @@ export default function FirstPlanCard({
         title,
         firstStep,
         starterId: starter?.id ?? null,
-        taskIndexes: starter?.template.tasks.map((_, i) => i).filter((i) => !skipped.has(i)),
+        taskIndexes: [...picked],
+        timeOfDay,
         everyDay: !starter && everyDay,
       }),
     );
@@ -89,7 +96,7 @@ export default function FirstPlanCard({
         <>
           <Text accessibilityRole="header" className={heading}>What do you want to get done?</Text>
           <Text className="mb-4 mt-1.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
-            Name one thing. It becomes a plan, with something to do today.
+            Name one thing. It becomes a goal, with something to do today.
           </Text>
           {/* Keyed apart: sharing one native field carries the goal's text into the step. */}
           <Input
@@ -157,9 +164,22 @@ export default function FirstPlanCard({
           {starter ? (
             <>
               <Text className={`mt-5 ${label}`}>Then, from tomorrow</Text>
+              <View className="mb-3 flex-row flex-wrap gap-2">
+                {TIMES_OF_DAY.map((t) => (
+                  <ChoiceChip
+                    key={t.id}
+                    active={timeOfDay === t.id}
+                    label={t.label}
+                    onPress={() => {
+                      haptic('light');
+                      setTimeOfDay(t.id);
+                    }}
+                  />
+                ))}
+              </View>
               <View className="rounded-xl bg-white/90 px-4 dark:bg-white/[0.05]">
-                {starter.template.tasks.map((task, i) => {
-                  const on = !skipped.has(i);
+                {starterTasks(starter, timeOfDay).map((task, i) => {
+                  const on = picked.has(i);
                   return (
                     <Pressable
                       key={task.title}
@@ -168,7 +188,7 @@ export default function FirstPlanCard({
                       accessibilityLabel={`${task.title}, ${starterTaskWhen(task)}`}
                       onPress={() => {
                         haptic('light');
-                        setSkipped((prev) => {
+                        setPicked((prev) => {
                           const next = new Set(prev);
                           if (!next.delete(i)) next.add(i);
                           return next;
@@ -203,7 +223,7 @@ export default function FirstPlanCard({
             {`Runs until ${formatDateShort(firstPlanEndISO(starter))}. You can change any of this later.`}
           </Text>
           <View className="mt-4 flex-row items-center gap-2">
-            <Button onPress={submitPlan} className="flex-1">Start plan</Button>
+            <Button onPress={submitPlan} className="flex-1">Start</Button>
             <Button
               variant="ghost"
               onPress={() => {

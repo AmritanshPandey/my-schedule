@@ -148,3 +148,14 @@ test("the log sheet recalls the last entry, or today's running total", () => {
   assert.equal(D.lastValueLabel(undefined, 1250, "ml", TODAY), "1,250 ml so far today");
   assert.equal(D.lastValueLabel(undefined, 0, "ml", TODAY), null);
 });
+
+test("a tracker's chart leaves room for its scale and keeps everything inside it", () => {
+  const s = stat({ goalValue: 10 }, [entry("2026-12-01", 0), entry("2026-12-11", 5)]);
+  const pad = { left: 44, right: 10, top: 54, bottom: 8 };
+  const c = D.trackerChart(s, null, 300, 200, pad);
+  assert.deepEqual(c.line.map((p) => p.x), [44, 290]);
+  assert.equal(c.baseY, 192);
+  assert.deepEqual(c.ticks[0], { value: 0, y: 192 });
+  assert.ok(c.ticks.length >= 2 && c.ticks.every((t) => t.y >= 54 && t.y <= 192));
+  assert.deepEqual(c.reference, [{ x: 44, y: 54 }, { x: 290, y: 54 }]);
+});

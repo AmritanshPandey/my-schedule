@@ -49,7 +49,7 @@ import { mergeCloudIfNewer, noteLatestSchedule, onCloudMerge, queueSync } from '
 import { logError } from './errorLog';
 import { useAuth } from '../contexts/AuthProvider';
 import { storage } from '../storage/mmkv';
-import { getLocalLastUpdated, writeLocalLastUpdated } from '../storage/localMeta';
+import { clearLocalBaseRev, getLocalLastUpdated, writeLocalLastUpdated } from '../storage/localMeta';
 
 /** safeMigrate, reporting to the on-device error log. */
 function safeMigrate(raw: unknown): Schedule | null {
@@ -97,6 +97,15 @@ function backupBeforeMigration(key: string, raw: unknown): void {
     storage.set(backupKey, JSON.stringify(raw));
   } catch (err) {
     logError('mmkv:premigrate-backup', err);
+  }
+}
+
+/** Delete the copies kept of this record before updates, whatever version they were
+ *  made from. The whole key must match: nobody else's go. */
+function removePremigrationBackups(key: string): void {
+  const prefix = `${RECORD_PREFIX}${key}:premigrate:v`;
+  for (const k of storage.getAllKeys()) {
+    if (k.startsWith(prefix) && /^\d+$/.test(k.slice(prefix.length))) storage.delete(k);
   }
 }
 
@@ -218,6 +227,11 @@ export function useScheduleDB() {
     if (!activeUid) setSynced(true);
 
     if (activeUid) {
+      if (!stored) {
+        // Nothing here, so the markers are wrong if they say this device holds the cloud's copy.
+        writeLocalLastUpdated(0, activeUid);
+        clearLocalBaseRev(activeUid);
+      }
       void (async () => {
         const cloudResult = await mergeCloudIfNewer(activeUid, getLocalLastUpdated(activeUid));
         if (cancelled) return;
@@ -241,7 +255,7 @@ export function useScheduleDB() {
               // non-fatal — the in-memory copy still syncs below
             }
             writeLocalLastUpdated(now, activeUid);
-            queueSync(guestSchedule); // back the adopted data up to this user's cloud
+            queueSync(guestSchedule, activeUid); // back the adopted data up to this user's cloud
             deleteRecord(GUEST_RECORD_KEY); // moved into the account
             deleteRecord(LEGACY_RECORD_KEY);
           } else {
@@ -290,7 +304,7 @@ export function useScheduleDB() {
         }
         return true;
       }
-      if (storageUid && !pushed && !schedulesEqual(migrated, merged)) queueSync(merged);
+      if (storageUid && !pushed && !schedulesEqual(migrated, merged)) queueSync(merged, storageUid);
       return true;
     });
   }, [storageKey, storageUid, replaceSchedule]);
@@ -308,7 +322,8 @@ export function useScheduleDB() {
     if (alreadySaved) return;
     if (writeTimer.current) clearTimeout(writeTimer.current);
     const key = storageKey;
-    if (storageUid) noteLatestSchedule(schedule);
+    // The ref, not `schedule`: right after a switch that is still the last account's.
+    if (storageUid) noteLatestSchedule(scheduleRef.current, storageUid);
     const write = () => {
       pendingWriteRef.current = null;
       const now = Date.now();
@@ -318,7 +333,7 @@ export function useScheduleDB() {
       try {
         writeRecord(key, snap);
         writeLocalLastUpdated(now, storageUid);
-        queueSync(snap); // no-op for guests
+        queueSync(snap, storageUid); // no-op for guests, or if the account has changed
       } catch (err) {
         logWriteError(err);
       }
@@ -412,6 +427,13 @@ export function useScheduleDB() {
 
   async function clearData(): Promise<void> {
     if (isAppOutdated()) return;
+    if (storageKey) removePremigrationBackups(storageKey);
+    // The account has changed since this was asked for (see lib/useScheduleDB.ts):
+    // what is on screen is someone else's, so only the record goes.
+    if (storageKey && loadedKeyRef.current !== storageKey) {
+      deleteRecord(storageKey);
+      return;
+    }
     const empty = stampSchedule(scheduleRef.current, emptyEmpty());
     replaceSchedule(empty);
     if (storageKey) {

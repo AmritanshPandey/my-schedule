@@ -65,6 +65,11 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   endingSoon: false,
 };
 
+/** The one-time offer on Overview once a day's list is finished. Its answer is per device. */
+export const REMINDER_OFFER_KEY = "planr-reminder-offer-answered";
+export const REMINDER_OFFER_TITLE = "Want a reminder tomorrow?";
+export const REMINDER_OFFER_TEXT = "One when each task starts, and one at 7 PM if something is still open. Change it any time in Settings.";
+
 export interface PendingReminder {
   atMs: number;   // epoch ms
   tag: string;    // stable per occurrence — dedupes across re-arms

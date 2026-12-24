@@ -242,7 +242,7 @@ test("plan, subtask, detail and more chips", () => {
   assert.equal(chips[0].label, "Strength");
   assert.equal(chips[0].guessed, true);
   assert.deepEqual([chips[1].label, chips[1].tone, chips[1].color], ["Fitness", "category", "teal"]);
-  assert.deepEqual(subtaskChips(d).map((c) => c.label), ["8 subtasks", "Checklist"]);
+  assert.deepEqual(subtaskChips(d).map((c) => c.label), ["8 steps", "Start fresh"]);
   assert.deepEqual(moreChips(d).map((c) => c.label), ["Reminder 10 min before", "Streak"]);
   const tpl = { kind: "custom", label: "x", listLabel: "", itemLabel: "", itemFields: [], fields: ["a", "b", "c", "d", "e"].map((k) => ({ key: k, label: k.toUpperCase(), type: "text" })) };
   const dc = detailChips({ ...d, details: { a: "1", b: "2", c: "3", d: "4", e: "5" } }, tpl).map((c) => c.label);
@@ -258,6 +258,11 @@ test("validate needs title", () => {
 test("validate needs a slot unless all day", () => {
   assert.deepEqual(validateDraft(draftWith({})), { ok: false, missing: "slots" });
   assert.deepEqual(validateDraft(draftWith({ allDay: true })), { ok: true });
+  // Held time holds something: a new one needs its time, one that was already all day stays as it is.
+  const held = draftWith({ allDay: true }, { taskType: "commitment" });
+  assert.deepEqual(validateDraft(held), { ok: false, missing: "time" });
+  assert.deepEqual(validateDraft(held, held), { ok: true });
+  assert.deepEqual(validateDraft(held, draftWith({ allDay: true })), { ok: false, missing: "time" });
   assert.deepEqual(validateDraft(draftWith({ mode: "repeat", days: [], slots: [slot("06:00 AM", "07:00 AM")] })), { ok: false, missing: "schedule" });
   assert.deepEqual(validateDraft(draftWith({ mode: "custom", groups: [] })), { ok: false, missing: "schedule" });
 });

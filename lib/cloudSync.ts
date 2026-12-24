@@ -88,6 +88,10 @@ const DEBOUNCE_MS = 30_000; // 30 s between auto-syncs
 const RETRY_DELAYS = [5_000, 15_000, 45_000]; // exponential-ish backoff after a failed sync
 
 let _uid: string | null = null;
+// Goes up each time the account changes or signs out. Whatever waits on the
+// network keeps the number it started with, and stops if that has moved on. The
+// uid can't tell: someone can sign out and back in while their own sync runs.
+let _session = 0;
 let _timer: ReturnType<typeof setTimeout> | null = null;
 let _retryTimer: ReturnType<typeof setTimeout> | null = null;
 let _retryCount = 0;
@@ -135,6 +139,7 @@ function backupsCollection(uid: string) {
 async function writeDailyBackup(uid: string, payload: Schedule, lastUpdated: number): Promise<void> {
   const today = localISODate(new Date());
   if (_lastBackupDate === today) return;
+  const session = _session;
   // The first push of the day, from any device or session, owns the day's
   // backup. `_lastBackupDate` is per-session memory, so without this check
   // every new session (or other device) overwrote it, and after a bad sync
@@ -144,7 +149,7 @@ async function writeDailyBackup(uid: string, payload: Schedule, lastUpdated: num
     if ((await tx.get(ref)).exists()) return;
     tx.set(ref, { schedule: payload, lastUpdated, savedAt: serverTimestamp() });
   });
-  _lastBackupDate = today;
+  if (session === _session) _lastBackupDate = today;
   // Prune: doc ids are ISO dates, so lexicographic order is chronological.
   const snaps = await getDocs(backupsCollection(uid));
   const ids = snaps.docs.map((d) => d.id).sort();
@@ -214,16 +219,18 @@ function attachListeners() {
       // If the lock can't be acquired (rejects/throws), still flush directly so
       // the final edit isn't silently dropped on tab close.
       const snap = _pending;
+      const session = _session; // the lock can take a while, or be stolen
+      const flush = () => performSync(snap, session);
       if ("locks" in navigator) {
         try {
           navigator.locks
-            .request("planr-sync-flush", { steal: true }, () => performSync(snap))
-            .catch(() => performSync(snap));
+            .request("planr-sync-flush", { steal: true }, flush)
+            .catch(flush);
         } catch {
-          performSync(snap);
+          flush();
         }
       } else {
-        performSync(snap);
+        flush();
       }
     } else if (document.visibilityState === "visible") {
       if (_pending) {
@@ -257,6 +264,7 @@ function detachListeners() {
 /** Call once when an authenticated user is resolved. */
 export function initSync(uid: string) {
   if (_uid !== uid) {
+    _session++;
     if (_timer) clearTimeout(_timer);
     if (_retryTimer) clearTimeout(_retryTimer);
     _timer = null;
@@ -268,6 +276,7 @@ export function initSync(uid: string) {
     _lastPullAt = 0;
     _lastBackupDate = null;
     _remoteReadOk = false;
+    _syncing = false; // the last account's sync, if any, stops by itself
     setStatus("idle");
   }
   _uid = uid;
@@ -277,6 +286,7 @@ export function initSync(uid: string) {
 
 /** Call on sign-out or component teardown. */
 export function destroySync() {
+  _session++;
   if (_timer) clearTimeout(_timer);
   if (_retryTimer) clearTimeout(_retryTimer);
   _timer = null;
@@ -318,32 +328,36 @@ export function getLastSchedule(): Schedule | null {
  * Called on every local edit so flushNow() (logout/app-close) always has the
  * freshest data, instead of whatever the 30s debounce last happened to capture.
  */
-export function noteLatestSchedule(schedule: Schedule): void {
+export function noteLatestSchedule(schedule: Schedule, uid: string | null = _uid): void {
+  if (uid !== _uid) return;
   _lastSchedule = schedule;
 }
 
-/** Delete the user's cloud data: snapshot, daily backups, conflict archive and digest. Used by "Clear data". */
-export async function deleteCloudData(): Promise<void> {
-  if (!_uid) return;
+/** Delete the cloud data of `uid`: snapshot, daily backups, conflict archive and digest. Used by "Clear data".
+ *  `uid` is who asked, taken before the first wait: the account can change while this device is cleared. */
+export async function deleteCloudData(uid: string | null): Promise<void> {
+  if (!uid || uid !== _uid) return;
+  const session = _session;
   try {
-    await deleteDoc(firestoreRef(_uid));
+    await deleteDoc(firestoreRef(uid));
     // Every cloud copy of the data, not just the live one: the conflict
     // archive holds whole pre-merge schedules and the digest summarises them.
     const [backups, conflicts] = await Promise.all([
-      getDocs(backupsCollection(_uid)),
-      getDocs(conflictsCollection(_uid)),
+      getDocs(backupsCollection(uid)),
+      getDocs(conflictsCollection(uid)),
     ]);
     await Promise.all([
       ...backups.docs.map((d) => deleteDoc(d.ref)),
       ...conflicts.docs.map((d) => deleteDoc(d.ref)),
-      deleteDoc(doc(db!, "users", _uid, "data", "milestoneDigest")),
+      deleteDoc(doc(db!, "users", uid, "data", "milestoneDigest")),
     ]);
+    if (session !== _session) return; // the rest is the new account's
     _lastSyncedAt = 0;
     _lastBackupDate = null;
     _pending = null;
     // The document is gone, so the revision counter restarts from zero; a
     // leftover base rev would make the next push look like a conflict.
-    clearLocalBaseRev(_uid);
+    clearLocalBaseRev(uid);
     _remoteReadOk = true; // we just read/wrote the remote: it is definitively empty
     setStatus("idle");
   } catch (err) {
@@ -353,9 +367,11 @@ export async function deleteCloudData(): Promise<void> {
 
 /**
  * Queue a debounced cloud sync. No-op for guest users.
- * Safe to call on every IndexedDB write.
+ * Safe to call on every IndexedDB write. `uid` is whose schedule it is (null for
+ * a guest): one that belongs to an account no longer signed in is left alone.
  */
-export function queueSync(schedule: Schedule): void {
+export function queueSync(schedule: Schedule, uid: string | null = _uid): void {
+  if (uid !== _uid) return;
   _lastSchedule = schedule; // always track latest so flushNow / Sync Now always has data
   if (!_uid) return;
   _pending = schedule;
@@ -369,9 +385,11 @@ export function queueSync(schedule: Schedule): void {
 /**
  * Immediately push current data to cloud (e.g., on logout or app close).
  * No-op for guest users. Waits for any in-progress sync to finish first.
+ * `uid` is whose schedule it is, as for queueSync.
  */
-export async function flushNow(schedule: Schedule): Promise<void> {
-  if (!_uid) return;
+export async function flushNow(schedule: Schedule, uid: string | null = _uid): Promise<void> {
+  if (!_uid || uid !== _uid) return;
+  const session = _session;
   if (_timer) {
     clearTimeout(_timer);
     _timer = null;
@@ -384,7 +402,7 @@ export async function flushNow(schedule: Schedule): Promise<void> {
       check();
     });
   }
-  await performSync(schedule);
+  await performSync(schedule, session);
 }
 
 /**
@@ -404,9 +422,12 @@ export async function mergeCloudIfNewer(
   uid: string,
   localLastUpdated: number,
 ): Promise<CloudMergeResult> {
+  const session = _session;
+  // An answer for an account no longer signed in says nothing about the new one.
+  const isCurrent = () => session === _session && uid === _uid;
   try {
     const snap = await getDoc(firestoreRef(uid));
-    _remoteReadOk = true;
+    if (isCurrent()) _remoteReadOk = true;
     if (!snap.exists()) {
       writeLocalBaseRev(0, uid);
       return "missing";
@@ -421,7 +442,7 @@ export async function mergeCloudIfNewer(
     // Written by a newer app: don't absorb it (this build would drop what it
     // doesn't understand) and don't record its rev, so nothing is pushed over it.
     if (noteModelVersion(data.schedule)) {
-      setStatus("outdated");
+      if (isCurrent()) setStatus("outdated");
       return "outdated";
     }
     // Identical document stamp: this device wrote it, so there is nothing to
@@ -439,7 +460,7 @@ export async function mergeCloudIfNewer(
     if (!detail.absorbed) return "unabsorbed";
 
     writeLocalBaseRev(remoteRev, uid);
-    if (data.lastUpdated > _lastSyncedAt) _lastSyncedAt = data.lastUpdated;
+    if (isCurrent() && data.lastUpdated > _lastSyncedAt) _lastSyncedAt = data.lastUpdated;
     return "merged";
   } catch (err) {
     console.warn("[CloudSync] mergeCloudIfNewer failed:", err);
@@ -696,8 +717,10 @@ async function pushWithCas(
   return outcome;
 }
 
-async function performSync(schedule: Schedule): Promise<void> {
-  if (!_uid) return;
+/** `session` is the one `schedule` belongs to. Once the account has changed, this
+ *  touches nothing: the pending work, retries, status and times are the new one's. */
+async function performSync(schedule: Schedule, session = _session): Promise<void> {
+  if (!_uid || session !== _session) return;
   // Too old to write this account's data safely: never push (lib/modelVersion.ts).
   if (isAppOutdated()) {
     _pending = null;
@@ -725,6 +748,7 @@ async function performSync(schedule: Schedule): Promise<void> {
     // boot pull used to fall straight through to a full-document overwrite.
     if (!_remoteReadOk) {
       const bootstrap = await mergeCloudIfNewer(uid, getLocalLastUpdated(uid));
+      if (session !== _session) return;
       if (bootstrap === "outdated") {
         _pending = null;
         return;
@@ -748,6 +772,7 @@ async function performSync(schedule: Schedule): Promise<void> {
     }
 
     const outcome = await pushWithCas(uid, schedule, now, getLocalBaseRev(uid));
+    if (session !== _session) return;
 
     if (outcome.outdated) {
       _pending = null;
@@ -807,13 +832,15 @@ async function performSync(schedule: Schedule): Promise<void> {
       });
     }
   } catch (err) {
+    if (session !== _session) return;
     logError("cloudsync", err);
     setStatus("error");
     // Keep _pending and auto-retry with backoff (transient network/Firestore
     // hiccups shouldn't strand the user on "Sync failed" until a manual retry).
     scheduleRetry(schedule);
   } finally {
-    _syncing = false;
+    // After a switch it is clear already, or a sync of the new account's has set it.
+    if (session === _session) _syncing = false;
   }
 }
 
@@ -824,6 +851,12 @@ function scheduleRetry(schedule: Schedule) {
   _retryCount++;
   _retryTimer = setTimeout(() => {
     _retryTimer = null;
+    if (_syncing) {
+      // Never put this older schedule behind a sync that is running. That one
+      // retries itself if it fails, so it gets this unused attempt back.
+      _retryCount = Math.max(0, _retryCount - 1);
+      return;
+    }
     void performSync(_pending ?? schedule);
   }, delay);
 }

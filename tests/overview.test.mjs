@@ -52,13 +52,13 @@ const {
   selectNextUp,
   selectWeekStatus,
   weekDayReading,
-  weekTally,
   selectGoalPace,
   selectTodayPlan,
   selectTodayRoutines,
   selectActiveTracking,
   selectRoutineConsistency,
 } = await import("@/lib/overview.ts");
+const { weekOutcomes } = await import("@/lib/chartReading.ts");
 const { withRoutinesConverted } = await import("@/lib/routineMigration.ts");
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ test("a completion beats a missed mark on the same day, and today's misses count
   assert.equal(status2.verdict, "behind");
 });
 
-test("the week's tally splits what's settled from what's still to come", () => {
+test("the week's key splits what's settled from what's still to come", () => {
   const WEEKDAYS = ["2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"];
   // Mon and Tue done, Wed–Fri missed, Sat (today) and Sun still open.
   const s = schedule({
@@ -328,15 +328,14 @@ test("the week's tally splits what's settled from what's still to come", () => {
     ]),
   });
   const status = selectWeekStatus(s, SATURDAY);
-  const tally = weekTally(status.days);
-  assert.deepEqual(tally, [{ count: 2, label: "done" }, { count: 3, label: "missed" }, { count: 2, label: "to go" }]);
+  assert.deepEqual(weekOutcomes(status.days).map((o) => [o.count, o.text]), [[2, "done"], [3, "missed"], [2, "to go"]]);
   // Done over done + missed is the headline figure, so the card adds up.
   assert.equal(status.verdictPct, Math.round((2 / (2 + 3)) * 100));
 });
 
 test("a past day with nothing recorded is neither missed nor to go", () => {
   const status = selectWeekStatus(schedule({ activities: daily([task("new")]) }), SATURDAY);
-  assert.deepEqual(weekTally(status.days), [{ count: 0, label: "done" }, { count: 2, label: "to go" }]);
+  assert.deepEqual(weekOutcomes(status.days).map((o) => [o.count, o.text]), [[5, "not marked"], [2, "to go"]]);
 });
 
 test("a day reads out what happened, or what's planned when it hasn't come", () => {
