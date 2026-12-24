@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The first thing a new user sees: one question. The answer becomes a plan
+ * The first thing a new user sees: one question. The answer becomes a goal
  * with work in it and one step for today (lib/firstPlan.ts). Used by the
  * desktop Overview and the phone shell; the iPhone app has its own twin.
  */
@@ -99,7 +99,7 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
         <form noValidate onSubmit={(e) => { e.preventDefault(); submitTitle(); }}>
           <h2 id="first-plan-title" className={heading}>What do you want to get done?</h2>
           <p className="mt-1.5 text-[14px] font-medium text-neutral-600 dark:text-neutral-400">
-            Name one thing. It becomes a plan, with something to do today.
+            Name one thing. It becomes a goal, with something to do today.
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
             <div className="min-w-0 flex-1">
@@ -190,7 +190,7 @@ export default function FirstPlanCard({ onStart, onRun5k, onDismiss }: FirstPlan
             Runs until {formatDateShort(firstPlanEndISO(starter))}. You can change any of this later.
           </p>
           <div className="mt-4 flex items-center gap-2">
-            <Button type="submit" className="h-11 flex-1 sm:flex-none">Start plan</Button>
+            <Button type="submit" className="h-11 flex-1 sm:flex-none">Start</Button>
             <Button variant="ghost" onClick={() => { haptic("light"); setError(null); setAsked(true); }} className="h-11">Back</Button>
           </div>
         </form>

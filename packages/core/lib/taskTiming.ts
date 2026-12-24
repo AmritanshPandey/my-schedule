@@ -97,7 +97,7 @@ function dayToken(token: string): DayKey[] | null {
   if (lower === "weekdays") return WEEKDAYS;
   if (lower === "weekends") return ["saturday", "sunday"];
   if (lower === "daily") return [...DAYS];
-  const parts = lower.split(/[,/]/).filter(Boolean);
+  const parts = lower.split(/[,/]/).filter(Boolean).map((p) => p.replace(/days$/, "day")); // "Mondays"
   if (parts.length > 0 && parts.every((p) => p in DAY_NAMES)) return parts.map((p) => DAY_NAMES[p]);
   return compactDays(token);
 }
@@ -127,6 +127,26 @@ function windowOf(ctx: TimingContext | undefined) {
   if (!ctx?.dayStartTime) return DEFAULT_WINDOW;
   const w = resolveWakingWindow(ctx.dayStartTime, ctx.sleepHours);
   return { startMinutes: w.startMinutes, endMinutes: w.endMinutes };
+}
+
+/** Bible books long enough that a verse can look like a 24-hour time ("John 14:15"). */
+const BIBLE_BOOKS = new Set([
+  "genesis", "exodus", "leviticus", "numbers", "deuteronomy", "joshua", "judges", "samuel", "kings", "chronicles",
+  "nehemiah", "job", "psalm", "psalms", "proverbs", "isaiah", "jeremiah", "ezekiel", "hosea", "zechariah",
+  "matthew", "mark", "luke", "john", "acts", "romans", "corinthians", "hebrews", "revelation",
+]);
+const READING_WORDS = new Set(["read", "reading", "study", "memorise", "memorize", "bible", "devotional", "verse", "scripture"]);
+
+/**
+ * Do these words end in a book of the Bible, on its own or being read? "Call
+ * John" is a person, so a time after it is a time.
+ */
+function endsInBook(words: string[]): boolean {
+  const lower = words.map((w) => w.toLowerCase().replace(/[:,.]$/, ""));
+  if (!BIBLE_BOOKS.has(lower[lower.length - 1] ?? "")) return false;
+  const before = lower.slice(0, -1);
+  if (/^[1-3]$/.test(before[before.length - 1] ?? "")) return true;
+  return before.length === 0 || before.some((w) => READING_WORDS.has(w));
 }
 
 /** Is a start (0–1439) inside the waking window, which may run past midnight? */
@@ -176,6 +196,49 @@ function startToken(token: string): number | null {
   return readings(c)[0];
 }
 
+const HOUR_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** Titles that say which half of the day a bare hour is in: "Dinner at 7". */
+const EVENING = /\b(dinner|supper|evening|tonight|bedtime)\b/i;
+
+/** "SAT", "SUN" in capitals are acronyms, not days. */
+const isAcronym = (token: string) => /^[A-Z]{3}$/.test(token) && d1(token);
+
+/**
+ * A start said in words, ending at `tokens[i - 1]`: "7 am", "7 in the morning",
+ * and a bare "7" after "at" or a day. Returns the start and how many words it took.
+ */
+function spokenStart(tokens: string[], i: number, ctx: TimingContext | undefined): { start: number; words: number } | null {
+  const at = (k: number) => (tokens[i - k] ?? "").toLowerCase().replace(/,$/, "");
+  let words = 0;
+  let part = "";
+  if (/^(morning|afternoon|evening)$/.test(at(1)) && at(2) === "the" && at(3) === "in") [part, words] = [at(1), 3];
+  else if (at(1) === "night" && at(2) === "at") [part, words] = ["night", 2];
+  else if (/^(am|pm)$/.test(at(1))) [part, words] = [at(1), 1];
+
+  const said = at(words + 1);
+  const before = tokens[i - words - 2];
+  // The hour and at least one word of title.
+  if (!said || !before) return null;
+  const afterAt = before === "@" || before.toLowerCase() === "at";
+  const word = afterAt ? HOUR_WORDS.indexOf(said) + 1 : 0;
+  const c = clock(word ? String(word) : said);
+  if (!c || c.suffix || c.twentyFour || c.m % 5 !== 0) return null;
+
+  const [am, pm] = readings(c);
+  const done = (start: number) => ({ start, words: words + 1 });
+  if (part === "am" || part === "morning") return done(am);
+  if (part === "night") return done(c.h === 12 || c.h <= 4 ? am : pm);
+  if (part) return done(pm);
+
+  // With no half said, only "at 7" and "Friday 7" are times.
+  if (!afterAt && (isAcronym(before) || !dayToken(before))) return null;
+  if (EVENING.test(tokens.slice(0, i - 1).join(" "))) return done(pm);
+  const likely = c.h <= 6 || c.h === 12 ? pm : am;
+  const other = likely === am ? pm : am;
+  const win = windowOf(ctx);
+  return done(!inWindow(likely, win) && inWindow(other, win) ? other : likely);
+}
+
 export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTiming | null {
   const tokens = title.trim().split(/\s+/).filter(Boolean);
   let i = tokens.length;
@@ -183,16 +246,34 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
   let range: { start: number; end: number } | undefined;
   let date: Pick<ParsedTiming, "dateISO" | "dateWord"> | undefined;
 
+  /** What the words just taken were, so the "at" or "every" before them goes too. */
+  let last: "time" | "days" | undefined;
+
   while (i > 1) {
-    const tok = tokens[i - 1];
+    const tok = tokens[i - 1].replace(/,$/, "");
     const prev = tokens[i - 2];
     const prevLower = prev?.toLowerCase();
+
+    if (last === "time" && ["at", "from", "@"].includes(tok.toLowerCase())) {
+      i -= 1;
+      continue;
+    }
+    if (last === "days") {
+      const joins = ["and", "&"].includes(tok.toLowerCase()) && !isAcronym(prev) && dayToken(prev);
+      if (joins || ["on", "every", "each"].includes(tok.toLowerCase())) {
+        i -= 1;
+        continue;
+      }
+      // "Every other Monday" is not every Monday, and there is no way to say so here.
+      if (["other", "second"].includes(tok.toLowerCase()) && ["every", "each"].includes(prevLower ?? "")) return null;
+    }
 
     if (!range) {
       const r = rangeToken(tok, ctx);
       if (r) {
         if (COUNT_WORDS.has((prevLower ?? "").replace(/\.$/, ""))) break;
         range = r;
+        last = "time";
         i -= 1;
         continue;
       }
@@ -203,16 +284,26 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
         const start = startAt && i - (forWord ? 3 : 2) >= 1 ? startToken(startAt) : null;
         if (start !== null) {
           range = { start, end: start + len };
+          last = "time";
           i -= forWord ? 3 : 2;
           continue;
         }
       }
       // "7am", "18:00". With no am or pm, "3:16" could be a verse or a score, and so could "14:27".
       const c = clock(tok);
-      if (c && (c.suffix || (c.twentyFour && tok.includes(":") && c.m % 5 === 0))) {
+      const verse = c && !c.suffix && c.m > 0 && endsInBook(tokens.slice(0, i - 1));
+      if (c && !verse && (c.suffix || (c.twentyFour && tok.includes(":") && c.m % 5 === 0))) {
         const start = readings(c)[0];
         range = { start, end: start + LONE_START_MINUTES };
+        last = "time";
         i -= 1;
+        continue;
+      }
+      const spoken = verse ? null : spokenStart(tokens, i, ctx);
+      if (spoken) {
+        range = { start: spoken.start, end: spoken.start + LONE_START_MINUTES };
+        last = "time";
+        i -= spoken.words;
         continue;
       }
     }
@@ -227,15 +318,17 @@ export function parseTaskTiming(title: string, ctx?: TimingContext): ParsedTimin
     if (date) break;
     if (word === "day" && prevLower === "every" && i > 2) {
       days = [...DAYS];
+      last = "days";
       i -= 2;
       continue;
     }
     // "SAT", "SUN" in capitals are acronyms; "the Sun", "for Wednesday's…" are words.
     const lone = d1(tok);
-    if (lone && (/^[A-Z]{3}$/.test(tok) || ["the", "for", "a", "an"].includes(prevLower ?? ""))) break;
+    if (lone && (isAcronym(tok) || ["the", "for", "a", "an"].includes(prevLower ?? ""))) break;
     const d = dayToken(tok);
     if (d) {
       days = [...new Set([...(days ?? []), ...d])];
+      last = "days";
       i -= 1;
       continue;
     }

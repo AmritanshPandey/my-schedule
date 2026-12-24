@@ -92,12 +92,12 @@ export default function WhenRow({ schedule: s, env, typed, onChange, onOpenSched
           {timeLabel(s)}
           <IconChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${timeOpen ? "rotate-180" : ""}`} />
         </button>
-        {/* The system's own menu, unseen, over a chip as wide as what it says. */}
+        {/* The system's own menu, unseen, over a chip as wide as what it says, its border included. */}
         <div className={`relative max-w-full gap-1.5 focus-within:ring-2 focus-within:ring-[#008236] dark:focus-within:ring-[#2FD46E] ${choiceChipClass(false)}`}>
           <IconRepeat size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           <span aria-hidden="true" className="min-w-0 truncate">{options.find((o) => o.value === repeat)?.label}</span>
           <IconChevronDown size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-          <select aria-label="Repeats" value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatValue)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-[16px] opacity-0">
+          <select aria-label="Repeats" value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatValue)} className="absolute -inset-px h-[calc(100%+2px)] w-[calc(100%+2px)] cursor-pointer appearance-none text-[16px] opacity-0">
             {options.map((o) => (
               <option key={o.value} value={o.value} className="bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white">{o.label}</option>
             ))}

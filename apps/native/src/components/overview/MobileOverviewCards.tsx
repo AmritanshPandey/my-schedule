@@ -4,6 +4,7 @@
  * (Your day), how the week is going (This week) and goal pace. Native twin of
  * components/overview/MobileOverviewCards.tsx — keep the two in step.
  */
+import { catchUpLabel, type CatchUp } from '@planr/core/lib/catchUp';
 import { stepsLeftLabel } from '@planr/core/lib/subtaskModeCopy';
 import { doneBarColors } from '@planr/core/lib/doneBarColors';
 import { useColorScheme } from 'nativewind';
@@ -328,6 +329,8 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 export function AttentionCard({
   data,
+  catchUp,
+  onCatchUp,
   onNavigate,
   onHandleMissed,
   onAdaptMilestone,
@@ -336,6 +339,9 @@ export function AttentionCard({
   onDismissOne,
 }: {
   data: NeedsAttention;
+  /** Set when the missed tasks can go to today in one go. */
+  catchUp: CatchUp | null;
+  onCatchUp: () => void;
   onNavigate: (tab: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
   onAdaptMilestone: (milestoneId: string) => void;
@@ -466,21 +472,37 @@ export function AttentionCard({
           </View>
         ))}
       </View>
-      {hidden > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          onPress={() => {
-            haptic('light');
-            setExpanded((v) => !v);
-          }}
-          className="mt-1 min-h-[44px] flex-row items-center gap-1 self-start"
-        >
-          <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
-          <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
-            <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
-          </View>
-        </Pressable>
+      {(hidden > 0 || catchUp) && (
+        <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {hidden > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => {
+                haptic('light');
+                setExpanded((v) => !v);
+              }}
+              className="min-h-[44px] flex-row items-center gap-1 self-start"
+            >
+              <Text className="text-[16px] font-semibold text-neutral-600 dark:text-neutral-300">{expanded ? 'Show less' : `+${hidden} more`}</Text>
+              <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
+                <Icon icon={IconChevronDown} size={16} strokeWidth={2.2} className="text-neutral-600 dark:text-neutral-300" />
+              </View>
+            </Pressable>
+          )}
+          {catchUp && (
+            <Button
+              variant="secondary"
+              size="md"
+              onPress={() => {
+                haptic('light');
+                onCatchUp();
+              }}
+            >
+              {catchUpLabel(catchUp)}
+            </Button>
+          )}
+        </View>
       )}
     </View>
   );

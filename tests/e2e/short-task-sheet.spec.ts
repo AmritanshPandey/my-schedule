@@ -97,6 +97,18 @@ test("typed days and a time fill in When, and stay out of the name", async ({ pa
   await expect.poll(() => savedTask(page, "Stretch")).toMatchObject({ startTime: "07:00 AM", endTime: "07:30 AM", days: ["tuesday", "thursday"] });
 });
 
+test("a sentence said out loud sets the days and the time", async ({ page }) => {
+  await open(page, seed());
+  await newTask(page);
+  await name(page).pressSequentially("gym Monday, Wednesday, Friday at 7", { delay: 20 });
+  await expect(sheet(page).getByText("7:00–7:30 AM · Mo We Fr")).toBeVisible();
+  await add(page);
+  await expect.poll(async () => (await savedTask(page, "gym"))?.days).toEqual(["monday", "wednesday", "friday"]);
+  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: /^Mon/ }).first().click();
+  await expect(page.getByText("gym", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+});
+
 test("a task added from a goal belongs to it, repeating or not", async ({ page }) => {
   await tab(page, "Goals");
   const plan = page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Get fit", exact: true }) });
@@ -201,4 +213,28 @@ test("Enter right after the last key saves the whole name and its day", async ({
     el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   await expect.poll(() => savedTask(page, "Call the bank")).toMatchObject({ recurrence: { type: "once", dateISO: "2026-12-01" } });
+});
+
+for (const how of ["Enter", "the button"]) {
+  test(`a guess made for an earlier name is not saved by ${how}`, async ({ page }) => {
+    await newTask(page);
+    await name(page).fill("Book gym class");
+    await expect(sheet(page)).toContainText("Same as your Book gym class task");
+    // Renamed and saved before the sheet has looked at the new name.
+    await name(page).evaluate((el: HTMLInputElement, how) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "Buy milk");
+      el.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      if (how === "Enter") el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      else [...el.closest('[role="dialog"]')!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add task")!.click();
+    }, how);
+    await expect.poll(() => savedTask(page, "Buy milk")).toMatchObject({ planId: "", allDay: true });
+  });
+}
+
+test("every choice in the When row is at least 44px to tap on a phone", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 1024, "desktop uses tighter chips");
+  await newTask(page);
+  for (const control of [sheet(page).getByLabel("Pick a day").first(), sheet(page).getByRole("combobox", { name: "Repeats" }), sheet(page).getByRole("button", { name: /^Time,/ })]) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 });

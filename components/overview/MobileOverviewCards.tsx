@@ -1,5 +1,6 @@
 "use client";
 
+import { catchUpLabel, type CatchUp } from "@planr/core/lib/catchUp";
 import { useState } from "react";
 
 /**
@@ -296,10 +297,13 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * missed tasks (each a decision: did it, redo it, or let it go), then plan-level
  * drift. Each row opens its fix; × dismisses it for today, and Clear all
  * dismisses every row it can. A missed task has its own recovery sheet, so it
- * has no ×. "+N more" expands the card in place.
+ * has no ×, and two or more can go to today together. "+N more" expands the
+ * card in place.
  */
 export function AttentionCard({
   data,
+  catchUp,
+  onCatchUp,
   onNavigate,
   onHandleMissed,
   onAdaptMilestone,
@@ -308,6 +312,9 @@ export function AttentionCard({
   onDismissOne,
 }: {
   data: NeedsAttention;
+  /** Set when the missed tasks can go to today in one go. */
+  catchUp: CatchUp | null;
+  onCatchUp: () => void;
   onNavigate: (tab: number) => void;
   onHandleMissed: (missed: MissedTask) => void;
   onAdaptMilestone: (milestoneId: string) => void;
@@ -418,16 +425,25 @@ export function AttentionCard({
           </li>
         ))}
       </ul>
-      {hidden > 0 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => { haptic("light"); setExpanded((v) => !v); }}
-          className="-mx-1 mt-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[15px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
-        >
-          {expanded ? "Show less" : `+${hidden} more`}
-          <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
-        </button>
+      {(hidden > 0 || catchUp) && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {hidden > 0 && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => { haptic("light"); setExpanded((v) => !v); }}
+              className="-mx-1 flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-[15px] font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+            >
+              {expanded ? "Show less" : `+${hidden} more`}
+              <IconChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {catchUp && (
+            <Button variant="secondary" size="md" onClick={() => { haptic("light"); onCatchUp(); }}>
+              {catchUpLabel(catchUp)}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

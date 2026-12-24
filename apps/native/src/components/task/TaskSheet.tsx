@@ -12,7 +12,7 @@ import { mergeCandidates, findMergePartner } from '@planr/core/lib/taskMerge';
 import { localISODate } from '@planr/core/lib/dateUtils';
 import { newTimesForTask } from '@planr/core/lib/taskMutations';
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from '@planr/core/lib/taskTiming';
-import { findMatchingBlock, guessTaskDefaults } from '@planr/core/lib/taskGuess';
+import { findMatchingBlock, guessIsStale, guessTaskDefaults } from '@planr/core/lib/taskGuess';
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from '@planr/core/lib/timeUtils';
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from '@planr/core/lib/taskFields';
 import type { SubtaskFieldKey } from '@planr/core/lib/scheduleTypes';
@@ -801,8 +801,8 @@ export function TaskSheet({
   }
 
   /**
-   * Return can come before the last keys have been rendered, so the draft takes
-   * the field's own text first. Saving waits for that render: whether it can
+   * Return or the button. Return can come before the last keys have been
+   * rendered, so the draft takes the field's own text first. Saving waits for that render: whether it can
    * save, and what, is then read from the final name.
    */
   const [returns, setReturns] = useState(0);
@@ -810,8 +810,7 @@ export function TaskSheet({
     if (text !== draftRef.current.title) handleTitleChange(text);
     // A guess still in force from an earlier name goes, unless this name makes the same one.
     const name = timingRef.current ? timingRef.current.parsed.title : draftRef.current.title.trim();
-    const guessFor = (title: string) => JSON.stringify(guessTaskDefaults(scheduleLike, title, todayISOValue));
-    if (guessBeforeRef.current && name !== settledTitle && guessFor(name) !== guessFor(settledTitle)) {
+    if (guessBeforeRef.current && guessIsStale(scheduleLike, settledTitle, name, todayISOValue)) {
       put(undoFill(draftRef.current, guessBeforeRef.current));
       guessBeforeRef.current = null;
       lastGuessSourceRef.current = null;
@@ -1020,7 +1019,7 @@ export function TaskSheet({
           saveLabel={mode === 'create' ? 'Add task' : isOccurrenceScope ? 'Save this day' : 'Save changes'}
           canSave={canSave}
           saveHint={saveHint}
-          onSave={handleSave}
+          onSave={() => submitTitle(draftRef.current.title)}
           onFocusMissing={focusMissing}
           onAddTimes={mode === 'edit' && !isOccurrenceScope && (onAddTimes || onMakeCopy) ? () => openPage('addTimes') : undefined}
           onDelete={

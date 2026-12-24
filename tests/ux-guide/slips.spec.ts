@@ -42,7 +42,12 @@ test("when-things-slip / missed-yesterday", async ({ page }) => {
   await na.getByRole("button", { name: /^30km long run:/ }).first().click();
   await c.shot("Milestone at risk", "A slipping milestone opens with the choices: reschedule missed sessions, extend the target, or pause the plan. Nothing is deleted.");
   await closeSheet(page);
+  await na.getByRole("button", { name: /^Move \d+ missed to today$/ }).click();
   await tab(page, "Today").click();
+  await page.waitForTimeout(600);
+  await page.mouse.wheel(0, -3000);
+  await page.waitForTimeout(400);
+  await c.shot("Moved to today", "One tap brings what was missed to today. Each task keeps its usual time if that's still free, or goes to any time. Undo puts it all back.");
   await page.getByRole("button", { name: /^Sat/ }).first().click();
   await page.waitForTimeout(600);
   await c.shot("Yesterday on Today", "Looking back, missed rows show red with a cross.");

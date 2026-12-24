@@ -119,7 +119,7 @@ export default function DateInput({
           disabled={disabled}
           aria-label={ariaLabel}
           onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 h-full w-full opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
+          className={`absolute ${chip ? "-inset-px h-[calc(100%+2px)] w-[calc(100%+2px)]" : "inset-0 h-full w-full"} opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full`}
         />
       </div>
     );

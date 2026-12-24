@@ -199,6 +199,20 @@ describe('Return right after the last key', () => {
     expect(saved(onSave)).toMatchObject({ title: 'Buy milk', planId: '', allDay: true });
   });
 
+  test('nor is it saved by the Add button', () => {
+    const gym = { id: 'gym', title: 'Gym', planId: 'p1', startTime: '06:00 AM', endTime: '07:00 AM', subtasks: [] };
+    // The full-page editor draws its own footer; the sheet's is native, which Jest doesn't have.
+    const { root, onSave } = create({ presentation: 'page', activities: { monday: [gym], wednesday: [gym] } as unknown as TaskSheetProps['activities'] });
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Gym'));
+    ReactTestRenderer.act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    ReactTestRenderer.act(() => titleInput(root).props.onChangeText('Buy milk'));
+    ReactTestRenderer.act(() => root.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.testID === 'task-save')[0].props.onPress());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(saved(onSave)).toMatchObject({ title: 'Buy milk', planId: '', allDay: true });
+  });
+
   test('editing a task saves the whole name', () => {
     const task = { id: 't1', planId: 'p1', title: 'Long run', startTime: '7:00 AM', endTime: '8:00 AM' } as unknown as TaskSheetProps['task'];
     const { root, onSave } = create({ mode: 'edit', task });

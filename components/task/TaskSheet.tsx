@@ -28,7 +28,7 @@ import type { ScheduleEntry } from "@/components/ScheduleItem";
 import { newTimesForTask } from "@/lib/taskMutations";
 import { displayToInputTime, inputToDisplayTime, minutesToInputTime, parseTimeToMinutes } from "@/lib/timeUtils";
 import { formatTimingChip, parseTaskTiming, type ParsedTiming } from "@/lib/taskTiming";
-import { findMatchingBlock, guessTaskDefaults } from "@/lib/taskGuess";
+import { findMatchingBlock, guessIsStale, guessTaskDefaults } from "@/lib/taskGuess";
 import { detailsDurationMinutes, formValuesToDetails, subtaskFieldsFor, taskFieldTemplate, type TaskFieldTemplate } from "@/lib/taskFields";
 import type { SubtaskFieldKey } from "@planr/core/lib/scheduleTypes";
 import { resolveOccurrence } from "@/lib/taskOccurrence";
@@ -670,6 +670,28 @@ export function TaskSheet({
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
+  /**
+   * Enter or the button. A guess still in force from an earlier name goes first,
+   * unless this name makes the same one. Saving waits for that to be rendered,
+   * so whether it can save, and what, is read without it.
+   */
+  const [submits, setSubmits] = useState(0);
+  function submit() {
+    const name = timing ? timing.parsed.title : draft.title.trim();
+    if (guessBeforeRef.current && guessIsStale(scheduleLike, settledTitle, name, todayISOValue)) {
+      setDraft(undoFill(draft, guessBeforeRef.current));
+      guessBeforeRef.current = null;
+      lastGuessSourceRef.current = null;
+      setGuessNote(null);
+    }
+    setSubmits((n) => n + 1);
+  }
+  useEffect(() => {
+    if (submits === 0) return;
+    if (canSave) handleSave();
+    else focusMissing();
+  }, [submits]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function handleSave() {
     if (!canSave) return;
     // The time typed in the title leaves it only now.
@@ -829,7 +851,7 @@ export function TaskSheet({
             title={draft.title}
             titleRef={titleRef}
             onTitleChange={handleTitleChange}
-            onTitleEnter={() => (canSave ? handleSave() : focusMissing())}
+            onTitleEnter={submit}
             titleExtras={titleExtras}
             scope={
               canScopeToOccurrence
@@ -865,7 +887,7 @@ export function TaskSheet({
             saveLabel={mode === "create" ? "Add task" : isOccurrenceScope ? "Save this day" : "Save changes"}
             canSave={canSave}
             saveHint={saveHint}
-            onSave={handleSave}
+            onSave={submit}
             onFocusMissing={focusMissing}
             onAddTimes={mode === "edit" && !isOccurrenceScope && (onAddTimes || onMakeCopy) ? () => openPage("addTimes") : undefined}
             onDelete={mode === "edit" && !isOccurrenceScope && onDelete ? () => { haptic("light"); onDelete(); } : undefined}

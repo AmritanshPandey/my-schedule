@@ -1,5 +1,5 @@
 /**
- * A new user's first minute: one question becomes a plan with work in it and
+ * A new user's first minute: one question becomes a goal with work in it and
  * one small step they can do today, whatever the hour or the weekday.
  */
 import test from "node:test";
@@ -45,6 +45,7 @@ const { emptySchedule } = await import("../packages/core/lib/scheduleMigrate.ts"
 const { validateSchedule } = await import("../packages/core/lib/scheduleSchema.ts");
 const { getTaskSubtaskSummary } = await import("../packages/core/lib/taskCompletion.ts");
 const { selectNextUp, selectWeekStatus } = await import("../packages/core/lib/overview.ts");
+const { selectGoalGroups } = await import("../packages/core/lib/goalGroups.ts");
 const { selectTodayTasks } = await import("../packages/core/lib/todayTasks.ts");
 const { planEndDateError } = await import("../packages/core/lib/planDates.ts");
 const { addDaysToISO, localISODate } = await import("../packages/core/lib/dateUtils.ts");
@@ -93,6 +94,30 @@ test("the starter's own tasks begin tomorrow, inside the plan's dates and on the
   assert.equal(workout.activeFrom, "2026-12-24");
   assert.equal(workout.activeUntil, plan.endDate);
   assert.ok(out.milestones.length > 0);
+});
+
+test("the answer becomes a goal, with its plan inside", () => {
+  for (const starterId of [null, ...FIRST_PLAN_STARTERS.map((s) => s.id)]) {
+    const out = start({ starterId });
+    assert.equal(out.goals.length, 1);
+    const [goal] = out.goals;
+    // No target date: the user never set one.
+    assert.deepEqual([goal.title, goal.status, goal.targetDate], ["Learn Spanish", "active", undefined]);
+    assert.equal(out.plans.length, 1);
+    assert.equal(out.plans[0].goalId, goal.id);
+    const { active, unlinkedPlans } = selectGoalGroups(out, at("2026-12-26"));
+    assert.equal(active.length, 1);
+    assert.equal(active[0].merged?.id, out.plans[0].id, "goal and plan show as one item");
+    assert.equal(unlinkedPlans.length, 0);
+  }
+});
+
+test("applying the answer twice makes the same goal, not a second name for it", () => {
+  // React may run an updater twice; both runs must agree on the ids.
+  const add = startFirstPlan({ title: "Learn Spanish", firstStep: "Pick an app", starterId: "study-plan", now: at("2026-12-26") });
+  const [a, b] = [add(emptySchedule()), add(emptySchedule())];
+  assert.equal(a.goals[0].id, b.goals[0].id);
+  assert.equal(b.plans[0].goalId, a.goals[0].id);
 });
 
 test("only the tasks left ticked are added", () => {

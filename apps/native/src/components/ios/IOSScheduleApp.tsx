@@ -97,6 +97,7 @@ import { deletePlan, keptRoutineDeletionCopy } from '@planr/core/lib/planDeletio
 import { planForNoteTask } from '@planr/core/lib/planTasks';
 import { selectDayTasks } from '@planr/core/lib/dayTasks';
 import { listedPlans } from '@planr/core/lib/goalTarget';
+import { catchUpDoneLine, moveMissedToToday, selectCatchUp } from '@planr/core/lib/catchUp';
 import { dismissAllAttention, dismissAttentionKey, dismissibleCount } from '@planr/core/lib/attentionDismissal';
 import { applyAdaptation } from '@planr/core/lib/milestoneAdaptation';
 import { calculateMilestoneState, type MilestoneState } from '@planr/core/lib/milestoneHealth';
@@ -1267,6 +1268,21 @@ export default function IOSScheduleApp() {
     });
   }
 
+  /** Move every missed task to today, as one change with one Undo. */
+  function handleCatchUp() {
+    const catchUp = selectCatchUp(schedule, needsAttention.missedTasks, todayISO());
+    if (!catchUp) return;
+    setSchedule((prev) => moveMissedToToday(prev, needsAttention.missedTasks, todayISO(), new Date()));
+    setToast({
+      message: catchUpDoneLine(catchUp),
+      actionLabel: 'Undo',
+      onAction: () => {
+        undo();
+        haptic('light');
+      },
+    });
+  }
+
   /**
    * Save from the quick retime sheet — a per-date exception, diffed against
    * the raw template so an edit that matches it writes no exception at all.
@@ -1863,6 +1879,7 @@ export default function IOSScheduleApp() {
             onAdaptMilestone={setAdaptingMilestoneId}
             onReviewUnreliableSlot={(row) => openEditSheet(row.task)}
             onClearAttention={handleClearAttention}
+            onCatchUp={handleCatchUp}
             onDismissAttentionOne={handleDismissAttentionOne}
             onLogTracker={(tracker) => setEntryTracker(tracker)}
             onMarkRitualDone={(id) => handleMarkRitualDone(id, todayISO(), 100)}
